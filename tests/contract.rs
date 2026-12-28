@@ -3386,6 +3386,7 @@ fn a_driver_of_the_caller_s_environment_is_not_decided() {
         (&fixture, "[sense/action-refs:environment]"),
         (&fixture, "[sense/backlog:environment]"),
         (&fixture, "[sense/binding-adrs:environment]"),
+        (&fixture, "[sense/citations:environment]"),
         (&fixture, "[sense/plain-rules:environment]"),
         (&fixture, "[sense/plan-frontier:environment]"),
         (&late, "[sense/release-notes:environment]"),
@@ -3936,7 +3937,7 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     );
 }
 
-/// The eleven sensors API-sensors-ported-or-own ports
+/// The eleven sensors API-sensors-ported-or-own ports, and `citations`, its sensor of `nuc`'s own,
 /// are known to `nuc sense`: none is refused as unknown, and the two it leaves to the bash are
 /// refused as unknown by
 /// `the_sensors_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
@@ -3946,6 +3947,7 @@ fn every_sensor_the_adr_ports_is_known() {
         "action-refs",
         "backlog",
         "binding-adrs",
+        "citations",
         "plain-rules",
         "plan-frontier",
         "release-notes",
@@ -6042,6 +6044,7 @@ fn every_command_refuses_a_tree_below_the_floor() {
             "[sense/action-refs:floor]",
             "[sense/backlog:floor]",
             "[sense/binding-adrs:floor]",
+            "[sense/citations:floor]",
             "[sense/plain-rules:floor]",
             "[sense/plan-frontier:floor]",
             "[sense/release-notes:floor]",
@@ -11867,4 +11870,112 @@ fn nuc_budget_refuses_with_its_key_and_writes_nothing() {
         );
         assert_eq!(budget_list(&fixture), list);
     }
+}
+
+/// An accepted ADR of the tree, its Enforcement given.
+fn accepted_adr(fixture: &Fixture, id: &str, enforcement: &str) {
+    fixture.write(
+        &format!("docs/adr/{id}.md"),
+        &format!(
+            "# {id}: x\n\n- **Status:** 🟢 accepted\n\n## Decision\n\nWe will.\n\n\
+             ## Enforcement\n\n{enforcement}\n"
+        ),
+    );
+}
+
+/// `nuc sense citations` names, for each accepted ADR, the files whose `Verifies:` markers cite it,
+/// one file marked `(1 file)`, and no file that mentions the ADR without a marker. An exempt ADR is
+/// shown as not mechanically decidable, and one no file cites still has its line; it exits 0 and
+/// writes nothing but the report on the standard output.
+/// Verifies: API-sensors-ported-or-own
+#[test]
+fn nuc_sense_citations_names_the_files_that_cite_each_accepted_adr() {
+    let fixture = Fixture::project("sense-citations", CONFIG, RELEASE_LINE);
+    let (one, two, exempt, none) = (
+        cat_id("SEC", "one-file"),
+        cat_id("SEC", "two-files"),
+        cat_id("SEC", "exempt-one"),
+        cat_id("SEC", "no-file"),
+    );
+    accepted_adr(&fixture, &one, "A test.");
+    accepted_adr(&fixture, &two, "Tests.");
+    accepted_adr(
+        &fixture,
+        &exempt,
+        "**Not mechanically decidable:** no test can tell.",
+    );
+    accepted_adr(&fixture, &none, "A test, one day.");
+    fixture.write("tests/a.sh", &format!("# Verifies: {one}, {two}\n"));
+    fixture.write("tests/b.sh", &format!("# Verifies: {two}\n"));
+    fixture.write("tests/c.sh", &format!("# {one} is only mentioned here\n"));
+    fixture.commit("the record and its tests");
+    let output = fixture.nuc(&["sense", "citations"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let out = stdout(&output);
+    let line = |id: &str| {
+        out.lines()
+            .find(|line| line.contains(&format!(" {id}:")))
+            .unwrap_or_else(|| panic!("{id}: no line in {out}"))
+            .to_owned()
+    };
+    assert!(line(&one).ends_with(": tests/a.sh (1 file)"), "{out}");
+    assert!(!line(&one).contains("tests/c.sh"), "{out}");
+    assert!(line(&two).ends_with(": tests/a.sh, tests/b.sh"), "{out}");
+    assert!(
+        line(&exempt).contains("not mechanically decidable"),
+        "{out}"
+    );
+    assert!(!line(&none).contains("tests/"), "{out}");
+    assert!(out.starts_with("Citations sensor: "), "{out}");
+    assert_eq!(out.lines().count(), 5, "{out}");
+    assert_eq!(stderr(&output), "");
+    let output = fixture.nuc(&["sense", "citations", "--require"]);
+    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+    assert_eq!(stdout(&output), "");
+}
+
+/// On a derived tree, a `NUC-` ADR that traceability/coverage counts as cited by the tests of nuc,
+/// whose file is the blob `docs/adr/NUC.blobs` lists, is shown as cited by nuc, though no file of
+/// the tree cites it; markers nuc cannot read refuse the run with their key.
+/// Verifies: API-sensors-ported-or-own
+#[test]
+fn nuc_sense_citations_shows_an_adr_cited_by_nuc_and_refuses_unread_markers() {
+    let fixture = Fixture::project("sense-citations-nuc", CONFIG, RELEASE_LINE);
+    let id = nuc::rules::traceability_coverage::CITED_BY_NUC[0];
+    accepted_adr(&fixture, id, "A test of nuc.");
+    let path = format!("docs/adr/{id}.md");
+    let blob = stdout(&fixture.git(&["hash-object", "--", &path]));
+    fixture.write("docs/adr/NUC.blobs", &format!("{} {id}.md\n", blob.trim()));
+    fixture.commit("the record");
+    let output = fixture.nuc(&["sense", "citations"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).contains(&format!("  - {id}: cited by nuc\n")),
+        "{}",
+        stdout(&output)
+    );
+    let mut bytes = vec![b'x'; 40 * 1024];
+    bytes.extend_from_slice(format!("\0\n# Verifies: {id}\n").as_bytes());
+    std::fs::write(fixture.root().join("tests.bin"), bytes).expect("write");
+    let output = fixture.nuc(&["sense", "citations"]);
+    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[sense/citations:markers]"),
+        "{}",
+        stderr(&output)
+    );
+    std::fs::remove_file(fixture.root().join("tests.bin")).expect("remove");
+    fixture.write(&path, "# x\n\0\n");
+    let output = fixture.nuc(&["sense", "citations"]);
+    assert_eq!(code(&output), Some(2), "{}", stdout(&output));
+    assert!(
+        stderr(&output)
+            .trim_end()
+            .ends_with("[sense/citations:file]"),
+        "{}",
+        stderr(&output)
+    );
 }

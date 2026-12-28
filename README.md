@@ -342,9 +342,11 @@ risky = [".github/", "src/core/**"]
   `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the words a session
   starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
   the template's
-  ([API-sensors-ported-or-own](docs/adr/API-sensors-ported-or-own.md)). It
-  exits 2 where it cannot decide, and on a tree below the floor, each refusal ending in
-  a key `[sense/<name>:<reason>]`.
+  ([API-sensors-ported-or-own](docs/adr/API-sensors-ported-or-own.md)). `citations` is a sensor
+  of `nuc`'s own: one line for each accepted ADR with the files whose `Verifies:` markers cite it,
+  `(1 file)` where one file alone does, and the ADRs not mechanically decidable or cited by `nuc`;
+  it fails nothing and exits 0. `nuc sense` exits 2 where it cannot decide, and on a tree below
+  the floor, each refusal ending in a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding] [--split]` prints, as its last line without
   `--split`, `tokens <fresh> + <cache reads> cached`, the part of a hand-off's Measures line the

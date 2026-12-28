@@ -349,11 +349,12 @@ fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
         "not in the table"
     );
     for sensor in sense::ALL {
+        let own = usize::from(!sense::OWN.contains(&sensor.name));
         let entries = PORTED
             .iter()
             .filter(|(_, port)| *port == Port::Sensor { name: sensor.name })
             .count();
-        assert_eq!(entries, 1, "{}: entries in the table", sensor.name);
+        assert_eq!(entries, own, "{}: entries in the table", sensor.name);
     }
     assert!(
         PORTED

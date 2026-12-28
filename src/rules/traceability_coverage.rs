@@ -79,7 +79,7 @@ fn outcome(inputs: &Inputs) -> Outcome {
 
 fn check(inputs: &Inputs) -> Vec<Finding> {
     let mut cited = cited(inputs);
-    cited.extend(cited_by_nuc(inputs));
+    cited.extend(cited_by_nuc(&inputs.base));
     let mut findings = Vec::new();
     let mut accepted = Vec::new();
     let mut exempt = BTreeSet::new();
@@ -138,8 +138,8 @@ fn pending(inputs: &Inputs) -> Vec<String> {
 /// The `NUC-` ADRs the tests of `nuc` cite, on a tree held to the list `nuc` carries: each its
 /// set holds whose file is the blob `docs/adr/NUC.blobs` lists for it, the ADR on the checks among
 /// them (#229, point 3). A `NUC-` ADR the project changed counts only by a marker of the tree.
-fn cited_by_nuc(inputs: &Inputs) -> Vec<String> {
-    let (Ok(blobs), Some(list)) = (&inputs.base.blobs, &inputs.base.list) else {
+pub fn cited_by_nuc(base: &super::docs_base_blobs::Base) -> Vec<String> {
+    let (Ok(blobs), Some(list)) = (&base.blobs, &base.list) else {
         return Vec::new();
     };
     let listed = crate::adr::base_list(list);
@@ -163,7 +163,7 @@ fn cited(inputs: &Inputs) -> BTreeSet<String> {
 
 /// What the Enforcement section of an ADR declares about its exemption.
 #[derive(Debug, PartialEq, Eq)]
-enum Exemption {
+pub enum Exemption {
     None,
     Reasoned,
     Unreasoned,
@@ -172,7 +172,7 @@ enum Exemption {
 /// The exemption the ADR declares, read as the bash reads it: the lines of the section
 /// Enforcement, as `adr_section` prints them; a line that starts with the label declares it, and
 /// one with a byte that is no space after the label gives the reason.
-fn exemption(text: &[u8]) -> Exemption {
+pub fn exemption(text: &[u8]) -> Exemption {
     let lines = adr::section(text, "Enforcement");
     let mut declared = Exemption::None;
     for line in lines {

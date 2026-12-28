@@ -480,9 +480,11 @@ mod stand_in {
             ),
             ("revision-due", &[], &[("log", "-G")]),
             ("tests-kept", &["main", "feature"], name_and_hunks),
-            // They start no diff: rule-load runs the port of binding-adrs with --path.
+            // They start no diff: rule-load runs the port of binding-adrs with --path, and
+            // citations lists and reads the files as traceability/coverage does.
             ("work-measures", &[], &[]),
             ("release-notes", &[], &[]),
+            ("citations", &[], &[]),
             ("rule-load", &[], &[]),
         ];
         for sensor in sensors(&fixture) {

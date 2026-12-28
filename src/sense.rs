@@ -8,6 +8,7 @@ pub mod action_refs;
 pub mod backlog;
 pub mod binding_adrs;
 pub mod change;
+pub mod citations;
 pub mod plain_rules;
 pub mod plan_frontier;
 pub mod release_notes;
@@ -45,6 +46,7 @@ pub const ALL: &[Sensor] = &[
     action_refs::SENSOR,
     backlog::SENSOR,
     binding_adrs::SENSOR,
+    citations::SENSOR,
     plain_rules::SENSOR,
     plan_frontier::SENSOR,
     release_notes::SENSOR,
@@ -54,6 +56,11 @@ pub const ALL: &[Sensor] = &[
     tests_kept::SENSOR,
     work_measures::SENSOR,
 ];
+
+/// The sensors of `nuc`'s own, which no template release ships: they run no bash, have no parity
+/// row, report from the floor on, and have no key `[sense/<name>:release]`
+/// (API-sensors-ported-or-own).
+pub const OWN: &[&str] = &[citations::SENSOR.name];
 
 /// The key of a name `nuc sense` does not know.
 pub const UNKNOWN: &str = "sense/unknown:name";
@@ -150,9 +157,8 @@ pub fn takes(name: &str, args: &[&str]) -> bool {
         "review-binding" => review_binding::parse(args).is_some(),
         "tests-kept" => positional(args, 2).is_some(),
         "release-notes" => release_notes::parse(args).is_some(),
-        "backlog" | "plan-frontier" | "revision-due" | "rule-load" | "work-measures" => {
-            args.is_empty()
-        }
+        "backlog" | "citations" | "plan-frontier" | "revision-due" | "rule-load"
+        | "work-measures" => args.is_empty(),
         _ => false,
     }
 }
@@ -281,7 +287,13 @@ mod tests {
     fn every_reason_is_one_word_and_names_are_unique() {
         for sensor in ALL {
             assert_eq!(ALL.iter().filter(|s| s.name == sensor.name).count(), 1);
-            assert!(sensor.reasons.contains(&RELEASE), "{}", sensor.name);
+            let own = OWN.contains(&sensor.name);
+            assert_eq!(sensor.reasons.contains(&RELEASE), !own, "{}", sensor.name);
+            assert!(
+                !own || sensor.since == crate::rules::EARLIEST,
+                "{}",
+                sensor.name
+            );
             assert!(sensor.reasons.contains(&ENVIRONMENT), "{}", sensor.name);
             for reason in sensor.reasons {
                 assert!(reason.bytes().all(|b| b.is_ascii_lowercase()), "{reason}");
@@ -319,6 +331,8 @@ mod tests {
             ("tests-kept", &["a", "b", "c"], false),
             ("backlog", &[], true),
             ("backlog", &["x"], false),
+            ("citations", &[], true),
+            ("citations", &["--require"], false),
             ("work-measures", &[], true),
             ("work-measures", &["x"], false),
             ("rule-load", &[], true),

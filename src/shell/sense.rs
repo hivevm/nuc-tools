@@ -161,6 +161,7 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
             work_measures::report(&mut repo)
         }
         ("backlog", []) => backlog(&tree),
+        ("citations", []) => citations(&tree),
         ("plan-frontier", []) => plan_frontier(&tree),
         ("revision-due", []) => revision_due(&tree),
         ("rule-load", []) => rule_load(&tree),
@@ -1540,6 +1541,28 @@ impl release_notes::History for SensorGit<'_> {
 /// What `backlog` needs: main, the first of the candidates that names a commit; the entries of
 /// main's tree; and those each local branch that main does not hold adds after its merge base,
 /// each with the text git shows of it.
+/// What `citations` needs: the markers of the tree, as `traceability/coverage` reads them, the
+/// record, and the base, whose blob list tells the `NUC-` ADRs the tests of `nuc` cite
+/// (API-sensors-ported-or-own).
+fn citations(tree: &Tree) -> Result<Vec<u8>, Refusal> {
+    let refused = |reason: &'static str| {
+        move |message: String| Refusal {
+            sensor: crate::sense::citations::SENSOR.name,
+            reason,
+            message: unwrapped(message),
+        }
+    };
+    let markers = tree.read_markers().map_err(refused("markers"))?;
+    if let Some(why) = crate::traceability::unspaced(&markers) {
+        return Err(refused("markers")(why));
+    }
+    let record = tree
+        .read_adr(&tree.root.join("docs/adr"))
+        .map_err(refused("file"))?;
+    let base = tree.read_base().map_err(refused("file"))?;
+    Ok(crate::sense::citations::report(&markers, &record, &base))
+}
+
 fn backlog(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     let root = &tree.root;
     let undecided = git_refusal(backlog::SENSOR.name);

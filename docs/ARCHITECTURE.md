@@ -278,7 +278,11 @@ golden path and the test pattern an agent copies from are named here.
   the GitHub adapter's `scripts/host/github/sensor-action-refs.sh` among them as action-refs,
   each a module beside it, as `src/sense/revision_due.rs`: a function to the report the bash sensor
   of the tree's release writes on the standard output, byte for byte, or a refusal keyed
-  `sense/<name>:<reason>`. Six of them take only the values the shell gathered: binding-adrs
+  `sense/<name>:<reason>`. Beside them stands citations, a sensor of `nuc`'s own that
+  `sense::OWN` names: no bash, no parity row, and from the floor on; `sense::citations::report`
+  takes the markers, the record, and the base as values, and reads them as traceability/coverage
+  does ([API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md)). Six of the ported take
+  only the values the shell gathered: binding-adrs
   takes the file and the diff of each path `binding_adrs::checked_paths` names, and the file of
   each ADR `binding_adrs::superseded` names, which the shell reads before the report; rule-load
   takes the text of `AGENTS.md`, the report of the port of binding-adrs, and the skills.

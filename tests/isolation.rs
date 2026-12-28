@@ -629,6 +629,13 @@ const ROWS: &[Row] = &[
         )
     },
     row(
+        &["sense", "citations"],
+        on_branch,
+        &[],
+        0,
+        "Citations sensor: the files whose Verifies: markers cite each of the",
+    ),
+    row(
         &["sense", "plan-frontier"],
         on_branch,
         &[],

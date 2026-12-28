@@ -246,6 +246,10 @@ sense/binding-adrs:name
 sense/binding-adrs:ref
 sense/binding-adrs:release
 sense/binding-adrs:submodule
+sense/citations:environment
+sense/citations:file
+sense/citations:floor
+sense/citations:markers
 sense/plain-rules:driver
 sense/plain-rules:environment
 sense/plain-rules:file

@@ -311,7 +311,12 @@ fn sensor_disagreements(table: &str, sensors: &[sense::Sensor]) -> Vec<String> {
     for sensor in sensors {
         let id = format!("sense/{}", sensor.name);
         let n = rows.iter().filter(|row| row.rule == id).count();
-        if n != 1 {
+        // A sensor of nuc's own has no bash, and so no row (API-sensors-ported-or-own).
+        if sense::OWN.contains(&sensor.name) {
+            if n != 0 {
+                found.push(format!("{id}: {n} rows of a sensor of nuc's own, not none"));
+            }
+        } else if n != 1 {
             found.push(format!("{id}: {n} rows, not one"));
         }
     }
@@ -375,6 +380,26 @@ fn sensor_disagreements(table: &str, sensors: &[sense::Sensor]) -> Vec<String> {
 fn every_sensor_reports_by_the_releases_its_report_changed_at() {
     let found = sensor_disagreements(TABLE, sense::ALL);
     assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+// Verifies: API-sensors-ported-or-own
+#[test]
+fn a_sensor_of_nucs_own_has_no_row() {
+    assert!(sense::OWN.contains(&"citations"));
+    for name in sense::OWN {
+        assert!(sense::find(name).is_some(), "{name}");
+        let id = format!("sense/{name}");
+        assert!(rows(TABLE).iter().all(|row| row.rule != id), "{id}");
+    }
+    let own = [sense::Sensor {
+        name: "citations",
+        explain: "",
+        since: rules::EARLIEST,
+        changes: &[],
+        reasons: &[],
+    }];
+    let found = sensor_disagreements("sense/citations\ts\t-\t-\n", &own).join("\n");
+    assert!(found.contains("rows of a sensor of nuc's own"), "{found}");
 }
 
 #[test]
