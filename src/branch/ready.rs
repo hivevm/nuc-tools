@@ -119,9 +119,10 @@ pub trait Repo {
     /// path of `HEAD` and of `onto` counts, and every one a commit of the branch since `base`
     /// changes, a rename's both, so that a merge git pairs by a rename is covered too.
     fn driven(&mut self, base: &str, onto: &str) -> Result<Option<String>, Refusal>;
-    /// Whether git knows the committer of a commit the rebase writes, `git var
-    /// GIT_COMMITTER_IDENT`, under the environment `nuc` passes.
-    fn identified(&mut self) -> Result<bool, Refusal>;
+    /// Why git knows no committer for the commits the rebase writes, `git var GIT_COMMITTER_IDENT`
+    /// read under the configuration of the caller; none where it knows one, which the rebase then
+    /// takes (SEC-branch-driver-and-identity).
+    fn unidentified(&mut self) -> Result<Option<String>, Refusal>;
     /// The first key of the repository's own configuration that names the program that signs a
     /// commit, none where none does.
     fn signer(&mut self) -> Result<Option<String>, Refusal>;
@@ -323,13 +324,10 @@ fn guard(repo: &mut impl Repo, base: &str) -> Result<(), Refusal> {
     if let Some(why) = repo.driven(base, "origin/main")? {
         return Err(refusal(DRIVER, why));
     }
-    if !repo.identified()? {
+    if let Some(why) = repo.unidentified()? {
         return Err(refusal(
             IDENTITY,
-            "git knows no committer for the commits the rebase writes; nuc passes no \
-             identity of the environment, so set user.name and user.email in the \
-             configuration"
-                .to_owned(),
+            format!("git knows no committer for the commits the rebase writes; {why}"),
         ));
     }
     if let Some(key) = repo.signer()? {

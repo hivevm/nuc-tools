@@ -41,9 +41,10 @@ pub trait Repo {
     fn fetch_main(&mut self, remote: &str) -> Result<bool, Refusal>;
     /// Whether `git cat-file -e <commit>:<path>` finds the path in the commit.
     fn holds(&mut self, commit: &str, path: &str) -> Result<bool, Refusal>;
-    /// Whether git knows the committer of the commit the claim writes, `git var
-    /// GIT_COMMITTER_IDENT`, under the environment `nuc` passes.
-    fn identified(&mut self) -> Result<bool, Refusal>;
+    /// Why git knows no author and committer for the commit the claim writes, `git var` read under
+    /// the configuration of the caller; none where it knows them, which the commit then takes
+    /// (SEC-branch-driver-and-identity).
+    fn unidentified(&mut self) -> Result<Option<String>, Refusal>;
     /// The first key of the repository's own configuration that names the program that signs,
     /// where `push.gpgSign` asks git to sign the claim's push; none where none does, or where
     /// nothing is signed.
@@ -179,12 +180,10 @@ fn steps(
 
     // The claim's commit takes a committer, and its push a signature where the configuration
     // asks one: both are refused before the commit, as before the write.
-    if !repo.identified()? {
+    if let Some(why) = repo.unidentified()? {
         return Err(refusal(
             IDENTITY,
-            "git knows no committer for the commit the claim pushes; nuc passes no identity of \
-             the environment, so set user.name and user.email in the configuration"
-                .to_owned(),
+            format!("git knows no committer for the commit the claim pushes; {why}"),
         ));
     }
     if let Some(key) = repo.signer()? {

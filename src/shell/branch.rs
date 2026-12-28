@@ -496,8 +496,8 @@ impl ready::Repo for BranchRepo<'_> {
         let paths = self.rebased(base, onto)?;
         git::foreign_driver(self.root, &paths, &[Some(onto)]).map_err(self.refusal(GIT))
     }
-    fn identified(&mut self) -> Result<bool, Refusal> {
-        self.succeeds(&["var", "GIT_COMMITTER_IDENT"])
+    fn unidentified(&mut self) -> Result<Option<String>, Refusal> {
+        git::take_identity(self.root, false).map_err(self.refusal(GIT))
     }
     fn signer(&mut self) -> Result<Option<String>, Refusal> {
         git::local_key(self.root, git::SIGNING_KEYS).map_err(self.refusal(GIT))
@@ -658,8 +658,8 @@ impl claim::Repo for BranchRepo<'_> {
     fn holds(&mut self, commit: &str, path: &str) -> Result<bool, Refusal> {
         self.succeeds(&["cat-file", "-e", &format!("{commit}:{path}")])
     }
-    fn identified(&mut self) -> Result<bool, Refusal> {
-        self.succeeds(&["var", "GIT_COMMITTER_IDENT"])
+    fn unidentified(&mut self) -> Result<Option<String>, Refusal> {
+        git::take_identity(self.root, true).map_err(self.refusal(GIT))
     }
     fn signer(&mut self) -> Result<Option<String>, Refusal> {
         // The push signs a certificate where push.gpgSign asks it, `true` or `if-asked`, and the
@@ -808,8 +808,8 @@ impl handoff::Repo for BranchRepo<'_> {
             }),
         )
     }
-    fn identified(&mut self) -> Result<bool, Refusal> {
-        self.succeeds(&["var", "GIT_COMMITTER_IDENT"])
+    fn unidentified(&mut self) -> Result<Option<String>, Refusal> {
+        git::take_identity(self.root, true).map_err(self.refusal(GIT))
     }
     fn hand_off(&mut self, message: &str, head: &str) -> Result<Option<String>, Refusal> {
         // The tree and the parent of the head the trailers name, and the branch moved from that

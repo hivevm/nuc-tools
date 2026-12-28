@@ -58,8 +58,10 @@ pub trait Repo: ready::Repo {
     /// The tokens of the branch's requests, the fresh and the cached, as `nuc measure` counts them;
     /// none where the transcripts hold none; why where they cannot be read.
     fn tokens(&mut self, branch: &str) -> Result<Result<Option<(u64, u64)>, String>, Refusal>;
-    /// Whether git knows a committer for the commit.
-    fn identified(&mut self) -> Result<bool, Refusal>;
+    /// Why git knows no author and committer for the commit, `git var` read under the
+    /// configuration of the caller; none where it knows them, which the commit then takes
+    /// (SEC-branch-driver-and-identity).
+    fn unidentified(&mut self) -> Result<Option<String>, Refusal>;
     /// Writes an empty commit on `head` with the message and moves the branch from `head` to it,
     /// returning its identifier; none where git could not, or `HEAD` no longer names `head`.
     fn hand_off(&mut self, message: &str, head: &str) -> Result<Option<String>, Refusal>;
@@ -285,10 +287,10 @@ fn steps(repo: &mut impl Repo, text: &[u8], lines: &mut Vec<String>) -> Result<E
     if let Some(why) = ready::unlaned(repo, &records, &named)? {
         return Err(as_ready(ready::LANE, why));
     }
-    if !Repo::identified(repo)? {
+    if let Some(why) = Repo::unidentified(repo)? {
         return Err(refusal(
             IDENTITY,
-            "git knows no committer for the hand-off; set user.name and user.email".to_owned(),
+            format!("git knows no committer for the hand-off; {why}"),
         ));
     }
     let Some(commit) = repo.hand_off(&message, &head)? else {

@@ -193,8 +193,8 @@ impl Repo for Fake {
         assert_eq!((base, onto), ("<base>", "origin/main"));
         Ok(self.driven.map(str::to_owned))
     }
-    fn identified(&mut self) -> Result<bool, Refusal> {
-        Ok(self.identified)
+    fn unidentified(&mut self) -> Result<Option<String>, Refusal> {
+        Ok((!self.identified).then(|| "set user.name and user.email".to_owned()))
     }
     fn signer(&mut self) -> Result<Option<String>, Refusal> {
         Ok(self.signer.map(str::to_owned))

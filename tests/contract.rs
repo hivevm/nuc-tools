@@ -7926,6 +7926,78 @@ fn branch_ready_refuses_without_a_committer() {
     assert_eq!(diverged.head(), head, "HEAD moved");
 }
 
+/// A system file under `.git/` that gives the identity, with the repository's own configuration
+/// naming none and setting `user.useConfigOnly`: the variable that names it, for `nuc`.
+fn identity_by_system_file(checkout: &Fixture) -> String {
+    for key in ["user.name", "user.email"] {
+        // The key may be set or not; the fixture's git fails on an unset one it lacks.
+        let _ = support::cleared(&mut std::process::Command::new("git"))
+            .arg("-C")
+            .arg(checkout.root())
+            .args(["config", "--unset", key])
+            .output();
+    }
+    checkout.git(&["config", "user.useConfigOnly", "true"]);
+    let system = checkout.root().join(".git/system-identity");
+    std::fs::write(
+        &system,
+        "[user]\n\tname = System Person\n\temail = system@example.invalid\n",
+    )
+    .expect("the system file is written");
+    system.to_str().expect("a UTF-8 path").to_owned()
+}
+
+/// Where the identity comes only from the file `GIT_CONFIG_SYSTEM` names, the claim writes its
+/// commit with that author and committer, and the rebase of `nuc branch ready` takes that committer
+/// and keeps each commit's author.
+/// Verifies: SEC-branch-driver-and-identity
+#[test]
+fn branch_claim_and_ready_take_the_identity_of_the_caller_s_configuration() {
+    let (checkout, _remote, origin) = claim_fixture("branch-claim-system-identity");
+    let system = identity_by_system_file(&checkout);
+    let output = checkout.nuc_with(
+        &[("GIT_CONFIG_SYSTEM", &system)],
+        &["branch", "claim", "docs/plan/s/01-first.md", "origin"],
+    );
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let claim = remote_branch(&origin, "ticket/s/01-first").expect("the claim is pushed");
+    let who = support::git_in(
+        std::path::Path::new(&origin),
+        &["log", "-1", "--format=%an <%ae>|%cn <%ce>", &claim],
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&who.stdout).trim(),
+        "System Person <system@example.invalid>|System Person <system@example.invalid>"
+    );
+
+    let diverged = support::branch::Diverged::new(
+        "branch-ready-system-identity",
+        support::branch::RELEASE,
+        false,
+    );
+    let checkout = &diverged.checkout;
+    let author = |rev: &str| {
+        String::from_utf8_lossy(
+            &checkout
+                .git(&["log", "-1", "--format=%an <%ae>", rev])
+                .stdout,
+        )
+        .trim()
+        .to_owned()
+    };
+    let before = author("HEAD");
+    let system = identity_by_system_file(checkout);
+    hand_off(checkout);
+    let output = checkout.nuc_with(&[("GIT_CONFIG_SYSTEM", &system)], &["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(author("HEAD~1"), before);
+    let committer = checkout.git(&["log", "-1", "--format=%cn <%ce>", "HEAD~1"]);
+    assert_eq!(
+        String::from_utf8_lossy(&committer.stdout).trim(),
+        "System Person <system@example.invalid>"
+    );
+}
+
 /// The last line names the host's step that marks the pull request ready, as the readiness script
 /// words it, on v0.16.0 and on a tree that says `unreleased`. Each line is the one the template's
 /// `scripts/ready-for-main.sh` of the last runner prints on the same fixture.
@@ -13120,6 +13192,65 @@ mod handoff_measures {
             assert!(stderr(&output).ends_with(key), "{}", stderr(&output));
             assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
         }
+    }
+
+    /// The hand-off takes its author and committer from a file `GIT_CONFIG_SYSTEM` names, where the
+    /// repository's own configuration names none. Without the identity there, the identity
+    /// variables of the environment count for nothing: exit 2, the message naming
+    /// `GIT_CONFIG_SYSTEM` and the variables `nuc` does not take, and no commit.
+    /// Verifies: SEC-branch-driver-and-identity
+    #[test]
+    fn handoff_takes_the_identity_of_the_caller_s_configuration() {
+        let transcripts = Transcripts::new("handoff-identity");
+        let diverged = laned("handoff-identity");
+        recorded_green(&diverged.checkout);
+        let system = crate::identity_by_system_file(&diverged.checkout);
+        diverged.checkout.write("draft.md", DRAFT);
+        let args = [
+            "branch",
+            "handoff",
+            "draft.md",
+            "--transcripts",
+            transcripts.path(),
+        ];
+        let output = diverged
+            .checkout
+            .nuc_with(&[("GIT_CONFIG_SYSTEM", &system)], &args);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        let who = diverged
+            .checkout
+            .git(&["log", "-1", "--format=%an <%ae>|%cn <%ce>"]);
+        assert_eq!(
+            String::from_utf8_lossy(&who.stdout).trim(),
+            "System Person <system@example.invalid>|System Person <system@example.invalid>"
+        );
+
+        let diverged = laned("handoff-no-identity");
+        recorded_green(&diverged.checkout);
+        let system = crate::identity_by_system_file(&diverged.checkout);
+        fs::write(&system, "").expect("the system file is emptied");
+        diverged.checkout.write("draft.md", DRAFT);
+        let head = diverged.checkout.git(&["rev-parse", "HEAD"]).stdout;
+        let output = diverged.checkout.nuc_with(
+            &[
+                ("GIT_CONFIG_SYSTEM", &system),
+                ("GIT_COMMITTER_NAME", "Env Person"),
+                ("GIT_COMMITTER_EMAIL", "env@example.invalid"),
+            ],
+            &args,
+        );
+        assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+        let message = stderr(&output);
+        assert!(
+            message.ends_with(" [branch/handoff:identity]\n"),
+            "{message}"
+        );
+        assert!(message.contains("GIT_CONFIG_SYSTEM"), "{message}");
+        assert!(
+            message.contains("no GIT_AUTHOR_* or GIT_COMMITTER_*"),
+            "{message}"
+        );
+        assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
     }
 
     /// Where the transcripts hold no request of the branch, the line ends in `tokens -` (§3).

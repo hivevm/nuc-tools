@@ -552,6 +552,15 @@ pub fn command(repo: &Path, args: &[&str]) -> Result<Command, String> {
     for name in configured_hooks(repo, blocks)? {
         git.arg("-c").arg(format!("hook.{name}.enabled=false"));
     }
+    if writes_commits(args) {
+        for key in IDENTITY
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+        {
+            git.arg("-c").arg(key);
+        }
+    }
     git.args(args).stdin(Stdio::null());
     Ok(git)
 }
@@ -636,6 +645,92 @@ fn cleared() -> Command {
     }
     git.envs(SET.iter().copied());
     git
+}
+
+/// The identity the commits of a step of `nuc branch` take, as [`take_identity`] read it: keys set
+/// with `-c` on each call after the read that writes commits, none before
+/// (SEC-branch-driver-and-identity).
+static IDENTITY: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Whether the git command of `args`, past its options, is one that writes commits of `nuc branch`:
+/// `commit-tree` or `rebase`.
+fn writes_commits(args: &[&str]) -> bool {
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match *arg {
+            "-c" => {
+                rest.next();
+            }
+            option if option.starts_with('-') => {}
+            command => return matches!(command, "commit-tree" | "rebase"),
+        }
+    }
+    false
+}
+
+/// Reads the committer, and the author where `author` asks it, as git tells them under the
+/// cleared environment and the caller's variables of [`CONFIGURING`]. Sets their names and
+/// addresses with `-c` on every call after it that writes commits: `committer.name` and
+/// `committer.email`, and `author.name` and `author.email` where `author` asks them. A step that
+/// writes new commits asks the author too; the rebase does not, so that each commit keeps its own.
+/// The caller's `GIT_AUTHOR_*` and `GIT_COMMITTER_*` count for nothing. Why the step is not decided
+/// where git tells none, with the variables of the caller git read under
+/// (SEC-branch-driver-and-identity).
+pub fn take_identity(repo: &Path, author: bool) -> Result<Option<String>, String> {
+    let carried = carried();
+    let mut asked = vec![("GIT_COMMITTER_IDENT", "committer")];
+    if author {
+        asked.push(("GIT_AUTHOR_IDENT", "author"));
+    }
+    let mut taken = Vec::new();
+    for (ident, role) in asked {
+        let mut git = command(repo, &["var", ident])?;
+        git.envs(carried.iter().map(|(name, value)| (name, value)));
+        let output = git.output().map_err(|e| {
+            format!("git could not be run ({e}) — install git and put it on the PATH")
+        })?;
+        let told = String::from_utf8_lossy(&output.stdout);
+        let Some((who, address)) = output
+            .status
+            .success()
+            .then(|| split_ident(&told))
+            .flatten()
+        else {
+            return Ok(Some(unidentified(&carried)));
+        };
+        taken.push(format!("{role}.name={who}"));
+        taken.push(format!("{role}.email={address}"));
+    }
+    *IDENTITY
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = taken;
+    Ok(None)
+}
+
+/// The name and the address of an identity as `git var` tells it, `<name> <<address>> <date>`.
+fn split_ident(told: &str) -> Option<(&str, &str)> {
+    let (who, rest) = told.split_once(" <")?;
+    let (address, _) = rest.split_once('>')?;
+    Some((who, address))
+}
+
+/// Why git tells no identity: the variables of the caller git read under, where it read under
+/// any, and the ones `nuc` does not take.
+fn unidentified(carried: &[(std::ffi::OsString, std::ffi::OsString)]) -> String {
+    let under = if carried.is_empty() {
+        String::new()
+    } else {
+        let names = carried
+            .iter()
+            .map(|(name, _)| name.to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!("git read the configuration under {names} of the environment too and told none; ")
+    };
+    format!(
+        "{under}nuc takes no GIT_AUTHOR_* or GIT_COMMITTER_* of the environment, so set user.name \
+         and user.email in the configuration"
+    )
 }
 
 /// Whether the git on the `PATH` knows `--no-lazy-fetch`.
@@ -1603,6 +1698,37 @@ pub fn blob_at(repo: &Path, rev: &str, path: &str) -> Result<Option<Vec<u8>>, St
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+
+    /// The name and the address of an identity `git var` tells, its date past them; none for a
+    /// line without the address.
+    /// Verifies: SEC-branch-driver-and-identity
+    #[test]
+    fn an_identity_splits_into_its_name_and_address() {
+        assert_eq!(
+            split_ident("System Person <system@example.invalid> 1767000000 +0100\n"),
+            Some(("System Person", "system@example.invalid"))
+        );
+        assert_eq!(split_ident("no address 1767000000 +0100"), None);
+    }
+
+    /// Only `commit-tree` and `rebase`, past the options of git, take the identity.
+    /// Verifies: SEC-branch-driver-and-identity
+    #[test]
+    fn only_the_calls_that_write_commits_take_the_identity() {
+        assert!(writes_commits(&["commit-tree", "HEAD^{tree}"]));
+        assert!(writes_commits(&[
+            "-c",
+            "submodule.recurse=false",
+            "--attr-source=abc",
+            "rebase",
+            "-q",
+            "origin/main"
+        ]));
+        assert!(!writes_commits(&["-c", "rebase", "log"]));
+        assert!(!writes_commits(&["var", "GIT_COMMITTER_IDENT"]));
+        assert!(!writes_commits(&["update-ref", "HEAD", "abc"]));
+        assert!(!writes_commits(&["-c", "rebase.backend=merge", "--no-lazy-fetch"]));
+    }
 
     /// The diff drivers of the output of `git config -z --get-regexp '^diff\.'`.
     fn diff_drivers_of(config: &[u8]) -> DiffDrivers {
