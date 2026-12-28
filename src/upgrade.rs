@@ -1915,6 +1915,11 @@ mod tests {
         assert_eq!(at("source \"$ROOT/.agents/lib/bash.sh\""), root);
         assert_eq!(at(". \"${ROOT}/.agents/x/../lib/bash.sh\"; f"), root);
         assert_eq!(at("source $ROOT/.agents/lib/bash.sh"), root);
+        // An unquoted word ends at a blank or at `;`, `&`, or `|`.
+        let lib = Some("lib/a.sh".to_owned());
+        assert_eq!(at("source lib/a.sh; x"), lib);
+        assert_eq!(at("source lib/a.sh # c"), lib);
+        assert_eq!(at("source lib/a.sh&& x"), lib);
         for other in [
             "source \"$LIB/bash.sh\"",
             "source /etc/profile",
