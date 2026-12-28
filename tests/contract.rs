@@ -5608,6 +5608,98 @@ fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
     );
 }
 
+/// Each form of `source` the ADR reads keeps the library the release deletes and lists the line
+/// that holds the word, past a separator, a keyword, a continuation, in a heredoc, in a string,
+/// and after a separator in a comment; each form it leaves sources nothing, and the library goes.
+/// Verifies: API-upgrade-writes-pin-drops-checks
+#[test]
+fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
+    use support::upgrade::template;
+    let lib = ".agents/lib/root.sh";
+    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[("README.md", Some(readme)), (lib, Some("ROOT=.\n"))],
+        ),
+        ("v0.17.0", &[(lib, None)]),
+    ]);
+    let take_up = |n: usize, script: &str| {
+        let project = Fixture::project(
+            &format!("upgrade-source-{n}"),
+            UPGRADE_TOML,
+            "# Project\n\n- **Template release:** v0.16.0\n",
+        );
+        project
+            .write(lib, "ROOT=.\n")
+            .write("own.sh", script)
+            .commit("Take up v0.16.0");
+        project.git(&["switch", "-q", "-c", "feat/take-up"]);
+        for tag in ["v0.16.0", "v0.17.0"] {
+            fetch_release(&project, &template, tag);
+        }
+        let output = project.nuc(&["upgrade", "v0.17.0"]);
+        (project, output)
+    };
+    let read_forms: [(&str, usize); 14] = [
+        ("source @\n", 1),
+        ("cd \"$ROOT\" && source @\n", 1),
+        ("[[ -n \"$X\" ]] || . @\n", 1),
+        ("set -e; source @\n", 1),
+        ("if [[ -f @ ]]; then source @; fi\n", 1),
+        ("for x in a; do . @; done\n", 1),
+        ("if [[ -n \"$X\" ]]; then :; else source @; fi\n", 1),
+        ("{ source @; }\n", 1),
+        ("source \\\n  @\n", 1),
+        ("true && \\\nsource @\n", 2),
+        ("cat <<EOF\nsource @\nEOF\n", 2),
+        ("echo \"a; source @\"\n", 1),
+        ("echo \"a\nsource @\nb\"\n", 2),
+        (": # a; source @\n", 1),
+    ];
+    for (n, (form, line)) in read_forms.iter().enumerate() {
+        let (project, output) = take_up(n, &form.replace('@', lib));
+        assert_eq!(code(&output), Some(1), "{form:?}: {}", stderr(&output));
+        assert_eq!(
+            stdout(&output).lines().collect::<Vec<_>>(),
+            [format!(
+                "own.sh:{line}: upgrade/file: sources {lib}, which v0.17.0 deletes; nuc upgrade \
+                 keeps it: keep it as the project's own, or change the script [upgrade/file:sourced]"
+            )],
+            "{form:?}"
+        );
+        assert!(
+            project.root().join(lib).exists(),
+            "{form:?} lost the library"
+        );
+    }
+    let left_forms = [
+        "x | source @\n",
+        "x & source @\n",
+        "( source @ )\n",
+        "v=$(source @)\n",
+        "if source @; then :; fi\n",
+        "builtin source @\n",
+        "eval \"source @\"\n",
+        "source \"$LIB/root.sh\"\n",
+        "# source @\n",
+    ];
+    for (n, form) in left_forms.iter().enumerate() {
+        let (project, output) = take_up(100 + n, &form.replace('@', lib));
+        assert_eq!(
+            code(&output),
+            Some(0),
+            "{form:?}: {}{}",
+            stdout(&output),
+            stderr(&output)
+        );
+        assert!(
+            !project.root().join(lib).exists(),
+            "{form:?} kept the library"
+        );
+    }
+}
+
 /// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {

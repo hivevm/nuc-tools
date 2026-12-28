@@ -13,6 +13,7 @@ use crate::finding::Finding;
 use crate::rules::{Carried, docs_base_blobs, docs_template_release};
 
 pub mod checks;
+pub mod sourced;
 
 /// A rule of `nuc upgrade`: the ID and reasons of the judgments it lists, and what `nuc explain`
 /// gives for it. `nuc.toml` turns none of them on or off.
@@ -506,8 +507,8 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
             if !own_script(path, new) || deleted.contains(path) || !read.insert(path.clone()) {
                 continue;
             }
-            for (n, line) in bash::awk_lines(text.as_ref()).into_iter().enumerate() {
-                let Some(target) = sourced_path(path, line) else {
+            for (n, command) in sourced::commands(text.as_ref()) {
+                let Some(target) = sourced::sourced_path(path, &command) else {
                     continue;
                 };
                 if !planned.contains(&target) {
@@ -523,7 +524,7 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
                         rule: FILE.id,
                         reason: SOURCED,
                         file: path.clone(),
-                        line: Some(n + 1),
+                        line: Some(n),
                         message: format!(
                             "sources {target}, which {} deletes; nuc upgrade keeps it: keep it as \
                              the project's own, or change the script",
@@ -565,80 +566,6 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
             ),
         };
     }
-}
-
-/// The path from the root that a line of the script at `script` sources: its first word is
-/// `source` or `.`, and its next word a path from the root, a path behind
-/// `"$(dirname "${BASH_SOURCE[0]}")/"` from the script's directory, or a path behind `"$ROOT/"` or
-/// `"${ROOT}/"` from the root, quotes dropped and `.` and `..` folded. None for a word of any other
-/// form, a quote left open among them.
-fn sourced_path(script: &str, line: &[u8]) -> Option<String> {
-    let line = std::str::from_utf8(line).ok()?.trim_start();
-    let rest = line
-        .strip_prefix("source")
-        .or_else(|| line.strip_prefix('.'))?;
-    if !rest.starts_with([' ', '\t']) {
-        return None;
-    }
-    let rest = rest.trim_start();
-    let ends_word = |after: &str| {
-        after.is_empty()
-            || after.starts_with(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|'))
-    };
-    let (base, path) = if let Some(inner) = rest.strip_prefix('\'') {
-        let end = inner.find('\'')?;
-        ends_word(&inner[end + 1..]).then_some(("", &inner[..end]))?
-    } else {
-        let (word, quoted) = match rest.strip_prefix('"') {
-            Some(inner) => (inner, true),
-            None => (rest, false),
-        };
-        let (base, tail) =
-            if let Some(tail) = word.strip_prefix("$(dirname \"${BASH_SOURCE[0]}\")/") {
-                (script.rsplit_once('/').map_or("", |(dir, _)| dir), tail)
-            } else if let Some(tail) = word
-                .strip_prefix("$ROOT/")
-                .or_else(|| word.strip_prefix("${ROOT}/"))
-            {
-                ("", tail)
-            } else {
-                ("", word)
-            };
-        let (end, after) = if quoted {
-            let end = tail.find('"')?;
-            (end, &tail[end + 1..])
-        } else {
-            let end = tail
-                .find(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|'))
-                .unwrap_or(tail.len());
-            (end, &tail[end..])
-        };
-        if !ends_word(after) {
-            return None;
-        }
-        (base, &tail[..end])
-    };
-    if path.is_empty()
-        || path.starts_with('/')
-        || path.contains(['$', '`', '\\', '"', '\'', '*', '?', '['])
-    {
-        return None;
-    }
-    let mut folded: Vec<&str> = if base.is_empty() {
-        Vec::new()
-    } else {
-        base.split('/').collect()
-    };
-    for component in path.split('/') {
-        match component {
-            "" | "." => {}
-            ".." => {
-                folded.pop()?;
-            }
-            name => folded.push(name),
-        }
-    }
-    (!folded.is_empty()).then(|| folded.join("/"))
 }
 
 /// The judgment that the take-up skips releases: none where the new release is the one after the
@@ -2078,7 +2005,7 @@ mod tests {
 
     #[test]
     fn a_line_sources_a_path_in_three_forms_and_no_other() {
-        let at = |line: &str| sourced_path(".github/scripts/check.sh", line.as_bytes());
+        let at = |line: &str| sourced::sourced_path(".github/scripts/check.sh", line);
         let root = Some(".agents/lib/bash.sh".to_owned());
         assert_eq!(at("source .agents/lib/bash.sh"), root);
         assert_eq!(at("  . './.agents/lib/bash.sh' || exit 2"), root);
@@ -2161,7 +2088,7 @@ mod tests {
 
     #[test]
     fn a_word_glued_to_its_quote_or_with_an_open_quote_sources_nothing() {
-        let at = |line: &str| sourced_path("own.sh", line.as_bytes());
+        let at = |line: &str| sourced::sourced_path("own.sh", line);
         for other in [
             "source \".agents/lib/bash.sh\".bak",
             "source \".agents/lib/\"bash.sh",

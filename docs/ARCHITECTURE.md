@@ -344,11 +344,12 @@ golden path and the test pattern an agent copies from are named here.
   `verify_path` refuses it with `core.protectNTFS` and `core.protectHFS` on; the README the release
   line is spliced into, the project's or the new release's where the plan writes it, or a refusal
   where the plan deletes it; the paths the summary counts, each once; the deletions dropped where a
-  line of an own script sources the file, each line a judgment; the hooks' blob list written by the
-  core of `nuc blobs` where the plan writes the hooks it names; the checks of `nuc.toml` that name a
-  file the plan deletes, edited or judged by `src/upgrade/checks.rs`, which reads the file by its
-  lines as `config` does; each line of a file outside the base
-  that names a `NUC-` ADR the new release lacks, read as the rule `docs/adr-refs` reads a reference;
+  line of an own script sources the file, each line a judgment, its commands split by
+  `src/upgrade/sourced.rs`; the hooks' blob list written by the core of `nuc blobs` where the plan
+  writes the hooks it names; the checks of `nuc.toml` that name a file the plan deletes, edited or
+  judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does; each line
+  of a file outside the base that names a `NUC-` ADR the new release lacks, read as the rule
+  `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.15.0, which takes it up to v0.16.0
