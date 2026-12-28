@@ -16,6 +16,7 @@ pub const RULE: Rule = Rule {
               identifier and the file it links name the same decision. Both halves resolve on \
               their own, so a renumbering, a copied line, or a consolidated decision set can leave \
               them naming different ADRs. Only links into ADR files are compared.",
+    decides: &[],
     reads: &[Input::Adr, Input::TextFiles],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

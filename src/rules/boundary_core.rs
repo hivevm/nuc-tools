@@ -37,6 +37,7 @@ pub const RULE: Rule = Rule {
               a variable. A comment line and a trailing comment are not read, and quotes are read \
               as code. A line that must call the host or read its files belongs in the adapter's \
               directory, .github/ for GitHub, its scripts under .github/scripts/.",
+    decides: &[],
     reads: &[Input::CoreScripts],
     since: EARLIEST,
     check,

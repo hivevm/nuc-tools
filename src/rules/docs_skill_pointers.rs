@@ -25,6 +25,7 @@ pub const RULE: Rule = Rule {
               agent finds. Each message names the command that fixes it. Each SKILL.md \
               opens with a front matter an agent reads: '---', a 'name' \
               that is its directory, a 'description', unindented lines only keys, then '---'.",
+    decides: &[],
     reads: &[Input::Skills],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

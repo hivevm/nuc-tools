@@ -35,6 +35,7 @@ pub const SENSOR: Sensor = Sensor {
                   changes outside `docs/` since the commit that set its date, leaving out those a \
                   closed spec covers and the fixups. It reports whether a design revision is due \
                   and, where it is, each top-level entry those changes touched.",
+    decides: &[],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

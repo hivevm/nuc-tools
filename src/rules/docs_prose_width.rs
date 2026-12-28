@@ -20,6 +20,7 @@ pub const RULE: Rule = Rule {
               of its own. Superseded and rejected ADRs are not read, nor is a file \
               .gitattributes marks 'linguist-generated', such as a changelog a tool writes. \
               Indented code blocks are read as prose.",
+    decides: &[],
     reads: &[Input::Adr, Input::TextFiles, Input::Generated],
     since: EARLIEST,
     check: outcome,

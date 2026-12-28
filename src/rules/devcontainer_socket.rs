@@ -18,6 +18,7 @@ pub const RULE: Rule = Rule {
               'docker-outside-of-docker', the one that mounts the socket. An engine inside the \
               container, such as Docker-in-Docker, is the project's choice. Manage host \
               containers from the host-side extension instead.",
+    decides: &[],
     reads: &[Input::Devcontainer],
     since: EARLIEST,
     check,

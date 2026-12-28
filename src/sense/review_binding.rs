@@ -31,6 +31,7 @@ pub const SENSOR: Sensor = Sensor {
                   the head, the commits that change the tree after the reviewed one, the merges \
                   between the base and the head, and each commit that changes the text of an ADR \
                   together with another path.",
+    decides: &[],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

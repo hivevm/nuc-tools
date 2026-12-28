@@ -35,6 +35,9 @@ use crate::placement::{self, Placed};
 pub struct Sensor {
     pub name: &'static str,
     pub explain: &'static str,
+    /// The clauses it decides, each `<ADR> §n`, or an ADR as a whole: what `nuc explain <ADR>
+    /// [§n]` lists it under (API-command-line-explains-clauses §10).
+    pub decides: &'static [&'static str],
     pub since: Version,
     pub changes: &'static [Version],
     pub reasons: &'static [&'static str],

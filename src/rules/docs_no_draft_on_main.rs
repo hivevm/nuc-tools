@@ -19,6 +19,7 @@ pub const RULE: Rule = Rule {
               named: the base of a pull request, else the branch a push ran on. A draft pull \
               request passed, since it tested a feat/ branch still under rework, and so did a run \
               outside CI, where nothing named the branch.",
+    decides: &[],
     reads: &[],
     since: EARLIEST,
     check: |_| Outcome::default(),

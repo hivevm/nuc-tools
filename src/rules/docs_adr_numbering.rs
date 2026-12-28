@@ -19,6 +19,7 @@ pub const RULE: Rule = Rule {
               Template release v0.9.0 dropped the check with the numbered record, so the \
               rule reports nothing on every release nuc decides; it stays known, since the \
               nuc.toml of v0.12.0 lists it.",
+    decides: &[],
     reads: &[],
     since: EARLIEST,
     check: |_| Outcome::default(),

@@ -22,6 +22,9 @@ pub struct Rule {
     pub id: &'static str,
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
+    /// The clauses it decides, each `<ADR> §n`, or an ADR as a whole: what `nuc explain <ADR>
+    /// [§n]` lists it under (API-command-line-explains-clauses §10).
+    pub decides: &'static [&'static str],
 }
 
 /// A path of the template's own work, under `docs/plan/` or `docs/backlog/`, that the release
@@ -70,6 +73,7 @@ pub const FILE: Rule = Rule {
               lists a check it drops or cannot edit so; it lists each other path for the \
               maintainer to take up by hand, and leaves its bytes as they are \
               (API-upgrade-merges-rules-and-setup).",
+    decides: &[],
 };
 
 /// A citation of a `NUC-` ADR the new release lacks.
@@ -84,6 +88,7 @@ pub const CITATION: Rule = Rule {
               (API-upgrade-merges-rules-and-setup). A file the hooks' blob list pins, of the new \
               release or as the plan leaves it, docs/adr/template.md, and a superseded or \
               rejected ADR hold none, as docs/adr-refs reads none of them.",
+    decides: &[],
 };
 
 /// A take-up past a release whose notes were not read.
@@ -95,6 +100,7 @@ pub const NOTES: Rule = Rule {
     reasons: &[SKIPPED],
     explain: "the take-up skips releases between the two, whose notes may ask for more than files; \
               the maintainer reads each (API-upgrade-merges-rules-and-setup).",
+    decides: &[],
 };
 
 /// The lines of the project's runner across the cut, the release without
@@ -108,6 +114,7 @@ pub const RUNNER_RULE: Rule = Rule {
               rule (API-upgrade-merges-rules-and-setup). nuc 0.14.0 takes a project across the \
               cut, the release without scripts/check-all.sh, and lists the run lines of its \
               runner it cannot move into nuc.toml.",
+    decides: &[],
 };
 
 /// Every rule of `nuc upgrade`.

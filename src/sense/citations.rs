@@ -21,6 +21,7 @@ pub const SENSOR: Sensor = Sensor {
               marked (1 file) where one file alone does; an ADR whose Enforcement declares it not \
               mechanically decidable is shown so, and a NUC- ADR the tests of nuc cite is shown as \
               cited by nuc. It fails nothing and takes no --require.",
+    decides: &[],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &["markers", "file", super::ENVIRONMENT, super::FLOOR],

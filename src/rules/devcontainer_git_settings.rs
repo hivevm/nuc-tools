@@ -20,6 +20,7 @@ pub const RULE: Rule = Rule {
               the merge settings they rely on are enabled on every start. The driver's command \
               is 'nuc hook merge-adr-index %O %A %B %S %X %Y' where .githooks/ holds the four \
               other hooks and no merge-adr-index, and the shim's command elsewhere.",
+    decides: &[],
     reads: &[Input::Devcontainer, Input::HookBlobs],
     since: EARLIEST,
     check,

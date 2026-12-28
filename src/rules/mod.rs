@@ -226,6 +226,9 @@ pub struct Rule {
     /// (API-command-line-explains-clauses); a finding with another is refused.
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
+    /// The clauses it decides, each `<ADR> §n`, or an ADR as a whole: what `nuc explain <ADR>
+    /// [§n]` lists it under (API-command-line-explains-clauses §10).
+    pub decides: &'static [&'static str],
     /// The inputs the check reads; the shell reads only those a rule turned on needs.
     pub reads: &'static [Input],
     /// The template release the rule reports from: [`EARLIEST`], or the later release whose bash

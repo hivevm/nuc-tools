@@ -20,6 +20,7 @@ pub const RULE: Rule = Rule {
               about the template, and no file of the template sends anything. A command continued \
               over lines is read as one, and a comment line is not read. A tree without .github/ \
               reports nothing.",
+    decides: &[],
     reads: &[Input::TextFiles, Input::SetupFile],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

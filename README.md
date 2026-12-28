@@ -268,7 +268,9 @@ risky = [".github/", "src/core/**"]
 - `nuc explain <rule ID>` gives the reason of a rule. `nuc explain branch/ready` gives the two
   refusals of a hand-off by `nuc branch ready`: its five sections and its lane. `nuc explain <name>`
   for a sensor `nuc sense` ports, such as `plain-rules`, says what it reads and what it reports,
-  and what its `--require` fails on where it takes the option
+  and what its `--require` fails on where it takes the option. `nuc explain <ADR> [§n]`, such as
+  `nuc explain NUC-main-only-via-pr §4`, lists the rules that decide the ADR or that clause, each
+  with its keys, and the sensors; it exits 2 where none does
   ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)).
 - `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target> <base>
   <head>`, runs the list `nuc` carries for the template release the README names, the checks of the

@@ -1433,6 +1433,7 @@ mod tests {
             id,
             reasons: &[],
             explain: "",
+            decides: &[],
             reads: &[],
             since: crate::rules::EARLIEST,
             check: |_| Vec::new().into(),

@@ -12019,3 +12019,106 @@ fn nuc_sense_citations_shows_an_adr_cited_by_nuc_and_refuses_unread_markers() {
         stderr(&output)
     );
 }
+
+/// The numbered clauses of the Decision of the ADR `id` in this repository's `docs/adr/`, and
+/// whether it is accepted; none where it has no file.
+fn clauses_of(id: &str) -> Option<(Vec<u32>, bool)> {
+    let text = std::fs::read_to_string(format!("docs/adr/{id}.md")).ok()?;
+    let accepted = text
+        .lines()
+        .any(|line| line.starts_with("- **Status:** 🟢 accepted"));
+    let mut numbers = Vec::new();
+    let mut inside = false;
+    for line in text.lines() {
+        if line.starts_with("## ") {
+            inside = line == "## Decision";
+            continue;
+        }
+        if let Some((n, _)) = line.split_once(". ")
+            && inside
+            && !n.is_empty()
+            && n.bytes().all(|b| b.is_ascii_digit())
+        {
+            numbers.push(n.parse().expect("digits"));
+        }
+    }
+    Some((numbers, accepted))
+}
+
+/// Every entry of a `decides` names an accepted ADR of `docs/adr/` and, where it names a clause,
+/// a numbered clause of its Decision; every `<ADR> §n` an explain text cites is an entry of its
+/// `decides`.
+/// Verifies: API-command-line-explains-clauses
+#[test]
+fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
+    let cite =
+        regex::Regex::new(r"([A-Z]{2,5}-[a-z0-9]+(?:-[a-z0-9]+)*)((?:[ ]*(?:,|and)?[ ]*§[0-9]+)+)")
+            .expect("pattern");
+    let number = regex::Regex::new(r"§([0-9]+)").expect("pattern");
+    let mut wrong = Vec::new();
+    for decider in nuc::explain::all() {
+        for entry in decider.decides {
+            let (id, clause) = match entry.split_once(" §") {
+                Some((id, n)) => (id, Some(n.parse::<u32>().expect("a number"))),
+                None => (*entry, None),
+            };
+            match clauses_of(id) {
+                None => wrong.push(format!("{}: {entry}: no file docs/adr/{id}.md", decider.id)),
+                Some((_, false)) => wrong.push(format!("{}: {entry}: not accepted", decider.id)),
+                Some((numbers, true)) => {
+                    if clause.is_some_and(|n| !numbers.contains(&n)) {
+                        wrong.push(format!("{}: {entry}: no such clause", decider.id));
+                    }
+                }
+            }
+        }
+        for found in cite.captures_iter(decider.explain) {
+            for n in number.captures_iter(&found[2]) {
+                let entry = format!("{} §{}", &found[1], &n[1]);
+                if !decider.decides.contains(&entry.as_str()) {
+                    wrong.push(format!("{}: cites {entry}, not in decides", decider.id));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// `nuc explain <ADR> §n` and `nuc explain <ADR> n` list the same lines, each a rule of that
+/// clause with its keys; an ADR no entry names, and a clause no entry of it names, exit 2.
+/// Verifies: API-command-line-explains-clauses
+#[test]
+fn nuc_explain_lists_the_rules_of_an_adr_and_a_clause() {
+    let fixture = Fixture::new("contract-explain-clauses");
+    let adr = "NUC-main-only-via-pr";
+    let signed = fixture.nuc(&["explain", adr, "§4"]);
+    let plain = fixture.nuc(&["explain", adr, "4"]);
+    assert_eq!(code(&signed), Some(0), "{}", stderr(&signed));
+    assert_eq!(stdout(&signed), stdout(&plain));
+    let out = stdout(&signed);
+    assert!(
+        out.lines()
+            .any(|line| line == "hook/push-to-main [hook/push-to-main:main]"),
+        "{out}"
+    );
+    assert!(
+        out.lines()
+            .all(|line| !line.starts_with("hook/commit-docs")),
+        "{out}"
+    );
+    let whole = stdout(&fixture.nuc(&["explain", adr]));
+    assert!(
+        out.lines().all(|line| whole.lines().any(|w| w == line)),
+        "{whole}"
+    );
+    let none = cat_id("NUC", "decided-by-none");
+    for args in [
+        &["explain", &none][..],
+        &["explain", adr, "§99"],
+        &["explain", adr, "x"],
+    ] {
+        let output = fixture.nuc(args);
+        assert_eq!(code(&output), Some(2), "{args:?}: {}", stdout(&output));
+        assert_eq!(stdout(&output), "", "{args:?}");
+    }
+}

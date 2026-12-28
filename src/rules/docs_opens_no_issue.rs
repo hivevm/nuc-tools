@@ -21,6 +21,7 @@ pub const RULE: Rule = Rule {
               file of the template sends anything. A command continued over lines is read as \
               one, and a comment line is not read. The files of the host adapter under .github/ \
               are its check's, and a host's fixtures are not read.",
+    decides: &[],
     reads: &[Input::TextFiles, Input::SetupFile],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

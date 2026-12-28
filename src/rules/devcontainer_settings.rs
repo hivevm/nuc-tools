@@ -20,6 +20,7 @@ pub const RULE: Rule = Rule {
               the 'remote.extensionKind' object. Without it the extension runs in the container \
               and asks for the host's socket. The file is an \
               object of JSON with comments, every string and bracket closed by its own kind.",
+    decides: &[],
     reads: &[Input::Devcontainer, Input::VscodeSettings],
     since: EARLIEST,
     check,

@@ -394,6 +394,7 @@ fn a_sensor_of_nucs_own_has_no_row() {
     let own = [sense::Sensor {
         name: "citations",
         explain: "",
+        decides: &[],
         since: rules::EARLIEST,
         changes: &[],
         reasons: &[],
@@ -407,6 +408,7 @@ fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     let later = [sense::Sensor {
         name: "later",
         explain: "",
+        decides: &[],
         since: rules::EARLIEST,
         changes: &[Version(0, 15, 0)],
         reasons: &[],
@@ -426,6 +428,7 @@ fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     let early = [sense::Sensor {
         name: "early",
         explain: "",
+        decides: &[],
         since: rules::EARLIEST,
         changes: &[Version(0, 14, 1), Version(0, 14, 2)],
         reasons: &[],
@@ -449,6 +452,7 @@ fn two_rules() -> ([rules::Rule; 2], [Version; 1]) {
         id: "docs/x",
         reasons: &[],
         explain: "",
+        decides: &[],
         reads: &[Input::Readme],
         since: Version(0, 6, 0),
         check: |_| rules::Outcome::default(),

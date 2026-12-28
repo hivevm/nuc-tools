@@ -18,6 +18,7 @@ pub const RULE: Rule = Rule {
               The file is an object of JSON with comments, every \
               string and bracket closed by its own kind; where it is not, the other rules say \
               nothing of it.",
+    decides: &[],
     reads: &[Input::Devcontainer],
     since: EARLIEST,
     check,

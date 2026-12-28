@@ -22,6 +22,7 @@ pub const RULE: Rule = Rule {
               blank line are skipped. In the template, where TEMPLATE-SETUP.md exists, each line \
               names an item and each item has a line; a derived project's list may name items the \
               project lacks. A list that drifts from the items holds no budget.",
+    decides: &[],
     reads: &[Input::Budget, Input::SetupFile],
     since: EARLIEST,
     check,

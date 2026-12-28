@@ -49,7 +49,7 @@ const RUN_DOCS: u8 = 4;
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
                      [--since <time>] [--until <time>] [--breakdown] [--finding] [--split] | nuc sense <name> [--repo \
-                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc gate [--verbose] --ci <target> <base> <head> [--only <label>]... | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc remap [--check] <map file> [--repo <path>] | nuc blobs <list> | nuc budget --lower | nuc explain <rule ID|sensor> | nuc --version";
+                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc gate [--verbose] --ci <target> <base> <head> [--only <label>]... | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc remap [--check] <map file> [--repo <path>] | nuc blobs <list> | nuc budget --lower | nuc explain <rule ID|sensor|ADR [§n]> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
@@ -96,6 +96,7 @@ fn run() -> ExitCode {
         ["blobs", rest @ ..] => blobs::run(rest),
         ["budget", rest @ ..] => budget::run(rest),
         ["explain", id] => explain(id),
+        ["explain", adr, clause] => explain_adr(adr, Some(clause)),
         ["--version"] => {
             println!("nuc {}", env!("CARGO_PKG_VERSION"));
             Ok(PASSED)
@@ -730,6 +731,9 @@ fn read_history(root: &Path) -> Result<rules::docs_adr_identifiers::History, Str
 /// `nuc explain <id>`: the reason of the rule, or what the sensor `nuc sense` ports under that name
 /// reads and reports (G-6, API-command-line-explains-clauses).
 fn explain(id: &str) -> Result<u8, String> {
+    if crate::explain::is_adr(id) {
+        return explain_adr(id, None);
+    }
     let (id, reason) = config::explanation(id)
         .or_else(|| crate::upgrade::find(id).map(|rule| (rule.id, rule.explain)))
         .or_else(|| {
@@ -743,6 +747,28 @@ fn explain(id: &str) -> Result<u8, String> {
         .or_else(|| crate::sense::find(id).map(|sensor| (sensor.name, sensor.explain)))
         .ok_or_else(|| format!("no rule '{id}' is known to this nuc"))?;
     println!("{id}: {reason}");
+    Ok(PASSED)
+}
+
+/// `nuc explain <ADR> [§n]`: the rules and the sensors whose `decides` names the ADR, or that
+/// clause of it; exit 2 where none does, or the clause is no number
+/// (API-command-line-explains-clauses §10).
+fn explain_adr(adr: &str, clause: Option<&str>) -> Result<u8, String> {
+    if !crate::explain::is_adr(adr) {
+        return Err(usage());
+    }
+    let number = match clause {
+        Some(arg) => Some(crate::explain::clause(arg).ok_or_else(usage)?),
+        None => None,
+    };
+    let lines = crate::explain::lines(adr, number);
+    if lines.is_empty() {
+        let what = number.map_or_else(|| adr.to_owned(), |n| format!("{adr} §{n}"));
+        return Err(format!("no rule or sensor this nuc knows decides {what}"));
+    }
+    for line in lines {
+        println!("{line}");
+    }
     Ok(PASSED)
 }
 
@@ -815,6 +841,7 @@ mod tests {
             id: "x/y",
             reasons: &["stray", "unmatched"],
             explain: "",
+            decides: &[],
             reads: &[],
             since: rules::EARLIEST,
             check,
@@ -849,6 +876,7 @@ mod tests {
             id: "x/a",
             reasons: &["r"],
             explain: "",
+            decides: &[],
             reads: &[],
             since: rules::EARLIEST,
             check: |_| {

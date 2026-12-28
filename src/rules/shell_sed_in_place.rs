@@ -21,6 +21,7 @@ pub const RULE: Rule = Rule {
               line's end, or --in-place. sed -i.bak passes, as both seds read the suffix. It reads \
               text, so a flag after a script passes and a sed -i inside a string fails. The rule is \
               off until the rules of nuc.toml name it (ARCH-rules-ported-or-declared §2).",
+    decides: &["ARCH-rules-ported-or-declared §2"],
     reads: &[Input::TextFiles],
     since: EARLIEST,
     check,

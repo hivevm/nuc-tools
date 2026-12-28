@@ -19,6 +19,7 @@ pub const RULE: Rule = Rule {
               so that the same commit yields the same Features. Regenerate the lock by \
               rebuilding the container. The lock is an object of \
               JSON, every string and bracket closed by its own kind.",
+    decides: &[],
     reads: &[Input::Devcontainer, Input::DevcontainerLock],
     since: EARLIEST,
     check,

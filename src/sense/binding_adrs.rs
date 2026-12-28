@@ -28,6 +28,7 @@ pub const SENSOR: Sensor = Sensor {
                   *Applies to* of the ADRs in force. It reports the ADRs that bind those paths, \
                   with `--sections` the parts of each a session reads, and the paths a proposed \
                   ADR drops from the *Applies to* of an ADR it supersedes.",
+    decides: &[],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[
