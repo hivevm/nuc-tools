@@ -500,11 +500,12 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/check-dashboards.sh`, their Grafana dashboards;
   `scripts/check-git-settings.sh`, the four git settings of the Dev Container in one command;
   `scripts/check-deps.sh`, cargo-deny and cargo-audit; the table `Own ShellCheck`, ShellCheck
-  on every shell script, hook, and shim of the repository by its `files`; under
-  `.github/scripts/`, beside the template's host scripts, `check-action-refs.sh`, the actions
-  pinned by SHA through
-  `nuc sense action-refs`, `check-macos-floor.sh`, no macOS step that runs a script sourcing
-  `lib/bash.sh`, and `check-workflows.sh`, the workflows' credentials; and these two:
+  on every shell script, hook, and shim of the repository by its `files`; the table
+  `github: action-refs`, the actions pinned by SHA through `nuc sense action-refs --require sha`
+  ([SEC-action-shas-declared-in-toml](adr/SEC-action-shas-declared-in-toml.md)); under
+  `.github/scripts/`, beside the template's host scripts, `check-macos-floor.sh`, no macOS step
+  that runs a script sourcing `lib/bash.sh`, and `check-workflows.sh`, the workflows'
+  credentials; and these two:
   - `.github/scripts/check-gates.sh` fails on each of these:
     - a line of a gate, or a `run` of a table of `nuc.toml`, that would run a build of the
       working tree;

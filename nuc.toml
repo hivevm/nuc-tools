@@ -181,16 +181,15 @@ label = "Unrun lines sensor"
 run = ["bash", "scripts/sensor-unrun-lines.sh"]
 sensor = true
 
-# The host checks of the GitHub adapter, beside the template's host scripts under .github/scripts/,
-# each with its self-test, under the label the runner gave a host script.
+# The host checks of the GitHub adapter: first the action references, which nuc's own sensor
+# checks at the root with no script around it; then the scripts beside the template's host scripts
+# under .github/scripts/, each with its self-test, under the label the runner gave a host script.
 
+# The decided form of the action references, a commit SHA with its version comment.
+# Verifies: SEC-action-shas-declared-in-toml
 [[check]]
-label = "github: test-check-action-refs.sh"
-run = ["bash", ".github/scripts/test-check-action-refs.sh"]
-
-[[check]]
-label = "github: check-action-refs.sh"
-run = ["bash", ".github/scripts/check-action-refs.sh"]
+label = "github: action-refs"
+run = ["nuc", "sense", "action-refs", "--require", "sha"]
 
 [[check]]
 label = "github: test-check-gates.sh"

@@ -2208,6 +2208,7 @@ fn the_anchor_under_a_textconv_driver_is_not_decided() {
 
 /// A `--require` that fails exits 1, its references on the standard error where the bash writes
 /// them and nothing on the standard output; one that holds exits 0 with its line.
+/// Verifies: SEC-action-shas-declared-in-toml
 #[test]
 fn a_failed_require_exits_one_and_one_that_holds_exits_zero() {
     let fixture = Fixture::project("sense-require", CONFIG, README);
