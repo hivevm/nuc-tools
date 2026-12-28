@@ -111,8 +111,9 @@ pub const SUCCESSORS: &[(&str, &str, u32)] = &[(
 )];
 
 /// `message` with each citation of an old ADR of [`SUCCESSORS`] moved to its successor, where
-/// `present` holds the successor's file under `docs/adr/` of the tree
-/// (API-citations-follow-the-successor §1).
+/// `present` holds the successor's file under `docs/adr/` of the tree. A citation is the
+/// identifier followed by a space and `§`, as `nuc`'s own messages cite; the identifier alone, as
+/// a finding quotes it from the tree, stays (API-own-citations-follow-the-successor §1).
 pub fn cite_in_force(message: &str, present: impl Fn(&str) -> bool) -> String {
     let mut text = message.to_owned();
     for (old, new, _) in SUCCESSORS {
@@ -127,7 +128,8 @@ pub fn cite_in_force(message: &str, present: impl Fn(&str) -> bool) -> String {
             out.push_str(&rest[..at]);
             let before = out.as_bytes().last().copied();
             let after = rest.as_bytes().get(end).copied();
-            if before.is_some_and(word) || after.is_some_and(word) {
+            let clause = rest[end..].starts_with(" \u{a7}");
+            if before.is_some_and(word) || after.is_some_and(word) || !clause {
                 out.push_str(old);
             } else {
                 out.push_str(new);
@@ -142,7 +144,7 @@ pub fn cite_in_force(message: &str, present: impl Fn(&str) -> bool) -> String {
 
 /// The ADR `nuc explain` looks up for `adr` and `clause`: the old ADR of a successor of
 /// [`SUCCESSORS`] for a clause they share or for the whole ADR, `None` for a clause beyond them,
-/// and `adr` itself otherwise (API-citations-follow-the-successor §2).
+/// and `adr` itself otherwise (API-own-citations-follow-the-successor §2).
 pub fn looked_up(adr: &str, clause: Option<u32>) -> Option<&str> {
     match SUCCESSORS.iter().find(|(_, new, _)| *new == adr) {
         Some((old, _, last)) => clause.is_none_or(|c| c <= *last).then_some(*old),
@@ -225,13 +227,27 @@ mod tests {
             )]
         );
         let (old, new, _) = SUCCESSORS[0];
-        let message = format!("stale ({old} §3, §4); see {old}-x and x{old}");
+        let message = format!("stale ({old} §3, §4); see {old}-x §1 and x{old} §2");
         let moved = cite_in_force(&message, |id| id == new);
         assert_eq!(
             moved,
-            format!("stale ({new} §3, §4); see {old}-x and x{old}")
+            format!("stale ({new} §3, §4); see {old}-x §1 and x{old} §2")
         );
         assert_eq!(cite_in_force(&message, |_| false), message);
+    }
+
+    /// The identifier without a clause, as a finding quotes it from the tree, stays where the
+    /// successor's file is present; the citation with a clause in the same message moves.
+    /// Verifies: API-own-citations-follow-the-successor
+    #[test]
+    fn a_quote_of_the_tree_keeps_the_old_identifier() {
+        let (old, new, _) = SUCCESSORS[0];
+        let message =
+            format!("cites '{old}', which is superseded by {new}; see {old} and ({old} §2)");
+        assert_eq!(
+            cite_in_force(&message, |id| id == new),
+            format!("cites '{old}', which is superseded by {new}; see {old} and ({new} §2)")
+        );
     }
 
     /// `nuc explain` reads a successor as its old ADR for the clauses they share, and finds nothing
