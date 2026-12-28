@@ -79,7 +79,6 @@ None.
   an apostrophe of the prose, such as "the project's", would shift every count after it.
 - **Leave out the findings of the rules that read citations** — `docs/adr-refs` and the
   `traceability/` rules. But a list of rules has to grow with each rule that quotes the tree.
-
 - **Cite the successor always** — one text. But a tree on v0.17.0 then reads a citation of an ADR
   it lacks, and its docs check fails on the same identifier in its own files.
 - **Cite both** — "NUC-hooks-run-nuc or its successor". But each message grows, and the reader has
@@ -102,6 +101,9 @@ None.
   own record.
 - Positive: `nuc explain` answers for either identifier.
 - Negative: one more table to keep at each take-up.
+- Negative: a ported message that quotes a field of the tree with its clause still moves, such as
+  the `clause` finding of `docs/adr-supersessions` on `Extends: NUC-hooks-run-nuc §9`. Its text
+  is the bash's, byte for byte, so it keeps its form.
 - Follow-ups: the coverage of the successor and its clause 8, with the take-up of v0.18.0; and the
   wording of `hooks/pin`, which still counts five hooks where the successor counts four.
 
