@@ -21,7 +21,10 @@ pub const FIXUPS_DECIDES: &[&str] = &["NUC-main-only-via-pr §4"];
 pub const FIXUPS_REASONS: &[&str] = &["fixup"];
 
 /// The clauses `nuc branch ready` decides with its refusals of the hand-off.
-pub const READY_DECIDES: &[&str] = &["NUC-main-only-via-pr §8"];
+pub const READY_DECIDES: &[&str] = &[
+    "NUC-main-only-via-pr §8",
+    "API-branch-handoff-fills-measures §6",
+];
 
 /// Every rule of `nuc check`, `nuc hook`, and `nuc upgrade`, the fixups check, `branch/ready`, and
 /// every sensor, in that order.

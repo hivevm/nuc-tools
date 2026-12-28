@@ -46,7 +46,12 @@ fn runs_an_adapter_rule(how: &How) -> bool {
 /// <base> <head> [--only <label>]...`, in the repository `nuc` runs in, as [`read_options`] reads
 /// them.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
-    let Options { verbose, only, ci } = read_options(options)?;
+    let Options {
+        verbose,
+        changed,
+        only,
+        ci,
+    } = read_options(options)?;
     // The runner's variables are none of its own: it reads `NUC_GATE_JOBS` alone.
     let jobs = env::var_os(gate::JOBS).map(|value| value.to_string_lossy().into_owned());
     let max_jobs = gate::jobs(
@@ -58,6 +63,12 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&here)?;
     let tree = Tree::new(root.clone())?;
+    // A full run on a clean tree, outside another gate's check, records itself where it passes
+    // (API-branch-handoff-fills-measures §1).
+    let recorded_tree =
+        (only.is_empty() && !changed && ci.is_none() && env::var_os(HOLDER).is_none())
+            .then(|| clean_tree(&root))
+            .flatten();
     let Planned {
         mut plan,
         declared,
@@ -122,10 +133,39 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         shown(report.ended(n, findings, run));
     });
     drop(lock);
-    let (due, end, failed) = report.end(started.elapsed().as_secs());
+    let seconds = started.elapsed().as_secs();
+    let (due, end, failed) = report.end(seconds);
     shown(due);
     let _ = std::io::stderr().write_all(&end);
+    if let Some(head) = recorded_tree.filter(|_| !failed)
+        && clean_tree(&root).as_ref() == Some(&head)
+        && let Err(why) = write_record(&root, &gate::record(&head, seconds))
+    {
+        eprintln!("nuc gate: the run is not recorded: {why}");
+    }
     Ok(if failed { FOUND } else { PASSED })
+}
+
+/// The tree of `HEAD` where the working tree is clean, no tracked change and no untracked file git
+/// does not ignore; none where it is not, or git cannot say.
+fn clean_tree(root: &std::path::Path) -> Option<String> {
+    let status = git::run(root, &["status", "--porcelain", "--untracked-files=all"]).ok()?;
+    if !status.is_empty() {
+        return None;
+    }
+    let head = git::run(root, &["rev-parse", "--verify", "-q", "HEAD^{tree}"]).ok()?;
+    Some(head.trim_end().to_owned())
+}
+
+/// Writes the record of a run into the working tree's own git directory, replacing the one there
+/// (API-branch-handoff-fills-measures §1).
+fn write_record(root: &std::path::Path, record: &str) -> Result<(), String> {
+    let dir = git::run(root, &["rev-parse", "--absolute-git-dir"])?;
+    let path = std::path::Path::new(dir.trim_end()).join(gate::RECORD);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    fs::write(&path, record).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// The checks of the list as planned, those `--only` leaves out dropped, and the checks `nuc.toml`
@@ -247,6 +287,7 @@ fn shown(due: gate::Due) {
 /// The options of a run: `--verbose`, the labels of `--only`, and the three values of `--ci`.
 struct Options<'a> {
     verbose: bool,
+    changed: bool,
     only: Vec<&'a str>,
     ci: Option<Range<'a>>,
 }
@@ -258,16 +299,16 @@ struct Options<'a> {
 /// read only to refuse it beside `--ci` (API-gate-runs-lists-per-release §2,
 /// SEC-gate-jobs-split-declared-checks §10).
 fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
-    let mut changed = false;
     let mut read = Options {
         verbose: false,
+        changed: false,
         only: Vec::new(),
         ci: None,
     };
     let mut options = options.iter();
     while let Some(option) = options.next() {
         match *option {
-            "--changed" => changed = true,
+            "--changed" => read.changed = true,
             "--verbose" => read.verbose = true,
             "--only" => {
                 read.only
@@ -289,7 +330,7 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
             _ => return Err(gate::USAGE.to_owned()),
         }
     }
-    if (read.ci.is_some() && changed) || (read.ci.is_none() && read.only.len() > 1) {
+    if (read.ci.is_some() && read.changed) || (read.ci.is_none() && read.only.len() > 1) {
         return Err(gate::USAGE.to_owned());
     }
     Ok(read)

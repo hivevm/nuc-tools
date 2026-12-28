@@ -124,6 +124,36 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     Ok(PASSED)
 }
 
+/// The tokens of the requests made on `branch`, as `nuc measure --branch` counts them from the
+/// directory `transcripts` names or the harness's own, through the same reads and the same adapter
+/// (API-branch-handoff-fills-measures §7): none where the directory does not exist or holds no
+/// request of the branch. A transcript `nuc measure` refuses, or no default directory, is an
+/// error with its message.
+pub(super) fn branch_tokens(
+    root: &Path,
+    transcripts: Option<&str>,
+    branch: &str,
+) -> Result<Option<measure::Usage>, String> {
+    let harness = Harness::ClaudeCode;
+    let dir: PathBuf = match transcripts {
+        Some(dir) => Path::new(dir).components().collect(),
+        None => default_dir(harness, root)?,
+    };
+    if kind_if_any(&dir)?.is_none() {
+        return Ok(None);
+    }
+    let mut lines = Lines::default();
+    for transcript in read_transcripts(&dir)? {
+        lines.extend(harness.lines(&transcript.name, &transcript.bytes, &transcript.source)?);
+    }
+    let selection = Selection {
+        branches: vec![branch.to_owned()],
+        since: None,
+        until: None,
+    };
+    Ok(measure::measure(&lines, &selection)?.map(|measures| measures.total))
+}
+
 /// The Template release the README of the working tree names, `vX.Y.Z` or `unreleased`; none
 /// where the README or its line is missing or names none. A README the tree refuses stops the run.
 fn release(root: &Path) -> Result<Option<String>, String> {

@@ -18,6 +18,7 @@ boundary/core:adapter
 boundary/core:cli
 branch/ready:lane
 branch/ready:sections
+branch/ready:tokens
 budget/list:absent
 budget/list:gone
 budget/list:malformed

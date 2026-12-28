@@ -26,6 +26,10 @@ upgrade.rs write_plan fs::remove_file fs::remove_dir fs::create_dir_all fs::writ
 # (SEC-gate-jobs-split-declared-checks §6); the release removes the process id.
 gate.rs Lock::take fs::create_dir_all fs::write
 gate.rs Lock::drop fs::remove_file
+# Writes the record of the last run of nuc gate that passed on a clean tree, nuc/gate-last, in the
+# worktree's own git directory, making the directory above it
+# (API-branch-handoff-fills-measures §1).
+gate.rs write_record fs::create_dir_all fs::write
 # Writes the files of the working tree nuc remap changed, each at the path git lists below the root,
 # which is no symbolic link and was read inside the repository (API-remap-names-its-differences
 # §4).

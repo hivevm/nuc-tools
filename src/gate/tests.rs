@@ -477,3 +477,27 @@ fn the_table_without_a_rule_it_named_fails() {
         assert_eq!(unnamed(&rows, &table), [dropped]);
     }
 }
+
+/// Verifies: API-branch-handoff-fills-measures
+/// The record names the tree and the seconds on one line, and reads back; anything else is no
+/// record (§1).
+#[test]
+fn a_record_names_the_tree_and_the_seconds() {
+    let line = record("4b825dc642cb6eb9a060e54bf8d69288fbee4904", 42);
+    assert_eq!(line, "4b825dc642cb6eb9a060e54bf8d69288fbee4904 42\n");
+    assert_eq!(
+        recorded(line.as_bytes()),
+        Some(("4b825dc642cb6eb9a060e54bf8d69288fbee4904".to_owned(), 42))
+    );
+    for broken in [
+        "",
+        "abc 1",
+        "abc 1\nmore\n",
+        "XYZ 1\n",
+        "abc x\n",
+        " 1\n",
+        "abc \n",
+    ] {
+        assert_eq!(recorded(broken.as_bytes()), None, "{broken:?}");
+    }
+}

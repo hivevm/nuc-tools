@@ -393,9 +393,9 @@ risky = [".github/", "src/core/**"]
   does not read as it expects, no request was selected, or, for `--finding`, the README cannot be
   read, with nothing on the standard output
   ([API-reads-outside-measure-alone](docs/adr/API-reads-outside-measure-alone.md)).
-- `nuc branch drop|ready [--repo <path>]` and `nuc branch claim <ticket> [<remote>] [--repo
-  <path>]` port the template's git workflow scripts of the tree's release and change the
-  repository as they do
+- `nuc branch drop [--repo <path>]`, `nuc branch ready [--transcripts <dir>] [--repo <path>]`,
+  and `nuc branch claim <ticket> [<remote>] [--repo <path>]` port the template's git workflow
+  scripts of the tree's release and change the repository as they do
   ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)).
   `ready` ports `scripts/ready-for-main.sh`: it fetches `origin`, refuses a branch that carries a
   fixup or a merge commit `origin/main` lacks, and one whose head is no hand-off commit with a
@@ -421,8 +421,11 @@ risky = [".github/", "src/core/**"]
   `environment`, `filter`, and `submodule` for `drop` and `ready`; `driver` for `ready`; and
   `identity` and `sign` for `ready` and `claim`; and `sections` and `lane` for `ready`, a hand-off
   that breaks its five sections or names no lane, or one below the lane its paths call for, each
-  where the merge base or `origin/main` holds its template ADR accepted. A usage error, a refusal
-  before the run, as outside a git working tree or of `nuc.toml` with its key
+  where the merge base or `origin/main` holds its template ADR accepted; and `tokens` for `ready`,
+  a Measures line that ends in `tokens -` where the harness's transcripts, as `nuc measure` reads
+  them from its directory or the one `--transcripts <dir>` names, hold a request of the branch
+  ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)). A usage
+  error, a refusal before the run, as outside a git working tree or of `nuc.toml` with its key
   `[config/toml:<reason>]`, and a standard output that cannot be written carry no `branch/` key.
   Outside a git working tree, `claim` exits 1 as its script does, its first line opening with
   `claim:`

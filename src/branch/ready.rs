@@ -29,6 +29,11 @@ pub const SECTIONS: &str = "sections";
 /// the paths of the branch call for (API-ready-judges-base-and-main).
 pub const LANE: &str = "lane";
 
+/// The reason the subcommand refuses with where the hand-off's Measures line ends in `tokens -`
+/// and the harness's transcripts hold a request of the branch (API-branch-handoff-fills-measures
+/// §6).
+pub const TOKENS: &str = "tokens";
+
 /// The ID `nuc explain` names the subcommand by.
 pub const ID: &str = "branch/ready";
 
@@ -42,7 +47,9 @@ pub const EXPLAIN: &str = "a branch goes to its pull request into main rebased o
      (API-ready-judges-base-and-main). Where either holds the template's ADR of the lanes accepted, \
      the hand-off names one trailer Lane: routine, normal, or risky, no lower than [lanes] of the \
      nuc.toml at either calls for by the paths of the branch; else the reason is lane \
-     (API-ready-judges-base-and-main).";
+     (API-ready-judges-base-and-main). A Measures line that ends in tokens - is refused with the \
+     reason tokens where the harness's transcripts, as nuc measure reads them, hold a request of \
+     the branch, and accepted where they cannot be read (API-branch-handoff-fills-measures §6).";
 
 /// The subcommand.
 pub const COMMAND: Command = Command {
@@ -56,6 +63,7 @@ pub const COMMAND: Command = Command {
         DRIVER,
         SECTIONS,
         LANE,
+        TOKENS,
         IDENTITY,
         SIGN,
         super::TRANSPORT,
@@ -127,6 +135,9 @@ pub trait Repo {
     fn empty_head(&mut self) -> Result<bool, Refusal>;
     /// The message of the head commit, `git log -1 --format=%B HEAD`.
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal>;
+    /// Whether the harness's transcripts, as `nuc measure` reads them, hold a request of the
+    /// current branch; false where they cannot be read (API-branch-handoff-fills-measures §6).
+    fn has_tokens(&mut self) -> Result<bool, Refusal>;
     /// The text of the template's ADR on the hand-off's sections at the commit `base`, the
     /// blob of [`SECTIONS_ADR`] there, none where it has no such file
     /// (API-ready-judges-base-and-main §1, §A1).
@@ -402,6 +413,21 @@ fn unhanded(repo: &mut impl Repo) -> Result<Option<End>, Refusal> {
              (review/after-review.md)",
             String::from_utf8_lossy(repeats),
             String::from_utf8_lossy(rounds)
+        ));
+    }
+    // nuc's own refusal, after the script's (API-branch-handoff-fills-measures §6).
+    if line
+        .strip_suffix(b"\r")
+        .unwrap_or(line)
+        .ends_with(b"| tokens -")
+        && repo.has_tokens()?
+    {
+        return Err(refusal(
+            TOKENS,
+            "the hand-off's Measures line ends in 'tokens -', but the harness's transcripts hold \
+             requests of the branch; write the tokens nuc measure counts, or let nuc branch \
+             handoff write them (API-branch-handoff-fills-measures §6)"
+                .to_owned(),
         ));
     }
     Ok(None)

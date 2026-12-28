@@ -15,6 +15,27 @@ pub mod lists;
 
 /// The usage of `nuc gate`, with the variables it reads (API-gate-runs-lists-per-release §3,
 /// API-gate-runs-lists-per-release §6).
+/// The record of the last run that passed on a clean tree, under the working tree's own git
+/// directory (API-branch-handoff-fills-measures §1).
+pub const RECORD: &str = "nuc/gate-last";
+
+/// The record of a run: the tree of `HEAD` it ran on and its seconds, one line.
+pub fn record(tree: &str, seconds: u64) -> String {
+    format!("{tree} {seconds}\n")
+}
+
+/// The tree and the seconds a record names, none where it is not one line in the form [`record`]
+/// writes.
+pub fn recorded(text: &[u8]) -> Option<(String, u64)> {
+    let text = std::str::from_utf8(text).ok()?.strip_suffix('\n')?;
+    let (tree, seconds) = text.split_once(' ')?;
+    let hex = |b: u8| b.is_ascii_digit() || (b'a'..=b'f').contains(&b);
+    if tree.is_empty() || !tree.bytes().all(hex) || !seconds.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some((tree.to_owned(), seconds.parse().ok()?))
+}
+
 pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] | nuc gate \
                          [--verbose] --ci <target> <base> <head> [--only <label>]... — --only \
                          runs the one check whose label is <label>, byte for byte, and beside \

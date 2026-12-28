@@ -583,7 +583,12 @@ fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
         .chain(run_keys())
         .chain([(nuc::gate::FIXUPS.to_owned(), nuc::gate::FIXUP.to_owned())])
         .chain(
-            [nuc::branch::ready::SECTIONS, nuc::branch::ready::LANE].map(|reason| {
+            [
+                nuc::branch::ready::SECTIONS,
+                nuc::branch::ready::LANE,
+                nuc::branch::ready::TOKENS,
+            ]
+            .map(|reason| {
                 (
                     format!("branch/{}", nuc::branch::ready::COMMAND.name),
                     reason.to_owned(),

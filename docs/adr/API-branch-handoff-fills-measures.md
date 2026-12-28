@@ -1,6 +1,6 @@
 # API-branch-handoff-fills-measures: `nuc branch handoff <draft>` writes the hand-off commit with its trailers and its Measures line, and `nuc branch ready` refuses `tokens -` where the branch's transcripts can be read
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the subcommand `handoff` of `nuc branch`, its source in the shell and in the core, its arguments, output, exit codes, and the keys `branch/handoff:<reason>` of its refusals; the record of `nuc gate`'s last run and the function that writes it; the refusal of `tokens -` by `nuc branch ready` and its key; the option `--transcripts` of both subcommands; and their tests

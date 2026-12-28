@@ -24,6 +24,7 @@ use super::{FOUND, LOST, PASSED, UNDECIDED, git};
 /// script's ticket and remote. The script's `--root` is refused, as is every other argument.
 pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let mut repo = None;
+    let mut transcripts = None;
     let mut arguments = Vec::new();
     let mut rest = options.iter();
     while let Some(&option) = rest.next() {
@@ -31,6 +32,11 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
             "--repo" if repo.is_none() => {
                 let path = rest.next().ok_or_else(super::usage)?;
                 repo = Some(PathBuf::from(path));
+            }
+            // The directory of the harness's transcripts `ready` reads, as `nuc measure` takes it
+            // (API-branch-handoff-fills-measures §7).
+            "--transcripts" if transcripts.is_none() && name == ready::COMMAND.name => {
+                transcripts = Some(*rest.next().ok_or_else(super::usage)?);
             }
             _ if option.starts_with("--") => return Err(super::usage()),
             _ => arguments.push(option),
@@ -72,6 +78,7 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let mut repo = BranchRepo {
         root: &tree.root,
         name: command.name,
+        transcripts,
     };
     let outcome = match (command.name, arguments.as_slice()) {
         (name, []) if name == drop::COMMAND.name => drop::run(&mut repo),
@@ -125,6 +132,8 @@ fn finish(command: &branch::Command, outcome: branch::Outcome) -> Result<u8, Str
 struct BranchRepo<'a> {
     root: &'a Path,
     name: &'static str,
+    /// The directory of the harness's transcripts an option names, the harness's own where none.
+    transcripts: Option<&'a str>,
 }
 
 impl BranchRepo<'_> {
@@ -484,6 +493,16 @@ impl ready::Repo for BranchRepo<'_> {
         let (_, out) = git::status_and_output(self.root, &["log", "-1", "--format=%B", "HEAD"])
             .map_err(self.refusal(GIT))?;
         Ok(out)
+    }
+    fn has_tokens(&mut self) -> Result<bool, Refusal> {
+        // Transcripts that cannot be read, or no branch to select by, leave the line as it is.
+        let Some(branch) = BranchRepo::branch(self)? else {
+            return Ok(false);
+        };
+        Ok(
+            super::measure::branch_tokens(self.root, self.transcripts, &branch)
+                .is_ok_and(|tokens| tokens.is_some()),
+        )
     }
     fn sections_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
         self.blob(base, ready::SECTIONS_ADR)
