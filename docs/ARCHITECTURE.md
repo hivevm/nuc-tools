@@ -218,7 +218,9 @@ golden path and the test pattern an agent copies from are named here.
   the text of what it reads and reports, where `config` knows none. Each of them names in
   `decides` the ADRs and clauses it decides; `src/explain.rs` gathers them all, so that `nuc
   explain <ADR> [§n]` lists the rules with their keys and the sensors whose `decides` names it
-  ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)).
+  ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)). A contract
+  test holds each rule a `NUC-` ADR names in its Applies to, Decision, or Enforcement to name
+  that ADR, but for the pairs `tests/contract.nuc-decides` lists with their reasons.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
   the lines of API-command-line-explains-clauses, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings

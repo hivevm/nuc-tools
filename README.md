@@ -265,13 +265,16 @@ risky = [".github/", "src/core/**"]
   output in any format. A refusal of `nuc.toml` ends in its key, `[config/toml:missing]`,
   `[config/toml:unreadable]`, `[config/toml:old]`, or `[config/toml:unknown]`
   ([API-toml-refusals-keyed](docs/adr/API-toml-refusals-keyed.md)).
-- `nuc explain <rule ID>` gives the reason of a rule. `nuc explain branch/ready` gives the two
-  refusals of a hand-off by `nuc branch ready`: its five sections and its lane. `nuc explain <name>`
-  for a sensor `nuc sense` ports, such as `plain-rules`, says what it reads and what it reports,
-  and what its `--require` fails on where it takes the option. `nuc explain <ADR> [§n]`, such as
-  `nuc explain NUC-main-only-via-pr §4`, lists the rules that decide the ADR or that clause, each
-  with its keys, and the sensors; it exits 2 where none does
-  ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)).
+- `nuc explain <rule ID>` gives the reason of a rule. `nuc explain branch/ready` gives the
+  refusals of a hand-off by `nuc branch ready`: its five sections, its lane, and `tokens -`.
+  `nuc explain <name>` for a sensor `nuc sense` ports, such as `plain-rules`, says what it reads
+  and what it reports, and what its `--require` fails on where it takes the option.
+  `nuc explain <ADR> [§n]`, such as `nuc explain NUC-main-only-via-pr §4`, lists the rules that
+  decide the ADR or that clause, each with its keys, and the sensors; it exits 2 where none does
+  ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)). Each
+  rule a template's `NUC-` ADR names in its Applies to, its Decision, or its Enforcement decides
+  that ADR, by the clauses its Enforcement names beside the rule, else as a whole; a whole ADR
+  answers `nuc explain <ADR>`, not a clause. An ADR that names only sensors is not held yet.
 - `nuc gate [--changed] [--verbose] [--findings] [--only <label>]`, or `nuc gate [--verbose]
   [--findings] --ci <target> <base> <head>`, runs the list `nuc` carries for the template release
   the README names, the checks of the last runner in their order under its labels

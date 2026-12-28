@@ -18,7 +18,10 @@ pub const RULE: Rule = Rule {
               paragraph. A leftover list of alternatives or a word contradicting its emoji \
               survives the index check, and the word is what a reader believes; a field in \
               another form is skipped by every script that reads the header.",
-    decides: &[],
+    decides: &[
+        "NUC-adrs-are-named-by-category §1",
+        "NUC-adrs-are-named-by-category §2",
+    ],
     reads: &[Input::Adr],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

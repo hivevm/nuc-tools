@@ -21,7 +21,7 @@ pub const RULE: Rule = Rule {
               change that makes it, so the rule text grows only on purpose. The list is \
               docs/budget.txt; in a project without TEMPLATE-SETUP.md, only the base counts, \
               AGENTS.md and the NUC- ADRs.",
-    decides: &[],
+    decides: &["NUC-rule-text-is-budgeted §1"],
     reads: &[Input::Budget, Input::SetupFile],
     // The list and its items come with the check of the list, from the same release.
     since: super::budget_list::RULE.since,

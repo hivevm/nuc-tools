@@ -18,7 +18,7 @@ pub const RULE: Rule = Rule {
               where the file sets them, are '/workspaces/${localWorkspaceFolderBasename}', the \
               default of Dev Containers: a path every project shares gives every project one agent \
               memory.",
-    decides: &[],
+    decides: &["NUC-container-hides-host-daemon §5"],
     reads: &[Input::Devcontainer],
     since: EARLIEST,
     check,

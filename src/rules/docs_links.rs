@@ -20,7 +20,7 @@ pub const RULE: Rule = Rule {
               superseded and rejected ADRs describe a tree that no longer exists. The line after \
               the last one of a file is none. Fenced code is read as Markdown reads it, and a \
               heading inside it has no anchor.",
-    decides: &[],
+    decides: &["NUC-documents-are-fixed §3", "NUC-procedures-are-skills §3"],
     reads: &[Input::Adr, Input::TextFiles, Input::LinkTargets],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

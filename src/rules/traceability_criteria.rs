@@ -16,7 +16,7 @@ pub const RULE: Rule = Rule {
               under Quality Goals, and no identifier appears twice. A test cites a criterion by \
               that identifier, so an item without one can never be verified, and an identifier \
               used twice makes a citation name two criteria.",
-    decides: &[],
+    decides: &["NUC-decisions-cite-tests §1"],
     reads: &[Input::Specification],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

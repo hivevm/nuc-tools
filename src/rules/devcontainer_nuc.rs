@@ -20,7 +20,7 @@ pub const RULE: Rule = Rule {
               version the lock pins for the Feature, which names the release of nuc it installs, is no older than the minimum \
               of nuc.toml: a container rebuilt from a lock behind it installs a nuc every hook \
               refuses.",
-    decides: &[],
+    decides: &["NUC-hooks-run-nuc §3", "NUC-hooks-run-nuc §4"],
     reads: &[Input::Devcontainer, Input::DevcontainerLock, Input::Toml],
     since: EARLIEST,
     check,

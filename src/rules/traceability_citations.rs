@@ -34,7 +34,7 @@ pub const RULE: Rule = Rule {
               mark or none, fails as split, since that line cites nothing. The rest of a line \
               after its last marker is read for the split. A marker that names one identifier twice fails as repeated: the repeat is \
               the trace of a move of citations nobody finished reading.",
-    decides: &[],
+    decides: &["NUC-decisions-cite-tests §2", "NUC-decisions-cite-tests §6"],
     reads: &[Input::Markers, Input::Adr, Input::Specification],
     since: EARLIEST,
     check: |inputs| match traceability::unspaced(&inputs.markers) {

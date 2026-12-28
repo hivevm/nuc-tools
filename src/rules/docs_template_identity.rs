@@ -49,7 +49,11 @@ pub const RULE: Rule = Rule {
               entries of the documents, and a TODO command or scaffold sentence in the README. A placeholder that survives the \
               setup describes the template, not the project. The code owners and the issue \
               template of findings are the host adapter's.",
-    decides: &[],
+    decides: &[
+        "NUC-base-is-fixed §1",
+        "NUC-base-is-fixed §2",
+        "NUC-base-is-fixed §3",
+    ],
     reads: &[Input::SetupFile, Input::Identity, Input::Adr],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

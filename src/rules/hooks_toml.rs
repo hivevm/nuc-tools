@@ -19,7 +19,7 @@ pub const RULE: Rule = Rule {
               hook/ rule the list names: a nuc older than its shims decides what no release \
               tested, and with a nuc.toml its list governs which rules run, so no project removes \
               a hook/ rule. A rule only in a comment is not named.",
-    decides: &[],
+    decides: &["NUC-hooks-run-nuc §3"],
     reads: &[Input::HookList, Input::Toml],
     since: EARLIEST,
     check,

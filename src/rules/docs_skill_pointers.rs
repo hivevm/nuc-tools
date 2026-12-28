@@ -25,7 +25,10 @@ pub const RULE: Rule = Rule {
               agent finds. Each message names the command that fixes it. Each SKILL.md \
               opens with a front matter an agent reads: '---', a 'name' \
               that is its directory, a 'description', unindented lines only keys, then '---'.",
-    decides: &[],
+    decides: &[
+        "NUC-procedures-are-skills §6",
+        "NUC-procedures-are-skills §7",
+    ],
     reads: &[Input::Skills],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

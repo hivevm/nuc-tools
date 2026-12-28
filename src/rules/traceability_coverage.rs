@@ -25,7 +25,11 @@ pub const RULE: Rule = Rule {
          by its name. A marker joins its identifiers by spaces, commas, or 'and'. The \
          exemption counts in the section Enforcement alone. A NUC- ADR a test of nuc cites \
          counts as cited where its file is the blob docs/adr/NUC.blobs lists.",
-    decides: &[],
+    decides: &[
+        "NUC-decisions-cite-tests §3",
+        "NUC-decisions-cite-tests §4",
+        "NUC-decisions-cite-tests §5",
+    ],
     reads: &[
         Input::Markers,
         Input::Adr,
