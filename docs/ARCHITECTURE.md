@@ -6,8 +6,8 @@
 > is updated in the same change as the structure it describes
 > ([NUC-documents-are-fixed](adr/NUC-documents-are-fixed.md)).
 >
-> **Last design revision:** 2026-12-28, due after 50 changes. The number is this project's to set
-> ([NUC-design-is-revised §4](adr/NUC-design-is-revised.md)).
+> **Last design revision:** 2026-12-28 (2), due after 50 changes. The number is this project's to
+> set ([NUC-design-is-revised §4](adr/NUC-design-is-revised.md)).
 
 ## Context
 
@@ -213,17 +213,19 @@ golden path and the test pattern an agent copies from are named here.
   one answer to which IDs `nuc.toml` may name, those of `rules::ALL` and of `hook::ALL`, and the
   reason `nuc explain` gives for each, so `nuc check`, `nuc hook`, and `nuc explain` ask it alike.
   The rules of `upgrade::ALL`, which no `nuc.toml` names, `nuc explain` finds in `src/upgrade.rs`,
-  the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, the subcommand
-  `branch/ready` in `src/branch/ready.rs`, and a sensor's name in `sense::ALL`, each sensor with
+  the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, the subcommands
+  `branch/ready` and `branch/handoff` in `src/branch/ready.rs` and `src/branch/handoff.rs`, and a
+  sensor's name in `sense::ALL`, each sensor with
   the text of what it reads and reports, where `config` knows none. Each of them names in
   `decides` the ADRs and clauses it decides; `src/explain.rs` gathers them all, so that `nuc
   explain <ADR> [§n]` lists the rules with their keys and the sensors whose `decides` names it
   ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)). A contract
   test holds each rule a `NUC-` ADR names in its Applies to, Decision, or Enforcement to name
   that ADR, but for the pairs `tests/contract.nuc-decides` lists with their reasons. Where a tree
-  holds the file of a successor `explain::SUCCESSORS` lists, the shell's `cited` moves the
-  citations of the old ADR in the rules' findings to it, and `nuc explain` answers for the
-  successor as for the old ADR
+  holds the file of a successor `explain::SUCCESSORS` lists, the shell's `cited` moves `nuc`'s own
+  citations of the old ADR in the rules' findings and refusals to it, each the identifier followed
+  by a clause; the identifier alone, as a finding quotes it from the tree, stays. `nuc explain`
+  answers for the successor as for the old ADR, up to the last clause they share
   ([API-own-citations-follow-the-successor](adr/API-own-citations-follow-the-successor.md)).
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
   the lines of API-command-line-explains-clauses, one JSON document, or one SARIF 2.1.0 log, without
@@ -534,7 +536,8 @@ golden path and the test pattern an agent copies from are named here.
   copy, and refuses a binary whose checksum differs. The tag, the asset names, `SHA256SUMS`, and
   the attestations are the interface `hivevm/features` takes a release by, which changes only with
   a major release ([OPS-release-tag-on-pinned-commit](adr/OPS-release-tag-on-pinned-commit.md)).
-  `scripts/test-release.sh` tests the tooling, in the runner and before each release;
+  `scripts/test-release.sh` tests the tooling, as a check `nuc.toml` declares and in the release
+  workflow before each build;
   `release-test.yml` builds every target on a pull request that changes it, and publishes nothing.
 - **Action** — `action.yml` installs the `nuc` of the release its release commit carries and runs it
   with its input `args`; at any other commit the installation fails and nothing runs.
@@ -543,10 +546,10 @@ golden path and the test pattern an agent copies from are named here.
   `hooks/pin` fails on a hook that differs from its blob. The hooks run a released `nuc`, never the
   one being built ([SEC-gates-run-a-released-nuc](adr/SEC-gates-run-a-released-nuc.md)), and
   without one they only guard `main`. They run `nuc gate`, which runs the list `nuc` carries for
-  template release v0.16.0: the rules `nuc.toml` turns on, in-process, and the checks its
-  `[[check]]` tables declare, each a program with its arguments and no shell. The tables hold the
-  template's checks the list does not carry, ShellCheck on `.agents/` and `.github/scripts/` with
-  their self-tests, and this project's own, each under the label its line of the runner had
+  the template release the README names: the rules `nuc.toml` turns on, in-process, and the checks
+  its `[[check]]` tables declare, each a program with its arguments and no shell. The tables hold
+  the template's checks the list does not carry, ShellCheck on `.agents/` and `.github/scripts/`
+  with their self-tests, and this project's own, each under the label its line of the runner had
   ([OPS-toolchain-checks-held-without-parity](adr/OPS-toolchain-checks-held-without-parity.md)). CI
   runs `nuc gate --verbose --ci` in the one job `checks` of `checks.yml`, where a declared check
   counts by that step. That job installs `nuc` by `release/install-nuc.sh` from the `SHA256SUMS`
