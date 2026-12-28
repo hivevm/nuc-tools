@@ -552,12 +552,8 @@ pub fn command(repo: &Path, args: &[&str]) -> Result<Command, String> {
     for name in configured_hooks(repo, blocks)? {
         git.arg("-c").arg(format!("hook.{name}.enabled=false"));
     }
-    if writes_commits(args) {
-        for key in IDENTITY
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .iter()
-        {
+    if let Some(writer) = commit_writer(args) {
+        for key in identity_keys(repo, writer) {
             git.arg("-c").arg(key);
         }
     }
@@ -647,14 +643,31 @@ fn cleared() -> Command {
     git
 }
 
-/// The identity the commits of a step of `nuc branch` take, as [`take_identity`] read it: keys set
-/// with `-c` on each call after the read that writes commits, none before
-/// (SEC-branch-driver-and-identity).
-static IDENTITY: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// The identity the commits of a step of `nuc branch` take, as [`take_identity`] read it for a
+/// repository: the keys of the committer and of the author, each set with `-c` on the calls after
+/// the read that write commits, none before (SEC-branch-driver-and-identity).
+#[derive(Default)]
+struct Identity {
+    repo: PathBuf,
+    committer: Vec<String>,
+    author: Vec<String>,
+}
 
-/// Whether the git command of `args`, past its options, is one that writes commits of `nuc branch`:
-/// `commit-tree` or `rebase`.
-fn writes_commits(args: &[&str]) -> bool {
+static IDENTITY: Mutex<Option<Identity>> = Mutex::new(None);
+
+/// A call of git that writes commits of `nuc branch`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Writer {
+    /// `commit-tree`, a new commit: the author and the committer.
+    CommitTree,
+    /// `rebase`, commits rewritten: the committer alone, so that each keeps its author.
+    Rebase,
+}
+
+/// The writer the git command of `args` is, past its options; none for any other command. The
+/// callers pass global options as `-c <key>` or `--<option>=<value>`, never with a separate value
+/// but for `-c`.
+fn commit_writer(args: &[&str]) -> Option<Writer> {
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match *arg {
@@ -662,19 +675,37 @@ fn writes_commits(args: &[&str]) -> bool {
                 rest.next();
             }
             option if option.starts_with('-') => {}
-            command => return matches!(command, "commit-tree" | "rebase"),
+            "commit-tree" => return Some(Writer::CommitTree),
+            "rebase" => return Some(Writer::Rebase),
+            _ => return None,
         }
     }
-    false
+    None
+}
+
+/// The keys of the identity read for `repo` that `writer` takes: the committer's, and for a new
+/// commit the author's too. None where no identity was read for `repo`.
+fn identity_keys(repo: &Path, writer: Writer) -> Vec<String> {
+    let identity = IDENTITY
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(identity) = identity.as_ref().filter(|identity| identity.repo == repo) else {
+        return Vec::new();
+    };
+    let mut keys = identity.committer.clone();
+    if writer == Writer::CommitTree {
+        keys.extend(identity.author.iter().cloned());
+    }
+    keys
 }
 
 /// Reads the committer, and the author where `author` asks it, as git tells them under the
 /// cleared environment and the caller's variables of [`CONFIGURING`]. Sets their names and
-/// addresses with `-c` on every call after it that writes commits: `committer.name` and
-/// `committer.email`, and `author.name` and `author.email` where `author` asks them. A step that
-/// writes new commits asks the author too; the rebase does not, so that each commit keeps its own.
-/// The caller's `GIT_AUTHOR_*` and `GIT_COMMITTER_*` count for nothing. Why the step is not decided
-/// where git tells none, with the variables of the caller git read under
+/// addresses with `-c` on every call on `repo` after it that writes commits: `committer.name` and
+/// `committer.email`, and `author.name` and `author.email` on `commit-tree` alone, so that each
+/// commit a rebase rewrites keeps its own author. The caller's `GIT_AUTHOR_*` and
+/// `GIT_COMMITTER_*` count for nothing. Why the step is not decided where git tells none, or one
+/// that is not UTF-8, with the variables of the caller git read under
 /// (SEC-branch-driver-and-identity).
 pub fn take_identity(repo: &Path, author: bool) -> Result<Option<String>, String> {
     let carried = carried();
@@ -682,28 +713,42 @@ pub fn take_identity(repo: &Path, author: bool) -> Result<Option<String>, String
     if author {
         asked.push(("GIT_AUTHOR_IDENT", "author"));
     }
-    let mut taken = Vec::new();
+    let mut identity = Identity {
+        repo: repo.to_path_buf(),
+        ..Identity::default()
+    };
     for (ident, role) in asked {
         let mut git = command(repo, &["var", ident])?;
         git.envs(carried.iter().map(|(name, value)| (name, value)));
         let output = git.output().map_err(|e| {
             format!("git could not be run ({e}) — install git and put it on the PATH")
         })?;
-        let told = String::from_utf8_lossy(&output.stdout);
-        let Some((who, address)) = output
-            .status
-            .success()
-            .then(|| split_ident(&told))
-            .flatten()
-        else {
+        if !output.status.success() {
+            return Ok(Some(unidentified(&carried)));
+        }
+        // A name git tells in other bytes than UTF-8 would reach the commit altered.
+        let Ok(told) = std::str::from_utf8(&output.stdout) else {
+            return Ok(Some(format!(
+                "git tells a {role} that is not UTF-8, which nuc does not pass on; set user.name \
+                 and user.email in UTF-8"
+            )));
+        };
+        let Some((who, address)) = split_ident(told) else {
             return Ok(Some(unidentified(&carried)));
         };
-        taken.push(format!("{role}.name={who}"));
-        taken.push(format!("{role}.email={address}"));
+        let keys = vec![
+            format!("{role}.name={who}"),
+            format!("{role}.email={address}"),
+        ];
+        if role == "author" {
+            identity.author = keys;
+        } else {
+            identity.committer = keys;
+        }
     }
     *IDENTITY
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) = taken;
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(identity);
     Ok(None)
 }
 
@@ -1715,23 +1760,50 @@ mod tests {
     /// Verifies: SEC-branch-driver-and-identity
     #[test]
     fn only_the_calls_that_write_commits_take_the_identity() {
-        assert!(writes_commits(&["commit-tree", "HEAD^{tree}"]));
-        assert!(writes_commits(&[
-            "-c",
-            "submodule.recurse=false",
-            "--attr-source=abc",
-            "rebase",
-            "-q",
-            "origin/main"
-        ]));
-        assert!(!writes_commits(&["-c", "rebase", "log"]));
-        assert!(!writes_commits(&["var", "GIT_COMMITTER_IDENT"]));
-        assert!(!writes_commits(&["update-ref", "HEAD", "abc"]));
-        assert!(!writes_commits(&[
-            "-c",
-            "rebase.backend=merge",
-            "--no-lazy-fetch"
-        ]));
+        assert_eq!(
+            commit_writer(&["commit-tree", "HEAD^{tree}"]),
+            Some(Writer::CommitTree)
+        );
+        assert_eq!(
+            commit_writer(&[
+                "-c",
+                "submodule.recurse=false",
+                "--attr-source=abc",
+                "rebase",
+                "-q",
+                "origin/main"
+            ]),
+            Some(Writer::Rebase)
+        );
+        for args in [
+            &["-c", "rebase", "log"][..],
+            &["var", "GIT_COMMITTER_IDENT"],
+            &["update-ref", "HEAD", "abc"],
+            &["-c", "rebase.backend=merge", "--no-lazy-fetch"],
+        ] {
+            assert_eq!(commit_writer(args), None, "{args:?}");
+        }
+    }
+
+    /// A rebase takes the committer alone, `commit-tree` the author too, and a call on another
+    /// repository than the one read takes none.
+    /// Verifies: SEC-branch-driver-and-identity
+    #[test]
+    fn a_rebase_never_takes_the_author() {
+        let repo = Path::new("/nonexistent/identity-repo");
+        *IDENTITY
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Identity {
+            repo: repo.to_path_buf(),
+            committer: vec!["committer.name=C".to_owned()],
+            author: vec!["author.name=A".to_owned()],
+        });
+        assert_eq!(identity_keys(repo, Writer::Rebase), ["committer.name=C"]);
+        assert_eq!(
+            identity_keys(repo, Writer::CommitTree),
+            ["committer.name=C", "author.name=A"]
+        );
+        assert!(identity_keys(Path::new("/elsewhere"), Writer::CommitTree).is_empty());
     }
 
     /// The diff drivers of the output of `git config -z --get-regexp '^diff\.'`.

@@ -26,6 +26,9 @@ next normalization, each named in a hand-off or found by this revision:
   clause 8 lists ten (ac9c6dcd, *Doubts*).
 - Seventeen accepted ADRs still name the parity harness, `scripts/check-all.sh`, or the last runner
   in their *Decision*, most as history; a normalization restates each ADR in force alone.
+- **SEC-branch-driver-and-identity** says in its committer bullet that the caller's variables that
+  move the configuration stay out of every other call; the reads of
+  SEC-repository-commands-neutralized-in-submodules pass them too (review of #276).
 
 A normalization runs only on the human's instruction, through the skill `normalize`. This ticket
 holds the list until then; the normalization deletes it.

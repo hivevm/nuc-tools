@@ -7897,8 +7897,9 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
     }
 }
 
-/// Without a committer git knows under the environment `nuc` passes, the rebase is refused before
-/// it starts, rather than stopping in its middle.
+/// Without a committer git knows under the caller's configuration, the rebase is refused before
+/// it starts, rather than stopping in its middle. The message names the variables of the caller git
+/// read under, and says that `nuc` takes no identity variable of the environment.
 /// Verifies: API-command-line-explains-clauses
 /// Verifies: SEC-branch-driver-and-identity
 #[test]
@@ -7910,8 +7911,22 @@ fn branch_ready_refuses_without_a_committer() {
     checkout.git(&["config", "user.useConfigOnly", "true"]);
     let head = diverged.head();
     hand_off(checkout);
-    let output = checkout.nuc(&["branch", "ready"]);
+    let empty = checkout.root().join(".git/system-empty");
+    std::fs::write(&empty, "").expect("the system file is written");
+    let output = checkout.nuc_with(
+        &[
+            ("GIT_CONFIG_SYSTEM", empty.to_str().expect("a UTF-8 path")),
+            ("GIT_COMMITTER_EMAIL", "env@example.invalid"),
+        ],
+        &["branch", "ready"],
+    );
     assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("under GIT_CONFIG_SYSTEM of the environment")
+            && stderr(&output).contains("no GIT_AUTHOR_* or GIT_COMMITTER_*"),
+        "{}",
+        stderr(&output)
+    );
     assert!(
         stderr(&output)
             .trim_end()
