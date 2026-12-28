@@ -12466,6 +12466,44 @@ fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
     assert_eq!(code(&fixture.nuc(&["explain", new, &beyond])), Some(2));
 }
 
+/// Where the tree holds the successor's file, a finding that quotes a citation of the old ADR from
+/// the tree quotes it as the line holds it: `docs/adr-refs` names the old identifier and its
+/// successor, never the successor twice.
+/// Verifies: API-own-citations-follow-the-successor
+#[test]
+fn a_finding_quotes_the_old_citation_the_tree_holds() {
+    let (old, new, _) = nuc::explain::SUCCESSORS[0];
+    let release = support::SHIMS_RELEASE;
+    let config = format!("minimum = \"{release}\"\nrules = [\"docs/adr-refs\"]\n");
+    let fixture = Fixture::project("quotes-old-citation", &config, README);
+    fixture
+        .write(
+            &format!("docs/adr/{old}.md"),
+            &format!("# {old}: the old\n\n- **Status:** ⚪ superseded by {new}\n"),
+        )
+        .write(
+            &format!("docs/adr/{new}.md"),
+            &format!("# {new}: the successor\n\n- **Status:** 🟢 accepted\n"),
+        )
+        .write(
+            "docs/notes.md",
+            &format!("# Notes\n\nThe hooks run nuc ({old}).\n"),
+        );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        code(&output),
+        Some(1),
+        "{}{}",
+        stdout(&output),
+        stderr(&output)
+    );
+    assert!(
+        stdout(&output).contains(&format!("cites '{old}', which is superseded by {new}")),
+        "{}",
+        stdout(&output)
+    );
+}
+
 /// The pairs of a `NUC-` ADR and a rule whose `decides` need not name it, each with its reason.
 const NUC_DECIDES: &str = include_str!("contract.nuc-decides");
 
