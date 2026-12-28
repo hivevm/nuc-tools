@@ -222,14 +222,23 @@ fn held_to_jobs(inputs: &Inputs, workflows: &Workflows, found: &mut Vec<Finding>
 }
 
 /// The scripts an entry of the list of `release` ports, by the table of the scripts `nuc gate`
-/// ports; none for a release without a list.
+/// ports; none for a release without a list. An entry of rules ports a script whose rules it runs
+/// some of and no other, as the entry of the documentation rules of v0.17.0 runs those of
+/// `scripts/check-docs.sh` but `docs/check-lists` (API-gate-runs-lists-per-release §8).
 fn ported_by(release: Version) -> Vec<&'static [u8]> {
+    use crate::gate::Port;
     let Some(list) = crate::gate::lists::list_for(release) else {
         return Vec::new();
     };
+    let ports = |entry: Port, port: Port| match (entry, port) {
+        (Port::Rules(runs), Port::Rules(table)) => {
+            !runs.is_empty() && runs.iter().all(|rule| table.contains(rule))
+        }
+        _ => entry == port,
+    };
     crate::gate::PORTED
         .iter()
-        .filter(|(_, port)| list.entries.iter().any(|entry| entry.port == *port))
+        .filter(|(_, port)| list.entries.iter().any(|entry| ports(entry.port, *port)))
         .map(|(script, _)| script.as_bytes())
         .collect()
 }
@@ -986,7 +995,7 @@ mod tests {
     /// A script a workflow under `not_gates` runs is held to a `run` of a `[[check]]` table or
     /// to an entry of the list by the script it ports, and one that neither holds fails at
     /// `nuc.toml`.
-    /// Verifies: API-not-gates-scripts-held
+    /// Verifies: API-not-gates-scripts-held, API-gate-runs-lists-per-release
     #[test]
     fn a_script_a_workflow_under_not_gates_runs_is_held_to_a_table_or_the_list_nuc_carries() {
         let release = ".github/workflows/release.yml";
@@ -1017,12 +1026,17 @@ mod tests {
         tree.declared = vec![table("bash", &["scripts/other.sh"])];
         assert_eq!(tree.messages().len(), 1);
         tree.declared = Vec::new();
-        for script in [
-            "scripts/check-docs.sh",
-            "scripts/host/github/check-github.sh",
-        ] {
-            tree.workflows = vec![(release.to_owned(), runs(script))];
-            assert_eq!(tree.messages(), Vec::<String>::new(), "{script}");
+        // The entry of the documentation rules ports its script on v0.17.0 as well, where it
+        // runs them without `docs/check-lists` (API-gate-runs-lists-per-release §8).
+        for at in [EARLIEST, crate::config::Version(0, 17, 0)] {
+            tree.release = Some(at);
+            for script in [
+                "scripts/check-docs.sh",
+                "scripts/host/github/check-github.sh",
+            ] {
+                tree.workflows = vec![(release.to_owned(), runs(script))];
+                assert_eq!(tree.messages(), Vec::<String>::new(), "{at}: {script}");
+            }
         }
         tree.workflows = vec![(release.to_owned(), runs("scripts/check-shell.sh"))];
         assert_eq!(tree.messages().len(), 1);

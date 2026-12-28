@@ -2158,6 +2158,37 @@ fn every_list_of_the_releases_nuc_knows_is_held_to_one() {
     );
 }
 
+/// The lists `nuc` carries for v0.16.0 and v0.17.0 hold the same labels in the same order, and the
+/// rules of their entries differ by `docs/check-lists` alone, which the list of v0.17.0 leaves
+/// out; the rule stays a known rule ID.
+/// Verifies: API-gate-runs-lists-per-release
+#[test]
+fn the_lists_of_v0_16_0_and_v0_17_0_differ_by_docs_check_lists_alone() {
+    use nuc::gate::{Port, lists::LISTS};
+    use std::collections::BTreeSet;
+
+    let of = |release: Version| {
+        let list = LISTS.iter().find(|list| list.release == release);
+        let entries = list.expect("a list nuc carries").entries;
+        let labels: Vec<&str> = entries.iter().map(|entry| entry.label).collect();
+        let rules: BTreeSet<&str> = entries
+            .iter()
+            .flat_map(|entry| match entry.port {
+                Port::Rules(rules) => rules.to_vec(),
+                _ => Vec::new(),
+            })
+            .collect();
+        (labels, rules)
+    };
+    let (old_labels, old_rules) = of(Version(0, 16, 0));
+    let (new_labels, new_rules) = of(Version(0, 17, 0));
+    assert_eq!(old_labels, new_labels);
+    let dropped: Vec<&str> = old_rules.difference(&new_rules).copied().collect();
+    assert_eq!(dropped, [rules::docs_check_lists::RULE_ID]);
+    assert!(new_rules.is_subset(&old_rules));
+    assert!(rules::ALL.iter().any(|rule| rule.id == dropped[0]));
+}
+
 /// A tree of a release newer than any `nuc` knows is compared at the newest by the one function
 /// every command asks, at the latest known at or before it otherwise, and nowhere before the
 /// first.

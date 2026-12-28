@@ -8897,6 +8897,46 @@ fn gate_skips_a_check_of_the_list_whose_rules_are_all_left_off() {
     );
 }
 
+/// On a tree of v0.17.0 the list `nuc` carries leaves `docs/check-lists` out: `nuc check` and
+/// `nuc gate` pass whether `nuc.toml` names the rule or not, no line names it as left off, and
+/// `github/check-lists` reports nothing; on v0.16.0 the line still names it where `nuc.toml` leaves
+/// it off.
+/// Verifies: API-gate-runs-lists-per-release, Q-6
+#[test]
+fn gate_on_v0_17_0_runs_the_list_without_docs_check_lists() {
+    let check_lists = "docs/check-lists";
+    for (name, off, release, named) in [
+        ("gate-v17-named", "", "v0.17.0", false),
+        ("gate-v17-unnamed", check_lists, "v0.17.0", false),
+        ("gate-v16-unnamed", check_lists, "v0.16.0", true),
+    ] {
+        let fixture = gate_fixture(name, off);
+        let toml = std::fs::read_to_string(fixture.root().join("nuc.toml")).expect("nuc.toml");
+        fixture
+            .write(
+                "README.md",
+                &format!("# Fixture\n\n## Template\n\n- **Template release:** {release}\n"),
+            )
+            .write(
+                "nuc.toml",
+                &toml.replace("rules = [", "rules = [\"github/check-lists\", "),
+            );
+        fixture.commit("The release and the adapter rule");
+        let check = fixture.nuc(&["check"]);
+        assert_eq!(code(&check), Some(0), "{name}: {}", stderr(&check));
+        assert_eq!(stdout(&check), "", "{name}");
+        let output = fixture.nuc(&["gate"]);
+        let err = untimed(&stderr(&output));
+        assert_eq!(code(&output), Some(0), "{name}: {err}");
+        assert_eq!(stdout(&output), "", "{name}: {err}");
+        let docs = err
+            .lines()
+            .find(|line| line.contains("Documentation consistency"))
+            .unwrap_or_else(|| panic!("{name}: no Documentation consistency line: {err}"));
+        assert_eq!(docs.contains(check_lists), named, "{name}: {docs}");
+    }
+}
+
 /// A finding of an in-process check stands on the standard output in the line form of `nuc
 /// check`, and the check stands under the failed ones on the standard error.
 /// Verifies: API-gate-runs-lists-per-release

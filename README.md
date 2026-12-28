@@ -512,8 +512,12 @@ risky = [".github/", "src/core/**"]
   `unwritable`, having written nothing.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.16.0 and v0.17.0, the newest it knows; v0.17.0 is held to
-the list of v0.16.0. It checks a tree that names a later release, or `unreleased`, as the newest
+`nuc` decides the template releases v0.16.0 and v0.17.0, the newest it knows. From 0.16.2 on, the
+gate holds v0.17.0 to a list of its own: the list of v0.16.0 without `docs/check-lists`, which
+reports nothing on a tree without the runner, so its line no longer names the rule as left off
+whether `nuc.toml` names it or not
+([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md), clause 8). It
+checks a tree that names a later release, or `unreleased`, as the newest
 ([API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). That is its floor: every
 command refuses a tree whose README names an earlier release, and any tree that has
 `scripts/check-all.sh`, the runner no release from v0.15.0 on ships, with exit 2 and a key whose

@@ -76,15 +76,27 @@ pub struct List<'a> {
     pub entries: &'a [Entry],
 }
 
-/// The lists this `nuc` carries, one for each release it knows that ships no runner.
-pub const LISTS: &[List<'static>] = &[List {
-    release: Version(0, 16, 0),
-    entries: V0_16_0,
-}];
+/// The lists this `nuc` carries, one for each release it knows whose list changed, the earliest
+/// first: v0.16.0, the floor, and v0.17.0, which drops `docs/check-lists`
+/// (API-gate-runs-lists-per-release §8).
+pub const LISTS: &[List<'static>] = &[
+    List {
+        release: Version(0, 16, 0),
+        entries: V0_16_0,
+    },
+    List {
+        release: Version(0, 17, 0),
+        entries: &V0_17_0,
+    },
+];
 
-/// The first release of `nuc` that carries the list of each release in [`LISTS`], which a
-/// `nuc.toml` of a tree held to it names in `minimum` at least.
-const CARRIED_SINCE: &[(Version, Version)] = &[(Version(0, 16, 0), Version(0, 12, 0))];
+/// The first release of `nuc` that carries the list of each release in [`LISTS`]. A tree of
+/// v0.17.0 needs no `minimum` for its list: an older `nuc` runs it by the list of v0.16.0
+/// (API-gate-runs-lists-per-release §8).
+const CARRIED_SINCE: &[(Version, Version)] = &[
+    (Version(0, 16, 0), Version(0, 12, 0)),
+    (Version(0, 17, 0), Version(0, 16, 2)),
+];
 
 /// The first release of `nuc` that carries the list a tree of `release` is held to, none where
 /// `nuc` carries none for it.
@@ -131,7 +143,7 @@ const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
 /// (API-comment-width-rules-per-kind §8). The two entries of the GitHub adapter are
 /// labelled by what they run (API-gate-runs-lists-per-release §7).
 const V0_16_0: &[Entry] = &[
-    entry("Documentation consistency", "scripts/check-docs.sh"),
+    entry(DOCS, "scripts/check-docs.sh"),
     entry("Budget check", "scripts/check-budget.sh"),
     entry("Boundary check", "scripts/check-boundary.sh"),
     entry("Traceability", "scripts/check-traceability.sh"),
@@ -193,6 +205,62 @@ const V0_16_0: &[Entry] = &[
         "scripts/host/github/sensor-action-refs.sh",
     ),
 ];
+
+/// The label of the entry of the documentation rules, the one the list of v0.17.0 changes.
+const DOCS: &str = "Documentation consistency";
+
+/// The rules of the entry [`DOCS`] in the list of v0.16.0, by the table of the scripts `nuc gate`
+/// ports.
+const DOCS_V0_16_0: &[&str] = match port_of("scripts/check-docs.sh") {
+    Port::Rules(rules) => rules,
+    _ => panic!("the documentation check ports rules"),
+};
+
+/// The rules of the entry [`DOCS`] in the list of v0.17.0: those of v0.16.0 but `docs/check-lists`,
+/// which reports nothing on a tree without the runner (API-gate-runs-lists-per-release §8).
+const DOCS_V0_17_0: [&str; DOCS_V0_16_0.len() - 1] =
+    without(DOCS_V0_16_0, crate::rules::docs_check_lists::RULE_ID);
+
+/// The list of template release v0.17.0: that of v0.16.0, each entry with its label, its place,
+/// and its port, but the entry [`DOCS`] without `docs/check-lists`
+/// (API-gate-runs-lists-per-release §8).
+const V0_17_0: [Entry; V0_16_0.len()] = replaced(
+    V0_16_0,
+    Entry {
+        port: Port::Rules(&DOCS_V0_17_0),
+        ..entry(DOCS, "scripts/check-docs.sh")
+    },
+);
+
+/// The rules of `rules` but `dropped`, which stands among them exactly once, for a constant: the
+/// build fails otherwise.
+const fn without<const N: usize>(rules: &[&'static str], dropped: &str) -> [&'static str; N] {
+    let mut kept = [""; N];
+    let (mut from, mut to) = (0, 0);
+    while from < rules.len() {
+        if !super::same(rules[from], dropped) {
+            kept[to] = rules[from];
+            to += 1;
+        }
+        from += 1;
+    }
+    assert!(to == N && rules.len() == N + 1, "the rule stands once");
+    kept
+}
+
+/// The entries of `list` with the one of the label of `by` replaced by it, for a constant.
+const fn replaced<const N: usize>(list: &[Entry], by: Entry) -> [Entry; N] {
+    assert!(list.len() == N, "a list of N entries");
+    let mut entries = [by; N];
+    let mut at = 0;
+    while at < N {
+        if !super::same(list[at].label, by.label) {
+            entries[at] = list[at];
+        }
+        at += 1;
+    }
+    entries
+}
 
 /// The release a tree of `release` is read as: the latest of `lists` at or before it, none before
 /// the first.

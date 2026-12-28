@@ -437,10 +437,11 @@ golden path and the test pattern an agent copies from are named here.
   whose README names no release `nuc` can place is not decided. An entry of a list is a label and a
   port of the table `PORTED`, `List::plan` plans each in-process, and an entry of rules names those
   `nuc.toml` leaves off, or is skipped where it leaves all of them off. `lists::LISTS`, what the
-  binary carries, holds the list of v0.16.0, the earliest release `nuc` decides, which v0.17.0 is
-  read as, and which is the list of v0.15.0, the first release without `scripts/`; its unit tests
-  in `src/gate/lists/tests.rs` hold it to the last runner, the template's at the commit of the
-  copies, kept as `tests/runners/check-all.v0-15-0`
+  binary carries, holds the list of v0.16.0, the earliest release `nuc` decides, which is the list
+  of v0.15.0, the first release without `scripts/`, and the list of v0.17.0, built from it as a
+  constant without `docs/check-lists` in the entry `Documentation consistency`; its unit tests in
+  `src/gate/lists/tests.rs` hold the first to the last runner, the template's at the commit of the
+  copies, kept as `tests/runners/check-all.v0-15-0`, and the second to the first but for that rule
   ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)). The lists are a
   constant of the core, and no variable or option hands the gate one, since a caller could then
   choose what the gate runs. The table `PORTED` maps each check to its rules: the documentation,
