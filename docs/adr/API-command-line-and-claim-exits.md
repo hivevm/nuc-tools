@@ -1,6 +1,6 @@
 # API-command-line-and-claim-exits: `nuc` reads `nuc.toml` as a TOML subset with the checks a project declares as `[[check]]` tables, each a label, a vector, and the optional keys `files`, `sensor`, and `alone`, and a table `[lanes]` of routine and risky paths, writes one finding per line as `<file>[:<line>]: <rule ID>: <message> [<rule ID>:<reason>]`, `nuc measure` its measures ending in `tokens <n> + <n> cached`, `nuc sense` a sensor's report, `nuc branch` its script's lines after it decides the tree's release, `nuc explain` the reason of a rule or a sensor, and exits 0, 1, or 2, `nuc hook` also 3 or 4, a lost claim of `nuc branch claim` 3, and `nuc remap` as its script does, and `nuc branch` ports the template's git workflow scripts and runs no hook of the repository
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the keys and the syntax of `nuc.toml`, the `[[check]]` tables and the table `[lanes]` among them, and how `src/config.rs` reads them, the text output of every `nuc` command, `nuc measure`'s, `nuc sense`'s, and `nuc branch`'s among them, the reason every finding carries and the list of keys kept beside its test, the keys `branch/<name>:<reason>` of the refusals of `nuc branch`, the exit codes, `nuc remap`'s among them, the names `nuc explain` takes and what it prints for a sensor, and how `nuc gate` orders and shows a declared check by its keys, the subcommands `ready`, `drop`, and `claim` of `nuc branch`, their source in the shell and in the core, and the git calls through which they fetch, rebase, switch, merge, create, delete, or push a branch
@@ -44,6 +44,16 @@ last item names:
 
 Clause 10 of API-command-line-remap-and-lanes, the table `[lanes]`, stands here as clause 12, since
 clauses 10 and 11 hold `nuc explain` and the branch commands. Clause 1 cites it so.
+
+Clause 12 refuses an empty string in `routine` or `risky` as unreadable, which it read before. git
+refuses an empty pathspec, so the check of the lane failed on it only once `ready` ran, and as a
+git step it could not decide. The review of hivevm/nuc-tools#249 found it. A typo in the table is
+then refused where `nuc` reads the file, by every command.
+
+Where the old text cited an ADR as deciding that a later ADR supersedes, the clause cites that
+successor, and decides the same: API-remap-names-its-differences for `nuc remap`, and
+API-ready-judges-at-the-base for the sections and the lane. The second reads the template's ADRs
+and the table at the merge base, which clause 12 leaves to it.
 
 The parity harness that compared `nuc branch` with its scripts is retired
 (TEST-copied-tables-record-the-bash), so the Enforcement no longer names it. The contract tests
@@ -261,7 +271,7 @@ exit codes, as the clauses below decide.
      in that order, a check with `alone = true` as clause 9 decides.
    - Every command reads the tables and refuses as above, not `nuc gate` alone. So a malformed
      check never waits for the one command that runs it (Q-1). `nuc remap` reads no `nuc.toml`, as
-     its script reads none (API-remap-keeps-the-script-contract).
+     its script reads none (API-remap-names-its-differences).
    - A `label` must differ from the label of every line of the runner's list. Where one does not,
      `nuc gate` exits 2 before any check runs. `--only` selects a check by its label, and no label
      names two checks.
@@ -315,7 +325,7 @@ exit codes, as the clauses below decide.
      cannot decide.
    - `nuc branch` exits as clause 8 decides.
    - `nuc remap` exits as its script does, as
-     [API-remap-keeps-the-script-contract](API-remap-keeps-the-script-contract.md) decides. It exits
+     [API-remap-names-its-differences](API-remap-names-its-differences.md) decides. It exits
      0 where every reference moved, and 2 where references are left for the hand. It exits 1 on a
      refusal and on a move under `--check`.
 8. **`nuc branch`:** each subcommand writes on the standard output what its script prints there,
@@ -326,12 +336,12 @@ exit codes, as the clauses below decide.
    - It exits 1 where the subcommand refuses as its script does, or a step stops. Such an exit
      carries no finding and no key. The first line `nuc` writes on the standard error, after any
      lines of git's, opens with the script's label.
-   - `nuc branch ready` refuses a hand-off that lacks one of its sections, as
-     [API-ready-checks-handoff-sections](API-ready-checks-handoff-sections.md) decides, with the key
+   - `nuc branch ready` refuses a hand-off that lacks one of its sections, with the key
      `[branch/ready:sections]`. It refuses one that lacks its lane or names a lane below its paths,
-     as [API-ready-checks-the-lane](API-ready-checks-the-lane.md) decides, with the key
-     `[branch/ready:lane]`. These refusals are no script's. They are refusals of `nuc`'s own during
-     the run and exit 2, as a bullet below decides.
+     with the key `[branch/ready:lane]`. Both are as
+     [API-ready-judges-at-the-base](API-ready-judges-at-the-base.md) decides. These refusals are
+     no script's. They are refusals of `nuc`'s own during the run and exit 2, as a bullet below
+     decides.
    - `nuc branch claim` exits 3 where another session claimed the ticket first, and only there.
      That exit carries no key. The last line on the standard error, the one `nuc` writes, opens
      with the label `claim:` and says that another session was first. Git's lines of a step may
@@ -429,13 +439,15 @@ exit codes, as the clauses below decide.
       next table or the end of the file.
     - It holds the keys `routine` and `risky`, each at most once, and no other. Each is an array of
       strings that may span lines and end in a comma. Each string is a git pathspec, its magic such
-      as `:!` included, as for `files` in clause 9.
+      as `:!` included, as for `files` in clause 9. An empty string is no pathspec, and refuses the
+      run as unreadable. The refusal names the table and the key.
     - A key absent reads as no paths, and so does the table absent.
     - A second table `[lanes]`, a key it does not know, a key set twice, or a value of another type
       refuses the run as unreadable. The refusal names the table and the key.
     - A `nuc.toml` with the table must name in `minimum` at least the first release of `nuc` that
       reads it. Otherwise `nuc` refuses the run as unreadable.
-    - Which lane a change takes by these paths, API-ready-checks-the-lane decides.
+    - Which lane a change takes by these paths, and at which commit `nuc` reads the table for it,
+      API-ready-judges-at-the-base decides.
 
 **Out of scope:**
 
@@ -448,9 +460,9 @@ exit codes, as the clauses below decide.
 - the wording of what `nuc explain` prints, which is prose, beyond what clause 10 decides;
 - which configuration keys a fetch and a push of `nuc branch` leave in effect for the transport,
   which [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) decides;
-- what `nuc remap` reads and rewrites, which API-remap-keeps-the-script-contract decides;
+- what `nuc remap` reads and rewrites, which API-remap-names-its-differences decides;
 - which sections a hand-off carries and which lane a change takes, which
-  API-ready-checks-handoff-sections and API-ready-checks-the-lane decide.
+  API-ready-judges-at-the-base decides.
 
 ## Latitude
 
@@ -458,6 +470,10 @@ None.
 
 ## Alternatives considered
 
+- **An empty string in `[lanes]` read as before** — no change of clause 12. git then refuses the
+  pathspec when `ready` runs, and a typo in the table stays unseen until the hand-off.
+- **An empty string read as no path** — the key reads as if absent. But a pathspec git refuses
+  would then mean something to `nuc` alone.
 - **The exit codes of `nuc` for `nuc remap`, 2 for a refusal** — one table of codes for every
   command but the named ones. The template's `NUC-template-bash-moves-into-nuc` keeps the script's
   codes, and the skills read them.
@@ -737,6 +753,7 @@ check each clause.
     (clause 12);
   - a second table `[lanes]`, an unknown key, a key set twice, or a value of another type refuses
     as unreadable, naming the table and the key;
+  - an empty string in `routine` or `risky` refuses as unreadable too;
 - `tests/check.rs` and the tests of the gate module check clause 9:
   - a check with `files` gets the files git lists, ignored ones left out, after its `run`, and
     runs with `run` alone where none matches;
@@ -751,7 +768,7 @@ check each clause.
   - no command but `nuc hook` exits 4, and none but `nuc hook` and `nuc branch claim` exits 3,
     the latter on a lost claim alone;
   - `nuc remap` exits 0, 2, and 1 where its script does, as the contract tests of
-    API-remap-keeps-the-script-contract hold.
+    API-remap-names-its-differences hold.
 - It checks `nuc measure` and `nuc sense`:
   - `nuc measure` ends its standard output in `tokens <n> + <n> cached` and exits 0;
   - `nuc measure --split` ends it in that line and then `tokens <n>`, their sum;

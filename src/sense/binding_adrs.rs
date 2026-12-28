@@ -24,6 +24,10 @@ macro_rules! regex {
 /// The sensor.
 pub const SENSOR: Sensor = Sensor {
     name: "binding-adrs",
+    explain: "It reads the paths a change touches, or those named with `--path`, and the \
+                  *Applies to* of the ADRs in force. It reports the ADRs that bind those paths, \
+                  with `--sections` the parts of each a session reads, and the paths a proposed \
+                  ADR drops from the *Applies to* of an ADR it supersedes.",
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

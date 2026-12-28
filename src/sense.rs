@@ -2,7 +2,7 @@
 //! function of the values the shell gathered, or of the answers to a trait only the shell
 //! implements where its bash reads by each answer, which returns its report, the bytes the bash
 //! sensor of the tree's release writes on the standard output, or a refusal. A sensor reads no file
-//! and runs no process; the shell reads, prints, and exits (API-command-line-remap-and-lanes).
+//! and runs no process; the shell reads, prints, and exits (API-command-line-and-claim-exits).
 
 pub mod action_refs;
 pub mod backlog;
@@ -28,9 +28,12 @@ use crate::placement::{self, Placed};
 /// git (API-sensors-ported-to-the-list); the releases after the first from which it reports as
 /// their bash does and the one before did not, which `tests/releases.tsv` names; and the reasons
 /// of its refusals, each the
-/// end of a key `sense/<name>:<reason>`.
+/// end of a key `sense/<name>:<reason>`. Its `explain` is what `nuc explain <name>` writes: what
+/// the sensor reads and what it reports, and what its `--require` fails on where it takes the
+/// option (API-command-line-and-claim-exits).
 pub struct Sensor {
     pub name: &'static str,
+    pub explain: &'static str,
     pub since: Version,
     pub changes: &'static [Version],
     pub reasons: &'static [&'static str],

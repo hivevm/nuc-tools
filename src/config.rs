@@ -1,13 +1,13 @@
 //! `nuc.toml`: the minimum version of `nuc` a project requires, the rule IDs it turns on
 //! (API-toml-rules-and-hooks), and the checks it declares for `nuc gate`
-//! (API-command-line-remap-and-lanes, SEC-gate-jobs-split-declared-checks).
+//! (API-command-line-and-claim-exits, SEC-gate-jobs-split-declared-checks).
 //!
 //! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the keys
 //! `minimum`, a string `"X.Y.Z"`, `rules`, an array of strings that may span lines, and
 //! `not_gates`, an array of the same form (API-toml-names-no-gate-workflows), and after them the
 //! `[[check]]` tables, each with a `label`, a string, and a `run`, an array of strings, and
 //! optionally `files`, an array of git pathspecs, and `sensor` and `alone`, each `true` or
-//! `false` (API-command-line-remap-and-lanes §9), and before or after them one table `[lanes]`,
+//! `false` (API-command-line-and-claim-exits §9), and before or after them one table `[lanes]`,
 //! with the keys `routine` and `risky`, each an array of git pathspecs (§10).
 //! Anything else is unreadable, so that a file `nuc` does not understand never passes (Q-1).
 
@@ -59,8 +59,8 @@ pub struct Config {
 }
 
 /// The pathspecs of the table `[lanes]`, each key as written and none where it is absent
-/// (API-command-line-remap-and-lanes §10). Which lane they call for, `nuc branch ready` decides
-/// (API-ready-checks-the-lane §4).
+/// (API-command-line-and-claim-exits §12). Which lane they call for, `nuc branch ready` decides
+/// (API-ready-judges-base-and-main §B4).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lanes {
     pub routine: Vec<String>,
@@ -69,15 +69,15 @@ pub struct Lanes {
 
 /// The first release of `nuc` that reads the `[[check]]` tables: a file with one names it in
 /// `minimum` at least, so that an older `nuc` refuses it as too old before it meets a table
-/// (API-command-line-remap-and-lanes).
+/// (API-command-line-and-claim-exits).
 pub const TABLES_SINCE: Version = Version(0, 3, 0);
 
 /// The first release of `nuc` that reads the optional keys of a `[[check]]` table: a file whose
-/// table holds one names it in `minimum` at least (API-command-line-remap-and-lanes §9).
+/// table holds one names it in `minimum` at least (API-command-line-and-claim-exits §9).
 pub const KEYS_SINCE: Version = Version(0, 14, 0);
 
 /// The first release of `nuc` that reads the table `[lanes]`: a file with it names it in
-/// `minimum` at least (API-command-line-remap-and-lanes §10).
+/// `minimum` at least (API-command-line-and-claim-exits §12).
 pub const LANES_SINCE: Version = Version(0, 16, 0);
 
 /// A check `nuc.toml` declares: its label, the program, and its arguments, as the table's `run`
@@ -136,7 +136,7 @@ pub enum Refusal {
     /// A `[[check]]` table this `nuc` does not read, with its line, why, and whether a newer `nuc`
     /// may read it: a key it does not know may be a newer one's, while an empty `run` or a program
     /// that names a path makes the file wrong. Its reason is the unreadable file's
-    /// (API-command-line-remap-and-lanes).
+    /// (API-command-line-and-claim-exits).
     Check(usize, String, bool),
 }
 
@@ -152,6 +152,17 @@ impl Refusal {
             Self::TooOld { .. } => Self::REASONS[2],
             Self::UnknownRule(_) => Self::REASONS[3],
         }
+    }
+
+    /// The message before the key, for a refusal that ends in a key of its own.
+    pub fn text(&self) -> String {
+        struct Text<'a>(&'a Refusal);
+        impl fmt::Display for Text<'_> {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                self.0.message(f)
+            }
+        }
+        Text(self).to_string()
     }
 
     /// The message before the key.
@@ -236,7 +247,7 @@ impl Named for HookRule {
 /// The configuration in `text` for a `nuc` of version `running`, its rule IDs not yet held to
 /// those this `nuc` knows. The minimum is read before anything else, so that a newer file, with a
 /// key this `nuc` does not know, refuses it as too old rather than as unreadable
-/// (API-command-line-remap-and-lanes).
+/// (API-command-line-and-claim-exits).
 pub fn load(text: &str, running: Version) -> Result<Config, Refusal> {
     if let Some(minimum) = minimum_first(text).filter(|&minimum| minimum > running) {
         return Err(Refusal::TooOld { minimum, running });
@@ -408,6 +419,30 @@ fn lanes_key(n: usize, key: &str, twice: bool) -> Refusal {
     }
 }
 
+/// The pathspecs of the key `key` of `[lanes]` on line `n`, an array that may span lines; an
+/// empty string is no pathspec and refuses the file (API-command-line-and-claim-exits §12). The
+/// refusal names the line of the key, since the array is read whole before its strings are, and a
+/// line of the key is where the reader looks for the table's entry.
+fn lanes_paths<'a>(
+    n: usize,
+    value: &'a str,
+    key: &str,
+    lines: &mut impl Iterator<Item = (usize, &'a str)>,
+) -> Result<Vec<String>, Refusal> {
+    let paths = parse_array(n, value, key, lines)?;
+    if paths.iter().any(String::is_empty) {
+        return Err(Refusal::Unreadable(
+            n,
+            if key == "routine" {
+                "an entry of 'routine' of [lanes] is the empty string, which is no pathspec"
+            } else {
+                "an entry of 'risky' of [lanes] is the empty string, which is no pathspec"
+            },
+        ));
+    }
+    Ok(paths)
+}
+
 /// The keys of `text` and its tables read into `keys` and `tables`, or the first line this `nuc`
 /// cannot read.
 fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), Refusal> {
@@ -467,7 +502,8 @@ fn read_keys(text: &str, keys: Keys<'_>, tables: &mut Vec<Table>) -> Result<(), 
             if slot.is_some() {
                 return Err(lanes_key(n, key, true));
             }
-            *slot = Some(parse_array(n, value, key, &mut lines)?);
+            let paths = lanes_paths(n, value, key, &mut lines)?;
+            *slot = Some(paths);
             continue;
         }
         if let Some(table) = tables.last_mut() {
@@ -1094,7 +1130,7 @@ mod tests {
     /// written; absent, it reads as none. Another type, an entry that is no string, an empty array,
     /// the key twice, and a `minimum` before the first nuc that reads it are refused as unreadable,
     /// naming the label where the table has one, though it stands after the key.
-    /// Verifies: API-command-line-remap-and-lanes
+    /// Verifies: API-command-line-and-claim-exits
     #[test]
     fn files_reads_the_pathspecs_as_written_and_is_refused_naming_the_check() {
         let text = tables(
@@ -1160,7 +1196,7 @@ mod tests {
     /// `sensor` and `alone` read `true` or `false`, each `false` without its key; any other
     /// value, the key twice, and a `minimum` before the first nuc that reads them are refused as
     /// unreadable, naming the check and the key.
-    /// Verifies: API-command-line-remap-and-lanes
+    /// Verifies: API-command-line-and-claim-exits
     #[test]
     fn sensor_and_alone_read_true_or_false_and_any_other_value_is_refused() {
         let check = |keys: &str| format!("[[check]]\nlabel = \"L\"\nrun = [\"x\"]\n{keys}\n");
@@ -1217,7 +1253,7 @@ mod tests {
 
     /// The table `[lanes]` reads its keys `routine` and `risky` as the pathspecs written, before
     /// or after the tables of the checks, a key absent and the table absent as no paths.
-    /// Verifies: API-command-line-remap-and-lanes
+    /// Verifies: API-command-line-and-claim-exits
     #[test]
     fn lanes_reads_the_pathspecs_of_routine_and_risky_and_none_without_them() {
         let check = "[[check]]\nlabel = \"L\"\nrun = [\"x\"]\n";
@@ -1241,9 +1277,9 @@ mod tests {
     }
 
     /// A second table `[lanes]`, a key it does not know, a key set twice, a value of another
-    /// type, a top key after it, and a `minimum` before the first nuc that reads it are refused as
-    /// unreadable, naming the table and the key.
-    /// Verifies: API-command-line-remap-and-lanes
+    /// type, an empty string among its paths, a top key after it, and a `minimum` before the
+    /// first nuc that reads it are refused as unreadable, naming the table and the key.
+    /// Verifies: API-command-line-and-claim-exits
     #[test]
     fn a_malformed_lanes_is_refused_naming_the_table_and_the_key() {
         for (minimum, tail, line, cause) in [
@@ -1258,6 +1294,13 @@ mod tests {
                 "'routine' of [lanes]",
             ),
             ("0.16.0", "[lanes]\nrisky = [1]\n", 4, "'risky' of [lanes]"),
+            ("0.16.0", "[lanes]\nrisky = [\"\"]\n", 4, "the empty string"),
+            (
+                "0.16.0",
+                "[lanes]\nroutine = [\n  \"docs/\",\n  \"\",\n]\n",
+                4,
+                "'routine' of [lanes] is the empty string",
+            ),
             (
                 "0.16.0",
                 "[lanes]\nrisky = [\"a\"\n",

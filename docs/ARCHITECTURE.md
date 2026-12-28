@@ -111,7 +111,11 @@ golden path and the test pattern an agent copies from are named here.
   own: `nuc check` for the release it hands the rules, and the gate and the hooks through
   `gate::lists`. The rules of
   `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the blob list of the
-  hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. The rules of
+  hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. `src/pin.rs` also
+  carries the table `pin::SHIMS`, the blobs of `shims/` and the `hook/` rules of each release of
+  nuc-tools from v0.11.0 on, by which `hooks/pin` holds a pin to the release it names
+  ([API-hooks-pin-matches-sha1-blobs](adr/API-hooks-pin-matches-sha1-blobs.md)); a release adds
+  its row in the change that releases it. The rules of
   `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the list
   `docs/budget.txt` (`budget::LIST`) and of the words of the rule text in `src/budget.rs`. The
   rules of the GitHub adapter's check,
@@ -153,8 +157,9 @@ golden path and the test pattern an agent copies from are named here.
   Dev Container with a NUL byte is not decided. `rules::OWN` holds the two rules of `nuc`'s own,
   which port no bash check and so have no row in `tests/releases.tsv`. `comments/width`
   holds a comment line of code to the width of `docs/prose-width`, reusing its reading of a line
-  that cannot break; the list of v0.16.0 runs it in an entry of its own, which holds it to no line
-  of the runner. `checks/declared` holds
+  that cannot break, and leaves out a file marked generated or vendored (`Input::Vendored`); the
+  list of v0.16.0 runs it in an entry of its own, which holds it to no line of the runner.
+  `checks/declared` holds
   each check `nuc.toml` declares to the `run` key of a step of `checks.yml`, one line of the same
   words, read by the columns of the lines: a job's `steps:`, the items at the column of its first,
   and their own keys, every deeper line skipped; a step whose shell or directory a key of its own, a
@@ -186,10 +191,11 @@ golden path and the test pattern an agent copies from are named here.
   one answer to which IDs `nuc.toml` may name, those of `rules::ALL` and of `hook::ALL`, and the
   reason `nuc explain` gives for each, so `nuc check`, `nuc hook`, and `nuc explain` ask it alike.
   The rules of `upgrade::ALL`, which no `nuc.toml` names, `nuc explain` finds in `src/upgrade.rs`,
-  the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, and the subcommand
-  `branch/ready` in `src/branch/ready.rs`, where `config` knows none.
+  the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, the subcommand
+  `branch/ready` in `src/branch/ready.rs`, and a sensor's name in `sense::ALL`, each sensor with
+  the text of what it reads and reports, where `config` knows none.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
-  the lines of API-command-line-remap-and-lanes, one JSON document, or one SARIF 2.1.0 log, without
+  the lines of API-command-line-and-claim-exits, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
   ([API-output-formats-carry-reason](adr/API-output-formats-carry-reason.md)).
 - **Hooks** — `src/hook.rs` decides what each git hook of the template decides, from the git state
@@ -316,25 +322,26 @@ golden path and the test pattern an agent copies from are named here.
   template's sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-from-v0-16-0](adr/API-upgrade-from-v0-16-0.md)): from the README
-  the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of both and
-  of `HEAD`, each path with its kind and object, a plan of writes, deletions, and judgments, the
-  findings of `upgrade::ALL`; the plan settled against what the working tree holds at each path and
-  each directory above it, read by the shell without following a link, with each entry below a
-  directory at a path to write, listed the same way; the guards of a path, as git's `verify_path`
-  refuses it with `core.protectNTFS` and `core.protectHFS` on; the README the release line is
-  spliced into, the project's or the new release's where the plan writes it, or a refusal where the
-  plan deletes it; the paths the summary counts, each once; each line of a file outside the base
+  ([API-upgrade-keeps-sourced-libraries](adr/API-upgrade-keeps-sourced-libraries.md)): from the
+  README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of
+  both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
+  judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
+  each path and each directory above it, read by the shell without following a link, with each entry
+  below a directory at a path to write, listed the same way; the guards of a path, as git's
+  `verify_path` refuses it with `core.protectNTFS` and `core.protectHFS` on; the README the release
+  line is spliced into, the project's or the new release's where the plan writes it, or a refusal
+  where the plan deletes it; the paths the summary counts, each once; the deletions dropped where a
+  line of an own script sources the file, each line a judgment; each line of a file outside the base
   that names a `NUC-` ADR the new release lacks, read as the rule `docs/adr-refs` reads a reference;
-  and whether the take-up skips a release. A project whose README names a release before v0.16.0
-  is refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`,
-  each naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-from-v0-16-0](adr/API-upgrade-from-v0-16-0.md)); the rule `upgrade/runner` stays
-  known, since a key is stable once listed, and reports nothing. `shell::upgrade` reads the trees
-  and the blobs through git, refuses before the first write, and writes the plan in `write_plan`,
-  the one writer of the take-up, naming what it wrote where a write fails after the first. The
-  rules and the plan of `src/upgrade.rs` are the third kind of decision beside the rules and the
-  hooks
+  and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
+  refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
+  naming `nuc` 0.15.0, which takes it up to v0.16.0
+  ([API-upgrade-keeps-sourced-libraries](adr/API-upgrade-keeps-sourced-libraries.md)); the rule
+  `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
+  `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
+  writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
+  fails after the first. The rules and the plan of `src/upgrade.rs` are the third kind of decision
+  beside the rules and the hooks
   ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
 - **Remap** — `src/remap.rs` ports `.agents/skills/normalize/remap.sh` of template release v0.17.0
   with its contract
@@ -348,7 +355,7 @@ golden path and the test pattern an agent copies from are named here.
   script does. `nuc gate` never runs it.
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
-  ([API-branch-commands-check-the-handoff](adr/API-branch-commands-check-the-handoff.md)).
+  ([API-command-line-and-claim-exits](adr/API-command-line-and-claim-exits.md)).
   Each core asks and acts through a trait of its own, as `drop::Repo`: it calls the questions and
   the steps in the order its script takes them, and returns the lines of the standard output and
   how the run ends, done, refused as the script refuses, or not decided with a key
@@ -373,12 +380,13 @@ golden path and the test pattern an agent copies from are named here.
   configuration names
   ([SEC-branch-merges-through-either-driver](adr/SEC-branch-merges-through-either-driver.md)).
   Before the rebase, `src/branch/ready.rs` also refuses a hand-off without the five sections in
-  their order, where the head holds the template's ADR of the sections accepted
-  ([API-ready-checks-handoff-sections](adr/API-ready-checks-handoff-sections.md)), and one without
-  a single trailer `Lane:` or with a lane below the one `[lanes]` of `nuc.toml` calls for by the
-  paths of the branch, where the head holds the template's ADR of the lanes accepted
-  ([API-ready-checks-the-lane](adr/API-ready-checks-the-lane.md)); `nuc explain branch/ready`
-  gives both.
+  their order, where the merge base or `origin/main` holds the template's ADR of the sections
+  accepted ([API-ready-judges-base-and-main](adr/API-ready-judges-base-and-main.md)), and one
+  without a single trailer `Lane:` or with a lane below the higher one `[lanes]` of the
+  `nuc.toml` at the merge base and at `origin/main` call for by the paths of the branch, where
+  either holds the template's ADR of the lanes accepted
+  ([API-ready-judges-base-and-main](adr/API-ready-judges-base-and-main.md)); `nuc explain
+  branch/ready` gives both. What the branch does to those files changes neither check.
   `nuc branch claim` writes the one commit `nuc` writes for a remote, and refuses before it a
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
@@ -673,8 +681,9 @@ a symbolic link: each `<session>.jsonl`, and each `agent-<id>.jsonl` with its `a
 under `<session>/subagents/`. The adapter of the harness turns each transcript's bytes into
 requests, tool outputs, the uses of skills, and the compactions, each with its line. The counting
 selects them by branch and time, counts each request once, reads from the order of the lines which
-skill a request belongs to and which requests carried an output, and builds the line `tokens <n>`,
-after the breakdown, the draft of a finding, and the split where they are asked for; for the draft
+skill a request belongs to and which requests carried an output, and builds the line
+`tokens <fresh> + <cache reads> cached` after the breakdown and the draft of a finding where they
+are asked for, and with `--split` the sum `tokens <n>` after it; for the draft
 it reads the README through the `Tree`. The whole output is built before it is printed, so that a
 refusal, exit 2 with its cause on the standard error, leaves the standard output empty. A `--branch`
 that selects no request beside one that does is named on the standard error. It writes nothing and
@@ -686,9 +695,11 @@ tells it, an untracked file included. It reads the README's bytes and the releas
 the old release, and takes the argument as the new one. It checks that each is an annotated tag of
 its name under `refs/template/`, and, where the new release ships a `nuc.toml`, that this `nuc`
 reads it and it asks for no newer `nuc`. It lists the trees of both tags and of `HEAD` with `git
-ls-tree`, and has the core plan the take-up. Before anything is written, it refuses a path the
-guards refuse, reads what the working tree holds at each path of the plan and above it, has the core
-settle the plan against that, and reads, in one `git cat-file --batch`, every blob the plan writes
+ls-tree`, and has the core plan the take-up. It reads the own scripts as the plan leaves them,
+and the own scripts it deletes, and has the core keep each file one of them sources, a kept one
+read in turn. Before anything is written, it refuses a path the guards refuse, reads what the
+working tree holds at each path of the plan and above it, has the core settle the plan against
+that, and reads, in one `git cat-file --batch`, every blob the plan writes
 and every file outside the base as the plan leaves it, whose citations of a `NUC-` ADR the new
 release lacks it lists. Then it deletes, removes the directories the deletions leave empty, writes
 each file as a new one with the blob's bytes and mode, and splices the release line into the README.
@@ -713,12 +724,12 @@ committer git does not know. Each step that writes the working tree reads its at
 hand-off is. The shell prints the lines the core returns, the push `ready` names among
 them, and the host's step that marks the pull request ready. It pushes nothing and keeps no state.
 
-`nuc branch claim <ticket> [<remote>]` refuses a path that is no ticket, and ends with exit 2
+`nuc branch claim <ticket> [<remote>]` refuses a path that is no ticket, and ends with exit 3
 where the ticket's branch exists here: another session was first. Without a remote it creates the
 branch at `main`. With one, it fetches the remote's `main`, refuses a ticket that is not on it,
 and pushes a commit of its own on top of it under a lease that lets the push through only while
 the branch does not exist there, with no pre-push hook; where the push fails and the branch exists
-there, it ends with exit 2. It then creates the local branch at that commit and prints it. A
+there, it ends with exit 3. It then creates the local branch at that commit and prints it. A
 transport the user's configuration does not set alone is not decided, exit 2, before the fetch; a
 committer git does not know and a signer the clone names are not decided before the commit; and a
 push that would go elsewhere than the URL the fetch's check resolved is not decided before the
@@ -726,7 +737,10 @@ push. The push carries the branch alone: unlike the script's, no tag `push.follo
 add. The remote's own hooks and configuration are the remote's, also for a remote on the same
 machine, and run as they run for the script's push.
 
-A release starts when a human pushes a tag `vX.Y.Z` that names the version of `Cargo.toml`.
+A release starts when a human pushes a tag `vX.Y.Z` that names the version of `Cargo.toml`. Its
+major and minor are those of the floor, the first entry of `KNOWN` in `src/placement.rs`; a release
+that keeps the floor is a patch, and `tests/releases.rs` holds the two numbers
+([OPS-nuc-minor-names-its-floor](adr/OPS-nuc-minor-names-its-floor.md)).
 `release.yml` builds the four targets, writes `SHA256SUMS`, attests each binary and verifies the
 attestations, and creates the release as a draft. It writes the release commit on top of the tag,
 which carries the checksums and the version for the Action, tags it `pinned/vX.Y.Z`, moves the

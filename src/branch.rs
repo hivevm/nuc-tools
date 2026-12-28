@@ -1,5 +1,5 @@
 //! The subcommands of `nuc branch`, each the port of one of the template's git workflow scripts
-//! (API-branch-commands-check-the-handoff). Each is a core that asks and acts only through a
+//! (API-command-line-and-claim-exits). Each is a core that asks and acts only through a
 //! trait of its own, which the shell alone implements (ARCH-branch-cores-act-through-shell): it
 //! calls the questions and the steps in the order its script takes them, and returns the lines of
 //! the standard output and the end of the run. It reads no file, spawns no process, and prints
@@ -91,7 +91,8 @@ pub enum End {
     Refused(String),
     /// Stopped before the run, with the script's own line after its label: exit 1.
     Stopped(String),
-    /// Another session was first, as the claim script says, with its message: exit 2.
+    /// Another session was first, as the claim script says, with its message: exit 3, where the
+    /// script exits 2.
     Taken(String),
     /// Not decided, a refusal of `nuc`'s own: exit 2.
     NotDecided(Refusal),

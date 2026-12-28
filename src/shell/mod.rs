@@ -34,21 +34,24 @@ const PASSED: u8 = 0;
 const FOUND: u8 = 1;
 /// Exit code of a run that could not decide, whatever the cause: it never passes (Q-1).
 const UNDECIDED: u8 = 2;
-/// Exit code of `nuc hook` alone: the hook passed so far, and its shim runs the check now
-/// (API-command-line-remap-and-lanes).
+/// Exit code of `nuc hook`, beside a lost claim: the hook passed so far, and its shim runs the
+/// check now (API-command-line-and-claim-exits).
 const RUN_CHECK: u8 = 3;
+/// Exit code of `nuc branch claim` alone: another session claimed the ticket first
+/// (API-command-line-and-claim-exits §7, §8).
+const LOST: u8 = 3;
 /// Exit code of `nuc hook pre-commit` alone: the hook passed so far, and its shim runs the
-/// documentation check now (API-command-line-remap-and-lanes).
+/// documentation check now (API-command-line-and-claim-exits).
 const RUN_DOCS: u8 = 4;
 
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
                      [--since <time>] [--until <time>] [--breakdown] [--finding] [--split] | nuc sense <name> [--repo \
-                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc gate [--verbose] --ci <target> <base> <head> [--only <label>]... | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc remap [--check] <map file> [--repo <path>] | nuc explain <rule ID> | nuc --version";
+                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc gate [--verbose] --ci <target> <base> <head> [--only <label>]... | nuc branch drop|ready [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc remap [--check] <map file> [--repo <path>] | nuc explain <rule ID|sensor> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
-/// and ends the process with exit 101, never a pass (API-command-line-remap-and-lanes, Q-1).
+/// and ends the process with exit 101, never a pass (API-command-line-and-claim-exits, Q-1).
 pub fn main() -> ExitCode {
     panic::set_hook(Box::new(|info| {
         let at = info
@@ -277,7 +280,10 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         inputs.setup_file = setup_file;
     }
     if needs(Input::Generated) {
-        inputs.generated = generated(&tree, &inputs.text_files);
+        inputs.generated = marked(&tree, &inputs.text_files, "linguist-generated");
+    }
+    if needs(Input::Vendored) {
+        inputs.vendored = marked(&tree, &inputs.text_files, "linguist-vendored");
     }
     read_by_git(&tree, &mut inputs, &needs)?;
     read_devcontainer(&tree, &mut inputs, &needs)?;
@@ -352,13 +358,14 @@ fn summary(rules: usize, found: usize, notes: &[String]) -> String {
     line
 }
 
-/// The text files that git's attributes mark `linguist-generated`, as the bash asks
-/// `git check-attr --stdin` for them, a path a line, and reads its answer: a path git quotes is not
-/// one. `generated_files` asks for every text file, which `docs/adr-refs` and `docs/prose-width`
-/// read. A failure of git leaves the set empty, as the bash's `2>/dev/null` leaves it.
-fn generated(
+/// The text files that git's attributes mark with `attribute`, `linguist-generated` or
+/// `linguist-vendored`, set or true, as the bash asks `git check-attr --stdin` for them, a path a
+/// line, and reads its answer: a path git quotes is not one. It asks for every text file. A failure
+/// of git leaves the set empty, as the bash's `2>/dev/null` leaves it.
+fn marked(
     tree: &Tree,
     text_files: &BTreeMap<String, Vec<u8>>,
+    attribute: &str,
 ) -> std::collections::BTreeSet<String> {
     let mut paths = Vec::new();
     for file in text_files.keys() {
@@ -368,13 +375,13 @@ fn generated(
     if paths.is_empty() {
         return std::collections::BTreeSet::new();
     }
-    let args = ["check-attr", "--stdin", "linguist-generated"];
+    let args = ["check-attr", "--stdin", attribute];
     let answer = git::run_bytes_with_input(&tree.root, &args, &paths).unwrap_or_default();
     String::from_utf8_lossy(&answer)
         .lines()
         .filter_map(|line| {
             ["set", "true"].iter().find_map(|value| {
-                line.strip_suffix(&format!(": linguist-generated: {value}"))
+                line.strip_suffix(&format!(": {attribute}: {value}"))
                     .map(str::to_owned)
             })
         })
@@ -716,7 +723,8 @@ fn read_history(root: &Path) -> Result<rules::docs_adr_identifiers::History, Str
     })
 }
 
-/// `nuc explain <id>`: the reason of the rule (G-6).
+/// `nuc explain <id>`: the reason of the rule, or what the sensor `nuc sense` ports under that name
+/// reads and reports (G-6, API-command-line-and-claim-exits).
 fn explain(id: &str) -> Result<u8, String> {
     let (id, reason) = config::explanation(id)
         .or_else(|| crate::upgrade::find(id).map(|rule| (rule.id, rule.explain)))
@@ -728,6 +736,7 @@ fn explain(id: &str) -> Result<u8, String> {
             (id == crate::branch::ready::ID)
                 .then_some((crate::branch::ready::ID, crate::branch::ready::EXPLAIN))
         })
+        .or_else(|| crate::sense::find(id).map(|sensor| (sensor.name, sensor.explain)))
         .ok_or_else(|| format!("no rule '{id}' is known to this nuc"))?;
     println!("{id}: {reason}");
     Ok(PASSED)

@@ -106,7 +106,16 @@ pub struct Diverged {
 
 impl Diverged {
     pub fn new(name: &str, readme: &str, conflict: bool) -> Self {
+        Self::with_base(name, readme, conflict, &[])
+    }
+
+    /// As [`Self::new`], with the files given, each a path and its text, in the commit the
+    /// branch leaves `main` from: its merge base.
+    pub fn with_base(name: &str, readme: &str, conflict: bool, base: &[(&str, &str)]) -> Self {
         let checkout = Fixture::new(name);
+        for (path, text) in base {
+            checkout.write(path, text);
+        }
         checkout
             .write("nuc.toml", NO_RULES)
             .write("README.md", readme)

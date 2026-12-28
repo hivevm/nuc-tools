@@ -22,11 +22,11 @@ const LABEL: &str = "ready-for-main";
 pub const DRIVER: &str = "driver";
 
 /// The reason the subcommand refuses with where the hand-off at the head lacks one of its five
-/// sections, breaks their order, or repeats one (API-ready-checks-handoff-sections).
+/// sections, breaks their order, or repeats one (API-ready-judges-base-and-main).
 pub const SECTIONS: &str = "sections";
 
 /// The reason the subcommand refuses with where the hand-off names no lane, or one below the lane
-/// the paths of the branch call for (API-ready-checks-the-lane).
+/// the paths of the branch call for (API-ready-judges-base-and-main).
 pub const LANE: &str = "lane";
 
 /// The ID `nuc explain` names the subcommand by.
@@ -34,14 +34,15 @@ pub const ID: &str = "branch/ready";
 
 /// What `nuc explain branch/ready` says.
 pub const EXPLAIN: &str = "a branch goes to its pull request into main rebased onto origin/main \
-     and with its hand-off at its head (NUC-main-only-via-pr §8). Where the head holds the \
-     template's ADR on the hand-off's five sections accepted, the hand-off carries the headings ## \
-     Summary, ## Related, ## Tests, ## Doubts, and ## Review, each once and in this order, as \
-     .agents/skills/review/handoff.md gives them; one missing, out of order, or repeated is \
-     refused before the rebase with the reason sections (API-ready-checks-handoff-sections). \
-     Where it holds the template's ADR of the lanes accepted, the hand-off names one trailer \
-     Lane: routine, normal, or risky, no lower than [lanes] of nuc.toml calls for by the paths \
-     of the branch; else the reason is lane (API-ready-checks-the-lane).";
+     and with its hand-off at its head (NUC-main-only-via-pr §8). Where its merge base with \
+     origin/main, or origin/main, holds the template's ADR on the hand-off's five sections \
+     accepted, the hand-off carries the headings ## Summary, ## Related, ## Tests, ## Doubts, and \
+     ## Review, each once and in this order, as .agents/skills/review/handoff.md gives them; one \
+     missing, out of order, or repeated is refused before the rebase with the reason sections \
+     (API-ready-judges-base-and-main). Where either holds the template's ADR of the lanes accepted, \
+     the hand-off names one trailer Lane: routine, normal, or risky, no lower than [lanes] of the \
+     nuc.toml at either calls for by the paths of the branch; else the reason is lane \
+     (API-ready-judges-base-and-main).";
 
 /// The subcommand.
 pub const COMMAND: Command = Command {
@@ -126,17 +127,22 @@ pub trait Repo {
     fn empty_head(&mut self) -> Result<bool, Refusal>;
     /// The message of the head commit, `git log -1 --format=%B HEAD`.
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal>;
-    /// The text of the template's ADR on the hand-off's sections at the head, the blob of
-    /// [`SECTIONS_ADR`] there, none where the head has no such file
-    /// (API-ready-checks-handoff-sections §1).
-    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal>;
-    /// The text of the template's ADR of the lanes at the head, the blob of [`LANES_ADR`] there,
-    /// none where the head has no such file (API-ready-checks-the-lane §1).
-    fn lanes_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal>;
+    /// The text of the template's ADR on the hand-off's sections at the commit `base`, the
+    /// blob of [`SECTIONS_ADR`] there, none where it has no such file
+    /// (API-ready-judges-base-and-main §1, §A1).
+    fn sections_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal>;
+    /// The text of the template's ADR of the lanes at the commit `base`, the blob of
+    /// [`LANES_ADR`] there, none where it has no such file
+    /// (API-ready-judges-base-and-main §1, §B1).
+    fn lanes_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal>;
+    /// The table `[lanes]` of the `nuc.toml` at the commit `base`, read as for every run, no
+    /// paths where it has no such file or table; why `nuc` cannot read that file where it cannot
+    /// (API-ready-judges-base-and-main §B4).
+    fn base_lanes(&mut self, base: &str) -> Result<Result<config::Lanes, String>, Refusal>;
     /// The values of the head's trailers `Lane:`, as git reads its trailers, in their order.
     fn lanes(&mut self) -> Result<Vec<String>, Refusal>;
     /// The paths `git diff --name-only --no-renames <base> HEAD -- <pathspecs>` lists, every
-    /// path the branch changes where `pathspecs` is empty (API-ready-checks-the-lane §3).
+    /// path the branch changes where `pathspecs` is empty (API-ready-judges-base-and-main §B3).
     fn changed(&mut self, base: &str, pathspecs: &[String]) -> Result<Vec<String>, Refusal>;
     /// The lines the diff of `README.md` from `base` to `HEAD` adds or removes, without their
     /// mark.
@@ -148,11 +154,10 @@ pub trait Repo {
 }
 
 /// The run, as the script takes it: the lines it prints and how it ends, a refusal of
-/// `nuc`'s own before the step it guards among the ends. `lanes` is the table `[lanes]` of
-/// `nuc.toml`.
-pub fn run(repo: &mut impl Repo, lanes: &config::Lanes) -> Outcome {
+/// `nuc`'s own before the step it guards among the ends.
+pub fn run(repo: &mut impl Repo) -> Outcome {
     let mut lines = Vec::new();
-    let end = steps(repo, lanes, &mut lines).unwrap_or_else(End::NotDecided);
+    let end = steps(repo, &mut lines).unwrap_or_else(End::NotDecided);
     Outcome { lines, end }
 }
 
@@ -177,11 +182,7 @@ fn listed(headline: String, commits: &[String]) -> End {
 }
 
 /// The steps of the run, the lines they print pushed onto `lines`.
-fn steps(
-    repo: &mut impl Repo,
-    lanes: &config::Lanes,
-    lines: &mut Vec<String>,
-) -> Result<End, Refusal> {
+fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> {
     let refused = |message: &str| Ok(End::Refused(message.to_owned()));
     // A stopped rebase detaches HEAD, so it is named before the detached HEAD.
     if repo.rebasing()? {
@@ -246,15 +247,22 @@ fn steps(
         return Ok(end);
     }
 
-    // The hand-off's five sections, where the head holds the template's ADR on them accepted;
-    // a refused branch is left as it was (API-ready-checks-handoff-sections).
-    if let Some(message) = unsectioned(repo)? {
+    // The hand-off's five sections and its lane, each where the merge base or origin/main holds
+    // its template ADR accepted, the lane by the higher of their tables `[lanes]`, so the branch
+    // cannot turn either off nor lower its own lane, by its change nor by the commit it forks from;
+    // a refused branch is left as it was (API-ready-judges-base-and-main §1, §2).
+    let base = repo.merge_base("HEAD", "origin/main")?;
+    let main = repo
+        .commit("origin/main^{commit}")?
+        .filter(|main| *main != base);
+    let records = Records {
+        base: &base,
+        main: main.as_deref(),
+    };
+    if let Some(message) = unsectioned(repo, &records)? {
         return Err(refusal(SECTIONS, message));
     }
-
-    // The lane of the hand-off, where the head holds the template's ADR of the lanes accepted;
-    // a refused branch is left as it was (API-ready-checks-the-lane).
-    if let Some(message) = unlaned(repo, lanes)? {
+    if let Some(message) = unlaned(repo, &records)? {
         return Err(refusal(LANE, message));
     }
 
@@ -264,7 +272,7 @@ fn steps(
     if repo.is_ancestor("origin/main", "HEAD")? {
         lines.push(format!("{LABEL}: {branch} already contains origin/main."));
     } else {
-        guard(repo)?;
+        guard(repo, &base)?;
         if !repo.rebase("origin/main")? {
             return refused(
                 "the rebase onto origin/main stopped; resolve, git add, and git rebase --continue, \
@@ -291,16 +299,15 @@ fn steps(
 
 /// The refusals of `nuc`'s own before the rebase onto `origin/main`, which writes the paths that
 /// differ from `HEAD` to it and those the branch changed since it left it, and merges those both
-/// sides changed.
-fn guard(repo: &mut impl Repo) -> Result<(), Refusal> {
+/// sides changed; `base` is the merge base of `HEAD` with `origin/main`.
+fn guard(repo: &mut impl Repo, base: &str) -> Result<(), Refusal> {
     if let Some(why) = repo.unpinned()? {
         return Err(refusal(DRIVER, why));
     }
-    let base = repo.merge_base("HEAD", "origin/main")?;
-    if let Some(path) = repo.rewritten(&base, "origin/main")? {
+    if let Some(path) = repo.rewritten(base, "origin/main")? {
         return Err(filtered(&path));
     }
-    if let Some(why) = repo.driven(&base, "origin/main")? {
+    if let Some(why) = repo.driven(base, "origin/main")? {
         return Err(refusal(DRIVER, why));
     }
     if !repo.identified()? {
@@ -407,11 +414,34 @@ pub const SECTIONS_ADR: &str = concat!("docs/adr/", "NUC", "-handoff-has-five-se
 /// The five sections of a hand-off, in their order, as the template's ADR on them names them.
 const SECTION_NAMES: [&str; 5] = ["Summary", "Related", "Tests", "Doubts", "Review"];
 
-/// Why the hand-off at the head breaks its five sections, where the head holds the template's
-/// ADR on them with a `Status:` line that names it accepted; none where it keeps them or the ADR
-/// is not in force (API-ready-checks-handoff-sections §1, §2).
-fn unsectioned(repo: &mut impl Repo) -> Result<Option<String>, Refusal> {
-    if !accepted(repo.sections_adr()?) {
+/// The commits the checks of the hand-off read the record and the table at: the merge base of
+/// `HEAD` with `origin/main`, and `origin/main` where it is another commit
+/// (API-ready-judges-base-and-main §1, §2).
+struct Records<'a> {
+    base: &'a str,
+    main: Option<&'a str>,
+}
+
+impl Records<'_> {
+    /// Each commit, the merge base first, with the words a refusal names it by.
+    fn each(&self) -> Vec<(&str, String)> {
+        let mut each = vec![(self.base, format!("the merge base {}", self.base))];
+        if let Some(main) = self.main {
+            each.push((main, format!("origin/main {main}")));
+        }
+        each
+    }
+}
+
+/// Why the hand-off at the head breaks its five sections, where the merge base or `origin/main`
+/// holds the template's ADR on them with a `Status:` line that names it accepted; none where it
+/// keeps them or the ADR is in force at neither (API-ready-judges-base-and-main §A1, §A2).
+fn unsectioned(repo: &mut impl Repo, records: &Records) -> Result<Option<String>, Refusal> {
+    let mut on = false;
+    for (commit, _) in records.each() {
+        on = on || accepted(repo.sections_adr(commit)?);
+    }
+    if !on {
         return Ok(None);
     }
     let message = repo.head_message()?;
@@ -443,17 +473,22 @@ pub const LANES_ADR: &str = concat!("docs/adr/", "NUC", "-changes-take-three-lan
 /// The ID of the template's ADR of the lanes, which a refusal names.
 const LANES_ID: &str = concat!("NUC", "-changes-take-three-lanes");
 
-/// The lanes, from the lowest to the highest (API-ready-checks-the-lane §5).
+/// The lanes, from the lowest to the highest (API-ready-judges-base-and-main §B5).
 const LANES: [&str; 3] = ["routine", "normal", "risky"];
 
 /// The line of the README a change of which alone is routine, as `nuc` reads the release from it.
 const RELEASE_LINE: &[u8] = b"- **Template release:** ";
 
-/// Why the hand-off's lane is refused, where the head holds the template's ADR of the lanes
-/// accepted: it names none, two, or no lane of the three, or one below the lane its paths call for
-/// by `lanes`; none where it meets it or the ADR is not in force (API-ready-checks-the-lane).
-fn unlaned(repo: &mut impl Repo, lanes: &config::Lanes) -> Result<Option<String>, Refusal> {
-    if !accepted(repo.lanes_adr()?) {
+/// Why the hand-off's lane is refused, where the merge base or `origin/main` holds the template's
+/// ADR of the lanes accepted: it names none, two, or no lane of the three, or one below the higher
+/// lane its paths call for by the tables `[lanes]` there, or such a table cannot be read; none
+/// where it meets it or the ADR is in force at neither (API-ready-judges-base-and-main §B1–§B7).
+fn unlaned(repo: &mut impl Repo, records: &Records) -> Result<Option<String>, Refusal> {
+    let mut on = false;
+    for (commit, _) in records.each() {
+        on = on || accepted(repo.lanes_adr(commit)?);
+    }
+    if !on {
         return Ok(None);
     }
     let form = format!(
@@ -474,7 +509,23 @@ fn unlaned(repo: &mut impl Repo, lanes: &config::Lanes) -> Result<Option<String>
             "the hand-off's trailer Lane: {named} names no lane; {form}"
         )));
     };
-    let (called, path) = called_for(repo, lanes)?;
+    // The paths are those since the merge base for both tables, and the higher lane counts.
+    let (mut called, mut path) = (0, None);
+    for (commit, named_by) in records.each() {
+        let lanes = match repo.base_lanes(commit)? {
+            Ok(lanes) => lanes,
+            Err(why) => {
+                return Ok(Some(format!(
+                    "the nuc.toml at {named_by} cannot be read, so its table [lanes] names no \
+                     lane for the paths of the branch: {why}"
+                )));
+            }
+        };
+        let (lane, by) = called_for(repo, records.base, &lanes)?;
+        if lane > called {
+            (called, path) = (lane, by);
+        }
+    }
     if rank >= called {
         return Ok(None);
     }
@@ -487,34 +538,35 @@ fn unlaned(repo: &mut impl Repo, lanes: &config::Lanes) -> Result<Option<String>
     )))
 }
 
-/// The lane the paths of the branch call for by `lanes`, as its rank in [`LANES`], and one path
-/// that calls for it above routine (API-ready-checks-the-lane §3, §4).
+/// The lane the paths of the branch since the merge base `base` call for by `lanes`, as its rank
+/// in [`LANES`], and one path that calls for it above routine (API-ready-judges-base-and-main §B3,
+/// §B4).
 fn called_for(
     repo: &mut impl Repo,
+    base: &str,
     lanes: &config::Lanes,
 ) -> Result<(usize, Option<String>), Refusal> {
-    let base = repo.merge_base("HEAD", "origin/main")?;
-    let paths = repo.changed(&base, &[])?;
+    let paths = repo.changed(base, &[])?;
     if paths.is_empty() {
         return Ok((0, None));
     }
     // A key without paths matches no path, where git would list every path for none.
     if !lanes.risky.is_empty()
-        && let Some(path) = repo.changed(&base, &lanes.risky)?.into_iter().next()
+        && let Some(path) = repo.changed(base, &lanes.risky)?.into_iter().next()
     {
         return Ok((2, Some(path)));
     }
     let routine = if lanes.routine.is_empty() {
         Vec::new()
     } else {
-        repo.changed(&base, &lanes.routine)?
+        repo.changed(base, &lanes.routine)?
     };
     let Some(other) = paths.iter().find(|path| !routine.contains(path)) else {
         return Ok((0, None));
     };
     if paths == ["README.md"]
         && repo
-            .readme_lines(&base)?
+            .readme_lines(base)?
             .iter()
             .all(|line| line.starts_with(RELEASE_LINE))
     {

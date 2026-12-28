@@ -1,6 +1,6 @@
 //! The fixtures of `nuc upgrade`: a template repository with an annotated tag per release, and a
 //! project derived from its first release with the tags fetched into `refs/template/`, as the
-//! normalize skill fetches them (API-upgrade-from-v0-16-0).
+//! normalize skill fetches them (API-upgrade-keeps-sourced-libraries).
 
 use super::{Fixture, stderr};
 
@@ -158,5 +158,80 @@ pub fn three_way_project(template: &Fixture) -> Fixture {
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
     fetch_release(&project, template, "v0.16.0");
     fetch_release(&project, template, "v0.17.0");
+    project
+}
+
+/// A project derived from v0.16.0 of a template whose v0.17.0 deletes six libraries, four of
+/// them sourced by own scripts in each of the three forms, one sourced only by a library an own
+/// script keeps, and one sourced only in forms that source nothing: a word of another form, a
+/// file without `.sh`, and a script the new release has. A library the release keeps is sourced
+/// too.
+pub fn sourced_project() -> Fixture {
+    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let sources_gone = "#!/usr/bin/env bash\nsource .agents/lib/gone.sh\n";
+    // The release deletes `selftest.sh` too, and only it sources `table.sh`: the deleted library
+    // an own script keeps is read in turn.
+    let selftest = "#!/usr/bin/env bash\nsource \"$(dirname \"${BASH_SOURCE[0]}\")/table.sh\"\n";
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[
+                ("README.md", Some(readme)),
+                ("AGENTS.md", Some("# Agents\n")),
+                (".agents/lib/bash.sh", Some("bash\n")),
+                (".agents/lib/root.sh", Some("root\n")),
+                (".agents/lib/selftest.sh", Some(selftest)),
+                (".agents/lib/table.sh", Some("table\n")),
+                (".agents/lib/gone.sh", Some("gone\n")),
+                (".agents/lib/kept.sh", Some("kept\n")),
+                ("scripts/lib/check.sh", Some("check\n")),
+                ("scripts/template.sh", Some(sources_gone)),
+            ],
+        ),
+        (
+            "v0.17.0",
+            &[
+                (".agents/lib/bash.sh", None),
+                (".agents/lib/root.sh", None),
+                (".agents/lib/selftest.sh", None),
+                (".agents/lib/table.sh", None),
+                (".agents/lib/gone.sh", None),
+                ("scripts/lib/check.sh", None),
+            ],
+        ),
+    ]);
+    let project = Fixture::project(
+        "upgrade-sourced",
+        UPGRADE_TOML,
+        "# Project\n\n- **Template release:** v0.16.0\n",
+    );
+    project
+        .write("AGENTS.md", "# Agents\n")
+        .write(".agents/lib/bash.sh", "bash\n")
+        .write(".agents/lib/root.sh", "root\n")
+        .write(".agents/lib/selftest.sh", selftest)
+        .write(".agents/lib/table.sh", "table\n")
+        .write(".agents/lib/gone.sh", "gone\n")
+        .write(".agents/lib/kept.sh", "kept\n")
+        .write("scripts/lib/check.sh", "check\n")
+        .write("scripts/template.sh", sources_gone)
+        .write(
+            "tests/test-own.sh",
+            "#!/usr/bin/env bash\nsource \"$(dirname \"${BASH_SOURCE[0]}\")/../.agents/lib/selftest.sh\"\n",
+        )
+        .write(
+            "scripts/own-root.sh",
+            "#!/usr/bin/env bash\nsource \"$ROOT/.agents/lib/root.sh\"\n. \"${ROOT}/scripts/lib/check.sh\"\n",
+        )
+        .write(
+            "scripts/own-plain.sh",
+            "#!/usr/bin/env bash\nsource .agents/lib/bash.sh\nsource .agents/lib/kept.sh\n",
+        )
+        .write("scripts/odd.sh", "#!/usr/bin/env bash\nsource \"$LIB/gone.sh\"\n")
+        .write("notes.txt", "source .agents/lib/gone.sh\n")
+        .commit("Take up v0.16.0");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, &template, "v0.16.0");
+    fetch_release(&project, &template, "v0.17.0");
     project
 }

@@ -88,6 +88,8 @@ pub struct Inputs {
     pub identity: std::collections::BTreeMap<String, Vec<u8>>,
     /// The text files that git's attributes mark `linguist-generated`, as `set` or `true`.
     pub generated: std::collections::BTreeSet<String>,
+    /// The text files that git's attributes mark `linguist-vendored`, as `set` or `true`.
+    pub vendored: std::collections::BTreeSet<String>,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     pub history: docs_adr_identifiers::History,
     /// The blobs of the base and the list of them, as `docs/base-blobs` reads them.
@@ -178,6 +180,8 @@ pub enum Input {
     Identity,
     /// The text files git's attributes mark generated.
     Generated,
+    /// The text files git's attributes mark vendored.
+    Vendored,
     /// The ADR files the first-parent history deleted, as `docs/adr-identifiers` reads them.
     History,
     /// The blobs of the base and the list of them, as `docs/base-blobs` reads them.
@@ -217,7 +221,7 @@ pub enum Input {
 pub struct Rule {
     pub id: &'static str,
     /// The reasons its findings carry, each with the ID the key `<id>:<reason>` of a line
-    /// (API-command-line-remap-and-lanes); a finding with another is refused.
+    /// (API-command-line-and-claim-exits); a finding with another is refused.
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
     /// The inputs the check reads; the shell reads only those a rule turned on needs.
@@ -244,7 +248,7 @@ impl Outcome {
     /// out: its own refusal; a finding it reports under another rule's ID, which every format
     /// would name wrongly and the SARIF could not place in its list of rules
     /// (API-output-formats-carry-reason); or a finding with a reason it does not declare, whose key
-    /// no list holds (API-command-line-remap-and-lanes). Each ends the run not decided (Q-1).
+    /// no list holds (API-command-line-and-claim-exits). Each ends the run not decided (Q-1).
     pub fn refusal_of(&self, id: &str, reasons: &[&str]) -> Option<String> {
         if let Some(refusal) = &self.refusal {
             return Some(refusal.clone());
@@ -325,7 +329,7 @@ pub const ALL: &[Rule] = &[
 ];
 
 /// The rules of `nuc` that port no bash check of the template, which the table of releases
-/// does not hold: `comments/width` (API-rule-comments-width), and the
+/// does not hold: `comments/width` (API-rule-comments-width-leaves-vendored), and the
 /// rule of the fourth list (SEC-gate-jobs-split-declared-checks §8).
 pub const OWN: &[&str] = &[comments_width::RULE_ID, checks_declared::RULE_ID];
 

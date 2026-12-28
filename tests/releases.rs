@@ -381,6 +381,7 @@ fn every_sensor_reports_by_the_releases_its_report_changed_at() {
 fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     let later = [sense::Sensor {
         name: "later",
+        explain: "",
         since: rules::EARLIEST,
         changes: &[Version(0, 15, 0)],
         reasons: &[],
@@ -399,6 +400,7 @@ fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     // A sensor that reports by a release at or before v0.16.0 knows a behaviour nuc never decides.
     let early = [sense::Sensor {
         name: "early",
+        explain: "",
         since: rules::EARLIEST,
         changes: &[Version(0, 14, 1), Version(0, 14, 2)],
         reasons: &[],
@@ -2187,4 +2189,23 @@ fn the_nuc_adrs_nuc_carries_as_cited_are_those_its_tests_cite() {
         .map(|id| (*id).to_owned())
         .collect();
     assert_eq!(carried, cited);
+}
+
+/// The major and the minor of the crate's version are those of the earliest template release
+/// `nuc` decides, the first entry of `KNOWN`: a release that keeps the floor is a patch, and one
+/// that raises it takes the floor's minor.
+/// Verifies: OPS-nuc-minor-names-its-floor, G-5
+#[test]
+fn the_minor_of_the_crate_is_the_minor_of_its_floor() {
+    let crate_version = Version::parse(env!("CARGO_PKG_VERSION")).expect("a version x.y.z");
+    let floor = nuc::placement::KNOWN[0];
+    assert_eq!(
+        (crate_version.0, crate_version.1),
+        (floor.0, floor.1),
+        "nuc {} decides template releases from v{}.{}.{} on: its major and minor must be the floor's",
+        env!("CARGO_PKG_VERSION"),
+        floor.0,
+        floor.1,
+        floor.2,
+    );
 }

@@ -290,7 +290,7 @@ const fn same(a: &str, b: &str) -> bool {
 }
 
 /// The checks `nuc.toml` declares, as checks of the plan after the list, in the order of
-/// the file, each a sensor where its table says so (API-command-line-remap-and-lanes §9). A check
+/// the file, each a sensor where its table says so (API-command-line-and-claim-exits §9). A check
 /// no step of the workflow `checks.yml`, none where it is absent, runs, as
 /// [`checks_declared::unmatched`] decides,
 /// fails with the finding of the rule `checks/declared`, and does not run
@@ -421,7 +421,7 @@ pub const UNREAD: &str = "The checks nuc.toml declares";
 
 /// Whether the labels of the declared checks differ from those of the list: a label names one
 /// check, so a declared check that carries the label of a check of the list is not decided
-/// (API-command-line-remap-and-lanes).
+/// (API-command-line-and-claim-exits).
 pub fn clash(list: &[impl Labelled], checks: &[Declared]) -> Result<(), String> {
     for check in checks {
         if check.label == lists::SPLIT_CHECK_LISTS {

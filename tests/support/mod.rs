@@ -66,6 +66,29 @@ pub const CONFIG: &str = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\
 /// A README whose Template release line names a release.
 pub const README: &str = "# Fixture\n\n- **Template release:** v0.16.0\n";
 
+/// The release of nuc-tools whose shims [`SHIMS`] copies: one the table of `hooks/pin` carries,
+/// and older than the running `nuc`, so that a minimum a little newer than it is not above `nuc`
+/// (API-hooks-pin-matches-sha1-blobs §8).
+pub const SHIMS_RELEASE: &str = "0.15.0";
+
+/// The shims of [`SHIMS_RELEASE`], each with the hook it is, copied from the release's tag.
+pub const SHIMS: [(&str, &str); 5] = [
+    (
+        "merge-adr-index",
+        include_str!("../shims/v0-15-0/merge-adr-index"),
+    ),
+    ("pre-commit", include_str!("../shims/v0-15-0/pre-commit")),
+    (
+        "pre-merge-commit",
+        include_str!("../shims/v0-15-0/pre-merge-commit"),
+    ),
+    ("pre-push", include_str!("../shims/v0-15-0/pre-push")),
+    (
+        "reference-transaction",
+        include_str!("../shims/v0-15-0/reference-transaction"),
+    ),
+];
+
 /// The `HOME` of every git and `nuc` a test runs: an empty directory of this test process's own,
 /// outside any repository, so that no global configuration reaches a fixture. No hook runs when a
 /// test process ends, so each one first removes the `HOME`s that earlier processes left.

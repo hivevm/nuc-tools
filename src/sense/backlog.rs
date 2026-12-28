@@ -9,6 +9,9 @@ use crate::bash;
 /// The sensor.
 pub const SENSOR: Sensor = Sensor {
     name: "backlog",
+    explain: "It reads the entries under `docs/backlog/`, on `main` and on each local branch \
+                  that adds entries `main` lacks. It reports each entry by its title, those on \
+                  `main` apart from those a branch adds.",
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

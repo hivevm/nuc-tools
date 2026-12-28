@@ -31,6 +31,10 @@ macro_rules! regex {
 /// The sensor.
 pub const SENSOR: Sensor = Sensor {
     name: "revision-due",
+    explain: "It reads the `Last design revision` line of `docs/ARCHITECTURE.md` and the \
+                  changes outside `docs/` since the commit that set its date, leaving out those a \
+                  closed spec covers and the fixups. It reports whether a design revision is due \
+                  and, where it is, each top-level entry those changes touched.",
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

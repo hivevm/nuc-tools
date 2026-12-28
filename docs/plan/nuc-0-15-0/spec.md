@@ -57,8 +57,9 @@ the cut, or the parity trees of those releases.
   TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) and the
   parity tree of the last runner pin.
 - **`nuc upgrade`.** It takes a tree across the cut, v0.14.x to v0.15.0, by
-  API-upgrade-from-v0-15-0 (now API-upgrade-from-v0-16-0), and from v0.15.0 to a later release by
-  the paths the release changes.
+  the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
+  API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries, and from v0.15.0 to
+  a later release by the paths the release changes.
   It writes each path the release adds, `docs/plan/` and `docs/backlog/` included. Its tests and
   the replay of this repository's take-up pin it.
 - **The rules that #229 changes.** `traceability/sensor-tests`, `budget/list`, and `shell/mode`
@@ -198,7 +199,9 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
     knows v0.16.0 and refuses an earlier
     tree naming 0.14.0;
   - with it, the supersession or the narrowing of each accepted ADR that decides only the releases
-    before v0.15.0. Candidates: API-upgrade-from-v0-15-0 (now API-upgrade-from-v0-16-0),
+    before v0.15.0. Candidates:
+    the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
+    API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries,
     API-hook-fixups-v0-14-2,
     API-releases-from-v0-15-0 (now API-releases-from-v0-16-0),
     TEST-parity-runs-as-declared-check (now TEST-copied-tables-record-the-bash), and the parts of
@@ -227,6 +230,6 @@ v0.16.0 and clause 6 of NUC-hooks-run-nuc at v0.16.0.
 The binding ADRs also include API-sensors-ported-to-the-list,
 API-rules-read-list-without-scripts (now API-rules-read-the-carried-list),
 API-toml-rules-and-hooks, NUC-hooks-run-nuc, NUC-releases-are-semver-tags,
-OPS-nuc-version-by-change,
+OPS-nuc-version-by-change (now OPS-nuc-minor-names-its-floor),
 TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash), and
 TEST-copies-keep-foreign-identifiers.

@@ -29,9 +29,9 @@ struct Fake {
     reviewed: bool,
     empty_head: bool,
     message: String,
-    /// The template's ADR on the five sections at the head, none where it is absent.
+    /// The template's ADR on the five sections at the merge base, none where it is absent.
     sections_adr: Option<&'static str>,
-    /// The template's ADR of the lanes at the head, none where it is absent.
+    /// The template's ADR of the lanes at the merge base, none where it is absent.
     lanes_adr: Option<&'static str>,
     /// The values of the hand-off's trailers `Lane:`.
     lane: Vec<&'static str>,
@@ -39,9 +39,40 @@ struct Fake {
     paths: Vec<&'static str>,
     /// The lines the README's diff adds or removes.
     readme: Vec<&'static str>,
-    /// The table `[lanes]` of `nuc.toml`.
+    /// The table `[lanes]` of the `nuc.toml` at the merge base.
     table: config::Lanes,
+    /// Why the `nuc.toml` at the merge base cannot be read, none where it can.
+    base_unreadable: Option<&'static str>,
+    /// What `origin/main` holds where it is not what the merge base holds, none where it is.
+    main: Option<Record>,
     steps: Vec<String>,
+}
+
+/// The template's ADRs and the table `[lanes]` at one commit, and why its `nuc.toml` cannot be
+/// read, none where it can.
+#[derive(Clone, Default)]
+struct Record {
+    sections_adr: Option<&'static str>,
+    lanes_adr: Option<&'static str>,
+    table: config::Lanes,
+    unreadable: Option<&'static str>,
+}
+
+impl Fake {
+    /// The record at `commit`: the merge base's, or `origin/main`'s where the fake names one.
+    fn record(&self, commit: &str) -> Record {
+        let base = Record {
+            sections_adr: self.sections_adr,
+            lanes_adr: self.lanes_adr,
+            table: self.table.clone(),
+            unreadable: self.base_unreadable,
+        };
+        match commit {
+            "<base>" => base,
+            "<origin/main>" => self.main.clone().unwrap_or(base),
+            other => panic!("the core reads the record at {other}"),
+        }
+    }
 }
 
 /// The message of a hand-off whose Measures line is the one given.
@@ -89,6 +120,8 @@ impl Default for Fake {
                 routine: vec!["docs/".to_owned(), "README.md".to_owned()],
                 risky: vec![".github/".to_owned()],
             },
+            base_unreadable: None,
+            main: None,
             steps: Vec::new(),
         }
     }
@@ -176,11 +209,23 @@ impl Repo for Fake {
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal> {
         Ok(self.message.clone().into_bytes())
     }
-    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
-        Ok(self.sections_adr.map(|text| text.as_bytes().to_vec()))
+    fn sections_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        Ok(self
+            .record(base)
+            .sections_adr
+            .map(|text| text.as_bytes().to_vec()))
     }
-    fn lanes_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
-        Ok(self.lanes_adr.map(|text| text.as_bytes().to_vec()))
+    fn lanes_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        Ok(self
+            .record(base)
+            .lanes_adr
+            .map(|text| text.as_bytes().to_vec()))
+    }
+    fn base_lanes(&mut self, base: &str) -> Result<Result<config::Lanes, String>, Refusal> {
+        let record = self.record(base);
+        Ok(record
+            .unreadable
+            .map_or_else(|| Ok(record.table.clone()), |why| Err(why.to_owned())))
     }
     fn lanes(&mut self) -> Result<Vec<String>, Refusal> {
         Ok(self.lane.iter().map(|s| (*s).to_owned()).collect())
@@ -216,8 +261,7 @@ impl Repo for Fake {
 
 /// The run on the fake, a refusal of `nuc`'s own as the error, and the steps it took.
 fn ready(mut fake: Fake) -> (Result<Outcome, Refusal>, Vec<String>) {
-    let table = fake.table.clone();
-    let outcome = run(&mut fake, &table);
+    let outcome = run(&mut fake);
     let outcome = match outcome.end {
         End::NotDecided(refusal) => {
             assert!(outcome.lines.is_empty(), "{:?}", outcome.lines);
@@ -544,9 +588,10 @@ fn from_v0_14_4_a_hand_off_in_form_is_ready_and_the_branch_is_rebased() {
     ] {
         let mut fake = Fake {
             message: hand_off(measures),
+            table: config::Lanes::default(),
             ..Fake::default()
         };
-        let outcome = run(&mut fake, &config::Lanes::default());
+        let outcome = run(&mut fake);
         assert_eq!(outcome.end, End::Done, "{measures:?}");
         assert!(
             fake.steps.iter().any(|step| step == "rebase origin/main"),
@@ -677,7 +722,7 @@ const FIVE: [&str; 5] = [
 
 /// The five sections in their order pass, and so do other headings after Review or between
 /// them, and headings that end in a carriage return or blanks.
-/// Verifies: API-ready-checks-handoff-sections
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn a_hand_off_with_its_five_sections_in_order_passes() {
     let cases: [&[&str]; 4] = [
@@ -722,7 +767,7 @@ fn a_hand_off_with_its_five_sections_in_order_passes() {
 
 /// A hand-off without one of the five, with two swapped, or with one twice is refused before the
 /// rebase, for the reason `sections`, naming the heading and the form.
-/// Verifies: API-ready-checks-handoff-sections
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn a_hand_off_without_a_section_or_out_of_order_or_repeated_is_refused() {
     let cases: [(&[&str], &str); 4] = [
@@ -778,9 +823,9 @@ fn a_hand_off_without_a_section_or_out_of_order_or_repeated_is_refused() {
     }
 }
 
-/// Where the head holds no ADR on the five sections, or holds it proposed or superseded, a
-/// hand-off without them is decided as before.
-/// Verifies: API-ready-checks-handoff-sections
+/// Where the merge base holds no ADR on the five sections, or holds it proposed or superseded,
+/// a hand-off without them is decided as before.
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn a_hand_off_without_sections_passes_where_the_adr_is_not_accepted() {
     for adr in [None, Some(PROPOSED), Some(SUPERSEDED)] {
@@ -798,7 +843,7 @@ fn a_hand_off_without_sections_passes_where_the_adr_is_not_accepted() {
 
 /// The check of the sections follows the one of the Measures line: a hand-off without either is
 /// refused for its Measures line, as the script refuses it.
-/// Verifies: API-ready-checks-handoff-sections
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn the_measures_line_is_checked_before_the_sections() {
     let (outcome, _) = ready(Fake {
@@ -845,7 +890,7 @@ fn lane_refusal(outcome: Result<Outcome, Refusal>, steps: &[String]) -> String {
 
 /// A risky path passes with the lane risky; with routine or normal it is refused before the
 /// rebase, naming the lane named, the lane called for, and the path.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn a_risky_path_asks_for_the_lane_risky() {
     let paths = ["docs/a.md", ".github/workflows/ci.yml", "src/x.rs"];
@@ -862,7 +907,7 @@ fn a_risky_path_asks_for_the_lane_risky() {
 
 /// A hand-off without the trailer `Lane:`, with two, or with a value that names no lane is
 /// refused.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn a_hand_off_names_exactly_one_lane_of_the_three() {
     let cases: [&[&str]; 4] = [&[], &["routine", "risky"], &["fast"], &["Routine"]];
@@ -874,7 +919,7 @@ fn a_hand_off_names_exactly_one_lane_of_the_three() {
 }
 
 /// Both paths of a rename count, and so does a deleted path: a risky one with routine is refused.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn a_renamed_or_deleted_risky_path_asks_for_the_lane_risky() {
     for paths in [
@@ -889,7 +934,7 @@ fn a_renamed_or_deleted_risky_path_asks_for_the_lane_risky() {
 
 /// Routine paths alone, and an empty branch, pass with routine; a path outside the routine ones
 /// calls for normal, which normal and risky meet and routine does not.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn routine_paths_pass_with_routine_and_any_other_path_asks_for_normal() {
     for paths in [&["docs/a.md", "docs/b/c.md"][..], &[][..]] {
@@ -910,7 +955,7 @@ fn routine_paths_pass_with_routine_and_any_other_path_asks_for_normal() {
 
 /// A key of `[lanes]` without paths matches no path, and so does the table absent: a branch of
 /// paths calls for normal.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn a_lane_without_paths_matches_no_path() {
     let (outcome, steps) = ready(Fake {
@@ -935,7 +980,7 @@ fn a_lane_without_paths_matches_no_path() {
 /// A branch whose only path is the README passes with routine where its diff adds and removes
 /// only lines of the template release, though no routine pathspec names it; another line asks
 /// for normal.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn the_readme_s_release_line_alone_is_routine() {
     let release = [
@@ -967,9 +1012,9 @@ fn the_readme_s_release_line_alone_is_routine() {
     }
 }
 
-/// Where the head holds no ADR of the lanes, or holds it proposed, a hand-off without its lane
-/// and with a risky path is decided as before.
-/// Verifies: API-ready-checks-the-lane
+/// Where the merge base holds no ADR of the lanes, or holds it proposed, a hand-off without its
+/// lane and with a risky path is decided as before.
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn a_hand_off_without_its_lane_passes_where_the_adr_is_not_accepted() {
     for adr in [None, Some(LANES_PROPOSED)] {
@@ -984,7 +1029,7 @@ fn a_hand_off_without_its_lane_passes_where_the_adr_is_not_accepted() {
 
 /// The check of the lane follows the one of the sections: a hand-off that breaks both is refused
 /// for its sections.
-/// Verifies: API-ready-checks-the-lane
+/// Verifies: API-ready-judges-base-and-main
 #[test]
 fn the_sections_are_checked_before_the_lane() {
     let (outcome, _) = ready(Fake {
@@ -994,4 +1039,109 @@ fn the_sections_are_checked_before_the_lane() {
         ..Fake::default()
     });
     assert_eq!(outcome.expect_err("passes").reason, SECTIONS);
+}
+
+/// The table of the lanes is read at the merge base, and a `nuc.toml` there that cannot be read
+/// refuses the lane, naming the merge base and why, before the rebase.
+/// Verifies: API-ready-judges-base-and-main
+#[test]
+fn an_unreadable_table_at_the_merge_base_refuses_the_lane() {
+    let (outcome, steps) = ready(Fake {
+        lanes_adr: Some(LANES_ACCEPTED),
+        lane: vec!["risky"],
+        paths: vec![".github/ci.yml"],
+        base_unreadable: Some("nuc.toml:4: unreadable — the empty string"),
+        ..Fake::default()
+    });
+    let message = lane_refusal(outcome, &steps);
+    assert_eq!(
+        message,
+        "the nuc.toml at the merge base <base> cannot be read, so its table [lanes] names no lane \
+         for the paths of the branch: nuc.toml:4: unreadable — the empty string"
+    );
+}
+
+/// A branch forked before `main` took up the ADR of the lanes, or the one of the sections, is
+/// judged by what `origin/main` holds now, in one run and before the rebase, so the branch is left
+/// as it was.
+/// Verifies: API-ready-judges-base-and-main
+#[test]
+fn a_branch_forked_before_main_took_up_an_adr_is_judged_by_origin_main() {
+    let (outcome, steps) = ready(Fake {
+        paths: vec![".github/ci.yml"],
+        main: Some(Record {
+            lanes_adr: Some(LANES_ACCEPTED),
+            ..Record::default()
+        }),
+        ..Fake::default()
+    });
+    let message = lane_refusal(outcome, &steps);
+    assert!(message.contains("0 Lane: trailers"), "{message}");
+    let (outcome, steps) = ready(Fake {
+        main: Some(Record {
+            sections_adr: Some(ACCEPTED),
+            ..Record::default()
+        }),
+        ..Fake::default()
+    });
+    assert_eq!(outcome.expect_err("passes").reason, SECTIONS);
+    assert_eq!(steps, ["fetch"]);
+}
+
+/// The lane called for is the higher of the two tables: a path the merge base names routine and
+/// `origin/main` names risky calls for risky, and a path `origin/main` no longer names risky still
+/// calls for risky by the merge base's table.
+/// Verifies: API-ready-judges-base-and-main
+#[test]
+fn the_lane_called_for_is_the_higher_of_the_two_tables() {
+    let routine = config::Lanes {
+        routine: vec!["docs/".to_owned(), ".github/".to_owned()],
+        risky: Vec::new(),
+    };
+    let risky = config::Lanes {
+        routine: vec!["docs/".to_owned()],
+        risky: vec![".github/".to_owned()],
+    };
+    for (case, base, main) in [("main", &routine, &risky), ("base", &risky, &routine)] {
+        let (outcome, steps) = ready(Fake {
+            lanes_adr: Some(LANES_ACCEPTED),
+            lane: vec!["normal"],
+            paths: vec![".github/ci.yml"],
+            table: base.clone(),
+            main: Some(Record {
+                lanes_adr: Some(LANES_ACCEPTED),
+                table: main.clone(),
+                ..Record::default()
+            }),
+            ..Fake::default()
+        });
+        let message = lane_refusal(outcome, &steps);
+        assert!(
+            message.contains("the path .github/ci.yml calls for risky"),
+            "{case}: {message}"
+        );
+    }
+}
+
+/// A `nuc.toml` at `origin/main` that cannot be read refuses the lane and names `origin/main`.
+/// Verifies: API-ready-judges-base-and-main
+#[test]
+fn an_unreadable_table_at_origin_main_refuses_the_lane() {
+    let (outcome, steps) = ready(Fake {
+        lanes_adr: Some(LANES_ACCEPTED),
+        lane: vec!["risky"],
+        paths: vec![".github/ci.yml"],
+        main: Some(Record {
+            lanes_adr: Some(LANES_ACCEPTED),
+            unreadable: Some("nuc.toml:4: unreadable — the empty string"),
+            ..Record::default()
+        }),
+        ..Fake::default()
+    });
+    let message = lane_refusal(outcome, &steps);
+    assert_eq!(
+        message,
+        "the nuc.toml at origin/main <origin/main> cannot be read, so its table [lanes] names no \
+         lane for the paths of the branch: nuc.toml:4: unreadable — the empty string"
+    );
 }

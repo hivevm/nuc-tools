@@ -1,14 +1,13 @@
 # Every key nuc has printed, '<rule ID>:<reason>', read by tests/contract.rs
-# (API-command-line-remap-and-lanes), every key a shim writes (API-shims-cite-one-adr), and
+# (API-command-line-and-claim-exits), every key a shim writes (API-shims-cite-one-adr), and
 # every key a refusal of nuc.toml ends in (API-toml-refusals-keyed). A key stays once listed: a
 # reader or a test branches on it in place of a message's wording, so no reason is renamed,
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
 # (API-sensors-ported-to-the-list),
 # and every key of `nuc upgrade`, its judgments and its refusals
-# (API-upgrade-from-v0-16-0), and the key of the floor of `nuc check`, `nuc gate`, and every
-# `nuc hook` (API-releases-from-v0-16-0). Of `nuc branch`, the keys of the refusals of the
-# hand-off's sections (API-ready-checks-handoff-sections) and of its lane
-# (API-ready-checks-the-lane).
+# (API-upgrade-keeps-sourced-libraries), and the key of the floor of `nuc check`, `nuc gate`, and
+# every `nuc hook` (API-releases-from-v0-16-0). Of `nuc branch`, the keys of the refusals of the
+# hand-off's sections and of its lane (API-ready-judges-base-and-main).
 
 boundary/core:adapter
 boundary/core:cli
@@ -199,11 +198,14 @@ hook/push-fixups:fixup
 hook/push-to-main:main
 hook/run:floor
 hooks/pin:absent
+hooks/pin:blob
 hooks/pin:differs
 hooks/pin:entry
 hooks/pin:foreign
 hooks/pin:missing
 hooks/pin:release
+hooks/pin:rule
+hooks/pin:unknown
 hooks/pin:unlisted
 hooks/toml:absent
 hooks/toml:minimum
@@ -324,6 +326,7 @@ upgrade/file:deleted
 upgrade/file:kept
 upgrade/file:link
 upgrade/file:mode
+upgrade/file:sourced
 upgrade/file:template
 upgrade/notes:skipped
 upgrade/run:changed

@@ -17,6 +17,108 @@ pub const PINNED_HOOKS: [&str; 5] = [
     "reference-transaction",
 ];
 
+/// The `hook/` rules from release v0.11.0 to v0.16.0 of nuc-tools, which kept them unchanged, and
+/// which a pin of each of those releases lists, each once. A row once released never changes, so a
+/// later release that changes the rules names a list of its own, as [`SHIMS_0_11`] is for the blobs
+/// (API-hooks-pin-matches-sha1-blobs §2).
+pub const HOOK_RULES_0_11: [&str; 11] = [
+    "hook/commit-docs",
+    "hook/commit-on-main",
+    "hook/concluded-merge-on-feat",
+    "hook/main-moves",
+    "hook/merge-checks",
+    "hook/merge-docs",
+    "hook/merge-on-feat",
+    "hook/merge-on-main",
+    "hook/push-checks",
+    "hook/push-fixups",
+    "hook/push-to-main",
+];
+
+/// A release of nuc-tools as `hooks/pin` holds a pin of it: the blob of each hook in its
+/// `shims/`, by the hook's name in the order of [`PINNED_HOOKS`], and its `hook/` rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shims {
+    /// The release, without its `v`.
+    pub release: &'static str,
+    pub blobs: [&'static str; 5],
+    pub rules: &'static [&'static str],
+}
+
+impl Shims {
+    /// The blob of the hook in this release's `shims/`; none for a name of no hook.
+    pub fn blob(&self, hook: &str) -> Option<&'static str> {
+        PINNED_HOOKS
+            .iter()
+            .position(|name| *name == hook)
+            .map(|at| self.blobs[at])
+    }
+}
+
+/// The blobs of `shims/` from v0.11.0 to v0.14.0, which kept them unchanged.
+const SHIMS_0_11: [&str; 5] = [
+    "1b176c1de6f1339b876085bcb1b632d06506cf04",
+    "4f9beae1db2e40151879e8778f04ea4ad2509622",
+    "01b4e8cf79f54e30d708cf2556f17e8b3bfacc3b",
+    "dbb36e676cf78bccb12eb5e94ecb67aa6d516c09",
+    "4555ddccb7b113b3ad6afbf5f33fb4db463c00d7",
+];
+
+/// Each release of nuc-tools from v0.11.0 on, the release the hooks of template release v0.16.0
+/// come from, the earliest `nuc` decides (API-hooks-pin-matches-sha1-blobs §2). A release adds its
+/// row in the change that releases it, and a row once released never changes; a test holds the row
+/// of the release being built to the files under `shims/` and to the `hook/` rules of the code.
+pub const SHIMS: &[Shims] = &[
+    Shims {
+        release: "0.11.0",
+        blobs: SHIMS_0_11,
+        rules: &HOOK_RULES_0_11,
+    },
+    Shims {
+        release: "0.12.0",
+        blobs: SHIMS_0_11,
+        rules: &HOOK_RULES_0_11,
+    },
+    Shims {
+        release: "0.13.0",
+        blobs: SHIMS_0_11,
+        rules: &HOOK_RULES_0_11,
+    },
+    Shims {
+        release: "0.14.0",
+        blobs: SHIMS_0_11,
+        rules: &HOOK_RULES_0_11,
+    },
+    Shims {
+        release: "0.15.0",
+        blobs: [
+            "6fbcbd5c67bac0514f449fc4df32322f18dfe890",
+            "552538025282603a8adbc21534708146ba82154e",
+            "46a09109290ddfbd9f911df9f32e7ebf631eaebd",
+            "d7f3fc08ee3bd6b1db17dc4e40ea0ff5cc893999",
+            "50235709125deeb80d2352c2cd714392931d05c6",
+        ],
+        rules: &HOOK_RULES_0_11,
+    },
+    Shims {
+        release: "0.16.0",
+        blobs: [
+            "b11eca3f764d7f2b21c23ebf9644b98187a1a492",
+            "2cbe44f5aff53e1c2fa8835bd3d3cf86556ef3e6",
+            "31ac1382a37a3b2d656682fe25909e998e7a43ea",
+            "4fbc9bcc8ad00561391dab7bae309e430998da6f",
+            "eb0d113a371a06049289457966082c7ce39bfa08",
+        ],
+        rules: &HOOK_RULES_0_11,
+    },
+];
+
+/// The row of the release, as a pin's `release` line names it without its `v`; none for a release
+/// the table lacks.
+pub fn shims(release: &str) -> Option<&'static Shims> {
+    SHIMS.iter().find(|row| row.release == release)
+}
+
 /// What the shell reads of the hooks for the rules: the bytes of the blob list where it is a
 /// file, as `-f` finds it; and, for each hook of the five that is a file under `.githooks/`, by
 /// its name, the blob git would store for it, or none where git cannot hash it.

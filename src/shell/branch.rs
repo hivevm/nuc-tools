@@ -1,8 +1,9 @@
 //! `nuc branch <name>`: the port of one of the template's git workflow scripts, as the script of
-//! the tree's release changes the repository (API-branch-commands-check-the-handoff). The shell
-//! reads `nuc.toml` as `nuc check` does and the README's release line, answers the questions of the
-//! subcommand's core and takes its steps through git, and then prints the lines the core returns,
-//! the refusal on the standard error, and exits with the code the core decides
+//! the tree's release changes the repository (API-command-line-and-claim-exits). The shell
+//! reads the subcommand's name, then the README's release line and the floor, and only then
+//! `nuc.toml` as `nuc check` does (clause 8). It answers the questions of the subcommand's core
+//! and takes its steps through git, and then prints the lines the core returns, the refusal on the
+//! standard error, and exits with the code the core decides
 //! (ARCH-branch-cores-act-through-shell). Every git call runs with the hooks path at the null
 //! device; only the fetch reaches a remote (SEC-git-transport-on-users-route).
 
@@ -15,12 +16,12 @@ use crate::branch::{self, End, FILTER, GIT, Refusal, TRANSPORT, claim, drop, rea
 use crate::config;
 
 use super::tree::Tree;
-use super::{FOUND, PASSED, UNDECIDED, git};
+use super::{FOUND, LOST, PASSED, UNDECIDED, git};
 
 /// `nuc branch <name> [<argument>...] [--repo <path>]`: the subcommand on the repository that
-/// contains `path`, or the directory `nuc` runs in. `nuc.toml` is judged before the name, as for
-/// `nuc sense` (G-5). Only `claim` takes arguments, its script's ticket and remote. The script's
-/// `--root` is refused, as is every other argument.
+/// contains `path`, or the directory `nuc` runs in. The name and the tree's release are judged
+/// before `nuc.toml` (API-command-line-and-claim-exits §8). Only `claim` takes arguments, its
+/// script's ticket and remote. The script's `--root` is refused, as is every other argument.
 pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let mut repo = None;
     let mut arguments = Vec::new();
@@ -52,25 +53,29 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         Err(why) => return Err(why),
     };
     let tree = Tree::new(root)?;
-    let text = tree
-        .read(&tree.root.join("nuc.toml"))
-        .map_err(config::unreadable)?
-        .ok_or_else(|| config::Refusal::Missing.to_string())?;
-    let config = config::read(&text, super::running()).map_err(|refusal| refusal.to_string())?;
     let Some(command) = branch::find(name) else {
         return Err(super::usage());
     };
+    // The name, the README, and the floor before `nuc.toml`: a tree the floor refuses is refused so
+    // whatever its `nuc.toml` holds (API-command-line-and-claim-exits §8).
     let placed = super::placed(&tree.root)?;
     // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
     let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
     branch::release(command, &placed, runner).map_err(|refusal| refusal.to_string())?;
+    let text = tree
+        .read(&tree.root.join("nuc.toml"))
+        .map_err(config::unreadable)?
+        .ok_or_else(|| config::Refusal::Missing.to_string())?;
+    // Read for its refusals alone: `ready` reads the table `[lanes]` at the merge base
+    // (API-ready-judges-base-and-main §1).
+    config::read(&text, super::running()).map_err(|refusal| refusal.to_string())?;
     let mut repo = BranchRepo {
         root: &tree.root,
         name: command.name,
     };
     let outcome = match (command.name, arguments.as_slice()) {
         (name, []) if name == drop::COMMAND.name => drop::run(&mut repo),
-        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo, &config.lanes),
+        (name, []) if name == ready::COMMAND.name => ready::run(&mut repo),
         // The script reads an empty ticket where none is named, and refuses it; an empty remote
         // as none; and it reads no argument past the remote.
         (name, arguments) if name == claim::COMMAND.name => {
@@ -107,7 +112,7 @@ fn finish(command: &branch::Command, outcome: branch::Outcome) -> Result<u8, Str
         }
         End::Taken(message) => {
             eprintln!("{}: {message}", command.label);
-            UNDECIDED
+            LOST
         }
         End::NotDecided(refusal) => {
             eprintln!("nuc: {refusal}");
@@ -130,6 +135,15 @@ impl BranchRepo<'_> {
             reason,
             message: unwrapped(message),
         }
+    }
+
+    /// The blob at `path` of the commit `rev`, read whole through no text conversion; none where
+    /// the commit has no such file.
+    fn blob(&self, rev: &str, path: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        let (code, out) =
+            git::status_and_output(self.root, &["cat-file", "blob", &format!("{rev}:{path}")])
+                .map_err(self.refusal(GIT))?;
+        Ok((code == 0).then_some(out))
     }
 
     /// The standard output of git where it exits 0, none where it exits 1.
@@ -471,22 +485,24 @@ impl ready::Repo for BranchRepo<'_> {
             .map_err(self.refusal(GIT))?;
         Ok(out)
     }
-    fn sections_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
-        // A blob read whole, through no text conversion; a head without the path is none.
-        let (code, out) = git::status_and_output(
-            self.root,
-            &["cat-file", "blob", &format!("HEAD:{}", ready::SECTIONS_ADR)],
-        )
-        .map_err(self.refusal(GIT))?;
-        Ok((code == 0).then_some(out))
+    fn sections_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        self.blob(base, ready::SECTIONS_ADR)
     }
-    fn lanes_adr(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
-        let (code, out) = git::status_and_output(
-            self.root,
-            &["cat-file", "blob", &format!("HEAD:{}", ready::LANES_ADR)],
-        )
-        .map_err(self.refusal(GIT))?;
-        Ok((code == 0).then_some(out))
+    fn lanes_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        self.blob(base, ready::LANES_ADR)
+    }
+    fn base_lanes(&mut self, base: &str) -> Result<Result<config::Lanes, String>, Refusal> {
+        let Some(blob) = self.blob(base, "nuc.toml")? else {
+            return Ok(Ok(config::Lanes::default()));
+        };
+        let Ok(text) = String::from_utf8(blob) else {
+            return Ok(Err("it is not UTF-8".to_owned()));
+        };
+        // The minimum and the form alone, not the rule IDs: a branch that drops a rule this `nuc`
+        // no longer knows is judged by the table, not refused by the rules (§B4).
+        Ok(config::load(&text, super::running())
+            .map(|config| config.lanes)
+            .map_err(|refusal| refusal.text()))
     }
     fn lanes(&mut self) -> Result<Vec<String>, Refusal> {
         // Each value unfolded, a NUL between two, none printed where the head has none.

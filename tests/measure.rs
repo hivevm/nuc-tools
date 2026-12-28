@@ -111,7 +111,7 @@ fn a_request_over_several_lines_counts_once_at_its_largest_counts() {
     // Each count the largest its lines report, as a request's lines report it while it streams.
     assert_eq!(
         stdout(&output),
-        format!("tokens {}\n", 3 + 1001 + 301 + 935)
+        format!("tokens {} + {} cached\n", 3 + 301 + 935, 1001)
     );
     assert_no_canary(&output);
 }
@@ -140,7 +140,7 @@ fn a_subagent_counts_with_its_session_and_other_branches_do_not() {
         .write("s2.jsonl", &[request("r4", "a", [7, 0, 0, 7])]);
     let output = measure(&fixture, &transcripts);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert_eq!(stdout(&output), "tokens 22\n");
+    assert_eq!(stdout(&output), "tokens 22 + 0 cached\n");
     assert_no_canary(&output);
     let output = fixture.nuc(&[
         "measure",
@@ -179,7 +179,7 @@ fn a_session_that_moved_branches_counts_each_request_on_its_own_branch() {
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(
         stdout(&output),
-        "tokens 820\n",
+        "tokens 820 + 0 cached\n",
         "only the requests on feat/x"
     );
     let output = fixture.nuc(&[
@@ -192,7 +192,7 @@ fn a_session_that_moved_branches_counts_each_request_on_its_own_branch() {
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(
         stdout(&output),
-        "tokens 830\n",
+        "tokens 830 + 0 cached\n",
         "feat/x and main, each once"
     );
     assert_no_canary(&output);
@@ -214,7 +214,7 @@ fn a_branch_that_selects_nothing_is_named_beside_one_that_selects() {
     let output = run(&["--branch", "typo", "--branch", "typo"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert!(
-        stdout(&output).ends_with("tokens 10\n"),
+        stdout(&output).ends_with("tokens 8 + 2 cached\n"),
         "{}",
         stdout(&output)
     );
@@ -232,7 +232,7 @@ fn a_branch_that_selects_nothing_is_named_beside_one_that_selects() {
     fixture.git(&["switch", "-q", "-c", "empty"]);
     let output = run(&["--branch", "b"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert_eq!(stdout(&output), "tokens 10\n");
+    assert_eq!(stdout(&output), "tokens 8 + 2 cached\n");
     assert_eq!(stderr(&output), "", "the current branch is not named");
     let output = run(&["--branch", "b", "--branch", "empty"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
@@ -272,7 +272,7 @@ fn a_branch_whose_requests_lie_outside_the_range_is_named() {
         "2026-11-16",
     ]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert_eq!(stdout(&output), "tokens 10\n");
+    assert_eq!(stdout(&output), "tokens 8 + 2 cached\n");
     assert!(
         stderr(&output).contains("the branch old selects no request")
             && stderr(&output).contains("within the time range"),
@@ -301,6 +301,26 @@ fn only_a_branch_that_selects_nothing_on_a_detached_head_stops() {
         "{}",
         stderr(&output)
     );
+}
+
+/// Without options the whole output is the one line to paste into the hand-off's Measures line,
+/// the fresh tokens and the cache reads apart (#236, point 8).
+/// Verifies: API-command-line-and-claim-exits
+#[test]
+fn by_default_the_line_to_paste_splits_the_cache_reads() {
+    let fixture = repo_on("measure-form", "b");
+    let transcripts = Transcripts::new("measure-form");
+    transcripts.write(
+        "s1.jsonl",
+        &[
+            request("r1", "b", [1, 10, 100, 1000]),
+            request("r2", "b", [2, 20, 200, 2000]),
+        ],
+    );
+    let output = measure(&fixture, &transcripts);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "tokens 3303 + 30 cached\n");
+    assert_eq!(stderr(&output), "");
 }
 
 /// Issue #147: `--split` prints the tokens as a hand-off splits them before the last line, and
@@ -497,7 +517,7 @@ fn without_a_directory_named_it_reads_the_harness_s_own_for_the_working_tree() {
     );
     let output = fixture.nuc_with(&[("CLAUDE_CONFIG_DIR", config.path())], &["measure"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert_eq!(stdout(&output), "tokens 7\n");
+    assert_eq!(stdout(&output), "tokens 7 + 0 cached\n");
 
     let named = &[
         ("CLAUDE_CONFIG_DIR", config.path()),
@@ -511,7 +531,7 @@ fn without_a_directory_named_it_reads_the_harness_s_own_for_the_working_tree() {
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(
         stdout(&output),
-        "tokens 2\n",
+        "tokens 2 + 0 cached\n",
         "the name Claude Code takes in place of the key"
     );
 
@@ -525,7 +545,7 @@ fn without_a_directory_named_it_reads_the_harness_s_own_for_the_working_tree() {
         &["measure"],
     );
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert_eq!(stdout(&output), "tokens 11\n");
+    assert_eq!(stdout(&output), "tokens 11 + 0 cached\n");
 }
 
 #[test]
@@ -601,11 +621,11 @@ fn named_branches_and_a_time_range_select_the_requests() {
     // Each named branch is added to the current one, b.
     let output = run(&["--branch", "a", "--branch", "c"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert_eq!(stdout(&output), "tokens 1111\n");
+    assert_eq!(stdout(&output), "tokens 1111 + 0 cached\n");
     let output = run(&["--branch", "b"]);
     assert_eq!(
         stdout(&output),
-        "tokens 10\n",
+        "tokens 10 + 0 cached\n",
         "the current branch named again counts once"
     );
     let output = run(&[
@@ -620,7 +640,12 @@ fn named_branches_and_a_time_range_select_the_requests() {
         "--until",
         "2026-11-17",
     ]);
-    assert_eq!(stdout(&output), "tokens 110\n", "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "tokens 110 + 0 cached\n",
+        "{}",
+        stderr(&output)
+    );
     let output = run(&["--since", "2026-11-16T09:00Z"]);
     assert_eq!(
         code(&output),
@@ -691,8 +716,13 @@ fn the_breakdown_sums_to_the_tokens_and_names_no_content() {
     ]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     let text = stdout(&output);
+    // The cache reads apart: 20 of request r4 and 2 of each of the four calls.
     let tokens = 10 + 1010 + 1 + 10 + 100 + 510 + 50;
-    assert!(text.ends_with(&format!("tokens {tokens}\n")), "{text}");
+    let cached = 20 + 4 * 2;
+    assert!(
+        text.ends_with(&format!("tokens {} + {cached} cached\n", tokens - cached)),
+        "{text}"
+    );
     for expected in [
         "session s1: input 1 cache read 2 cache written 3 output 4\n",
         "  subagent reviewer \"Review the change\" in session s1: input 101 cache read 2 cache written 3 output 904\n",
@@ -784,7 +814,7 @@ fn the_breakdown_names_the_skills_the_carried_outputs_and_the_first_contexts() {
             "before any skill: tokens 742\nskill review: invoked 1 files {loaded} bytes tokens 40\nskill unknown: invoked 1 files 0 bytes tokens 500\n"
         ),
         format!(
-            "costliest tool outputs to carry:\n  Read in session s1: {size} bytes over 1 requests, {size} bytes\ntokens 1282\n"
+            "costliest tool outputs to carry:\n  Read in session s1: {size} bytes over 1 requests, {size} bytes\ntokens 1256 + 26 cached\n"
         ),
     ] {
         assert!(text.contains(&expected), "{expected:?} in\n{text}");
@@ -902,7 +932,7 @@ fn the_finding_fills_the_five_fields_and_carries_nothing_of_the_project() {
                           tokens 20 (input 11, cache read 2, cache written 3, output 4)\n\
                           largest tool outputs: Read 11 bytes, mcp 4 bytes\n\n## Proposal";
     assert!(text.contains(measures_field), "{text}");
-    assert!(text.ends_with("tokens 20\n"), "{text}");
+    assert!(text.ends_with("tokens 18 + 2 cached\n"), "{text}");
     assert_no_canary(&output);
 }
 
@@ -939,7 +969,7 @@ fn the_breakdown_and_the_finding_stand_before_the_line() {
     let breakdown = text.find("session s1: ").expect("the breakdown");
     let draft = text.find("## Template release").expect("the draft");
     assert!(breakdown < draft, "{text}");
-    assert!(text.ends_with("\ntokens 4\n"), "{text}");
+    assert!(text.ends_with("\ntokens 3 + 1 cached\n"), "{text}");
 }
 
 #[cfg(unix)]

@@ -1,4 +1,4 @@
-//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-from-v0-16-0). It reads
+//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-keeps-sourced-libraries). It reads
 //! `nuc.toml` as `nuc check` does where the project has one, the release the README names, the two
 //! template tags under `refs/template/`, and the trees of both and of `HEAD`; the core decides the
 //! plan; the shell refuses before the first write what the plan or the working tree does not
@@ -28,7 +28,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&start)?;
     let repo = Repo::new(root)?;
-    // A project without nuc.toml has no minimum to judge (API-upgrade-from-v0-16-0).
+    // A project without nuc.toml has no minimum to judge (API-upgrade-keeps-sourced-libraries).
     if let Some(text) = repo
         .read(&repo.root.join("nuc.toml"))
         .map_err(config::unreadable)?
@@ -64,6 +64,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         read_tree(&root, "HEAD")?,
     );
     let mut plan = upgrade::plan(&was, &now, &head, (old, new), carries_mode(&root)?);
+    keep_sourced(&root, &mut plan, &head, &now, new)?;
     upgrade::refuse_paths(&plan, &head).map_err(|r| r.to_string())?;
     let work = work_tree(&root, &plan)?;
     upgrade::settle(&mut plan, &head, &work).map_err(|r| r.to_string())?;
@@ -304,6 +305,30 @@ fn found(root: &Path, path: &str) -> Found {
     }
 }
 
+/// The deletions dropped where an own script sources the file, read from the files
+/// `upgrade::sourced_inputs` names, in one batch before the first write; none is read where there
+/// is none (API-upgrade-keeps-sourced-libraries).
+fn keep_sourced(
+    root: &Path,
+    plan: &mut Plan,
+    head: &Tree,
+    now: &Tree,
+    new: config::Version,
+) -> Result<(), String> {
+    let scripts = upgrade::sourced_inputs(plan, head, now);
+    if scripts.is_empty() {
+        return Ok(());
+    }
+    let objects: BTreeSet<&str> = scripts.values().map(String::as_str).collect();
+    let blobs = read_blobs(root, &objects)?;
+    let texts: BTreeMap<String, &[u8]> = scripts
+        .iter()
+        .map(|(path, object)| (path.clone(), blobs[object].as_slice()))
+        .collect();
+    upgrade::keep_sourced(plan, &texts, now, new);
+    Ok(())
+}
+
 /// The entry of the hooks' blob list in the tree, where it is a regular file.
 fn pin_list(tree: &Tree) -> Option<&Entry> {
     tree.get(crate::pin::LIST)
@@ -332,8 +357,14 @@ fn read_and_cite(
         Change::Delete => None,
     }));
     let blobs = read_blobs(root, &objects)?;
+    // A hook the new release's list pins is read for no citation, as one the list the plan
+    // leaves pins is not (API-upgrade-keeps-sourced-libraries).
+    let pinned_now = pin_list(now)
+        .map(|entry| crate::pin::pinned_files(&blobs[&entry.object]))
+        .unwrap_or_default();
     let texts: BTreeMap<String, &[u8]> = kept
         .iter()
+        .filter(|(path, _)| !pinned_now.contains(*path))
         .map(|(path, object)| (path.clone(), blobs[object].as_slice()))
         .collect();
     let judgments = upgrade::citations(&texts, &upgrade::base_identifiers(now), new);
@@ -462,4 +493,33 @@ fn write_plan(
         done.push(path);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::upgrade::Kind;
+
+    /// The hooks' blob list of a release is read only where it is a regular file: a link's object
+    /// is its target, and a submodule's a commit, which `git cat-file --batch` reads as no blob
+    /// and so would refuse the take-up as not decided.
+    #[test]
+    fn the_blob_list_of_a_release_is_read_only_where_it_is_a_regular_file() {
+        // The modes `git ls-tree` writes for a file, an executable, a link, and a submodule.
+        for (mode, read) in [
+            ("100644", true),
+            ("100755", true),
+            ("120000", false),
+            ("160000", false),
+        ] {
+            let kind = Kind::of_mode(mode).expect("a mode of a tree's entry");
+            let entry = Entry {
+                kind,
+                object: "a".repeat(40),
+            };
+            let tree = Tree::from([(crate::pin::LIST.to_owned(), entry.clone())]);
+            assert_eq!(pin_list(&tree), read.then_some(&entry), "{kind:?}");
+        }
+        assert_eq!(pin_list(&Tree::new()), None);
+    }
 }

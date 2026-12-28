@@ -299,7 +299,7 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
 /// one, none is turned on and none declared. Where it cannot be read, none is turned on, which each
 /// check in-process fails on, and why stands for the checks it declares, which fail in their
 /// place; a rule ID this `nuc` does not know leaves them declared. A refused `[[check]]` table is
-/// not decided, as every command refuses it (API-command-line-remap-and-lanes).
+/// not decided, as every command refuses it (API-command-line-and-claim-exits).
 fn toml(tree: &Tree) -> Result<Toml, String> {
     let unread = |why: String| Toml {
         turned_on: None,
@@ -356,7 +356,7 @@ impl Jobs<'_> {
     /// that has exited takes no place while the run awaits the rest of its output.
     /// A declared check with `alone` starts only once every other check has ended, and nothing
     /// starts beside it: such checks run one after the other, in the order of the plan, after the
-    /// rest (API-command-line-remap-and-lanes §9).
+    /// rest (API-command-line-and-claim-exits §9).
     fn run(&self, plan: Vec<gate::Check>, max: usize, mut on_end: impl FnMut(usize, Vec<u8>, Ran)) {
         let (alone, beside): (Vec<_>, Vec<_>) = plan
             .into_iter()

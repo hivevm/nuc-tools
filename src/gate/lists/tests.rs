@@ -342,7 +342,7 @@ fn an_entry_names_the_rules_nuc_toml_leaves_off() {
 
 /// The entry of `comments/width` runs the rule where `nuc.toml` names it, and is skipped as off
 /// where it does not.
-/// Verifies: API-rule-comments-width
+/// Verifies: API-rule-comments-width-leaves-vendored
 #[test]
 fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
     let mut on = every_rule(&entries());
@@ -485,7 +485,7 @@ fn with_nuc_toml_each_hook_answers_its_check() {
 
 /// Each list `nuc` carries names the first `nuc` that carries it, which `nuc upgrade` raises a
 /// `minimum` to, and a release past a list is held to that list's.
-/// Verifies: API-upgrade-from-v0-16-0
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {
