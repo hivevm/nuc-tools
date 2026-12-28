@@ -80,7 +80,8 @@ jobs:
           sh release/install-nuc.sh "$dir/v0.0.0/SHA256SUMS" "$dir/VERSION" "$dir/bin"
           "$dir/bin/nuc" --version
           printf 'x' >> "$dir/v0.0.0/nuc-$TARGET"*
-          if sh release/install-nuc.sh "$dir/v0.0.0/SHA256SUMS" "$dir/VERSION" "$dir/bin-tampered"; then
+          if sh release/install-nuc.sh "$dir/v0.0.0/SHA256SUMS" "$dir/VERSION" \
+            "$dir/bin-tampered"; then
             echo "the installer accepted a binary whose checksum differs" >&2
             exit 1
           fi
