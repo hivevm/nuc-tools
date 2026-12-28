@@ -409,8 +409,8 @@ The reviews of ticket 08 and of the lane at the merge base led to three more:
 
 - API-hooks-pin-matches-sha1-blobs, which supersedes API-hooks-pin-matches-its-release: a hook
   pinned by a SHA-256 name is not held to the table;
-- API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries, which supersedes the
-  ADR of the upgrade from v0.16.0: `upgrade/citation` reads no hook a pin list names;
+- API-upgrade-reads-no-pinned-hook (now API-upgrade-keeps-sourced-libraries), which superseded
+  the ADR of the upgrade from v0.16.0: `upgrade/citation` reads no hook a pin list names;
 - API-ready-judges-base-and-main, which supersedes API-ready-judges-at-the-base: each check of
   `ready` reads the record and the table at `origin/main` too, before the rebase.
 
