@@ -1727,7 +1727,11 @@ mod tests {
         assert!(!writes_commits(&["-c", "rebase", "log"]));
         assert!(!writes_commits(&["var", "GIT_COMMITTER_IDENT"]));
         assert!(!writes_commits(&["update-ref", "HEAD", "abc"]));
-        assert!(!writes_commits(&["-c", "rebase.backend=merge", "--no-lazy-fetch"]));
+        assert!(!writes_commits(&[
+            "-c",
+            "rebase.backend=merge",
+            "--no-lazy-fetch"
+        ]));
     }
 
     /// The diff drivers of the output of `git config -z --get-regexp '^diff\.'`.
