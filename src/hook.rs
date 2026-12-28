@@ -471,6 +471,8 @@ pub fn pre_push(state: &Push, on: &dyn Fn(&HookRule) -> bool) -> PushAnswer {
         Answer::Pass
     } else if state.checks && on(&PUSH_CHECKS) {
         match &state.worktree {
+            // A push that sends no ref has nothing the working tree could stand in for.
+            Worktree::Dirty(_) if state.refs.is_empty() => Answer::Pass,
             Worktree::Dirty(paths) => Answer::refuse(dirty(&state.refs, paths)),
             Worktree::Undecided(why) => {
                 notices.push(format!(
@@ -881,6 +883,10 @@ mod tests {
         state.recorded = false;
         let off = |rule: &HookRule| rule.id != PUSH_CHECKS.id;
         assert_eq!(pre_push(&state, &off).answer, Answer::Pass);
+
+        let mut none = state.clone();
+        none.refs.clear();
+        assert_eq!(pre_push(&none, &all).answer, Answer::Pass);
 
         state.worktree = Worktree::Undecided("why".to_owned());
         state.recorded = true;

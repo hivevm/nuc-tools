@@ -1094,6 +1094,7 @@ fn command_of(args: &[&str]) -> String {
 /// Every row of the table on a bait repository of its own: each first ends as the row says, with
 /// its answer, and then has left no canary and started no maintenance (Q-7).
 /// Verifies: Q-7, SEC-repository-commands-neutralized-in-submodules
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[cfg(unix)]
 #[test]
 fn every_command_runs_no_bait_of_the_repository() {

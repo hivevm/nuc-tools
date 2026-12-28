@@ -1848,6 +1848,34 @@ fn a_driver_of_the_caller_s_environment_runs_the_checks() {
     }
 }
 
+/// A working tree that cannot be told clean has its checks run, and writes no pending tree, so that
+/// their pass records none: the tree of `HEAD` is not what they judge. A clean tree writes it.
+/// Verifies: API-pre-push-names-uncommitted-paths
+#[test]
+fn an_undecided_tree_writes_no_pending_tree() {
+    let pending = |fixture: &Fixture| fixture.root().join(".git/checks-pending-tree").exists();
+    let fixture = shimmed_only("hooks-pending-clean", "pre-push");
+    checks(&fixture, 0);
+    let output = direct(&fixture, "pre-push", &[]);
+    assert_eq!(output.status.code(), Some(3), "{}", both(&output));
+    assert!(pending(&fixture), "a clean tree writes its pending tree");
+
+    let fixture = shimmed_only("hooks-pending-undecided", "pre-push");
+    checks(&fixture, 0);
+    let output = direct(
+        &fixture,
+        "pre-push",
+        &[("GIT_EXTERNAL_DIFF", std::ffi::OsString::from("cat"))],
+    );
+    assert_eq!(output.status.code(), Some(3), "{}", both(&output));
+    assert!(
+        both(&output).contains("pre-push: the checks judge the working tree"),
+        "{}",
+        both(&output)
+    );
+    assert!(!pending(&fixture), "an undecided tree wrote a pending tree");
+}
+
 /// A pushing fixture whose checks fail with a line of their own, with `data.bin` under the filter
 /// `bait`, committed older than the index; the filter's clean command, set after the commit,
 /// creates the canary returned wherever it runs. Its tree is recorded green.

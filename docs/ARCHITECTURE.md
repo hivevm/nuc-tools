@@ -674,9 +674,9 @@ the tree of a clean `HEAD` to `checks-pending-tree` of the worktree's git direct
 its shim names in `NUC_HOOK_RUN`, and answers 3; its shim runs the checks and, on green,
 calls `nuc hook pre-push --record`, which moves that tree into the record and keeps the last 50,
 and records nothing where another run's push replaced it. These two files are the only state `nuc`
-keeps between runs. A tree is clean where git's status, every
-active filter neutralized, lists nothing. It is not decidable, so that its checks run with a notice
-that says why and the record is not read, where one of these holds: the caller's environment names a
+keeps between runs. A tree is clean where it is decidable and git's status, every active filter
+neutralized, lists nothing. It is not decidable, so that its checks run with a notice that says why
+and the record is not read, where one of these holds: the caller's environment names a
 driver, a submodule is checked out, asked before any git looks into it, an active filter's name
 cannot be neutralized, or a tracked path under an active filter is stat-dirty or racily clean
 ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).
