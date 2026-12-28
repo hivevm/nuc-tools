@@ -4,7 +4,9 @@
 //! comment, so that the reader errs toward keeping a file. A command whose first word is `then`,
 //! `do`, `else`, or `{` is read from its next word.
 
-/// Each command of the text with the 1-based line its first word stands on.
+/// Each command of the text with the 1-based line its first word stands on. Where lines were
+/// joined, each of them is read on its own as well, since bash does not join a comment, a quote,
+/// or an escaped `\\` that ends in `\`, and the reader errs toward keeping a file.
 pub fn commands(text: &[u8]) -> Vec<(usize, String)> {
     let lines = crate::bash::awk_lines(text);
     let mut out = Vec::new();
@@ -13,6 +15,7 @@ pub fn commands(text: &[u8]) -> Vec<(usize, String)> {
         // The joined line, and for each of its bytes the line it came from.
         let mut joined = String::new();
         let mut from: Vec<usize> = Vec::new();
+        let first = n;
         loop {
             let line = String::from_utf8_lossy(lines[n]);
             let line = line.strip_suffix('\r').unwrap_or(&line);
@@ -27,34 +30,44 @@ pub fn commands(text: &[u8]) -> Vec<(usize, String)> {
                 break;
             }
         }
-        let mut start = 0;
-        let bytes = joined.as_bytes();
-        let mut i = 0;
-        let cut = |start: usize, end: usize, out: &mut Vec<(usize, String)>| {
-            if let Some(command) = command(&joined[start..end]) {
-                // The command is a suffix of the text it was cut from.
-                let at = end - command.len();
-                let line = from.get(at).copied().unwrap_or(n);
-                out.push((line, command));
-            }
-        };
-        while i < bytes.len() {
-            let two = bytes.get(i..i + 2);
-            if two == Some(b"&&") || two == Some(b"||") {
-                cut(start, i, &mut out);
-                i += 2;
-                start = i;
-            } else if bytes[i] == b';' {
-                cut(start, i, &mut out);
-                i += 1;
-                start = i;
-            } else {
-                i += 1;
+        split(&joined, &from, &mut out);
+        if n - first > 1 {
+            for (k, line) in lines.iter().enumerate().take(n).skip(first) {
+                let line = String::from_utf8_lossy(line);
+                let line = line.strip_suffix('\r').unwrap_or(&line);
+                split(line, &vec![k + 1; line.len()], &mut out);
             }
         }
-        cut(start, bytes.len(), &mut out);
     }
     out
+}
+
+/// The commands of the line, split at each `&&`, `||`, and `;`, each with the line of `from` its
+/// first word came from.
+fn split(joined: &str, from: &[usize], out: &mut Vec<(usize, String)>) {
+    let cut = |start: usize, end: usize, out: &mut Vec<(usize, String)>| {
+        if let Some(command) = command(&joined[start..end]) {
+            // The command is a suffix of the text it was cut from, and no command is empty.
+            out.push((from[end - command.len()], command));
+        }
+    };
+    let bytes = joined.as_bytes();
+    let (mut start, mut i) = (0, 0);
+    while i < bytes.len() {
+        let two = bytes.get(i..i + 2);
+        if two == Some(b"&&") || two == Some(b"||") {
+            cut(start, i, out);
+            i += 2;
+            start = i;
+        } else if bytes[i] == b';' {
+            cut(start, i, out);
+            i += 1;
+            start = i;
+        } else {
+            i += 1;
+        }
+    }
+    cut(start, bytes.len(), out);
 }
 
 /// The command as read: its indentation dropped, and each leading `then`, `do`, `else`, or `{`.
@@ -74,7 +87,8 @@ fn command(text: &str) -> Option<String> {
 /// `source` or `.`, and its next word a path from the root, a path behind
 /// `"$(dirname "${BASH_SOURCE[0]}")/"` from the script's directory, or a path behind `"$ROOT/"` or
 /// `"${ROOT}/"` from the root, quotes dropped and `.` and `..` folded. None for a word of any other
-/// form, a quote left open among them.
+/// form, or a quote it opens left open; an unquoted word may end in the quote that closes a string
+/// it stands in.
 pub fn sourced_path(script: &str, line: &str) -> Option<String> {
     let line = line.trim_start();
     let rest = line
@@ -165,14 +179,30 @@ mod tests {
             [
                 (1, "a ".to_owned()),
                 (2, "source x".to_owned()),
+                (1, "a ".to_owned()),
+                (1, "\\".to_owned()),
+                (2, "source x".to_owned()),
                 (3, "if y".to_owned()),
                 (3, ". z".to_owned()),
                 (3, "fi".to_owned()),
                 (4, "source   w".to_owned()),
+                (4, "source \\".to_owned()),
+                (5, "w".to_owned()),
             ]
         );
         // A last line that ends in `\` joins nothing.
         assert_eq!(commands(b"source x \\"), [(1, "source x \\".to_owned())]);
         assert_eq!(commands(b"{ then\n"), []);
+        // A comment that ends in `\` is read joined and on its own line too.
+        let read: Vec<(usize, String)> = commands(b"# note \\\nsource x\n");
+        assert!(read.contains(&(2, "source x".to_owned())), "{read:?}");
+        // A word that ends in the quote closing its string, double or single.
+        for line in ["echo \"a; source lib/a.sh\"", "echo 'a; source lib/a.sh'"] {
+            let at: Vec<String> = commands(line.as_bytes())
+                .into_iter()
+                .filter_map(|(_, command)| sourced_path("own.sh", &command))
+                .collect();
+            assert_eq!(at, ["lib/a.sh"], "{line}");
+        }
     }
 }

@@ -507,10 +507,15 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
             if !own_script(path, new) || deleted.contains(path) || !read.insert(path.clone()) {
                 continue;
             }
+            let mut seen = BTreeSet::new();
             for (n, command) in sourced::commands(text.as_ref()) {
                 let Some(target) = sourced::sourced_path(path, &command) else {
                     continue;
                 };
+                // A line read joined and on its own is listed once.
+                if !seen.insert((n, target.clone())) {
+                    continue;
+                }
                 if !planned.contains(&target) {
                     continue;
                 }

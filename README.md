@@ -457,9 +457,10 @@ risky = [".github/", "src/core/**"]
   ([API-upgrade-writes-pin-drops-checks](docs/adr/API-upgrade-writes-pin-drops-checks.md)), and the
   notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
   file the release does not have, sources by `source` or `.` stays, and each line that sources it
-  is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`, `||`, `;`,
-  `then`, `do`, `else`, or `{`, a line ending in `\` joined to the next, and is read in a heredoc
-  or a string too; the word names the file from the root, behind
+  is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`, `||`, or `;`,
+  a leading `then`, `do`, `else`, or `{` skipped, a line ending in `\` joined to the next, and is
+  read in a heredoc, a string, or after a separator in a comment too; the word names the file
+  from the root, behind
   `"$(dirname "${BASH_SOURCE[0]}")/"`, or behind `"$ROOT/"` or `"${ROOT}/"`. A library kept this
   way is an own script too, so the files it sources stay as well. A script listed for another
   reason keeps that reason alone, and its message names the files its lines keep. Where it writes
