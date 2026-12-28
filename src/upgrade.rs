@@ -460,7 +460,8 @@ pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, 
 /// The deletions the plan drops where an own script sources the file, each line that sources it a
 /// judgment `sourced` at its `file:line` (API-upgrade-keeps-sourced-libraries). `scripts` are the
 /// files `sourced_inputs` names, by path with their bytes. A file kept so is in the tree as the
-/// plan leaves it, so its own lines are read in turn, until no deletion is dropped. A script the
+/// plan leaves it, so its own lines are read in turn, until no script is left to read. Each line
+/// that sources a file the plan deleted is listed, kept by an earlier pass or not. A script the
 /// plan judges for an earlier reason carries that reason alone, and its lines still keep a file.
 pub fn keep_sourced<T: AsRef<[u8]>>(
     plan: &mut Plan,
@@ -474,14 +475,19 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
         .filter(|finding| finding.rule == FILE.id)
         .map(|finding| finding.file.clone())
         .collect();
-    let mut read = BTreeSet::new();
-    loop {
-        let deleted: BTreeSet<String> = plan
-            .changes
+    let deleted = |plan: &Plan| -> BTreeSet<String> {
+        plan.changes
             .iter()
             .filter(|(path, change)| **change == Change::Delete && !is_base(path))
             .map(|(path, _)| path.clone())
-            .collect();
+            .collect()
+    };
+    // A line is listed where it sources a file the plan deleted before any was kept, so a file an
+    // earlier pass kept still lists the line of a script read later.
+    let planned = deleted(plan);
+    let mut read = BTreeSet::new();
+    loop {
+        let deleted = deleted(plan);
         let mut kept = BTreeSet::new();
         for (path, text) in scripts {
             if !own_script(path, new) || deleted.contains(path) || !read.insert(path.clone()) {
@@ -491,7 +497,7 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
                 let Some(target) = sourced_path(path, line) else {
                     continue;
                 };
-                if !deleted.contains(&target) {
+                if !planned.contains(&target) {
                     continue;
                 }
                 if !judged.contains(path) {
@@ -2037,6 +2043,40 @@ mod tests {
             [
                 ("scripts/test-own.sh".to_owned(), Some(1)),
                 ("lib/selftest.sh".to_owned(), Some(2)),
+            ]
+        );
+    }
+
+    #[test]
+    fn each_line_that_sources_a_deleted_file_is_listed_once_kept() {
+        let mut plan = Plan {
+            changes: ["lib/a.sh", "lib/b.sh"]
+                .iter()
+                .map(|path| ((*path).to_owned(), Change::Delete))
+                .collect(),
+            judgments: Vec::new(),
+        };
+        let scripts: BTreeMap<String, &[u8]> = [
+            ("own.sh", &b"source lib/a.sh\n"[..]),
+            ("lib/a.sh", b"source lib/b.sh\n"),
+            ("lib/b.sh", b"source lib/a.sh\n"),
+        ]
+        .into_iter()
+        .map(|(path, text)| (path.to_owned(), text))
+        .collect();
+        keep_sourced(&mut plan, &scripts, &tree(&[]), Version(0, 17, 0));
+        // `lib/b.sh` is read once `lib/a.sh` keeps it, and its line sources a file the plan
+        // deleted, though an earlier pass kept it: it is listed too.
+        assert!(plan.changes.is_empty());
+        assert_eq!(
+            plan.judgments
+                .iter()
+                .map(|f| (f.file.as_str(), f.line))
+                .collect::<Vec<_>>(),
+            [
+                ("own.sh", Some(1)),
+                ("lib/a.sh", Some(1)),
+                ("lib/b.sh", Some(1))
             ]
         );
     }
