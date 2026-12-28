@@ -8,7 +8,7 @@ mod support;
 
 use support::gate::{docs_rules, gate_fixture, stub};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
-use support::{CONFIG, Fixture, README, sensor_of, stderr, stdout};
+use support::{CONFIG, Fixture, README, cat_id, sensor_of, stderr, stdout};
 
 fn code(output: &std::process::Output) -> Option<i32> {
     output.status.code()
@@ -514,6 +514,20 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
+/// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]` and
+/// `[blobs/run:<reason>]` (API-nuc-blobs-writes-lists).
+fn run_keys() -> Vec<(String, String)> {
+    let keyed = |run: &str, reasons: &[&str]| -> Vec<(String, String)> {
+        reasons
+            .iter()
+            .map(|reason| (run.to_owned(), (*reason).to_owned()))
+            .collect()
+    };
+    let mut keys = keyed(nuc::upgrade::RUN, nuc::upgrade::RUN_REASONS);
+    keys.extend(keyed(nuc::blobs::RUN, nuc::blobs::RUN_REASONS));
+    keys
+}
+
 /// Verifies: API-command-line-and-claim-exits, API-pre-push-names-uncommitted-paths, G-6
 /// Verifies: API-toml-refusals-keyed, API-sensors-ported-to-the-list
 /// Verifies: API-upgrade-writes-pin-drops-checks, API-floor-at-v0-16-0
@@ -564,11 +578,7 @@ fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
                 .iter()
                 .map(move |reason| (rule.id.to_owned(), (*reason).to_owned()))
         }))
-        .chain(
-            nuc::upgrade::RUN_REASONS
-                .iter()
-                .map(|reason| (nuc::upgrade::RUN.to_owned(), (*reason).to_owned())),
-        )
+        .chain(run_keys())
         .chain([(nuc::gate::FIXUPS.to_owned(), nuc::gate::FIXUP.to_owned())])
         .chain(
             [nuc::branch::ready::SECTIONS, nuc::branch::ready::LANE].map(|reason| {
@@ -11090,4 +11100,172 @@ fn gate_ci_only_fails_an_entry_of_the_list_no_job_runs() {
     assert_eq!(code(&output), Some(1), "{out}");
     assert!(out.contains("[github/check-lists:missed]"), "{out}");
     assert!(!out.contains("[checks/declared:"), "{out}");
+}
+
+/// A template tree whose base holds one `NUC-` ADR and `AGENTS.md`, its blob list written right
+/// by `nuc blobs`, and `docs/base-blobs` on.
+fn base_tree(name: &str) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/base-blobs\"]\n";
+    let fixture = Fixture::project(name, config, README);
+    let (a, b) = (cat_id("NUC", "a-rule"), cat_id("NUC", "b-rule"));
+    fixture
+        .write(&format!("docs/adr/{b}.md"), &format!("# {b}: B\n"))
+        .write(&format!("docs/adr/{a}.md"), &format!("# {a}: A\n"))
+        .write("AGENTS.md", "# Agents\n")
+        .write("docs/adr/NUC.blobs", "stale\n");
+    fixture
+}
+
+/// After a change of a `NUC-` ADR, `nuc blobs docs/adr/NUC.blobs` writes the list `docs/base-blobs`
+/// holds, one line a file in the byte order of the names and `AGENTS.md` last, says so on the
+/// standard error alone, and says the list is right when it runs again; the fix of the rule names
+/// the command.
+/// Verifies: API-nuc-blobs-writes-lists
+#[test]
+fn nuc_blobs_writes_the_base_list_that_base_blobs_holds() {
+    let fixture = base_tree("blobs-base");
+    let (a, b) = (cat_id("NUC", "a-rule"), cat_id("NUC", "b-rule"));
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stdout(&output));
+    assert!(
+        stdout(&output).contains("the template rewrites the list: nuc blobs docs/adr/NUC.blobs"),
+        "{}",
+        stdout(&output)
+    );
+    let output = fixture.nuc(&["blobs", "docs/adr/NUC.blobs"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).contains("docs/adr/NUC.blobs written"),
+        "{}",
+        stderr(&output)
+    );
+    let hash = |path: &str| {
+        stdout(&fixture.git(&["hash-object", "--", path]))
+            .trim()
+            .to_owned()
+    };
+    let list = std::fs::read_to_string(fixture.root().join("docs/adr/NUC.blobs")).expect("read");
+    assert_eq!(
+        list,
+        format!(
+            "{} {a}.md\n{} {b}.md\n{} AGENTS.md\n",
+            hash(&format!("docs/adr/{a}.md")),
+            hash(&format!("docs/adr/{b}.md")),
+            hash("AGENTS.md")
+        )
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+
+    fixture.write(&format!("docs/adr/{a}.md"), &format!("# {a}: A, changed\n"));
+    assert_eq!(code(&fixture.nuc(&["check"])), Some(1));
+    let output = fixture.nuc(&["blobs", "docs/adr/NUC.blobs"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(code(&fixture.nuc(&["check"])), Some(0));
+    let output = fixture.nuc(&["blobs", "docs/adr/NUC.blobs"]);
+    assert!(
+        stderr(&output).contains("is already right"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// `nuc blobs .githooks/nuc.blobs` rewrites only the blob lines, so that `hooks/pin` passes where
+/// the hooks are the shims of the list's release and fails where a hook was edited.
+/// Verifies: API-nuc-blobs-writes-lists
+#[test]
+fn nuc_blobs_rewrites_only_the_blob_lines_of_the_hooks_pin() {
+    let release = support::SHIMS_RELEASE;
+    let config = format!("minimum = \"{release}\"\nrules = [\"hooks/pin\"]\n");
+    let fixture = Fixture::project("blobs-hooks", &config, README);
+    let zero = "0".repeat(40);
+    let mut list = format!("# The pin\r\nrelease v{release}\n");
+    for (hook, shim) in support::SHIMS {
+        fixture.write(&format!(".githooks/{hook}"), shim);
+        list.push_str(&format!("{zero} {hook}\n"));
+    }
+    let row = nuc::pin::shims(release).expect("a row of the shims' release");
+    for rule in row.rules {
+        list.push_str(&format!("rule {rule}\n"));
+    }
+    fixture.write(".githooks/nuc.blobs", &list);
+    assert_eq!(code(&fixture.nuc(&["check"])), Some(1));
+    let output = fixture.nuc(&["blobs", ".githooks/nuc.blobs"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let written =
+        std::fs::read_to_string(fixture.root().join(".githooks/nuc.blobs")).expect("read");
+    let expected: String = list
+        .split_inclusive('\n')
+        .map(|line| match line.strip_prefix(&format!("{zero} ")) {
+            Some(rest) => {
+                let hook = rest.trim_end();
+                let blob =
+                    stdout(&fixture.git(&["hash-object", "--", &format!(".githooks/{hook}")]));
+                format!("{} {rest}", blob.trim())
+            }
+            None => line.to_owned(),
+        })
+        .collect();
+    assert_eq!(written, expected);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+
+    fixture.write(".githooks/pre-push", "#!/bin/sh\nexit 0\n");
+    let output = fixture.nuc(&["blobs", ".githooks/nuc.blobs"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        code(&output),
+        Some(1),
+        "an edited hook passed: {}",
+        stdout(&output)
+    );
+    assert!(
+        stdout(&output).contains("[hooks/pin:"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+/// Each refusal of `nuc blobs` exits 2 with its key and leaves the list as it was.
+/// Verifies: API-nuc-blobs-writes-lists
+#[test]
+fn each_refusal_of_nuc_blobs_exits_2_with_its_key_and_writes_nothing() {
+    let zero = "0".repeat(40);
+    let fixture = Fixture::project("blobs-refusals", CONFIG, README);
+    let refused = |args: &[&str], key: &str| {
+        let before = std::fs::read(fixture.root().join(".githooks/nuc.blobs")).ok();
+        let output = fixture.nuc(args);
+        assert_eq!(code(&output), Some(2), "{args:?}: {}", stderr(&output));
+        assert!(
+            stderr(&output).trim_end().ends_with(key),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+        let after = std::fs::read(fixture.root().join(".githooks/nuc.blobs")).ok();
+        assert_eq!(before, after, "{args:?} wrote the list");
+    };
+    refused(&["blobs"], "[blobs/run:usage]");
+    refused(&["blobs", "a", "b"], "[blobs/run:usage]");
+    refused(&["blobs", "nuc.toml"], "[blobs/run:usage]");
+    refused(&["blobs", ".githooks/nuc.blobs"], "[blobs/run:missing]");
+    fixture.write(
+        ".githooks/nuc.blobs",
+        &format!("release v0.16.0\n{zero} pre-push\n"),
+    );
+    refused(&["blobs", ".githooks/nuc.blobs"], "[blobs/run:missing]");
+    fixture.write(".githooks/pre-push", "#!/bin/sh\n");
+    fixture.write(
+        ".githooks/nuc.blobs",
+        &format!("release v0.16.0\n{zero} pre-push\nodd line\n"),
+    );
+    refused(&["blobs", ".githooks/nuc.blobs"], "[blobs/run:unreadable]");
+    fixture.write(
+        ".githooks/nuc.blobs",
+        &format!("release v0.16.0\n{zero} pre-push\n"),
+    );
+    fixture.write(".gitattributes", ".githooks/pre-push filter=bait\n");
+    fixture.git(&["config", "filter.bait.clean", "cat"]);
+    refused(&["blobs", ".githooks/nuc.blobs"], "[blobs/run:hash]");
 }

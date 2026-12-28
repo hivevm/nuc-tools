@@ -42,8 +42,8 @@ impl Default for Base {
 const LIST: &str = "docs/adr/NUC.blobs";
 
 const FIX: &str = "a derived project restores the file of its release and narrows a rule by an ADR \
-                   of its own; the template rewrites the list: bash -c 'source scripts/lib/adr.sh \
-                   && adr_blobs docs/adr' > docs/adr/NUC.blobs (NUC-base-is-fixed §2)";
+                   of its own; the template rewrites the list: nuc blobs docs/adr/NUC.blobs \
+                   (NUC-base-is-fixed §2, API-nuc-blobs-writes-lists §7)";
 
 /// Whether a line of the README names a forked release, as the bash's `grep -qE` reads it:
 /// `^[[:space:]]*([-*] )?\*\*Template release:\*\*[[:space:]]*` an optional `[` or backtick, a

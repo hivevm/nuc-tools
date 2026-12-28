@@ -479,6 +479,15 @@ risky = [".github/", "src/core/**"]
   reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
   standard error, and with `--check` where a reference would move. It reads no `nuc.toml`, takes
   `--repo <path>`, which the script does not, and a panic exits 101; `nuc gate` never runs it.
+- `nuc blobs <list>` writes a blob list from the files of the working tree
+  ([API-nuc-blobs-writes-lists](docs/adr/API-nuc-blobs-writes-lists.md)). `docs/adr/NUC.blobs`
+  gets one line `<blob> <name>` for each `NUC-` ADR, in the byte order of the names, and then
+  `AGENTS.md`; it is the template's to rewrite, since a derived project keeps the list of its
+  release. In `.githooks/nuc.blobs` only the blob of each hook line changes. It hashes each file
+  as git would store it and refuses one under a filter. It writes nothing on the standard output,
+  names the list and whether it changed on the standard error, and exits 0, or 2 where it refuses,
+  having written nothing, with a key `[blobs/run:<reason>]`: `usage`, `missing`, `unreadable`, or
+  `hash`.
 - `nuc --version` prints the version.
 
 `nuc` decides the template releases v0.16.0 and v0.17.0, the newest it knows; v0.17.0 is held to

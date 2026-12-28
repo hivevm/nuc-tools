@@ -7,8 +7,13 @@
 # and every key of `nuc upgrade`, its judgments and its refusals
 # (API-upgrade-writes-pin-drops-checks), and the key of the floor of `nuc check`, `nuc gate`, and
 # every `nuc hook` (API-floor-at-v0-16-0). Of `nuc branch`, the keys of the refusals of the
-# hand-off's sections and of its lane (API-ready-judges-base-and-main).
+# hand-off's sections and of its lane (API-ready-judges-base-and-main). The keys of the refusals of
+# `nuc blobs` (API-nuc-blobs-writes-lists).
 
+blobs/run:hash
+blobs/run:missing
+blobs/run:unreadable
+blobs/run:usage
 boundary/core:adapter
 boundary/core:cli
 branch/ready:lane

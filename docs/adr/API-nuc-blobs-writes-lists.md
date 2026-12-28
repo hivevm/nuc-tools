@@ -1,6 +1,6 @@
 # API-nuc-blobs-writes-lists: `nuc blobs <list>` writes the blob list of the base or of the hooks from the files of the working tree, `docs/base-blobs` names it as its fix, and `nuc upgrade` writes the hooks' list with the same writer
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc blobs` command, its source in the shell and in the core, its arguments, output, and exit codes, the fix text of `docs/base-blobs`, and the writer of `.githooks/nuc.blobs` that `nuc upgrade` shares

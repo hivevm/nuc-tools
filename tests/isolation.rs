@@ -181,6 +181,15 @@ fn recorded(bait: &Bait) {
         .write(".git/checks-green-trees", &format!("{}\n", tree.trim()));
 }
 
+/// A base of one `NUC-` ADR and `AGENTS.md`, committed, which `nuc blobs` hashes.
+fn based(bait: &Bait) {
+    let name = support::cat_id("NUC", "a-rule");
+    bait.checkout
+        .write(&format!("docs/adr/{name}.md"), &format!("# {name}: A\n"))
+        .write("AGENTS.md", "# Agents\n")
+        .commit("a base");
+}
+
 /// `feat/work` with all its changes committed but one untracked file, `notes-new.txt`, which no
 /// filter reads: the uncommitted path `pre-push` names.
 fn uncommitted(bait: &Bait) {
@@ -960,6 +969,15 @@ const ROWS: &[Row] = &[
     },
     // `nuc remap` lists and reads the tree through git and runs nothing of it.
     row(&["remap", "remap.map"], remappable, &[], 0, ""),
+    // `nuc blobs` hashes the base through git, refusing a file under the bait's filter, and runs
+    // nothing of it (API-nuc-blobs-writes-lists).
+    row(
+        &["blobs", "docs/adr/NUC.blobs"],
+        based,
+        &[],
+        2,
+        "[blobs/run:hash]",
+    ),
     row(
         &["explain", "docs/template-release"],
         on_main,

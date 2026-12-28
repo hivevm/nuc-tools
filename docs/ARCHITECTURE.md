@@ -37,10 +37,11 @@ runs as a hook, or CI. What crosses its boundary:
   its lock alone, in the common git directory, or where `NUC_GATE_LOCK` names. `nuc upgrade` writes
   and deletes files of the working tree, and nothing else: no index, no ref, no commit. `nuc remap`
   rewrites files of the working tree that git lists, and nothing else, and prints what its script
-  prints, with its exit codes. `nuc branch` prints on the standard output what the script it ports
-  prints there, and changes the refs, `HEAD`, the index, and the working tree as that script does;
-  its fetch writes the remote-tracking refs. Only `nuc branch claim` with a remote pushes: a commit
-  of its own that creates the ticket's branch there and nothing else.
+  prints, with its exit codes. `nuc blobs` writes the one blob list it names, and nothing else. `nuc
+  branch` prints on the standard output what the script it ports prints there, and changes the refs,
+  `HEAD`, the index, and the working tree as that script does; its fetch writes the remote-tracking
+  refs. Only `nuc branch claim` with a remote pushes: a commit of its own that creates the ticket's
+  branch there and nothing else.
 - **Beside it:** the copies of the template's fixture tables under `tests/tables/`, the record of
   the bash of the last runner of v0.15.0, which the rules are held to; the reference shims, which
   have `nuc gate` run the project's checks where `nuc hook` answers that they run; the release
@@ -102,10 +103,10 @@ golden path and the test pattern an agent copies from are named here.
   a release, before the earliest, `unreleased`, no line, a tag past the range of a version, no
   README, or one that cannot be read. `placement::below_floor` is the floor every command that
   decides a tree asks first, and `placement::refused` adds the key of the command to its reason;
-  `nuc remap` and `nuc measure` decide no tree and ask none. A README before the earliest, and a
-  tree with `scripts/check-all.sh`, which it tests for existence alone, are refused with the
-  reason `placement::FLOOR`, naming `nuc` 0.15.0, which takes the tree up to v0.16.0
-  (API-floor-at-v0-16-0 §1). `placement::checked_as`
+  `nuc remap`, `nuc blobs`, and `nuc measure` decide no tree and ask none. A README before the
+  earliest, and a tree with `scripts/check-all.sh`, which it tests for existence alone, are
+  refused with the reason `placement::FLOOR`, naming `nuc` 0.15.0, which takes the tree up to
+  v0.16.0 (API-floor-at-v0-16-0 §1). `placement::checked_as`
   places a tree for `nuc check`, or says why nowhere; `placement::acted_as` for a sensor and a
   subcommand of `nuc branch`. `nuc gate` and the hooks ask the same functions and restate none.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
@@ -355,6 +356,13 @@ golden path and the test pattern an agent copies from are named here.
   fails after the first. The rules and the plan of `src/upgrade.rs` are the third kind of decision
   beside the rules and the hooks
   ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
+- **Blobs** — `src/blobs.rs` turns the bytes of a blob list and the blobs git computed into the
+  new bytes of `docs/adr/NUC.blobs` or `.githooks/nuc.blobs`, with no effect, and keys each refusal
+  `[blobs/run:<reason>]`
+  ([API-nuc-blobs-writes-lists](adr/API-nuc-blobs-writes-lists.md)). `shell::blobs` finds the
+  root, reads the list and the files it names through the tree, has git hash them as
+  `docs/base-blobs` and `hooks/pin` do, refusing one under a filter, and writes the one file in
+  `write`.
 - **Remap** — `src/remap.rs` ports `.agents/skills/normalize/remap.sh` of template release v0.17.0
   with its contract
   ([API-remap-names-its-differences](adr/API-remap-names-its-differences.md)): it reads
