@@ -68,7 +68,14 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     keep_sourced(&root, &mut plan, &head, &now, new)?;
     settle(&root, &mut plan, &head)?;
     let hooks_pin = hooks_pin(&root, &mut plan, &head, &now)?;
-    let (blobs, mut judgments) = read_and_cite(&root, &plan, &head, [&was, &now], new)?;
+    let (blobs, mut judgments) = read_and_cite(
+        &root,
+        &plan,
+        &head,
+        [&was, &now],
+        new,
+        merged.as_ref().map(|m| m.text.as_bytes()),
+    )?;
     let pin = |tree: &Tree| {
         pin_list(tree)
             .and_then(|entry| blobs.get(&entry.object))
@@ -468,6 +475,7 @@ fn read_and_cite(
     head: &Tree,
     [was, now]: [&Tree; 2],
     new: config::Version,
+    merged: Option<&[u8]>,
 ) -> Result<(Blobs, Vec<Finding>), String> {
     let kept = upgrade::kept_files(plan, head);
     let mut objects: BTreeSet<&str> = kept.values().map(String::as_str).collect();
@@ -486,11 +494,15 @@ fn read_and_cite(
     let pinned_now = pin_list(now)
         .map(|entry| crate::pin::pinned_files(&blobs[&entry.object]))
         .unwrap_or_default();
-    let texts: BTreeMap<String, &[u8]> = kept
+    let mut texts: BTreeMap<String, &[u8]> = kept
         .iter()
         .filter(|(path, _)| !pinned_now.contains(*path))
         .map(|(path, object)| (path.clone(), blobs[object].as_slice()))
         .collect();
+    // `nuc.toml` decided by its parts is read as the merge writes it.
+    if let Some(merged) = merged {
+        texts.insert(checks::TOML.to_owned(), merged);
+    }
     let judgments = upgrade::citations(&texts, &upgrade::base_identifiers(now), new);
     Ok((blobs, judgments))
 }

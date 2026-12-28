@@ -1538,9 +1538,6 @@ impl release_notes::History for SensorGit<'_> {
     }
 }
 
-/// What `backlog` needs: main, the first of the candidates that names a commit; the entries of
-/// main's tree; and those each local branch that main does not hold adds after its merge base,
-/// each with the text git shows of it.
 /// What `citations` needs: the markers of the tree, as `traceability/coverage` reads them, the
 /// record, and the base, whose blob list tells the `NUC-` ADRs the tests of `nuc` cite
 /// (API-sensors-ported-or-own).
@@ -1563,6 +1560,9 @@ fn citations(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     Ok(crate::sense::citations::report(&markers, &record, &base))
 }
 
+/// What `backlog` needs: main, the first of the candidates that names a commit; the entries of
+/// main's tree; and those each local branch that main does not hold adds after its merge base,
+/// each with the text git shows of it.
 fn backlog(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     let root = &tree.root;
     let undecided = git_refusal(backlog::SENSOR.name);

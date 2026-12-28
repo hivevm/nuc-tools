@@ -265,6 +265,16 @@ fn on_release(bait: &Bait, release: &str) {
     );
 }
 
+/// [`on_floor`], set up, with a line of `docs/budget.txt` above the count of `AGENTS.md`: the state
+/// `nuc budget --lower` reads the items of and writes the list in; the bait's skill has no line, a
+/// rise it names.
+fn budget_cut(bait: &Bait) {
+    on_floor(bait);
+    bait.checkout
+        .write("TEMPLATE-SETUP.md", "# Setup\n")
+        .write("docs/budget.txt", "# The counts\n\n999 AGENTS.md\n");
+}
+
 /// [`on_release`] v0.16.0, from which every sensor reports.
 fn on_floor(bait: &Bait) {
     on_release(bait, "v0.16.0");
@@ -994,6 +1004,13 @@ const ROWS: &[Row] = &[
         &[],
         2,
         "[budget/run:template]",
+    ),
+    row(
+        &["budget", "--lower"],
+        budget_cut,
+        &[],
+        1,
+        "docs/budget.txt written",
     ),
     row(
         &["explain", "docs/template-release"],

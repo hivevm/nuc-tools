@@ -73,8 +73,9 @@ pub const FILE: Rule = Rule {
               lists each such path the release adds, changes, or deletes; in a project without \
               TEMPLATE-SETUP.md it never writes or deletes a setup part, and lists each the \
               release adds or changes; it merges the rules of nuc.toml three ways, keeping the \
-              project's own and those it turned off, and its minimum as one value; it keeps a file the \
-              release deletes that an own script sources, and lists each line that sources it; it \
+              project's own rules and leaving out those it turned off, and its minimum as one \
+              value; it keeps a file the release deletes that an own script sources, and lists \
+              each line that sources it; it \
               writes the hooks' blob list with the hooks it writes; it drops from nuc.toml a \
               check whose program the release deletes and each deleted argument of another, and \
               lists a check it drops or cannot edit so; it lists each other path for the \
@@ -379,7 +380,8 @@ fn setup_part(path: &str, was: Option<&Entry>, (from, to): (&str, &str)) -> Find
         path,
         SETUP,
         format!(
-            "{to} {what} it, a setup part, which nuc upgrade never writes or deletes in a project              without {TEMPLATE_SETUP}; take it up by hand if the project wants it: {how}"
+            "{to} {what} it, a setup part, which nuc upgrade never writes or deletes in a project \
+             without {TEMPLATE_SETUP}; take it up by hand if the project wants it: {how}"
         ),
     )
 }

@@ -62,8 +62,12 @@ pub fn report(markers: &BTreeMap<String, Vec<u8>>, record: &adr::Dir, base: &Bas
         if by_nuc.contains(id) {
             parts.push("cited by nuc".to_owned());
         }
-        if exemption(&record[name]) == Exemption::Reasoned {
-            parts.push("not mechanically decidable".to_owned());
+        match exemption(&record[name]) {
+            Exemption::Reasoned => parts.push("not mechanically decidable".to_owned()),
+            Exemption::Unreasoned => {
+                parts.push("not mechanically decidable, without a reason".to_owned());
+            }
+            Exemption::None => {}
         }
         if parts.is_empty() {
             parts.push("no file".to_owned());
@@ -102,6 +106,7 @@ mod tests {
             cat_id("SEC", "c-rule"),
             cat_id("SEC", "d-rule"),
         );
+        let e = cat_id("SEC", "e-rule");
         let record: adr::Dir = [
             adr_file(&a, "🟢 accepted", "A test."),
             adr_file(&b, "🟢 accepted", "Tests."),
@@ -111,6 +116,7 @@ mod tests {
                 "**Not mechanically decidable:** no test can.",
             ),
             adr_file(&d, "🟡 proposed", "A test."),
+            adr_file(&e, "🟢 accepted", "**Not mechanically decidable:**"),
         ]
         .into_iter()
         .collect();
@@ -130,9 +136,10 @@ mod tests {
         assert_eq!(
             report,
             format!(
-                "{LABEL}: the files whose Verifies: markers cite each of the 3 accepted ADRs:\n  \
+                "{LABEL}: the files whose Verifies: markers cite each of the 4 accepted ADRs:\n  \
                  - {a}: tests/one.rs (1 file)\n  - {b}: tests/one.rs, tests/two.rs\n  \
-                 - {c}: not mechanically decidable\n"
+                 - {c}: not mechanically decidable\n  - {e}: not mechanically decidable, without a \
+                 reason\n"
             )
         );
     }

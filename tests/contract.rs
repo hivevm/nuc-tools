@@ -12215,6 +12215,10 @@ fn upgrade_merges_the_rules_and_leaves_the_setup_parts_out() {
         "{out}"
     );
     assert!(out.contains("\n.github/scripts/setup.sh: "), "{out}");
+    assert!(
+        !out.contains("  "),
+        "a message without a run of spaces: {out}"
+    );
     assert!(!project.root().join(".agents/skills/setup-project").exists());
     assert!(!project.root().join(".github/scripts/setup.sh").exists());
     assert!(!project.root().join("TEMPLATE-SETUP.md").exists());
@@ -12337,4 +12341,62 @@ fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_te
             "{name}: {out}"
         );
     }
+}
+
+/// In a tree with `TEMPLATE-SETUP.md` whose `nuc.toml` rest is the old release's, the merged file
+/// is the new release's text: a setup table the release adds is written, and a citation of a
+/// `NUC-` ADR the release drops, which only the project's old text named, is no finding.
+/// Verifies: API-upgrade-merges-rules-and-setup
+#[test]
+fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
+    use support::upgrade::template;
+    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let (gone, kept) = (cat_id("NUC", "gone-away"), cat_id("NUC", "kept-here"));
+    let table = "\n# The setup's self-test.\n[[check]]\nlabel = \"Setup self-test\"\nrun = \
+                 [\"bash\", \".github/scripts/test-setup.sh\"]\n";
+    let rules = upgrade_toml("0.3.0", &["docs/links"]);
+    let old = format!("# Decided by {gone}.\n{rules}");
+    let new = format!("# Decided by {kept}.\n{rules}{table}");
+    let (gone_file, kept_file) = (format!("docs/adr/{gone}.md"), format!("docs/adr/{kept}.md"));
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[
+                ("README.md", Some(readme)),
+                ("nuc.toml", Some(&old)),
+                ("TEMPLATE-SETUP.md", Some("# Set up\n")),
+                (&gone_file, Some("# gone\n")),
+                (&kept_file, Some("# kept\n")),
+            ],
+        ),
+        (
+            "v0.17.0",
+            &[
+                ("nuc.toml", Some(&new)),
+                (&gone_file, None),
+                (".github/scripts/test-setup.sh", Some("echo test\n")),
+            ],
+        ),
+    ]);
+    let project = support::Fixture::project(
+        "upgrade-setup-table",
+        &old,
+        "# Project\n\n- **Template release:** v0.16.0\n",
+    );
+    project
+        .write("TEMPLATE-SETUP.md", "# Set up\n")
+        .write(&gone_file, "# gone\n")
+        .write(&kept_file, "# kept\n")
+        .commit("Take up v0.16.0");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, &template, "v0.16.0");
+    fetch_release(&project, &template, "v0.17.0");
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(read(&project, "nuc.toml"), new);
+    assert_eq!(
+        read(&project, ".github/scripts/test-setup.sh"),
+        "echo test\n"
+    );
 }

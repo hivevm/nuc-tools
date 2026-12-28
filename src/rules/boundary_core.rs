@@ -29,7 +29,8 @@ pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["cli", "adapter"],
     explain: "No code line of a core script calls gh, the host's CLI, or names the adapter's \
-              directory .github/. A blank is any Unicode white space character. The core scripts are each file of .githooks/, each script *.sh \
+              directory .github/. A blank is any Unicode white space character. The core scripts \
+              are each file of .githooks/, each script *.sh \
               under .agents/skills/, and a project's own scripts/*.sh and files of scripts/lib/, \
               the self-tests test-*.sh left out. A call is gh as a command at the start of a line \
               or after ';', '&', '|', '(', '$(', or a backtick, past the words and assignments \
