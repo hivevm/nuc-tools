@@ -3,7 +3,7 @@
 ## Problem
 
 Template release v0.16.0 supersedes
-NUC-checks-are-bash (now NUC-checks-run-by-nuc) with `NUC-checks-run-by-nuc`. `nuc` 0.14.0
+the bash ADR with `NUC-checks-run-by-nuc`. `nuc` 0.14.0
 has the old ADR built in at several places (#229):
 
 - `traceability/sensor-tests` asks the self-test of each sensor script to cite the old ADR, and two
@@ -48,7 +48,7 @@ the cut, or the parity trees of those releases.
 
 ## Existing behaviour
 
-- **The floor.** API-releases-from-v0-15-0 (now API-releases-from-v0-16-0) has `nuc` decide each
+- **The floor.** The floor ADR of nuc 0.14.0 (now API-floor-at-v0-16-0) has `nuc` decide each
   release from v0.14.2 on. A rule
   decides a tree up to v0.14.5 as that release's bash does, and the parity harness compares it
   with that bash on the pinned trees of its corpus. A tree held to the list, v0.15.0 on, is
@@ -128,12 +128,12 @@ check with its ADR.
     bash hooks of v0.11.1 and the trees of v0.14.x and of derived projects go.
 - **`traceability/sensor-tests`** accepts a self-test that cites `NUC-checks-run-by-nuc` where the
   tree's
-  NUC-checks-are-bash (now NUC-checks-run-by-nuc)
+  the bash ADR (now NUC-checks-run-by-nuc)
   reads superseded by it, and the old ADR where it is in force.
 - **`budget/list`** asks a line only of each `NUC-` ADR in force.
 - **`shell/mode`** holds `.github/scripts/*.sh` too, beside `scripts/*.sh` and the skills' scripts.
 - **The texts.** Each message, refusal, and `nuc explain` text that cites
-  NUC-checks-are-bash (now NUC-checks-run-by-nuc) moves
+  the bash ADR (now NUC-checks-run-by-nuc) moves
   to the successor by the map of v0.16.0: clauses 1, 2, and 9 to clause 6; clauses 3, 5, and 6 to
   clause 3; clause 4 to clause 4; clause 7 to clause 5; clause 8 has none. Each that names a script
   under `scripts/` that a release from v0.15.0 does not ship leads with what holds on a tree without
@@ -146,8 +146,8 @@ check with its ADR.
 - **The shims** of 0.15.0:
   - their comments name `nuc gate` and `nuc check`, not the runner;
   - their four refusals cite `NUC-checks-run-by-nuc §3` where the tree has that ADR as a file, and
-    NUC-checks-are-bash §6 (now NUC-checks-run-by-nuc)
-    otherwise, as API-shims-cite-adr-in-force (now API-shims-cite-one-adr) decides;
+    clause 6 of the bash ADR (now NUC-checks-run-by-nuc)
+    otherwise, as the shims' ADR of 0.15.0 (now API-shims-cite-checks-adr) decides;
   - each comment line is within 100 columns.
 - **The tests of the shims** assert each refusal and each warning of every shim by its exit code
   and its key, with `nuc` and without it, as clause 6 of NUC-hooks-run-nuc at v0.16.0
@@ -195,7 +195,7 @@ check with its ADR.
 Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 
 - **The floor:**
-  - a successor of API-releases-from-v0-15-0 (now API-releases-from-v0-16-0), at v0.15.0, which
+  - a successor of the floor ADR of nuc 0.14.0 (now API-floor-at-v0-16-0), at v0.15.0, which
     knows v0.16.0 and refuses an earlier
     tree naming 0.14.0;
   - with it, the supersession or the narrowing of each accepted ADR that decides only the releases
@@ -203,11 +203,11 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
     the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
     API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries,
     API-hook-fixups-v0-14-2,
-    API-releases-from-v0-15-0 (now API-releases-from-v0-16-0),
+    the floor ADR of nuc 0.14.0 (now API-floor-at-v0-16-0),
     TEST-parity-runs-as-declared-check (now TEST-copied-tables-record-the-bash), and the parts of
     DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies),
     ARCH-rules-git-gate-runs-bash, API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
-    and API-hook-checks-without-runner (later API-shims-cite-adr-in-force, API-shims-cite-one-adr)
+    and the first shims' ADR (now API-shims-cite-checks-adr)
     that read the bash of a release. The ticket names the final set and the clause table.
 - **Under DEV-checks-change-here-after-bash §2 (now DEV-checks-change-here-against-copies):** one
   ADR each for `traceability/sensor-tests`,
@@ -218,10 +218,10 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 - **`files`:** whether skipping a path with no file is within the ADR of declared checks
   (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks) ("the files git
   lists") or needs its successor; the ticket says which.
-- **The shims' red refusal:** API-shims-cite-adr-in-force (now API-shims-cite-one-adr) supersedes
-  API-hook-checks-without-runner (then API-shims-cite-adr-in-force, now API-shims-cite-one-adr),
+- **The shims' red refusal:** the shims' ADR of 0.15.0 (now API-shims-cite-checks-adr) supersedes
+  the first shims' ADR,
   whose clause on what the shim runs fixes the citation of
-  NUC-checks-are-bash §6 (now NUC-checks-run-by-nuc). The review of
+  clause 6 of the bash ADR (now NUC-checks-run-by-nuc). The review of
   ticket 04 found it, and ticket 04 proposes it, not ticket 01.
 
 The texts, the other lines of the shims, and their tests need no ADR: they follow the map of

@@ -1,5 +1,5 @@
 //! `nuc gate` (API-gate-runs-the-carried-list): refuses a tree below the floor
-//! (API-releases-from-v0-16-0 §1), reads the list `nuc` carries for the release the tree carries
+//! (API-floor-at-v0-16-0 §1), reads the list `nuc` carries for the release the tree carries
 //! and `nuc.toml`, has the core plan the run, holds the lock, runs the checks of the plan side by
 //! side, as many at once as `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense`
 //! sensor on a thread each, or as the program a check of `nuc.toml` declares, prints the findings
@@ -141,7 +141,7 @@ struct Planned {
 
 /// The plan of the list `nuc` carries for the release the tree carries, as `lists::source`
 /// decides, once the floor kept the tree (API-gate-runs-the-carried-list §1,
-/// API-releases-from-v0-16-0 §1).
+/// API-floor-at-v0-16-0 §1).
 fn planned(tree: &Tree, only: &[&str], ci: Option<&Range<'_>>) -> Result<Planned, String> {
     let placed = placed(tree);
     // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.

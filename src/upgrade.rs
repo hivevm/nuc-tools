@@ -116,7 +116,7 @@ pub const RUN_REASONS: &[&str] = &[
 pub const EARLIEST: Version = crate::rules::EARLIEST;
 
 /// The refusal of a project whose tree has the runner, `scripts/check-all.sh`, whatever its README
-/// names: a runner is a release before the floor (API-releases-from-v0-16-0 §1).
+/// names: a runner is a release before the floor (API-floor-at-v0-16-0 §1).
 pub fn runner_refused(runner: bool) -> Result<(), Refusal> {
     match crate::placement::below_floor(&crate::placement::Placed::Unreleased, runner) {
         Some(message) => Err(Refusal::new(crate::placement::FLOOR, message)),

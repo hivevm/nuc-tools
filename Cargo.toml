@@ -1,6 +1,6 @@
 [package]
 name = "nuc-tools"
-version = "0.16.0"
+version = "0.16.1"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -26,7 +26,7 @@ too_many_lines = "deny"
 cognitive_complexity = "deny"
 
 # cargo-llvm-cov builds with cfg(coverage), under which the fixtures pass LLVM_PROFILE_FILE
-# (OPS-unrun-lines-declared-in-toml). No target uses unsafe (ARCH-rules-git-gate-runs-bash §7).
+# (OPS-unrun-lines-sensor-in-toml). No target uses unsafe (ARCH-rules-git-gate-runs-bash §7).
 [lints.rust]
 unsafe_code = "forbid"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }

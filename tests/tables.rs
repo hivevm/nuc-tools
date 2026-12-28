@@ -13,7 +13,7 @@
 //!
 //! The trees of the record and the GitHub tables are built without the runner
 //! `scripts/check-all.sh` their headers name, which `nuc` refuses on any tree
-//! (API-releases-from-v0-16-0), and a step that removes it removes nothing; a case whose steps
+//! (API-floor-at-v0-16-0), and a step that removes it removes nothing; a case whose steps
 //! write the runner stands in the list as decided by that ADR, and must still exit 2 with the key
 //! `check/run:floor`.
 //! Beside what the tables describe, a case's tree gets what `nuc` needs and the bash does not: a
@@ -550,7 +550,7 @@ struct Step<'a> {
 const INDEX: &str = "docs/adr/README.md";
 
 /// The runner of the template before v0.15.0, which the tables' trees hold and `nuc` refuses on
-/// any tree (API-releases-from-v0-16-0): the trees are built without it.
+/// any tree (API-floor-at-v0-16-0): the trees are built without it.
 const RUNNER: &str = "scripts/check-all.sh";
 
 /// One step of the record table, as `step` of the template's self-test; the short hash of the
@@ -1523,7 +1523,7 @@ fn boundary_case(fixture: &Fixture, case: &Case) -> Run {
 
 /// The case of the GitHub adapter's table: the base its header describes, its gate step `nuc gate
 /// --ci` in place of the runner's call, since no tree from v0.15.0 on has the runner
-/// (API-releases-from-v0-16-0 §1), its steps, which are steps of the record table too, and the
+/// (API-floor-at-v0-16-0 §1), its steps, which are steps of the record table too, and the
 /// stand-in README, all staged. A case that writes the runner's call itself stays decided.
 fn github_tree(fixture: &Fixture, steps: &[String]) {
     fixture
@@ -1812,7 +1812,7 @@ fn decided_refusal(status: Option<&str>, code: Option<i32>, err: &str) -> Option
 
 /// The ADR by which `nuc` refuses a tree that holds the runner, with exit 2 and the key
 /// `check/run:floor` on the standard error.
-const FLOOR: &str = "API-releases-from-v0-16-0";
+const FLOOR: &str = "API-floor-at-v0-16-0";
 
 /// The key of that refusal.
 const FLOOR_KEY: &str = "[check/run:floor]";

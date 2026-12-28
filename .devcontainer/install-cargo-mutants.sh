@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # The one cargo-mutants the sensor of the surviving mutants runs
-# (DEV-review-reads-mutants-on-instruction). The Dev Container installs it on creation, by an entry
+# (DEV-mutants-sensor-runs-on-instruction). The Dev Container installs it on creation, by an entry
 # of its own in the postCreateCommand of devcontainer.json whose failure leaves the creation to
 # pass.
 # No job of CI installs it, since none runs the sensor. The version and the checksum of its release

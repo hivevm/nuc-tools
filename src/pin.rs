@@ -17,7 +17,7 @@ pub const PINNED_HOOKS: [&str; 5] = [
     "reference-transaction",
 ];
 
-/// The `hook/` rules from release v0.11.0 to v0.16.0 of nuc-tools, which kept them unchanged, and
+/// The `hook/` rules from release v0.11.0 to v0.16.1 of nuc-tools, which kept them unchanged, and
 /// which a pin of each of those releases lists, each once. A row once released never changes, so a
 /// later release that changes the rules names a list of its own, as [`SHIMS_0_11`] is for the blobs
 /// (API-hooks-pin-matches-sha1-blobs §2).
@@ -108,6 +108,17 @@ pub const SHIMS: &[Shims] = &[
             "31ac1382a37a3b2d656682fe25909e998e7a43ea",
             "4fbc9bcc8ad00561391dab7bae309e430998da6f",
             "eb0d113a371a06049289457966082c7ce39bfa08",
+        ],
+        rules: &HOOK_RULES_0_11,
+    },
+    Shims {
+        release: "0.16.1",
+        blobs: [
+            "9ce7fabe942ee14fb990144d527e5c2acba06fcf",
+            "944c65384fc2a88ab2a497c7ce4d58f66f19d1ed",
+            "e3668f52a69dabfbb76fd73903f3b0990d1885a0",
+            "a826accc328d0ece4ab0dd9ce3c93de4d165a603",
+            "40e7bd2a61c4f881fcabb23f44cef629b7bc9fe1",
         ],
         rules: &HOOK_RULES_0_11,
     },

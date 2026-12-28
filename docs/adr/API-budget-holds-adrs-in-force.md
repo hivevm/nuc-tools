@@ -1,6 +1,6 @@
 # API-budget-holds-adrs-in-force: From template release v0.15.0, the budget rules count a `NUC-` ADR as an item of the rule text only while it is in force
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-budget-counts-adrs-in-force
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** the rules `budget/list` and `budget/size` on a tree held to the list `nuc` carries, what they count as an item of the rule text, their reasons and `nuc explain` texts, and the cases of `tests/tables.cases` they move

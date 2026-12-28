@@ -272,7 +272,7 @@ risky = [".github/", "src/core/**"]
   <head>`, runs the list `nuc` carries for the template release the README names, the checks of the
   last runner in their order under its labels
   ([API-gate-runs-the-carried-list](docs/adr/API-gate-runs-the-carried-list.md),
-  [API-releases-from-v0-16-0](docs/adr/API-releases-from-v0-16-0.md)). It runs each in-process: the
+  [API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). It runs each in-process: the
   documentation, traceability, Dev Container, hooks pin, budget, boundary, GitHub adapter, script
   modes, and comment width checks as their rules of `nuc check`, the sensors as `nuc sense` with
   the entry's arguments, and the fixups check. An entry all of whose rules `nuc.toml` leaves off is
@@ -287,7 +287,7 @@ risky = [".github/", "src/core/**"]
   check runs. With
   `--only <label>` it runs the one check whose label is `<label>`, byte for byte, an entry of the
   list or a declared check, as a full run runs it; it takes the lock and prints the summary as a
-  full run does ([API-shims-cite-one-adr](docs/adr/API-shims-cite-one-adr.md)).
+  full run does ([API-shims-cite-checks-adr](docs/adr/API-shims-cite-checks-adr.md)).
   The shims run the documentation check so. With `--ci <target> <base> <head>` it runs the list for
   a pull request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
   ([API-gate-runs-the-carried-list](docs/adr/API-gate-runs-the-carried-list.md)): each sensor whose
@@ -481,7 +481,7 @@ risky = [".github/", "src/core/**"]
 
 `nuc` decides the template releases v0.16.0 and v0.17.0, the newest it knows; v0.17.0 is held to
 the list of v0.16.0. It checks a tree that names a later release, or `unreleased`, as the newest
-([API-releases-from-v0-16-0](docs/adr/API-releases-from-v0-16-0.md)). That is its floor: every
+([API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). That is its floor: every
 command refuses a tree whose README names an earlier release, and any tree that has
 `scripts/check-all.sh`, the runner no release from v0.15.0 on ships, with exit 2 and a key whose
 reason is `floor`, such as `[check/run:floor]`, and names `nuc` 0.15.0, which takes the tree up to
@@ -540,7 +540,7 @@ reads a vendored file. It is off until `nuc.toml` names it, and the list of v0.1
 
 The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the template copies
 unchanged and pins by their blobs
-([API-shims-cite-one-adr](docs/adr/API-shims-cite-one-adr.md),
+([API-shims-cite-checks-adr](docs/adr/API-shims-cite-checks-adr.md),
 [NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
 the release of `nuc` that `.githooks/nuc.blobs` names, and run `nuc gate`.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due
@@ -551,8 +551,8 @@ concludes a conflicted merge and before a push, and `nuc gate --only "Documentat
 commit off `main` and on a merge. On a tree with a `nuc.toml`, where `nuc` carries no list for the
 release, the hook refuses red; without a `nuc.toml` it passes without a check. A hook refuses a tree
 below the floor, and a README it cannot read, with exit 2
-([API-shims-cite-one-adr](docs/adr/API-shims-cite-one-adr.md),
-[API-releases-from-v0-16-0](docs/adr/API-releases-from-v0-16-0.md)).
+([API-shims-cite-checks-adr](docs/adr/API-shims-cite-checks-adr.md),
+[API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)).
 
 A red check, or one that cannot run, refuses with the key of the hook's rule, such as
 `[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds
@@ -578,7 +578,7 @@ warning names where to install `nuc`. A fast-forward, a cherry-pick, or a reset 
 
 ## Template
 
-- **Template release:** v0.16.0 — the release of [NUC](https://github.com/hivevm/nuc) this
+- **Template release:** v0.17.0 — the release of [NUC](https://github.com/hivevm/nuc) this
   repository carries; a project moves the line when it takes up a later one
   ([NUC-releases-are-semver-tags §5](docs/adr/NUC-releases-are-semver-tags.md)).
 

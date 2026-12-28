@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Git pre-merge-commit hook, the reference shim of nuc (API-shims-cite-one-adr): 'nuc hook
+# Git pre-merge-commit hook, the reference shim of nuc (API-shims-cite-checks-adr): 'nuc hook
 # pre-merge-commit' decides from the git state, and this shim has 'nuc gate' run the project's
 # documentation check where nuc answers that it runs.
 #

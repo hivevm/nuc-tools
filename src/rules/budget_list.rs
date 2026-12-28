@@ -2,7 +2,7 @@
 //! `docs/budget.txt` exists, and each of its lines that is no comment is `<count> <item>`. In
 //! the template, where `TEMPLATE-SETUP.md` is a file, each line names an item of the rule text, and
 //! each item has a line. A superseded or rejected `NUC-` ADR is no item
-//! (API-budget-holds-adrs-in-force).
+//! (API-budget-counts-adrs-in-force).
 
 use std::collections::BTreeSet;
 
@@ -18,7 +18,7 @@ pub const RULE: Rule = Rule {
     explain: "The list docs/budget.txt holds one line '<count> <item>' per item of the template's \
               rule text: AGENTS.md, each skill under .agents/skills/ with all its Markdown files, \
               and the Decision and Enforcement of each NUC- ADR in force; a superseded or rejected \
-              ADR is no rule, and so no item (API-budget-holds-adrs-in-force). A comment and a \
+              ADR is no rule, and so no item (API-budget-counts-adrs-in-force). A comment and a \
               blank line are skipped. In the template, where TEMPLATE-SETUP.md exists, each line \
               names an item and each item has a line; a derived project's list may name items the \
               project lacks. A list that drifts from the items holds no budget.",
@@ -233,7 +233,7 @@ mod tests {
         )
     }
 
-    /// Verifies: API-budget-holds-adrs-in-force
+    /// Verifies: API-budget-counts-adrs-in-force
     #[test]
     fn a_superseded_or_rejected_adr_is_no_item() {
         let held = |list: &str, template: bool| keys(&inputs(superseded_record(list), template));

@@ -19,8 +19,8 @@ The rest of this section is the context of TEST-fixtures-with-own-home, as it st
 would test the mock. The template's self-tests showed what an inherited environment does to
 fixtures: a `GIT_DIR` leaked from a hook into them, and they acted on the wrong repository. The
 tests of this project run from the pre-push hook as well
-([NUC-checks-are-bash §6](NUC-checks-are-bash.md)), so they meet the same environment. Q-8 and Q-9
-are decided by tests that observe what `nuc` writes and which repository it acts on, which needs
+([NUC-checks-run-by-nuc §3](NUC-checks-run-by-nuc.md)), so they meet the same environment. Q-8 and
+Q-9 are decided by tests that observe what `nuc` writes and which repository it acts on, which needs
 repositories a test owns entirely, and Q-4 asks the same suite to pass on four platforms.
 
 A cleared environment that passes the parent's `HOME` still hands every git a test runs, and every

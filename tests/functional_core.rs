@@ -1247,7 +1247,7 @@ fn spawns(source: &str) -> Vec<String> {
 /// - `Command` stands only in a `use` or as `Command::new(`;
 /// - each start takes a name bound to what `resolve(&<name>.program)` returned, the program of a
 ///   check `nuc.toml` declares; it starts no bash, since no tree it decides has the runner whose
-///   scripts it ran (API-releases-from-v0-16-0);
+///   scripts it ran (API-floor-at-v0-16-0);
 /// - no string literal is a shell's command option, such as `-c`, `-ec`, or `/c`.
 ///
 /// It does not see a start or an option the text does not spell. A macro, a function of another

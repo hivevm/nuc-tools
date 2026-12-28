@@ -626,9 +626,8 @@ API-branch-commands-check-the-handoff carries them:
   the one a harness ADR may grant as a standing instruction, and a dispatcher without bash could not
   claim across clones.
 - **Keep the scripts as POSIX sh** — no port at all, and no parity harness. The template owns the
-  scripts and decides on its bash in `NUC-checks-run-by-nuc §6`, NUC-checks-are-bash before
-  v0.16.0. The port lets a project drop them once the template switches over, as for the checks and
-  the sensors.
+  scripts and decides on its bash in `NUC-checks-run-by-nuc §6`. The port lets a project drop them
+  once the template switches over, as for the checks and the sensors.
 
 ## Sources / Prior art
 

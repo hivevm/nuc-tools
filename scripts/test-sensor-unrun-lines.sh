@@ -8,7 +8,7 @@
 # runs, one it does not. The cases of the instrumented run put a stand-in of cargo first on PATH,
 # one without cargo-llvm-cov and one whose test run fails, so no case builds or runs a suite.
 #
-# Verifies: OPS-unrun-lines-declared-in-toml NUC-checks-run-by-nuc
+# Verifies: OPS-unrun-lines-sensor-in-toml NUC-checks-run-by-nuc
 # Inputs: scripts/sensor-unrun-lines.sh scripts/lib/ .agents/lib/ .github/workflows/checks.yml
 #
 # Usage:
