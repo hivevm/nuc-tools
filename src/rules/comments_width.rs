@@ -1,8 +1,10 @@
-//! The rule `comments/width`: a comment line of code is at most 100 columns, the width of
-//! `docs/prose-width`, where `nuc.toml` turns it on, and a file marked generated or vendored is
-//! left out (API-comment-width-rules-per-kind). It reads the `//` family and the `#` family
-//! of files by their names, and lines, not the language: a line of a heredoc or a string literal
-//! that starts with the marker counts as a comment. It ports no bash check of the template.
+//! The rules of the width of a line: `comments/width`, a comment line of code; `comments/python`,
+//! a comment or docstring line of Python; `comments/proto`, a comment line of proto; and
+//! `workflows/width`, every line of a workflow. Each holds its lines to 100 columns, the width of
+//! `docs/prose-width`, where `nuc.toml` turns it on, and leaves out a file marked generated or
+//! vendored (API-comment-width-rules-per-kind). They read files by their names, and lines, not the
+//! language: a line of a heredoc or a string literal that starts with the marker counts as a
+//! comment. They port no bash check of the template.
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;
@@ -113,45 +115,273 @@ fn can_break(line: &[u8]) -> bool {
     super::docs_prose_width::can_break(body[marker..].trim_ascii_start())
 }
 
-/// The findings of the rule, or its refusal of a comment line over 100 bytes that is no valid
-/// UTF-8, whose columns it cannot count (API-comment-width-rules-per-kind §2, Q-1).
+/// The findings of `comments/width`, or its refusal of a comment line over 100 bytes that is no
+/// valid UTF-8, whose columns it cannot count (API-comment-width-rules-per-kind §2, Q-1).
 fn outcome(inputs: &Inputs) -> Outcome {
+    held(inputs, RULE_ID, |file, text| {
+        let family = family(file)?;
+        let self_test = file.ends_with(".sh");
+        Some(
+            comment_lines(text, family, self_test)
+                .into_iter()
+                .map(|(n, line)| (n, line, Read::Comment))
+                .collect(),
+        )
+    })
+}
+
+/// How the rest of a line is read for whether it can break.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Read {
+    /// After its comment marker.
+    Comment,
+    /// After its indentation and the quotes that open a docstring, where the line opens one.
+    Docstring { opens: bool },
+    /// As a line of a workflow (API-comment-width-rules-per-kind §11).
+    Workflow,
+}
+
+/// The findings of rule `id` on the lines `lines_of` gives for each file it reads, the files
+/// marked generated or vendored left out, or its refusal of a line over 100 bytes that is no
+/// valid UTF-8.
+fn held<'a>(
+    inputs: &'a Inputs,
+    id: &'static str,
+    lines_of: impl Fn(&str, &'a [u8]) -> Option<Vec<(usize, &'a [u8], Read)>>,
+) -> Outcome {
     let mut found = Vec::new();
     for (file, text) in &inputs.text_files {
-        let Some(family) = family(file) else {
-            continue;
-        };
         // Upstream's comments are upstream's, as a generator's are its own.
         if inputs.generated.contains(file) || inputs.vendored.contains(file) {
             continue;
         }
-        let self_test = file.ends_with(".sh");
-        for (n, line) in comment_lines(text, family, self_test) {
+        let Some(lines) = lines_of(file, text) else {
+            continue;
+        };
+        for (n, line, read) in lines {
             if line.len() <= WIDTH {
                 continue;
             }
+            // A workflow's line is any line; every other rule's is a comment line, as in 0.16.0.
+            let (what, wrap) = match read {
+                Read::Workflow => ("line", "line"),
+                _ => ("comment line", "comment"),
+            };
             let Ok(line) = std::str::from_utf8(line) else {
                 return Outcome {
                     refusal: Some(format!(
-                        "{file}:{n}: a comment line over 100 bytes is no valid UTF-8, whose columns \
-                         nuc cannot count — not decided"
+                        "{file}:{n}: a {what} over 100 bytes is no valid UTF-8, whose columns nuc \
+                         cannot count — not decided"
                     )),
                     ..Outcome::default()
                 };
             };
             let width = line.chars().count();
-            if width > WIDTH && can_break(line.as_bytes()) {
+            let breaks = match read {
+                Read::Comment => can_break(line.as_bytes()),
+                Read::Docstring { opens } => docstring_breaks(line, opens),
+                Read::Workflow => workflow_breaks(line),
+            };
+            if width > WIDTH && breaks {
                 found.push(Finding {
-                    rule: RULE_ID,
+                    rule: id,
                     reason: "wide",
                     file: file.clone(),
                     line: Some(n),
-                    message: format!("{width} columns — wrap the comment at 100"),
+                    message: format!("{width} columns — wrap the {wrap} at 100"),
                 });
             }
         }
     }
     found.into()
+}
+
+pub const PYTHON_ID: &str = "comments/python";
+
+pub const PYTHON: Rule = Rule {
+    id: PYTHON_ID,
+    reasons: &["wide"],
+    explain: "A comment or docstring line of Python is at most 100 columns, the width of \
+              docs/prose-width. It reads the .py files git lists, but those .gitattributes marks \
+              'linguist-generated' or 'linguist-vendored'. A comment line starts with # after its \
+              indentation, a shebang on line 1 excepted; a docstring runs from a line whose first \
+              characters after its indentation are three quotes, with a prefix such as r, b, or \
+              rb, through the line that closes it. Columns are characters. A line that cannot \
+              break, such as a link alone after its marker or quotes, passes. The rule is off \
+              until the rules of nuc.toml name it (API-comment-width-rules-per-kind §9).",
+    reads: &[Input::TextFiles, Input::Generated, Input::Vendored],
+    since: EARLIEST,
+    check: python,
+};
+
+pub const PROTO_ID: &str = "comments/proto";
+
+pub const PROTO: Rule = Rule {
+    id: PROTO_ID,
+    reasons: &["wide"],
+    explain: "A comment line of proto is at most 100 columns, the width of docs/prose-width. It \
+              reads the .proto files git lists, but those .gitattributes marks \
+              'linguist-generated' or 'linguist-vendored'. A comment line starts with // after its \
+              indentation, or stands in a /* */ block. Columns are characters. A line that cannot \
+              break, such as a link alone after its marker, and a comment after code pass. The \
+              rule is off until the rules of nuc.toml name it \
+              (API-comment-width-rules-per-kind §10).",
+    reads: &[Input::TextFiles, Input::Generated, Input::Vendored],
+    since: EARLIEST,
+    check: proto_rule,
+};
+
+pub const WORKFLOWS_ID: &str = "workflows/width";
+
+pub const WORKFLOWS: Rule = Rule {
+    id: WORKFLOWS_ID,
+    reasons: &["wide"],
+    explain: "Every line of a workflow, a .yml or .yaml file directly under .github/workflows/, is \
+              at most 100 columns, the width of docs/prose-width. It leaves out a file \
+              .gitattributes marks 'linguist-generated' or 'linguist-vendored'. Columns are \
+              characters. A line passes that cannot break: after its indentation, a '- ', a key \
+              and its colon, and a '#', each where it stands, it holds one word, alone or with a \
+              comment of one word, as 'uses: owner/action@<sha> # vX.Y.Z'. Where comments/width \
+              is on too, a comment line is its finding alone. The rule is off until the rules of \
+              nuc.toml name it (API-comment-width-rules-per-kind §11).",
+    reads: &[Input::TextFiles, Input::Generated, Input::Vendored],
+    since: EARLIEST,
+    check: workflows,
+};
+
+/// The findings of `comments/python` (API-comment-width-rules-per-kind §9).
+fn python(inputs: &Inputs) -> Outcome {
+    held(inputs, PYTHON_ID, |file, text| {
+        file.ends_with(".py").then(|| python_lines(text))
+    })
+}
+
+/// The findings of `comments/proto` (API-comment-width-rules-per-kind §10).
+fn proto_rule(inputs: &Inputs) -> Outcome {
+    held(inputs, PROTO_ID, |file, text| {
+        file.ends_with(".proto").then(|| {
+            comment_lines(text, Family::Slashes, false)
+                .into_iter()
+                .map(|(n, line)| (n, line, Read::Comment))
+                .collect()
+        })
+    })
+}
+
+/// The findings of `workflows/width`: every line of a workflow, a comment line left to
+/// `comments/width` where `nuc.toml` turns it on (API-comment-width-rules-per-kind §11).
+fn workflows(inputs: &Inputs) -> Outcome {
+    let comments_on = inputs
+        .toml
+        .as_ref()
+        .is_some_and(|config| config.rules.iter().any(|id| id == RULE_ID));
+    held(inputs, WORKFLOWS_ID, |file, text| {
+        let name = file.strip_prefix(".github/workflows/")?;
+        if name.contains('/') || !(name.ends_with(".yml") || name.ends_with(".yaml")) {
+            return None;
+        }
+        let comments: Vec<usize> = if comments_on {
+            comment_lines(text, Family::Hash, false)
+                .into_iter()
+                .map(|(n, _)| n)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Some(
+            text.split(|&b| b == b'\n')
+                .enumerate()
+                .map(|(i, line)| (i + 1, line.strip_suffix(b"\r").unwrap_or(line)))
+                .filter(|(n, _)| !comments.contains(n))
+                .map(|(n, line)| (n, line, Read::Workflow))
+                .collect(),
+        )
+    })
+}
+
+/// The comment and docstring lines of Python, each with how it is read: a `#` line, a shebang on
+/// line 1 left out, and each line of a docstring, from the line whose first characters after its
+/// indentation are three quotes, with a prefix of a string literal, through the line that closes
+/// it.
+fn python_lines(text: &[u8]) -> Vec<(usize, &[u8], Read)> {
+    let mut found = Vec::new();
+    // The quotes of the docstring the lines stand in.
+    let mut open: Option<&[u8]> = None;
+    for (i, line) in text.split(|&b| b == b'\n').enumerate() {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        let body = line.trim_ascii_start();
+        if let Some(quotes) = open {
+            found.push((i + 1, line, Read::Docstring { opens: false }));
+            if contains(body, quotes) {
+                open = None;
+            }
+            continue;
+        }
+        if body.starts_with(b"#") && !(i == 0 && body.starts_with(b"#!")) {
+            found.push((i + 1, line, Read::Comment));
+            continue;
+        }
+        if let Some((quotes, after)) = docstring_opens(body) {
+            found.push((i + 1, line, Read::Docstring { opens: true }));
+            if !contains(after, quotes) {
+                open = Some(quotes);
+            }
+        }
+    }
+    found
+}
+
+/// The quotes that open a docstring at the start of `body`, and the text after them: three
+/// quotes, after a prefix of one or two of `r`, `u`, `b`, and `f` in either case.
+fn docstring_opens(body: &[u8]) -> Option<(&'static [u8], &[u8])> {
+    let prefix = body
+        .iter()
+        .take(2)
+        .take_while(|b| matches!(b.to_ascii_lowercase(), b'r' | b'u' | b'b' | b'f'))
+        .count();
+    let rest = &body[prefix..];
+    [&b"\"\"\""[..], &b"\'\'\'"[..]]
+        .into_iter()
+        .find(|quotes| rest.starts_with(quotes))
+        .map(|quotes| (quotes, &rest[3..]))
+}
+
+/// Whether a docstring line can break: its text after its indentation, and after the opening
+/// quotes on the line that opens it.
+fn docstring_breaks(line: &str, opens: bool) -> bool {
+    let body = line.trim_start().as_bytes();
+    let body = if opens {
+        docstring_opens(body).map_or(body, |(_, after)| after)
+    } else {
+        body
+    };
+    super::docs_prose_width::can_break(body.trim_ascii_start())
+}
+
+/// Whether a line of a workflow can break: after its indentation, an optional `- `, an optional
+/// key with its colon, and an optional `#`, it holds more than one word outside the text of its
+/// links, and is not one word followed by a comment of one word (API-comment-width-rules-per-kind
+/// §11).
+fn workflow_breaks(line: &str) -> bool {
+    let mut rest = line.trim_start();
+    rest = rest.strip_prefix("- ").map_or(rest, str::trim_start);
+    if let Some(colon) = rest.find(':') {
+        let key = &rest[..colon];
+        let after = &rest[colon + 1..];
+        let plain = !key.is_empty() && !key.contains([' ', '#', '"', '\'']);
+        if plain && (after.is_empty() || after.starts_with(' ')) {
+            rest = after.trim_start();
+        }
+    }
+    rest = rest.strip_prefix('#').map_or(rest, str::trim_start);
+    let breaks = |text: &str| super::docs_prose_width::can_break(text.trim_end().as_bytes());
+    if !breaks(rest) {
+        return false;
+    }
+    match rest.split_once(" #") {
+        Some((word, comment)) => breaks(word) || breaks(comment.trim_start()),
+        None => true,
+    }
 }
 
 #[cfg(test)]
@@ -309,6 +539,109 @@ mod tests {
             outcome
                 .refusal
                 .is_some_and(|why| why.starts_with("a.rs:1: a comment line over 100 bytes")),
+        );
+    }
+
+    /// The findings of `check` on the files, as `found` gives those of `comments/width`.
+    fn found_by(check: fn(&Inputs) -> Outcome, files: &[(&str, &str)], on: &[&str]) -> Vec<String> {
+        let mut inputs = Inputs::default();
+        for (path, text) in files {
+            inputs
+                .text_files
+                .insert((*path).to_owned(), text.as_bytes().to_vec());
+        }
+        let rules: String = on.iter().map(|id| format!("\"{id}\", ")).collect();
+        let text = format!("minimum = \"0.16.0\"\nrules = [{rules}]\n");
+        inputs.toml =
+            Some(crate::config::read(&text, crate::config::Version(0, 16, 1)).expect("read"));
+        let outcome = check(&inputs);
+        assert_eq!(outcome.refusal, None);
+        outcome
+            .findings
+            .into_iter()
+            .map(|f| {
+                format!(
+                    "{}:{}: {} {}",
+                    f.file,
+                    f.line.unwrap_or(0),
+                    f.rule,
+                    f.message
+                )
+            })
+            .collect()
+    }
+
+    /// Verifies: API-comment-width-rules-per-kind
+    #[test]
+    fn python_holds_its_comments_and_docstrings_and_proto_its_comments() {
+        let long = words(101);
+        let url = format!("https://example.invalid/{}", "a".repeat(100));
+        let text = format!(
+            "#!/usr/bin/env python3 {long}\n# {long}\nx = 1  # {long}\ndef f():\n    \
+             rb\"\"\"{long}\n    {long}\n    {url}\n    \"\"\"\n    s = \"\"\"{long}\"\"\"\n\
+             '\'\'{url}'\'\'\n"
+        );
+        let wide = |n: usize, w: usize| {
+            format!("a.py:{n}: comments/python {w} columns — wrap the comment at 100")
+        };
+        assert_eq!(
+            found_by(
+                python,
+                &[("a.py", &text), ("a.sh", &format!("# {long}\n"))],
+                &[]
+            ),
+            [wide(2, 103), wide(5, 110), wide(6, 105)]
+        );
+        let proto =
+            format!("syntax = \"proto3\";\n// {long}\n/*\n{long}\n*/\nint32 a = 1; // {long}\n");
+        let wide = |n: usize, w: usize| {
+            format!("a.proto:{n}: comments/proto {w} columns — wrap the comment at 100")
+        };
+        assert_eq!(
+            found_by(proto_rule, &[("a.proto", &proto)], &[]),
+            [wide(2, 104), wide(4, 101)]
+        );
+    }
+
+    /// Verifies: API-comment-width-rules-per-kind
+    #[test]
+    fn workflows_holds_each_line_but_one_that_cannot_break() {
+        let long = words(101);
+        let sha = "a".repeat(40);
+        let url = format!("https://example.invalid/{}", "a".repeat(100));
+        let pin =
+            format!("      - uses: owner/a-long-action-name-to-pass-the-width@{sha} # v1.2.3\n");
+        assert!(pin.trim_end().chars().count() > 100);
+        let text = format!(
+            "name: {long}\non: push\n# {long}\njobs:\n  a:\n    steps:\n{pin}\
+             {}\n      - run: {url}\n      - {url}\n        # {url}\n",
+            pin.trim_end()
+                .replace("# v1.2.3", "# the version v1.2.3 pinned")
+        );
+        let file = ".github/workflows/a.yml";
+        let at = |n: usize, w: usize| {
+            format!("{file}:{n}: workflows/width {w} columns — wrap the line at 100")
+        };
+        let short_comment = pin
+            .trim_end()
+            .replace("# v1.2.3", "# the version v1.2.3 pinned");
+        let comment_width = short_comment.chars().count();
+        assert_eq!(
+            found_by(
+                workflows,
+                &[
+                    (file, &text),
+                    (".github/workflows/sub/b.yml", &text),
+                    ("a.yml", &text)
+                ],
+                &[]
+            ),
+            [at(1, 107), at(3, 103), at(8, comment_width)]
+        );
+        // With comments/width on, a comment line is that rule's alone.
+        assert_eq!(
+            found_by(workflows, &[(file, &text)], &[RULE_ID]),
+            [at(1, 107), at(8, comment_width)]
         );
     }
 }

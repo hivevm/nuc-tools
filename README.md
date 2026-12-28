@@ -553,8 +553,12 @@ to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists
 `docs/prose-width`, in the `//` family of `.rs`, `.ts`, and `.js` and their kin, and the `#`
 family of `.sh`, `.yml`, `.toml`, and their kin. From 0.16.0 it leaves out a file `.gitattributes`
 marks `linguist-vendored`, as it leaves out one marked `linguist-generated`; every other rule still
-reads a vendored file. It is off until `nuc.toml` names it, and the list of v0.16.0 runs it under
-`Comment line width`, skipped while it is off
+reads a vendored file. From 0.16.1 three rules of the same width join it: `comments/python` holds
+the `#` comments and the docstrings of `.py` files, `comments/proto` the `//` and `/* */` comments
+of `.proto` files, and `workflows/width` every line of a workflow under `.github/workflows/`, but
+one that cannot break, such as `uses: owner/action@<sha> # vX.Y.Z`. Where `comments/width` is on
+too, a comment line of a workflow is its finding alone. Each is off until `nuc.toml` names it, and
+the list of v0.16.0 runs them under `Comment line width`, skipped while all four are off
 ([API-comment-width-rules-per-kind](docs/adr/API-comment-width-rules-per-kind.md)).
 
 ### Git hooks

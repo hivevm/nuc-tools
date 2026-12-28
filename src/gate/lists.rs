@@ -99,8 +99,8 @@ pub fn carried_since(release: Version) -> Option<Version> {
 /// The label of the entry that runs `shell/mode`, which the last runner ran in its shell lint.
 pub const MODES: &str = "Script modes";
 
-/// The label of the entry that runs `comments/width`, which no runner ran
-/// (API-comment-width-rules-per-kind §8).
+/// The label of the entry that runs `comments/width` and the other rules of the width, which no
+/// runner ran (API-comment-width-rules-per-kind §8).
 pub const COMMENTS: &str = "Comment line width";
 
 /// An entry of `script` under `label`, by the table of the scripts `nuc gate` ports.
@@ -125,7 +125,8 @@ const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
 /// for v0.15.0, the first that ships no `scripts/`: the checks of the last runner, the one of the
 /// template's `main` at the commit of the copies, ebf7c7a7, each under that runner's label and in
 /// its order, `shell/mode` in an entry of its own (API-gate-runs-the-carried-list §1), and
-/// `comments/width`, which ports no check of the runner, in one of its own
+/// `comments/width` with the other rules of the width, which port no check of the runner, in one
+/// of its own
 /// (API-comment-width-rules-per-kind §8). The two entries of the GitHub adapter are
 /// labelled by what they run (API-gate-runs-the-carried-list §7).
 const V0_16_0: &[Entry] = &[
@@ -173,7 +174,12 @@ const V0_16_0: &[Entry] = &[
     },
     Entry {
         label: COMMENTS,
-        port: Port::Rules(&["comments/width"]),
+        port: Port::Rules(&[
+            "comments/width",
+            "comments/python",
+            "comments/proto",
+            "workflows/width",
+        ]),
         args: &[],
         range: None,
     },

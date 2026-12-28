@@ -325,13 +325,22 @@ pub const ALL: &[Rule] = &[
     budget_size::RULE,
     boundary_core::RULE,
     comments_width::RULE,
+    comments_width::PYTHON,
+    comments_width::PROTO,
+    comments_width::WORKFLOWS,
     checks_declared::RULE,
 ];
 
 /// The rules of `nuc` that port no bash check of the template, which the table of releases
-/// does not hold: `comments/width` (API-comment-width-rules-per-kind), and the
+/// does not hold: the four rules of the width (API-comment-width-rules-per-kind), and the
 /// rule of the fourth list (SEC-gate-jobs-split-declared-checks §8).
-pub const OWN: &[&str] = &[comments_width::RULE_ID, checks_declared::RULE_ID];
+pub const OWN: &[&str] = &[
+    comments_width::RULE_ID,
+    comments_width::PYTHON_ID,
+    comments_width::PROTO_ID,
+    comments_width::WORKFLOWS_ID,
+    checks_declared::RULE_ID,
+];
 
 /// The rule with the ID, if this `nuc` knows it.
 pub fn find(id: &str) -> Option<&'static Rule> {

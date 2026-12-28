@@ -2965,6 +2965,54 @@ fn a_wide_line_the_bash_counts_otherwise_is_not_decided() {
     );
 }
 
+/// `comments/python`, `comments/proto`, and `workflows/width` hold their lines where `nuc.toml`
+/// names them, each with its key: a `#` comment and a docstring of Python, a `//` comment of proto,
+/// and a line of a workflow that is no comment, while a pinned action with its version and a URL
+/// alone pass. Where `nuc.toml` turns on `comments/width` alone, its verdicts are those of 0.16.0.
+/// Verifies: API-comment-width-rules-per-kind
+#[test]
+fn the_rules_of_the_width_of_python_proto_and_workflows_hold_where_named() {
+    let words = "word ".repeat(24);
+    let words = words.trim_end();
+    let sha = "a".repeat(40);
+    let url = format!("https://example.invalid/{}", "a".repeat(100));
+    let workflow = format!(
+        "name: {words}\non: push\n# {words}\njobs:\n  a:\n    runs-on: x\n    steps:\n      \
+         - uses: owner/a-long-action-name-to-pass-the-width@{sha} # v1.2.3\n      - run: {url}\n"
+    );
+    let files = |fixture: &Fixture| {
+        fixture
+            .write("a.py", &format!("# {words}\n\"\"\"{words}\n\"\"\"\n"))
+            .write("a.proto", &format!("// {words}\n"))
+            .write(".github/workflows/a.yml", &workflow);
+    };
+    let config = "minimum = \"0.16.0\"\nrules = [\"comments/python\", \"comments/proto\", \
+                  \"workflows/width\"]\n";
+    let fixture = Fixture::project("width-kinds", config, README);
+    files(&fixture);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "a.py:1: comments/python: 121 columns — wrap the comment at 100 [comments/python:wide]\n\
+         a.py:2: comments/python: 122 columns — wrap the comment at 100 [comments/python:wide]\n\
+         a.proto:1: comments/proto: 122 columns — wrap the comment at 100 [comments/proto:wide]\n\
+         .github/workflows/a.yml:1: workflows/width: 125 columns — wrap the line at 100 \
+         [workflows/width:wide]\n\
+         .github/workflows/a.yml:3: workflows/width: 121 columns — wrap the line at 100 \
+         [workflows/width:wide]\n"
+    );
+    let old = only("width-comments-alone", "comments/width", README);
+    files(&old);
+    let output = old.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        ".github/workflows/a.yml:3: comments/width: 121 columns — wrap the comment at 100 \
+         [comments/width:wide]\n"
+    );
+}
+
 /// `comments/width` reads the files git lists, but a hook the blob list of the hooks pins and a
 /// file marked `linguist-generated`, and the JSON document and the SARIF log carry its findings as
 /// the text does (G-7). A tree whose `nuc.toml` does not name the rule is not held by it.

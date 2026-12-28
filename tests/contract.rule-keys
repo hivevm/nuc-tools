@@ -26,6 +26,8 @@ budget/size:over
 budget/size:under
 check/run:floor
 checks/declared:unmatched
+comments/proto:wide
+comments/python:wide
 comments/width:wide
 config/toml:missing
 config/toml:old
@@ -349,3 +351,4 @@ upgrade/run:version
 upgrade/run:write
 upgrade/runner:dropped
 upgrade/runner:unmoved
+workflows/width:wide

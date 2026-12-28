@@ -5,6 +5,8 @@ boundary/core
 budget/list
 budget/size
 checks/declared
+comments/proto
+comments/python
 comments/width
 devcontainer/definition
 devcontainer/git-settings
@@ -65,3 +67,4 @@ upgrade/runner
 # The finding of nuc gate --ci on a fixup in a pull request into main, which no nuc.toml names
 # (API-gate-runs-the-carried-list).
 history/fixups
+workflows/width
