@@ -3,7 +3,7 @@
 //! `# Not a gate:` lines of `scripts/check-all.sh`, the lines of a workflow's jobs, their matrices,
 //! and the scripts their steps run, and the required checks of `CONTRIBUTING.md`. Whether a step
 //! runs the list by `nuc gate --ci`, and which labels it runs, [`gate_run`] alone decides from the
-//! value of the step's `run:`, for both rules and for `nuc gate`
+//! value of the step's `run:` each rule's reader hands it, for both rules and for `nuc gate`
 //! (SEC-gate-jobs-split-declared-checks §8). The path of the checks workflow is [`CHECKS`]. The
 //! template's GitHub adapter `scripts/host/github/check-github.sh` holds the GitHub side of them.
 
@@ -33,6 +33,8 @@ pub struct CheckLists {
     pub without_adapter: bool,
 }
 
+/// The checks workflow, the one name of its path: the gate jobs of CI, and the steps that run the
+/// declared checks (SEC-gate-jobs-split-declared-checks §8).
 pub const CHECKS: &str = ".github/workflows/checks.yml";
 
 /// The directory of the GitHub adapter, which a project on another host deletes.

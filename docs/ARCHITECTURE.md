@@ -130,10 +130,14 @@ golden path and the test pattern an agent copies from are named here.
   that no rule module calls another: the check lists, the readers of a workflow's lines, and the
   required checks in `src/check_lists.rs`, while each rule decides only which findings. Whether a
   step runs the list by `nuc gate --ci`, and with which labels, `check_lists::gate_run` alone
-  decides from the value of its `run:`, for `checks/declared`, `github/check-lists`, and
-  `nuc gate`; `check_lists::CHECKS` names the workflow. `checks/declared` reads `checks.yml` by
-  its columns in `checks_declared::read`. `github/check-lists` walks each workflow by its lines
-  in its own `read_from_v0_15_0`, over the readers `src/check_lists.rs` makes public. It takes the
+  decides from the value of the `run:` its reader hands it, for `checks/declared`,
+  `github/check-lists`, and `nuc gate`; `check_lists::CHECKS` names the workflow. The two readers
+  stay apart. `checks/declared` reads `checks.yml` by its columns in `checks_declared::read`.
+  `github/check-lists` walks each workflow by its lines in its own `read_from_v0_15_0`, over the
+  readers `src/check_lists.rs` makes public, as the bash of v0.15.0 does and the copied tables
+  hold. One reading would change a verdict of one of them: they part on a `run:` below `with:`,
+  a line before the first job, a plain `run:` that goes on below, a job not at two columns, a
+  step with two `run:`, and a quoted key. It takes the
   workflows that are no gate from `not_gates` of `nuc.toml`, which `src/config.rs` reads, and
   checks each entry by `check_lists::not_gate`
   ([API-toml-names-no-gate-workflows](adr/API-toml-names-no-gate-workflows.md)). It holds each
@@ -444,9 +448,9 @@ golden path and the test pattern an agent copies from are named here.
   `shell::gate` resolves; the structural tests hold both. `gate::declared` puts the checks after the
   list, each that no step of `checks.yml` runs failed with the finding of `checks/declared` instead
   of run, and `gate::clash` refuses one with the label of an entry of the list, or with the label
-  `split_check_lists` gives. Both rules read a gate step by `check_lists::run_value`, which reads
-  the `run:` in YAML quotes or as a block of one line, and `check_lists::gate_ci_command`, the one
-  reader of the `--only` grammar. With `--only`,
+  `split_check_lists` gives. Both rules decide a gate step by `check_lists::gate_run`, which reads
+  the `run:` in YAML quotes or as a block of one line and holds the one reader of the `--only`
+  grammar. With `--only`,
   `gate::only` refuses a label no check or two checks carry, and the shell keeps the checks of the
   plan of the whole list it names. Without `--ci` it leaves out each declared check but the one
   selected; beside `--ci`, where `--only` may stand once or more, `gate::held` still holds each

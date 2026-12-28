@@ -539,8 +539,9 @@ fn step_runs(steps: &[(&Job, &Step)]) -> Vec<Vec<String>> {
 /// every check, each key of the step, its job, and the workflow has a plain name: YAML reads
 /// `"if":` and `if :` as `if:`, and this reading does not.
 fn gate_steps(workflow: &Workflow, steps: &[(&Job, &Step)]) -> Vec<Vec<String>> {
-    let holds = |keys: &[Key]| {
-        keys.iter().all(Key::is_plain) && !has(keys, &check_lists::UNDECIDING_STEP_KEYS)
+    // The keys of the step or its job, each plain, none that keeps the step from deciding.
+    let holds = |keys: &[Key], undeciding: &[&str]| {
+        keys.iter().all(Key::is_plain) && !has(keys, undeciding)
     };
     let top = |key: &Key| {
         // YAML 1.1 reads a bare `on` as a boolean, so it is often quoted; `---` opens the document.
@@ -552,9 +553,8 @@ fn gate_steps(workflow: &Workflow, steps: &[(&Job, &Step)]) -> Vec<Vec<String>> 
     steps
         .iter()
         .filter(|(job, step)| {
-            holds(&job.keys)
-                && !has(&job.keys, &check_lists::UNDECIDING_JOB_KEYS)
-                && holds(&step.keys)
+            holds(&job.keys, &check_lists::UNDECIDING_JOB_KEYS)
+                && holds(&step.keys, &check_lists::UNDECIDING_STEP_KEYS)
         })
         .filter_map(|(_, step)| step.gate())
         .collect()
