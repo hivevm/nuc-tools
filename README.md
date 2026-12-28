@@ -440,9 +440,9 @@ risky = [".github/", "src/core/**"]
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-reads-no-pinned-hook](docs/adr/API-upgrade-reads-no-pinned-hook.md)). On a branch
-  of its own, with a clean working tree, fetch the release the README's `Template release` line
-  names and the one to take up, each into `refs/template/`:
+  ([API-upgrade-keeps-sourced-libraries](docs/adr/API-upgrade-keeps-sourced-libraries.md)). On a
+  branch of its own, with a clean working tree, fetch the release the README's `Template release`
+  line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
   `nuc upgrade` then writes the base, the `NUC-` ADRs, `AGENTS.md`, and `docs/adr/NUC.blobs`, as
   the release has them, takes up each other file the project left as its release had it, moves
@@ -452,7 +452,7 @@ risky = [".github/", "src/core/**"]
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
   lacks, but none in a hook the blob list of the release or of the plan pins
-  ([API-upgrade-reads-no-pinned-hook](docs/adr/API-upgrade-reads-no-pinned-hook.md)), and the
+  ([API-upgrade-keeps-sourced-libraries](docs/adr/API-upgrade-keeps-sourced-libraries.md)), and the
   notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
   file the release does not have, sources by `source` or `.` stays, and each line that sources it
   is listed as `upgrade/file:sourced`; the line names the file from the root, behind

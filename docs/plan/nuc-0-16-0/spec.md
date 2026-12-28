@@ -331,7 +331,8 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   v0.15.x naming 0.15.0. With it, the supersession of each accepted ADR that
   decides only v0.15.x or
   NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force. Candidates:
-  API-upgrade-from-v0-15-0, then API-upgrade-from-v0-16-0, now API-upgrade-reads-no-pinned-hook,
+  the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
+  API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries,
   API-sensor-tests-cite-successor (now API-sensor-tests-cite-one-adr) (clause 2),
   API-shims-cite-adr-in-force (now API-shims-cite-one-adr) (its fallback), and
   TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash) where it reads the
@@ -408,8 +409,8 @@ The reviews of ticket 08 and of the lane at the merge base led to three more:
 
 - API-hooks-pin-matches-sha1-blobs, which supersedes API-hooks-pin-matches-its-release: a hook
   pinned by a SHA-256 name is not held to the table;
-- API-upgrade-reads-no-pinned-hook, which supersedes API-upgrade-from-v0-16-0: `upgrade/citation`
-  reads no hook a pin list names;
+- API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries, which supersedes the
+  ADR of the upgrade from v0.16.0: `upgrade/citation` reads no hook a pin list names;
 - API-ready-judges-base-and-main, which supersedes API-ready-judges-at-the-base: each check of
   `ready` reads the record and the table at `origin/main` too, before the rebase.
 

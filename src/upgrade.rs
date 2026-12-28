@@ -1,7 +1,7 @@
 //! `nuc upgrade <tag>`: the take-up of a template release, decided from three trees, the old
 //! release's, the new release's, and the project's `HEAD`, as a plan the shell writes into the
-//! working tree once no refusal stands (API-upgrade-reads-no-pinned-hook). Every function here is
-//! pure; the shell reads the trees and the README, and carries out the plan.
+//! working tree once no refusal stands (API-upgrade-keeps-sourced-libraries). Every function here
+//! is pure; the shell reads the trees and the README, and carries out the plan.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -69,7 +69,7 @@ pub const CITATION: Rule = Rule {
     reasons: &[REMOVED],
     explain: "a line of the project names a NUC- ADR the new release no longer has; nuc upgrade \
               moves no citation, and the maintainer moves it by the map in the release's notes \
-              (API-upgrade-reads-no-pinned-hook). A file the hooks' blob list pins, of the new \
+              (API-upgrade-keeps-sourced-libraries). A file the hooks' blob list pins, of the new \
               release or as the plan leaves it, docs/adr/template.md, and a superseded or \
               rejected ADR hold none, as docs/adr-refs reads none of them.",
 };
@@ -82,18 +82,18 @@ pub const NOTES: Rule = Rule {
     id: "upgrade/notes",
     reasons: &[SKIPPED],
     explain: "the take-up skips releases between the two, whose notes may ask for more than files; \
-              the maintainer reads each (API-upgrade-reads-no-pinned-hook).",
+              the maintainer reads each (API-upgrade-keeps-sourced-libraries).",
 };
 
 /// The lines of the project's runner across the cut, the release without
 /// `scripts/check-all.sh`, which `nuc` 0.14.0 lists and this `nuc` never reports: it takes up no
-/// release before v0.15.0 (API-upgrade-reads-no-pinned-hook). Its keys stay, as a key stays once
+/// release before v0.15.0 (API-upgrade-keeps-sourced-libraries). Its keys stay, as a key stays once
 /// listed.
 pub const RUNNER_RULE: Rule = Rule {
     id: "upgrade/runner",
     reasons: &["dropped", "unmoved"],
     explain: "This nuc takes up no release before v0.15.0, so it reports nothing under this \
-              rule (API-upgrade-reads-no-pinned-hook). nuc 0.14.0 takes a project across the \
+              rule (API-upgrade-keeps-sourced-libraries). nuc 0.14.0 takes a project across the \
               cut, the release without scripts/check-all.sh, and lists the run lines of its \
               runner it cannot move into nuc.toml.",
 };
@@ -111,7 +111,7 @@ pub const RUN_REASONS: &[&str] = &[
 ];
 
 /// The earliest release a take-up starts from, the earliest `nuc` decides
-/// (API-upgrade-reads-no-pinned-hook): a project before it takes up v0.15.0 with `nuc` 0.14.0
+/// (API-upgrade-keeps-sourced-libraries): a project before it takes up v0.15.0 with `nuc` 0.14.0
 /// first.
 pub const EARLIEST: Version = crate::rules::EARLIEST;
 
@@ -293,7 +293,7 @@ pub fn is_base(path: &str) -> bool {
 }
 
 /// Whether the path is the template's own work, its plan or its backlog, which a take-up never
-/// writes or deletes (API-upgrade-reads-no-pinned-hook).
+/// writes or deletes (API-upgrade-keeps-sourced-libraries).
 fn is_template_work(path: &str) -> bool {
     path.starts_with("docs/plan/") || path.starts_with("docs/backlog/")
 }
@@ -1095,7 +1095,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-reads-no-pinned-hook
+    /// Verifies: API-upgrade-keeps-sourced-libraries
     #[test]
     fn a_release_before_v0_16_0_is_refused() {
         let readme = "- **Template release:** v0.15.2\n";

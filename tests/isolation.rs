@@ -1420,7 +1420,7 @@ fn the_network_blocked_changes_nothing() {
     assert_eq!(bait.ran(), Vec::<String>::new(), "nuc check ran a bait");
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, Q-8
+/// Verifies: API-upgrade-keeps-sourced-libraries, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
@@ -1447,7 +1447,7 @@ fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
     assert!(!project.root().join("AGENTS.md").exists());
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, Q-8
+/// Verifies: API-upgrade-keeps-sourced-libraries, Q-8
 #[test]
 fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree() {
     use support::upgrade::{derived, fetch_release, two_releases};
@@ -1494,7 +1494,7 @@ fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree()
     }
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, Q-8
+/// Verifies: API-upgrade-keeps-sourced-libraries, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
@@ -1518,7 +1518,7 @@ fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
     );
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, Q-9
+/// Verifies: API-upgrade-keeps-sourced-libraries, Q-9
 #[test]
 fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     use support::upgrade::{derived, two_releases};
@@ -1564,7 +1564,7 @@ fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     );
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, Q-10
+/// Verifies: API-upgrade-keeps-sourced-libraries, Q-10
 #[test]
 fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     use support::upgrade::{derived, two_releases};
@@ -1613,7 +1613,7 @@ fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     }
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, Q-12
+/// Verifies: API-upgrade-keeps-sourced-libraries, Q-12
 #[cfg(unix)]
 #[test]
 fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
@@ -1653,7 +1653,7 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
     }
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, Q-11
+/// Verifies: API-upgrade-keeps-sourced-libraries, Q-11
 #[cfg(target_os = "linux")]
 #[test]
 fn upgrade_without_the_network_writes_and_lists_what_it_does_with_it() {

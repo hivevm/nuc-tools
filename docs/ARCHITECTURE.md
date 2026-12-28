@@ -322,21 +322,21 @@ golden path and the test pattern an agent copies from are named here.
   template's sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-reads-no-pinned-hook](adr/API-upgrade-reads-no-pinned-hook.md)): from the README
-  the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of both and
-  of `HEAD`, each path with its kind and object, a plan of writes, deletions, and judgments, the
-  findings of `upgrade::ALL`; the plan settled against what the working tree holds at each path and
-  each directory above it, read by the shell without following a link, with each entry below a
-  directory at a path to write, listed the same way; the guards of a path, as git's `verify_path`
-  refuses it with `core.protectNTFS` and `core.protectHFS` on; the README the release line is
-  spliced into, the project's or the new release's where the plan writes it, or a refusal where the
-  plan deletes it; the paths the summary counts, each once; the deletions dropped where a line of
-  an own script sources the file, each line a judgment; each line of a file outside the base
+  ([API-upgrade-keeps-sourced-libraries](adr/API-upgrade-keeps-sourced-libraries.md)): from the
+  README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of
+  both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
+  judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
+  each path and each directory above it, read by the shell without following a link, with each entry
+  below a directory at a path to write, listed the same way; the guards of a path, as git's
+  `verify_path` refuses it with `core.protectNTFS` and `core.protectHFS` on; the README the release
+  line is spliced into, the project's or the new release's where the plan writes it, or a refusal
+  where the plan deletes it; the paths the summary counts, each once; the deletions dropped where a
+  line of an own script sources the file, each line a judgment; each line of a file outside the base
   that names a `NUC-` ADR the new release lacks, read as the rule `docs/adr-refs` reads a reference;
-  and whether the take-up skips a release. A project whose README names a release before v0.16.0
-  is refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`,
-  each naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-reads-no-pinned-hook](adr/API-upgrade-reads-no-pinned-hook.md)); the rule
+  and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
+  refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
+  naming `nuc` 0.15.0, which takes it up to v0.16.0
+  ([API-upgrade-keeps-sourced-libraries](adr/API-upgrade-keeps-sourced-libraries.md)); the rule
   `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write

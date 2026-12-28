@@ -516,7 +516,7 @@ fn shim_keys() -> Vec<(String, String)> {
 
 /// Verifies: API-command-line-and-claim-exits, API-shims-cite-one-adr, G-6
 /// Verifies: API-toml-refusals-keyed, API-sensors-ported-to-the-list
-/// Verifies: API-upgrade-reads-no-pinned-hook, API-releases-from-v0-16-0
+/// Verifies: API-upgrade-keeps-sourced-libraries, API-releases-from-v0-16-0
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     assert!(
@@ -4519,7 +4519,7 @@ fn read(fixture: &Fixture, path: &str) -> String {
     std::fs::read_to_string(fixture.root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, G-4
+/// Verifies: API-upgrade-keeps-sourced-libraries, G-4
 #[test]
 fn upgrade_replaces_the_base_and_moves_the_release_line() {
     let template = two_releases();
@@ -4569,7 +4569,7 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, G-4
+/// Verifies: API-upgrade-keeps-sourced-libraries, G-4
 #[test]
 fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4632,67 +4632,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 /// Verifies: API-upgrade-keeps-sourced-libraries, G-4
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
-    use support::upgrade::{UPGRADE_TOML, fetch_release, template};
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
-    let sources_gone = "#!/usr/bin/env bash\nsource .agents/lib/gone.sh\n";
-    let template = template(&[
-        (
-            "v0.16.0",
-            &[
-                ("README.md", Some(readme)),
-                ("AGENTS.md", Some("# Agents\n")),
-                (".agents/lib/bash.sh", Some("bash\n")),
-                (".agents/lib/root.sh", Some("root\n")),
-                (".agents/lib/selftest.sh", Some("selftest\n")),
-                (".agents/lib/gone.sh", Some("gone\n")),
-                (".agents/lib/kept.sh", Some("kept\n")),
-                ("scripts/lib/check.sh", Some("check\n")),
-                ("scripts/template.sh", Some(sources_gone)),
-            ],
-        ),
-        (
-            "v0.17.0",
-            &[
-                (".agents/lib/bash.sh", None),
-                (".agents/lib/root.sh", None),
-                (".agents/lib/selftest.sh", None),
-                (".agents/lib/gone.sh", None),
-                ("scripts/lib/check.sh", None),
-            ],
-        ),
-    ]);
-    let project = Fixture::project(
-        "upgrade-sourced",
-        UPGRADE_TOML,
-        "# Project\n\n- **Template release:** v0.16.0\n",
-    );
-    project
-        .write("AGENTS.md", "# Agents\n")
-        .write(".agents/lib/bash.sh", "bash\n")
-        .write(".agents/lib/root.sh", "root\n")
-        .write(".agents/lib/selftest.sh", "selftest\n")
-        .write(".agents/lib/gone.sh", "gone\n")
-        .write(".agents/lib/kept.sh", "kept\n")
-        .write("scripts/lib/check.sh", "check\n")
-        .write("scripts/template.sh", sources_gone)
-        .write(
-            "tests/test-own.sh",
-            "#!/usr/bin/env bash\nsource \"$(dirname \"${BASH_SOURCE[0]}\")/../.agents/lib/selftest.sh\"\n",
-        )
-        .write(
-            "scripts/own-root.sh",
-            "#!/usr/bin/env bash\nsource \"$ROOT/.agents/lib/root.sh\"\n. \"${ROOT}/scripts/lib/check.sh\"\n",
-        )
-        .write(
-            "scripts/own-plain.sh",
-            "#!/usr/bin/env bash\nsource .agents/lib/bash.sh\nsource .agents/lib/kept.sh\n",
-        )
-        .write("scripts/odd.sh", "#!/usr/bin/env bash\nsource \"$LIB/gone.sh\"\n")
-        .write("notes.txt", "source .agents/lib/gone.sh\n")
-        .commit("Take up v0.16.0");
-    project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.16.0");
-    fetch_release(&project, &template, "v0.17.0");
+    let project = support::upgrade::sourced_project();
     let output = project.nuc(&["upgrade", "v0.17.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let listed = stdout(&output);
@@ -4740,7 +4680,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     );
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4773,7 +4713,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     }
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4803,7 +4743,7 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_the_mode_of_the_new_release() {
@@ -4831,7 +4771,7 @@ fn upgrade_writes_the_mode_of_the_new_release() {
     );
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     let template = two_releases();
@@ -4857,7 +4797,7 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.17.0\n");
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
     use support::upgrade::template;
@@ -5016,7 +4956,7 @@ fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
 /// A write of the plan that fails once the run has written refuses it, `write`, and names what
 /// it wrote before: here a directory the user may not write to, which `scripts/check-docs.sh`
 /// of the new release stands in.
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
@@ -5047,7 +4987,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
     );
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, G-5
+/// Verifies: API-upgrade-keeps-sourced-libraries, G-5
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
@@ -5099,7 +5039,7 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
 /// the reason `old`, exit 2, and `nuc` 0.14.0 named as the release that takes it up to v0.16.0,
 /// whatever release it asks for; so is a project of v0.16.0 or of `unreleased` with the runner,
 /// with the reason `floor`. Nothing is written.
-/// Verifies: API-upgrade-reads-no-pinned-hook, API-releases-from-v0-16-0
+/// Verifies: API-upgrade-keeps-sourced-libraries, API-releases-from-v0-16-0
 #[test]
 fn upgrade_refuses_a_project_below_the_floor() {
     let template = two_releases();
@@ -5156,7 +5096,7 @@ fn upgrade_refuses_a_project_below_the_floor() {
     }
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, G-5
+/// Verifies: API-upgrade-keeps-sourced-libraries, G-5
 #[test]
 fn upgrade_judges_nuc_toml_before_anything_else() {
     let template = two_releases();
@@ -5240,7 +5180,7 @@ fn recut() -> (Fixture, Fixture) {
     (template, project)
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     let (gone, kept) = recut_ids();
@@ -5336,7 +5276,7 @@ fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
 /// A hook the new release's blob list pins is another repository's, which `docs/adr-refs` does
 /// not read, so its citation of a removed ADR is none; a script of the project's with the same
 /// line is one.
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
     let (gone, _) = recut_ids();
@@ -5360,7 +5300,7 @@ fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
 
 /// A file marked `linguist-generated` is still read for `upgrade/citation`, since `docs/adr-refs`
 /// reads it for an identifier that matches no ADR, which a removed ADR becomes.
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn upgrade_lists_a_citation_in_a_file_marked_generated() {
     let (gone, _) = recut_ids();
@@ -5384,7 +5324,7 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
 /// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
 /// pins is read for no citation, though the list as the plan leaves it does not pin it.
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let (gone, _) = recut_ids();
@@ -5414,7 +5354,7 @@ fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     assert_eq!(read(&project, ".githooks/nuc.blobs"), own_pin);
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
     let (_template, project) = recut();
@@ -5435,7 +5375,7 @@ fn upgrade_lists_a_take_up_that_skips_a_release() {
     );
 }
 
-/// Verifies: API-upgrade-reads-no-pinned-hook, G-6
+/// Verifies: API-upgrade-keeps-sourced-libraries, G-6
 #[test]
 fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
     let fixture = Fixture::project("upgrade-explain", UPGRADE_TOML, README);

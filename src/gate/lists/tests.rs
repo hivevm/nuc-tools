@@ -485,7 +485,7 @@ fn with_nuc_toml_each_hook_answers_its_check() {
 
 /// Each list `nuc` carries names the first `nuc` that carries it, which `nuc upgrade` raises a
 /// `minimum` to, and a release past a list is held to that list's.
-/// Verifies: API-upgrade-reads-no-pinned-hook
+/// Verifies: API-upgrade-keeps-sourced-libraries
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {
