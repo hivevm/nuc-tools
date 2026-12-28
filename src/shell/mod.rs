@@ -314,7 +314,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
 
 /// The findings and the refusal of a run with each citation of an old ADR moved to its successor
 /// where the tree at `root` holds the successor's file, by a test of existence, which reads nothing
-/// (Q-12, API-citations-follow-the-successor §1).
+/// (Q-12, API-own-citations-follow-the-successor §1).
 fn cited(
     root: &Path,
     run: Result<(Vec<Finding>, Vec<String>), String>,
