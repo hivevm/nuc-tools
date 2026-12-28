@@ -132,9 +132,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       # A draft until the release tag is pushed: a failure on the way leaves no public release
       # without the Action that installs it. The tag vX.Y.Z does not exist yet; publishing the draft
-      # takes the one the next step pushes.
+      # takes the one the next step pushes. A draft left by a run that failed before that push is
+      # deleted, not published, before the run is repeated: published, it would tag its target.
       - name: Create the release as a draft
-        run: gh release create "$TAG" dist/nuc-* dist/SHA256SUMS --draft --title "$TAG"
+        run: >-
+          gh release create "$TAG" dist/nuc-* dist/SHA256SUMS --draft --title "$TAG"
+          --target "$GITHUB_SHA"
         env:
           GH_TOKEN: ${{ github.token }}
       # The release commit, its one parent the source commit, tagged vX.Y.Z. The token reaches git

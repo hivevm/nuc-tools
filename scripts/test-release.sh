@@ -209,6 +209,8 @@ build_waits() { job build | grep -qx '    needs: version'; }
 # shellcheck disable=SC2317,SC2329 # run through check
 version_job() { job version | grep -q 'release/version.sh' && job version | grep -q 'fetch-depth: 0'; }
 # shellcheck disable=SC2317,SC2329 # run through check
+no_verify_tag() { ! grep -q -- --verify-tag "$workflow"; }
+# shellcheck disable=SC2317,SC2329 # run through check
 no_pinned_include() { ! grep -rE 'include_(str|bytes)!' "$ROOT/src" | grep -q 'release/pinned'; }
 # The tags the workflow starts on, as its 'tags:' line lists them.
 triggers="$(sed -n 's/^ *tags: *\[\(.*\)\]$/\1/p' "$workflow")"
@@ -221,6 +223,11 @@ publish_line="$(grep -n -- '--draft=false' "$workflow" | head -1 | cut -d: -f1)"
 move_line="$(grep -vn '^ *#' "$workflow" | grep 'release/move-major.sh' | head -1 | cut -d: -f1)"
 check "the release workflow moves vN only after it publishes" \
   test "${publish_line:-0}" -gt 0 -a "${move_line:-0}" -gt "${publish_line:-0}"
+# shellcheck disable=SC2016 # the expression is the workflow's
+push_line="$(grep -vn '^ *#' "$workflow" | grep 'push origin "refs/tags/$TAG"' | head -1 | cut -d: -f1)"
+check "the release workflow pushes vX.Y.Z before it publishes" \
+  test "${push_line:-0}" -gt 0 -a "${push_line:-0}" -lt "${publish_line:-0}"
+check "the draft names no tag that must exist" no_verify_tag
 check "the repository has no build.rs" test ! -e "$ROOT/build.rs"
 check "no include under src/ names release/pinned/" no_pinned_include
 
