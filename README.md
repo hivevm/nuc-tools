@@ -450,7 +450,7 @@ risky = [".github/", "src/core/**"]
   ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)). A repository
   keeps the bash scripts where `nuc branch` refuses
   ([SEC-git-transport-on-users-route](docs/adr/SEC-git-transport-on-users-route.md),
-  [SEC-branch-merges-through-either-driver](docs/adr/SEC-branch-merges-through-either-driver.md)):
+  [SEC-branch-driver-and-identity](docs/adr/SEC-branch-driver-and-identity.md)):
   - a remote whose URL is of a scheme other than `https`, `ssh`, and `file` (`transport`);
   - a remote reached through a remote helper or a `remote.<name>.vcs`, a remote whose URL a file
     under `.git/remotes/` or `.git/branches/` gives, and a URL a rewrite of any scope turns into

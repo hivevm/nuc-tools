@@ -5997,7 +5997,7 @@ fn branch_drop_refuses_an_active_filter_before_it_writes() {
 /// file names no filter there. `origin/main` brings a macro that names a filter and the directory,
 /// and the file applies the macro to the path the fast-forward writes. The file is ignored, lies in
 /// an ignored nested repository, or, on Unix, in a directory an ignored symbolic link leads to.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_drop_reads_no_attributes_file_the_index_lacks() {
     let cases: &[&str] = if cfg!(unix) {
@@ -6468,7 +6468,7 @@ fn branch_ready_passes_a_filter_that_only_smudges_where_it_writes_nothing() {
 
 /// The switch of `nuc branch drop` reads its attributes from `origin/main` too, not from an
 /// ignored `.gitattributes`: a file only the switch writes keeps the line endings of its blob.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_drop_switches_by_the_attributes_of_origin_main() {
     let merged = support::branch::Merged::new("branch-switch-attrs", support::branch::RELEASE);
@@ -6501,7 +6501,7 @@ fn branch_drop_switches_by_the_attributes_of_origin_main() {
 /// ready` and `nuc branch drop` refuse before they write, with the key of their own: a git that
 /// says it is 2.42.0, and one that says it is 2.39.5 and lacks `check-attr --source` as that
 /// release does.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[cfg(unix)]
 #[test]
 fn branch_commands_refuse_a_git_without_attr_source() {
@@ -6847,7 +6847,7 @@ fn branch_claim_runs_no_pre_push_hook() {
 /// decided before the commit. Where `push.gpgSign` asks git to sign the push and the remote offers
 /// a certificate, the push would run the program the repository's own configuration names: that is
 /// not decided either. In both, nothing is pushed and the program does not run.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_claim_refuses_without_a_committer_or_with_a_signer() {
     for (case, reason) in [
@@ -6898,7 +6898,7 @@ fn branch_claim_refuses_without_a_committer_or_with_a_signer() {
 /// A signing program the repository's own configuration names, where nothing asks git to sign the
 /// push, runs for no step of the claim, `commit.gpgSign` set or not, and the claim goes through as
 /// the script's does.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_claim_passes_a_signer_nothing_asks_for() {
     let (checkout, remote, origin) = claim_fixture("branch-claim-idle-signer");
@@ -7299,7 +7299,7 @@ fn ready_canary(diverged: &support::branch::Diverged) -> (String, std::path::Pat
 /// `nuc branch ready` rebases the branch onto `origin/main` and names the push. The ADR index both
 /// sides added a row to merges through `nuc`'s own driver: the driver's file under `.githooks/`,
 /// which the configuration names, writes a canary and is not run.
-/// Verifies: API-command-line-explains-clauses SEC-branch-merges-through-either-driver
+/// Verifies: API-command-line-explains-clauses SEC-branch-driver-and-identity
 #[test]
 fn branch_ready_rebases_and_merges_the_index_through_nuc() {
     let diverged = support::branch::Diverged::new("branch-ready", support::branch::RELEASE, false);
@@ -7340,7 +7340,7 @@ fn branch_ready_rebases_and_merges_the_index_through_nuc() {
 /// Where the configuration names the command of `nuc` as the ADR index's driver, as the template
 /// sets it once it ships no shim, `nuc branch ready` rebases the branch through its own driver
 /// with every row kept: a `nuc` on the `PATH`, which writes a canary, does not run.
-/// Verifies: SEC-branch-merges-through-either-driver API-index-driver-is-nuc
+/// Verifies: SEC-branch-driver-and-identity API-index-driver-is-nuc
 #[cfg(unix)]
 #[test]
 fn branch_ready_merges_the_index_through_nuc_where_the_configuration_names_nuc() {
@@ -7375,7 +7375,7 @@ fn branch_ready_merges_the_index_through_nuc_where_the_configuration_names_nuc()
 
 /// A path both sides changed under another merge driver is refused before the rebase; nothing
 /// moves and the driver does not run.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_ready_refuses_another_merge_driver() {
     let diverged =
@@ -7464,7 +7464,7 @@ fn branch_ready_runs_no_hook() {
 
 /// An active filter on a path the rebase writes, a signer of the repository's own configuration,
 /// and a release before the floor are each refused before the rebase.
-/// Verifies: API-command-line-explains-clauses SEC-branch-merges-through-either-driver
+/// Verifies: API-command-line-explains-clauses SEC-branch-driver-and-identity
 #[test]
 fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
     for case in ["filter", "sign", "release"] {
@@ -7553,7 +7553,7 @@ fn branch_commands_run_no_hook_the_configuration_defines() {
 
 /// A merge driver `merge.default` names for every path without a `merge` attribute, and one the
 /// attributes name for a path `origin/main` renamed, are refused before the rebase.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_ready_refuses_a_default_driver_and_one_on_a_renamed_path() {
     for case in ["default", "renamed"] {
@@ -7602,7 +7602,7 @@ fn branch_ready_refuses_a_default_driver_and_one_on_a_renamed_path() {
 /// `origin/main` alone, never by a mix of both sides. Here `origin/main` names a driver for a path
 /// a deeper `.gitattributes` overrides, and the branch deletes that file: only a mix of both would
 /// name the driver.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_ready_merges_by_the_attributes_of_origin_main_alone() {
     let checkout = Fixture::project(
@@ -7656,7 +7656,7 @@ fn branch_ready_merges_by_the_attributes_of_origin_main_alone() {
 /// the index has none, marked unchanged or outside the sparse checkout where it has one, or
 /// tracked under another spelling, which a file system that ignores case reads as
 /// `.gitattributes`.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_ready_reads_no_attributes_file_the_index_lacks() {
     for case in ["ignored", "unchanged", "sparse", "spelled"] {
@@ -7741,7 +7741,7 @@ fn branch_ready_reads_no_attributes_file_the_index_lacks() {
 /// A file the branch adds in a directory `origin/main` renamed stays where the branch put it: the
 /// rebase follows no directory rename, which would write it at a path no check asks. Here the
 /// attributes of `origin/main` name a filter for the path the rename would move it to.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_ready_follows_no_directory_rename() {
     let checkout = Fixture::project(
@@ -7792,7 +7792,7 @@ fn branch_ready_follows_no_directory_rename() {
 /// making, which no tree holds and no check asks. The attributes of `origin/main` name a filter for
 /// it, and the rebase stops on the conflict without running the filter: every filter driver is
 /// emptied for the step.
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_ready_runs_no_filter_on_a_path_of_a_conflict() {
     let checkout = Fixture::project(
@@ -7897,10 +7897,11 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
     }
 }
 
-/// Without a committer git knows under the environment `nuc` passes, the rebase is refused before
-/// it starts, rather than stopping in its middle.
+/// Without a committer git knows under the caller's configuration, the rebase is refused before
+/// it starts, rather than stopping in its middle. The message names the variables of the caller git
+/// read under, and says that `nuc` takes no identity variable of the environment.
 /// Verifies: API-command-line-explains-clauses
-/// Verifies: SEC-branch-merges-through-either-driver
+/// Verifies: SEC-branch-driver-and-identity
 #[test]
 fn branch_ready_refuses_without_a_committer() {
     let diverged =
@@ -7910,8 +7911,22 @@ fn branch_ready_refuses_without_a_committer() {
     checkout.git(&["config", "user.useConfigOnly", "true"]);
     let head = diverged.head();
     hand_off(checkout);
-    let output = checkout.nuc(&["branch", "ready"]);
+    let empty = checkout.root().join(".git/system-empty");
+    std::fs::write(&empty, system_include()).expect("the system file is written");
+    let output = checkout.nuc_with(
+        &[
+            ("GIT_CONFIG_SYSTEM", empty.to_str().expect("a UTF-8 path")),
+            ("GIT_COMMITTER_EMAIL", "env@example.invalid"),
+        ],
+        &["branch", "ready"],
+    );
     assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("under GIT_CONFIG_SYSTEM of the environment")
+            && stderr(&output).contains("no GIT_AUTHOR_* or GIT_COMMITTER_*"),
+        "{}",
+        stderr(&output)
+    );
     assert!(
         stderr(&output)
             .trim_end()
@@ -7924,6 +7939,96 @@ fn branch_ready_refuses_without_a_committer() {
         "a rebase started"
     );
     assert_eq!(diverged.head(), head, "HEAD moved");
+}
+
+/// A system file under `.git/` that gives the identity, with the repository's own configuration
+/// naming none and setting `user.useConfigOnly`: the variable that names it, for `nuc`.
+fn identity_by_system_file(checkout: &Fixture) -> String {
+    for key in ["user.name", "user.email"] {
+        // The key may be set or not; the fixture's git fails on an unset one it lacks.
+        let _ = support::cleared(&mut std::process::Command::new("git"))
+            .arg("-C")
+            .arg(checkout.root())
+            .args(["config", "--unset", key])
+            .output();
+    }
+    checkout.git(&["config", "user.useConfigOnly", "true"]);
+    let system = checkout.root().join(".git/system-identity");
+    std::fs::write(
+        &system,
+        format!(
+            "{}[user]\n\tname = System Person\n\temail = system@example.invalid\n",
+            system_include()
+        ),
+    )
+    .expect("the system file is written");
+    system.to_str().expect("a UTF-8 path").to_owned()
+}
+
+/// An include of the host's own system configuration, where it has one, so that a file
+/// `GIT_CONFIG_SYSTEM` names takes away none of its drivers, such as the `filter.lfs` of a CI
+/// runner, which `nuc branch ready` would refuse as `[branch/ready:environment]`.
+fn system_include() -> String {
+    let output = support::cleared(&mut std::process::Command::new("git"))
+        .args(["config", "--system", "--show-origin", "--list", "-z"])
+        .output()
+        .expect("git runs");
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.split('\0')
+        .find_map(|field| field.strip_prefix("file:"))
+        .map(|path| format!("[include]\n\tpath = \"{}\"\n", config_quoted(path)))
+        .unwrap_or_default()
+}
+
+/// Where the identity comes only from the file `GIT_CONFIG_SYSTEM` names, the claim writes its
+/// commit with that author and committer, and the rebase of `nuc branch ready` takes that committer
+/// and keeps each commit's author.
+/// Verifies: SEC-branch-driver-and-identity
+#[test]
+fn branch_claim_and_ready_take_the_identity_of_the_caller_s_configuration() {
+    let (checkout, _remote, origin) = claim_fixture("branch-claim-system-identity");
+    let system = identity_by_system_file(&checkout);
+    let output = checkout.nuc_with(
+        &[("GIT_CONFIG_SYSTEM", &system)],
+        &["branch", "claim", "docs/plan/s/01-first.md", "origin"],
+    );
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let claim = remote_branch(&origin, "ticket/s/01-first").expect("the claim is pushed");
+    let who = support::git_in(
+        std::path::Path::new(&origin),
+        &["log", "-1", "--format=%an <%ae>|%cn <%ce>", &claim],
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&who.stdout).trim(),
+        "System Person <system@example.invalid>|System Person <system@example.invalid>"
+    );
+
+    let diverged = support::branch::Diverged::new(
+        "branch-ready-system-identity",
+        support::branch::RELEASE,
+        false,
+    );
+    let checkout = &diverged.checkout;
+    let author = |rev: &str| {
+        String::from_utf8_lossy(
+            &checkout
+                .git(&["log", "-1", "--format=%an <%ae>", rev])
+                .stdout,
+        )
+        .trim()
+        .to_owned()
+    };
+    let before = author("HEAD");
+    let system = identity_by_system_file(checkout);
+    hand_off(checkout);
+    let output = checkout.nuc_with(&[("GIT_CONFIG_SYSTEM", &system)], &["branch", "ready"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(author("HEAD~1"), before);
+    let committer = checkout.git(&["log", "-1", "--format=%cn <%ce>", "HEAD~1"]);
+    assert_eq!(
+        String::from_utf8_lossy(&committer.stdout).trim(),
+        "System Person <system@example.invalid>"
+    );
 }
 
 /// The last line names the host's step that marks the pull request ready, as the readiness script
@@ -13120,6 +13225,65 @@ mod handoff_measures {
             assert!(stderr(&output).ends_with(key), "{}", stderr(&output));
             assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
         }
+    }
+
+    /// The hand-off takes its author and committer from a file `GIT_CONFIG_SYSTEM` names, where the
+    /// repository's own configuration names none. Without the identity there, the identity
+    /// variables of the environment count for nothing: exit 2, the message naming
+    /// `GIT_CONFIG_SYSTEM` and the variables `nuc` does not take, and no commit.
+    /// Verifies: SEC-branch-driver-and-identity
+    #[test]
+    fn handoff_takes_the_identity_of_the_caller_s_configuration() {
+        let transcripts = Transcripts::new("handoff-identity");
+        let diverged = laned("handoff-identity");
+        recorded_green(&diverged.checkout);
+        let system = crate::identity_by_system_file(&diverged.checkout);
+        diverged.checkout.write("draft.md", DRAFT);
+        let args = [
+            "branch",
+            "handoff",
+            "draft.md",
+            "--transcripts",
+            transcripts.path(),
+        ];
+        let output = diverged
+            .checkout
+            .nuc_with(&[("GIT_CONFIG_SYSTEM", &system)], &args);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        let who = diverged
+            .checkout
+            .git(&["log", "-1", "--format=%an <%ae>|%cn <%ce>"]);
+        assert_eq!(
+            String::from_utf8_lossy(&who.stdout).trim(),
+            "System Person <system@example.invalid>|System Person <system@example.invalid>"
+        );
+
+        let diverged = laned("handoff-no-identity");
+        recorded_green(&diverged.checkout);
+        let system = crate::identity_by_system_file(&diverged.checkout);
+        fs::write(&system, "").expect("the system file is emptied");
+        diverged.checkout.write("draft.md", DRAFT);
+        let head = diverged.checkout.git(&["rev-parse", "HEAD"]).stdout;
+        let output = diverged.checkout.nuc_with(
+            &[
+                ("GIT_CONFIG_SYSTEM", &system),
+                ("GIT_COMMITTER_NAME", "Env Person"),
+                ("GIT_COMMITTER_EMAIL", "env@example.invalid"),
+            ],
+            &args,
+        );
+        assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+        let message = stderr(&output);
+        assert!(
+            message.ends_with(" [branch/handoff:identity]\n"),
+            "{message}"
+        );
+        assert!(message.contains("GIT_CONFIG_SYSTEM"), "{message}");
+        assert!(
+            message.contains("no GIT_AUTHOR_* or GIT_COMMITTER_*"),
+            "{message}"
+        );
+        assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
     }
 
     /// Where the transcripts hold no request of the branch, the line ends in `tokens -` (§3).

@@ -58,10 +58,10 @@ pub trait Repo {
     /// directs, or one nuc does not allow, is a refusal (SEC-git-transport-on-users-route).
     fn fetch(&mut self) -> Result<bool, Refusal>;
     /// Why git cannot have the switch and the fast-forward read their attributes from one commit,
-    /// a git before 2.43.0; none where it can (SEC-branch-merges-through-either-driver).
+    /// a git before 2.43.0; none where it can (SEC-branch-driver-and-identity).
     fn unpinned(&mut self) -> Result<Option<String>, Refusal>;
     /// The step `git switch -q <branch>`, its attributes read from `origin/main` and no filter
-    /// driver run (SEC-branch-merges-through-either-driver).
+    /// driver run (SEC-branch-driver-and-identity).
     fn switch(&mut self, branch: &str) -> Result<bool, Refusal>;
     /// The step `git merge -q --ff-only <rev>`, its attributes read from `rev` and no filter driver
     /// run.

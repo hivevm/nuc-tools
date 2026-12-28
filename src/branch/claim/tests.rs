@@ -61,8 +61,8 @@ impl Repo for Fake {
         assert!(commit == "m" || commit == "f", "{commit}");
         Ok(self.on_main)
     }
-    fn identified(&mut self) -> Result<bool, Refusal> {
-        Ok(self.identified)
+    fn unidentified(&mut self) -> Result<Option<String>, Refusal> {
+        Ok((!self.identified).then(|| "set user.name and user.email".to_owned()))
     }
     fn signer(&mut self) -> Result<Option<String>, Refusal> {
         Ok(self.signer.map(str::to_owned))

@@ -18,7 +18,7 @@ const FORM: &str =
 const LABEL: &str = "ready-for-main";
 
 /// The reason the subcommand refuses with where a path the rebase merges carries a merge driver it
-/// does not run (SEC-branch-merges-through-either-driver).
+/// does not run (SEC-branch-driver-and-identity).
 pub const DRIVER: &str = "driver";
 
 /// The reason the subcommand refuses with where the hand-off at the head lacks one of its five
@@ -92,7 +92,7 @@ pub trait Repo {
     /// or `process` command. None where no path is.
     fn filtered(&mut self) -> Result<Option<String>, Refusal>;
     /// Why git cannot have the rebase read its attributes from one commit, a git before 2.43.0;
-    /// none where it can (SEC-branch-merges-through-either-driver).
+    /// none where it can (SEC-branch-driver-and-identity).
     fn unpinned(&mut self) -> Result<Option<String>, Refusal>;
     /// The first path the rebase onto `onto` writes or hashes that is under a filter git may run
     /// on it: one of `HEAD` or of `onto`, or one a commit of the branch since `base` changes, by
@@ -115,13 +115,14 @@ pub trait Repo {
     fn merges(&mut self, range: &str) -> Result<Vec<String>, Refusal>;
     /// Why a path the rebase onto `onto` merges would run a merge driver the configuration gives a
     /// command other than the template's ADR-index driver, by the attributes of `onto`, which the
-    /// rebase reads alone; none where none would (SEC-branch-merges-through-either-driver). Every
+    /// rebase reads alone; none where none would (SEC-branch-driver-and-identity). Every
     /// path of `HEAD` and of `onto` counts, and every one a commit of the branch since `base`
     /// changes, a rename's both, so that a merge git pairs by a rename is covered too.
     fn driven(&mut self, base: &str, onto: &str) -> Result<Option<String>, Refusal>;
-    /// Whether git knows the committer of a commit the rebase writes, `git var
-    /// GIT_COMMITTER_IDENT`, under the environment `nuc` passes.
-    fn identified(&mut self) -> Result<bool, Refusal>;
+    /// Why git knows no committer for the commits the rebase writes, `git var GIT_COMMITTER_IDENT`
+    /// read under the configuration of the caller; none where it knows one, which the rebase then
+    /// takes (SEC-branch-driver-and-identity).
+    fn unidentified(&mut self) -> Result<Option<String>, Refusal>;
     /// The first key of the repository's own configuration that names the program that signs a
     /// commit, none where none does.
     fn signer(&mut self) -> Result<Option<String>, Refusal>;
@@ -323,13 +324,10 @@ fn guard(repo: &mut impl Repo, base: &str) -> Result<(), Refusal> {
     if let Some(why) = repo.driven(base, "origin/main")? {
         return Err(refusal(DRIVER, why));
     }
-    if !repo.identified()? {
+    if let Some(why) = repo.unidentified()? {
         return Err(refusal(
             IDENTITY,
-            "git knows no committer for the commits the rebase writes; nuc passes no \
-             identity of the environment, so set user.name and user.email in the \
-             configuration"
-                .to_owned(),
+            format!("git knows no committer for the commits the rebase writes; {why}"),
         ));
     }
     if let Some(key) = repo.signer()? {

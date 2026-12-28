@@ -435,7 +435,7 @@ golden path and the test pattern an agent copies from are named here.
   refuses any other merge driver on a path the rebase may merge, every path of `HEAD` and of
   `origin/main` and each one the branch changed, and a signing program the repository's own
   configuration names
-  ([SEC-branch-merges-through-either-driver](adr/SEC-branch-merges-through-either-driver.md)).
+  ([SEC-branch-driver-and-identity](adr/SEC-branch-driver-and-identity.md)).
   Before the rebase, `src/branch/ready.rs` also refuses a hand-off without the five sections in
   their order, where the merge base or `origin/main` holds the template's ADR of the sections
   accepted ([API-ready-judges-base-and-main](adr/API-ready-judges-base-and-main.md)), and one
