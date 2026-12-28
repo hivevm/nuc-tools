@@ -101,6 +101,55 @@ pub fn all() -> Vec<Decider> {
     all
 }
 
+/// The successors of a `NUC-` ADR the messages of `nuc` cite, each keeping its clause numbers up
+/// to the last it shares: the old ADR, the successor, and that clause. The successor is spelt in
+/// two parts, as the record of this repository lacks it (API-citations-follow-the-successor).
+pub const SUCCESSORS: &[(&str, &str, u32)] = &[(
+    "NUC-hooks-run-nuc",
+    concat!("NUC-", "hooks-and-index-run-nuc"),
+    7,
+)];
+
+/// `message` with each citation of an old ADR of [`SUCCESSORS`] moved to its successor, where
+/// `present` holds the successor's file under `docs/adr/` of the tree
+/// (API-citations-follow-the-successor §1).
+pub fn cite_in_force(message: &str, present: impl Fn(&str) -> bool) -> String {
+    let mut text = message.to_owned();
+    for (old, new, _) in SUCCESSORS {
+        if !text.contains(old) || !present(new) {
+            continue;
+        }
+        let word = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text.as_str();
+        while let Some(at) = rest.find(old) {
+            let end = at + old.len();
+            out.push_str(&rest[..at]);
+            let before = out.as_bytes().last().copied();
+            let after = rest.as_bytes().get(end).copied();
+            if before.is_some_and(word) || after.is_some_and(word) {
+                out.push_str(old);
+            } else {
+                out.push_str(new);
+            }
+            rest = &rest[end..];
+        }
+        out.push_str(rest);
+        text = out;
+    }
+    text
+}
+
+/// The ADR `nuc explain` looks up for `adr` and `clause`: the old ADR of a successor of
+/// [`SUCCESSORS`] for a clause they share or for the whole ADR, `None` for a clause beyond them,
+/// and `adr` itself otherwise (API-citations-follow-the-successor §2).
+pub fn looked_up(adr: &str, clause: Option<u32>) -> Option<&str> {
+    match SUCCESSORS.iter().find(|(_, new, _)| *new == adr) {
+        Some((old, _, last)) => clause.is_none_or(|c| c <= *last).then_some(*old),
+        None => Some(adr),
+    }
+}
+
 /// Whether a name reads as an ADR's identifier: its upper-case category, a dash, and no `/`
 /// (API-command-line-explains-clauses §10).
 pub fn is_adr(name: &str) -> bool {
@@ -132,8 +181,12 @@ fn names(entry: &str, adr: &str, clause: Option<u32>) -> bool {
 }
 
 /// The lines for `adr`, or `adr` and its clause: one per rule whose `decides` names it, the rule
-/// ID and its keys, then one per such sensor, its name; none where no entry names it.
+/// ID and its keys, then one per such sensor, its name; none where no entry names it. A successor
+/// of [`SUCCESSORS`] reads as its old ADR for the clauses they share.
 pub fn lines(adr: &str, clause: Option<u32>) -> Vec<String> {
+    let Some(adr) = looked_up(adr, clause) else {
+        return Vec::new();
+    };
     let all = all();
     let deciding = |sensor: bool| {
         all.iter()
@@ -157,6 +210,42 @@ pub fn lines(adr: &str, clause: Option<u32>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A message cites the successor where its file is in the tree, and the old ADR elsewhere; a
+    /// longer identifier that starts with the old one stays.
+    /// Verifies: API-citations-follow-the-successor
+    #[test]
+    fn a_message_cites_the_successor_where_its_file_is_present() {
+        assert_eq!(
+            SUCCESSORS,
+            [(
+                "NUC-hooks-run-nuc",
+                concat!("NUC-", "hooks-and-index-run-nuc"),
+                7
+            )]
+        );
+        let (old, new, _) = SUCCESSORS[0];
+        let message = format!("stale ({old} §3, §4); see {old}-x and x{old}");
+        let moved = cite_in_force(&message, |id| id == new);
+        assert_eq!(
+            moved,
+            format!("stale ({new} §3, §4); see {old}-x and x{old}")
+        );
+        assert_eq!(cite_in_force(&message, |_| false), message);
+    }
+
+    /// `nuc explain` reads a successor as its old ADR for the clauses they share, and finds nothing
+    /// for a clause beyond them.
+    /// Verifies: API-citations-follow-the-successor
+    #[test]
+    fn explain_reads_a_successor_as_its_old_adr_for_the_shared_clauses() {
+        let (old, new, last) = SUCCESSORS[0];
+        assert_eq!(lines(new, Some(3)), lines(old, Some(3)));
+        assert!(!lines(new, Some(3)).is_empty());
+        assert_eq!(lines(new, None), lines(old, None));
+        assert!(lines(new, Some(last + 1)).is_empty());
+        assert_eq!(looked_up("NUC-other", Some(9)), Some("NUC-other"));
+    }
 
     #[test]
     fn a_clause_reads_with_or_without_its_sign_and_an_adr_by_its_category() {

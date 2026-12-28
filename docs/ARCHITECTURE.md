@@ -220,7 +220,11 @@ golden path and the test pattern an agent copies from are named here.
   explain <ADR> [§n]` lists the rules with their keys and the sensors whose `decides` names it
   ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)). A contract
   test holds each rule a `NUC-` ADR names in its Applies to, Decision, or Enforcement to name
-  that ADR, but for the pairs `tests/contract.nuc-decides` lists with their reasons.
+  that ADR, but for the pairs `tests/contract.nuc-decides` lists with their reasons. Where a tree
+  holds the file of a successor `explain::SUCCESSORS` lists, the shell's `cited` moves the
+  citations of the old ADR in the rules' findings to it, and `nuc explain` answers for the
+  successor as for the old ADR
+  ([API-citations-follow-the-successor](adr/API-citations-follow-the-successor.md)).
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
   the lines of API-command-line-explains-clauses, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
@@ -477,8 +481,8 @@ golden path and the test pattern an agent copies from are named here.
   release by
   a literal. The report of a run on the standard error is worded as the last runner worded it;
   under `--findings`, `gate::Report` leaves out a check that passed and skipped nothing, and a
-  sensor that did not fail
-  ([API-gate-prints-findings-alone](adr/API-gate-prints-findings-alone.md)).
+  sensor that did not fail and reports no finding
+  ([API-gate-findings-shows-sensor-findings](adr/API-gate-findings-shows-sensor-findings.md)).
   `shell::gate` reads `nuc.toml` through the `Tree` and runs the checks of the plan side by side,
   as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a thread each, through
   the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc sense`, or as the

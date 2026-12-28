@@ -479,7 +479,7 @@ pub struct Report {
 }
 
 /// How the report shows each check: by default, whole with `--verbose`, or with `--findings` only
-/// where it failed or skipped something (API-gate-prints-findings-alone).
+/// where it failed or skipped something (API-gate-findings-shows-sensor-findings).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Form {
     Default,
@@ -546,14 +546,17 @@ impl Report {
 /// A check's lines in the report in the `form` of the run. With `--findings`, a check that failed
 /// shows its default lines, and so does one that skipped something, as an entry all of whose rules
 /// `nuc.toml` leaves off or by a line it printed that holds `skip` once ASCII letters are lowered;
-/// a sensor that did not fail and a check that passed and skipped nothing show nothing
-/// (API-gate-prints-findings-alone §2–§4).
+/// a sensor that reports findings shows all it printed; any other sensor that did not fail and a
+/// check that passed and skipped nothing show nothing
+/// (API-gate-findings-shows-sensor-findings §2–§5).
 fn in_form(run: &Ran, form: Form) -> Vec<u8> {
     let skipped = |printed: &[u8]| {
         printed
             .split(|&b| b == b'\n')
             .any(|line| bash::contains(&line.to_ascii_lowercase(), b"skip"))
     };
+    let (Verdict::Passed(printed) | Verdict::Skipped(printed) | Verdict::Failed(printed)) =
+        &run.verdict;
     let findings = match &run.verdict {
         Verdict::Failed(_) => true,
         Verdict::Skipped(_) => !run.sensor,
@@ -563,8 +566,26 @@ fn in_form(run: &Ran, form: Form) -> Vec<u8> {
         Form::Default => line(run, false),
         Form::Verbose => line(run, true),
         Form::Findings if findings => line(run, false),
+        Form::Findings if run.sensor && reports_findings(printed) => line(run, true),
         Form::Findings => Vec::new(),
     }
+}
+
+/// Whether a sensor that did not fail reports findings: its first line holds `finding(s) for the
+/// reviewer` after a number other than 0, as the template's sensors word them
+/// (API-gate-findings-shows-sensor-findings §4).
+fn reports_findings(printed: &[u8]) -> bool {
+    let first = printed.split(|&b| b == b'\n').next().unwrap_or_default();
+    let first = String::from_utf8_lossy(first);
+    let Some(at) = first.find(" finding(s) for the reviewer") else {
+        return false;
+    };
+    let count: String = first[..at]
+        .chars()
+        .rev()
+        .take_while(char::is_ascii_digit)
+        .collect();
+    !count.is_empty() && count.chars().any(|c| c != '0')
 }
 
 /// A check's line in the report, as the runner words it: its last line where it passed, or all it

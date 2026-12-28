@@ -9091,7 +9091,7 @@ fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
 /// `nuc.toml` leaves off it shows those, each line saying it skipped, and nothing of a check that
 /// passed or a sensor, the end standing as by default. Beside `--ci` and `--only` it runs as the
 /// default does.
-/// Verifies: API-gate-prints-findings-alone
+/// Verifies: API-gate-findings-shows-sensor-findings
 #[test]
 fn gate_findings_prints_the_end_alone_on_a_green_tree() {
     let fixture = gate_fixture("gate-findings-green", "");
@@ -9135,7 +9135,7 @@ fn gate_findings_prints_the_end_alone_on_a_green_tree() {
 /// does, with the same findings on the standard output; on the standard error it shows the failed
 /// check in full, the line that skipped, and the end as by default, and nothing of the quiet check
 /// or a sensor. `--findings` beside `--verbose`, in either order, or twice, exits 2 with the usage.
-/// Verifies: API-gate-prints-findings-alone
+/// Verifies: API-gate-findings-shows-sensor-findings
 #[test]
 fn gate_findings_shows_the_failed_and_skipped_checks_alone() {
     let fixture = bash_tree(
@@ -9181,6 +9181,49 @@ fn gate_findings_shows_the_failed_and_skipped_checks_alone() {
         assert!(err.contains(nuc::gate::USAGE), "{args:?}: {err}");
         assert_eq!(stdout(&output), "", "{args:?}");
     }
+}
+
+/// A sensor that reports findings shows all it printed under `nuc gate --findings`, as `--verbose`
+/// shows it: where the branch deletes a test file, the tests-kept sensor's report; where it keeps
+/// every test, nothing of it.
+/// Verifies: API-gate-findings-shows-sensor-findings
+#[test]
+fn gate_findings_shows_a_sensor_that_reports_findings() {
+    let fixture = bash_tree(
+        "gate-findings-sensor",
+        &[("Quiet", "quiet", "echo all good\n")],
+    );
+    fixture.write("tests/kept_test.sh", "true\n");
+    fixture.commit("A test");
+    let rev = || {
+        stdout(&fixture.git(&["rev-parse", "HEAD"]))
+            .trim()
+            .to_owned()
+    };
+    let base = rev();
+    let kept = gate(
+        &fixture,
+        true,
+        &["--findings", "--ci", "main", &base, &base],
+    );
+    let kept = untimed(&stderr(&kept));
+    assert!(!kept.contains("Tests kept sensor"), "{kept}");
+    fixture.git(&["rm", "-q", "tests/kept_test.sh"]);
+    fixture.commit("The test goes");
+    let head = rev();
+    let verbose = gate(&fixture, true, &["--verbose", "--ci", "main", &base, &head]);
+    let output = gate(
+        &fixture,
+        true,
+        &["--findings", "--ci", "main", &base, &head],
+    );
+    let err = untimed(&stderr(&output));
+    let verbose = untimed(&stderr(&verbose));
+    let block = verbose
+        .split("\n==> ")
+        .find(|block| block.contains("finding(s) for the reviewer"))
+        .expect("the sensor's report under --verbose");
+    assert!(err.contains(&format!("\n==> {block}")), "{err}");
 }
 
 /// Where `nuc.toml` is missing, cannot be read, or asks for a newer `nuc`, each check of rules runs
@@ -12271,6 +12314,51 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A finding cites the successor of `NUC-hooks-run-nuc` where the tree's `docs/adr/` holds its
+/// file, and the old ADR where it does not; `nuc explain` of the successor answers as the old ADR
+/// for the clauses they share and exits 2 beyond them.
+/// Verifies: API-citations-follow-the-successor
+#[test]
+fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
+    let (old, new, last) = nuc::explain::SUCCESSORS[0];
+    let release = support::SHIMS_RELEASE;
+    let config = format!("minimum = \"{release}\"\nrules = [\"hooks/pin\"]\n");
+    let fixture = Fixture::project("cites-successor", &config, README);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stdout(&output));
+    assert!(
+        stdout(&output).contains(&format!("({old} §2) [hooks/pin:absent]")),
+        "{}",
+        stdout(&output)
+    );
+    fixture.write(
+        &format!("docs/adr/{new}.md"),
+        &format!("# {new}: the successor\n"),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stdout(&output));
+    assert!(
+        stdout(&output).contains(&format!("({new} §2) [hooks/pin:absent]")),
+        "{}",
+        stdout(&output)
+    );
+    assert!(!stdout(&output).contains(old), "{}", stdout(&output));
+
+    let output = fixture.nuc(&["explain", new, "§2"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        stdout(&fixture.nuc(&["explain", old, "§2"]))
+    );
+    assert!(
+        stdout(&output).starts_with("hooks/pin "),
+        "{}",
+        stdout(&output)
+    );
+    let beyond = format!("§{}", last + 1);
+    assert_eq!(code(&fixture.nuc(&["explain", new, &beyond])), Some(2));
 }
 
 /// The pairs of a `NUC-` ADR and a rule whose `decides` need not name it, each with its reason.

@@ -299,7 +299,7 @@ struct Options<'a> {
 /// not decided, with the usage. `--changed` selects no check; the shims still pass it, and it is
 /// read only to refuse it beside `--ci` (API-gate-runs-lists-per-release §2,
 /// SEC-gate-jobs-split-declared-checks §10). `--findings` is taken once, and not beside `--verbose`
-/// (API-gate-prints-findings-alone §1).
+/// (API-gate-findings-shows-sensor-findings §1).
 fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
     let (mut verbose, mut findings) = (false, false);
     let mut read = Options {
@@ -1093,7 +1093,7 @@ mod tests {
 
     /// `--findings` is taken once, beside `--changed`, `--only`, or `--ci`, and not beside
     /// `--verbose`, in either order.
-    /// Verifies: API-gate-prints-findings-alone
+    /// Verifies: API-gate-findings-shows-sensor-findings
     #[test]
     fn findings_is_taken_once_and_not_beside_verbose() {
         let form = |args: &[&str]| read_options(args).map(|read| read.form);

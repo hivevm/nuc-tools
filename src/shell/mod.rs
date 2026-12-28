@@ -297,7 +297,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     if needs(Input::Identity) && !inputs.setup_file {
         inputs.identity = tree.read_identity()?;
     }
-    let (findings, notes) = run_rules(&selected, &inputs, unplaced)?;
+    let (findings, notes) = cited(&tree.root, run_rules(&selected, &inputs, unplaced))?;
     if let Some(finding) = findings.iter().find(|f| unspelled.contains(&f.file)) {
         return Err(format!(
             "{}: a finding names a path that is no UTF-8, which nuc cannot spell as the bash does — not decided",
@@ -310,6 +310,22 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         notes,
         without_adapter: !tree.has_adapter(),
     })
+}
+
+/// The findings and the refusal of a run with each citation of an old ADR moved to its successor
+/// where the tree at `root` holds the successor's file, by a test of existence, which reads nothing
+/// (Q-12, API-citations-follow-the-successor §1).
+fn cited(
+    root: &Path,
+    run: Result<(Vec<Finding>, Vec<String>), String>,
+) -> Result<(Vec<Finding>, Vec<String>), String> {
+    let present = |id: &str| root.join("docs/adr").join(format!("{id}.md")).is_file();
+    let cite = |text: &str| crate::explain::cite_in_force(text, present);
+    let (mut findings, notes) = run.map_err(|refusal| cite(&refusal))?;
+    for finding in &mut findings {
+        finding.message = cite(&finding.message);
+    }
+    Ok((findings, notes))
 }
 
 /// The outcome of every rule turned on, carried out alike: the first refusal ends the run not
