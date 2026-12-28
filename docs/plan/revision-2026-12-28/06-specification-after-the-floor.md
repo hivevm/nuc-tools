@@ -21,7 +21,7 @@ supported tree has:
   run in-process". `src/shell/gate.rs` starts only the programs of declared checks. Draft: "`nuc
   gate` also spawns the programs the checks a project declares name." This moves clause 6 of the
   accepted ARCH-rules-git-gate-runs-bash, so it waits for the successor of
-  docs/plan/revision-2026-12-28/04-the-rules-left-to-the-bash.md, or lands with it.
+  docs/plan/nuc-0-16-1/01-the-adrs-of-0-16-1.md, or lands with it.
 - **Assumptions**: "The template switches its hooks over to `nuc` check by check, as each reaches
   parity". Draft: drop the first half; keep "keeps its rules in `AGENTS.md`, the ADRs, and the
   skills".
@@ -50,7 +50,7 @@ CI's release, release-test, and deny jobs decide it. The human chooses one:
 ## Blocked by
 
 - None (can start immediately); the runtime dependency waits for
-  docs/plan/revision-2026-12-28/04-the-rules-left-to-the-bash.md.
+  docs/plan/nuc-0-16-1/01-the-adrs-of-0-16-1.md.
 
 ## Mode
 
