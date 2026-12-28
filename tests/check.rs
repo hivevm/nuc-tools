@@ -870,6 +870,39 @@ fn boundary_reports_each_form_of_a_call_at_the_line_the_bash_names() {
     );
 }
 
+/// A Unicode white space character beside `gh` hides no call: `gh<U+2003>api` and `<U+2003>gh
+/// api` are calls, a line behind such a space whose first character is `#` is a comment, and a
+/// byte of no UTF-8 is read as before; `nuc explain` says what a blank is.
+/// Verifies: API-boundary-core-reads-unicode-blanks
+#[test]
+fn boundary_reads_a_unicode_space_as_a_blank() {
+    let fixture = boundary_fixture("boundary-unicode-blanks");
+    fixture.write(
+        "scripts/check-x.sh",
+        "gh\u{2003}api x\n\u{2003}gh api x\n\u{2003}# gh api x\ngit log\u{a0}# gh\nx=1\n",
+    );
+    let lib = fixture.root().join("scripts/lib");
+    std::fs::create_dir_all(&lib).expect("the directory");
+    std::fs::write(lib.join("x.sh"), b"\xffx=gh\ngh\xa0api\n").expect("the file");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        boundary_keys(&output),
+        [
+            "scripts/check-x.sh:1 cli",
+            "scripts/check-x.sh:2 cli",
+            "scripts/lib/x.sh:1 cli"
+        ]
+    );
+    let output = fixture.nuc(&["explain", "boundary/core"]);
+    assert_eq!(code(&output), Some(0));
+    assert!(
+        stdout(&output).contains("A blank is any Unicode white space character."),
+        "{}",
+        stdout(&output)
+    );
+}
+
 /// The core scripts are those the bash's globs and `find` list: each `scripts/*.sh`, a link
 /// followed, each file of `scripts/lib/` and `.githooks/`, a hidden one left out, and each regular
 /// file `*.sh` below `.agents/skills/`, hidden ones in, no link taken; never a self-test

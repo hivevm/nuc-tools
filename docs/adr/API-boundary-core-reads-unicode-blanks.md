@@ -1,6 +1,6 @@
 # API-boundary-core-reads-unicode-blanks: From template release v0.16.0, `boundary/core` reads every Unicode white space character as a blank, and a byte of no UTF-8 as it reads it today
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `boundary/core`, in `src/rules/boundary_core.rs`, what it reads as a blank in its patterns, in its skip of a comment line, and in its cut of a trailing comment, its unit cases of characters outside ASCII, its `nuc explain` text, and the backlog entry `ported-checks-decide-in-the-c-locale.md`
