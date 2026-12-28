@@ -462,7 +462,8 @@ pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, 
 /// files `sourced_inputs` names, by path with their bytes. A file kept so is in the tree as the
 /// plan leaves it, so its own lines are read in turn, until no script is left to read. Each line
 /// that sources a file the plan deleted is listed, kept by an earlier pass or not. A script the
-/// plan judges for an earlier reason carries that reason alone, and its lines still keep a file.
+/// plan judges for an earlier reason carries that reason alone, its lines still keep a file, and
+/// that reason's message names each file they keep.
 pub fn keep_sourced<T: AsRef<[u8]>>(
     plan: &mut Plan,
     scripts: &BTreeMap<String, T>,
@@ -486,6 +487,7 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
     // earlier pass kept still lists the line of a script read later.
     let planned = deleted(plan);
     let mut read = BTreeSet::new();
+    let mut keeps: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     loop {
         let deleted = deleted(plan);
         let mut kept = BTreeSet::new();
@@ -500,7 +502,12 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
                 if !planned.contains(&target) {
                     continue;
                 }
-                if !judged.contains(path) {
+                if judged.contains(path) {
+                    keeps
+                        .entry(path.clone())
+                        .or_default()
+                        .insert(target.clone());
+                } else {
                     plan.judgments.push(Finding {
                         rule: FILE.id,
                         reason: SOURCED,
@@ -517,11 +524,35 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
             }
         }
         if kept.is_empty() {
-            return;
+            break;
         }
         for path in kept {
             plan.changes.remove(&path);
         }
+    }
+    // The earlier reason's message names each file the script's lines keep.
+    for finding in &mut plan.judgments {
+        let Some(files) = keeps.get(&finding.file) else {
+            continue;
+        };
+        if finding.rule != FILE.id || finding.reason == SOURCED {
+            continue;
+        }
+        let files = files
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let with = format!(
+            "delete it or keep it, and with it {files}, which it sources and nuc upgrade keeps:"
+        );
+        finding.message = match finding.message.split_once("delete it or keep it:") {
+            Some((head, tail)) => format!("{head}{with}{tail}"),
+            None => format!(
+                "{}; it sources {files}, which nuc upgrade keeps",
+                finding.message
+            ),
+        };
     }
 }
 
@@ -2083,14 +2114,20 @@ mod tests {
 
     #[test]
     fn a_script_judged_for_an_earlier_reason_carries_no_sourced_line() {
+        let kept = "v0.17.0 removes it, and the project changed it since v0.16.0; delete it or \
+                    keep it: git diff x";
         let mut plan = Plan {
             changes: [("lib/a.sh".to_owned(), Change::Delete)].into(),
-            judgments: vec![judgment("scripts/own.sh", KEPT, String::new())],
+            judgments: vec![judgment("scripts/own.sh", KEPT, kept.to_owned())],
         };
-        let scripts: BTreeMap<String, &[u8]> =
-            [("scripts/own.sh".to_owned(), &b"source lib/a.sh\n"[..])].into();
+        let scripts: BTreeMap<String, &[u8]> = [(
+            "scripts/own.sh".to_owned(),
+            &b"source lib/a.sh\n. lib/a.sh\n"[..],
+        )]
+        .into();
         keep_sourced(&mut plan, &scripts, &tree(&[]), Version(0, 17, 0));
-        // The file is still kept; the path carries only its first reason.
+        // The file is still kept; the path carries only its first reason, whose message names
+        // the file its lines keep, once.
         assert!(plan.changes.is_empty());
         assert_eq!(
             plan.judgments
@@ -2098,6 +2135,11 @@ mod tests {
                 .map(|f| (f.file.as_str(), f.reason))
                 .collect::<Vec<_>>(),
             [("scripts/own.sh", KEPT)]
+        );
+        assert_eq!(
+            plan.judgments[0].message,
+            "v0.17.0 removes it, and the project changed it since v0.16.0; delete it or keep it, \
+             and with it lib/a.sh, which it sources and nuc upgrade keeps: git diff x"
         );
     }
 
