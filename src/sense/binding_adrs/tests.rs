@@ -26,11 +26,21 @@ fn changed(paths: &[&str]) -> Listing {
 
 /// The report where no path is named with checks of its own.
 fn plain(sections: bool, listing: &Listing, record: &Record) -> String {
+    let form = if sections {
+        Form::Sections
+    } else {
+        Form::Default
+    };
+    formed(form, listing, record)
+}
+
+/// The report in the form, where no path is named with checks of its own.
+fn formed(form: Form, listing: &Listing, record: &Record) -> String {
     assert!(
         checked_paths(listing, record).is_empty(),
         "no file is read for checks"
     );
-    let report = report(sections, listing, record, &Diffs::new()).expect("a report");
+    let report = report(form, listing, record, &Diffs::new()).expect("a report");
     String::from_utf8(report).expect("UTF-8")
 }
 
@@ -39,7 +49,8 @@ fn the_arguments_read_as_the_bash_reads_them() {
     assert_eq!(
         parse(&["main", "work"]),
         Some(Args {
-            sections: false,
+            form: Form::Default,
+            adrs: Vec::new(),
             named: Vec::new(),
             base: Some("main"),
             head: Some("work"),
@@ -51,7 +62,7 @@ fn the_arguments_read_as_the_bash_reads_them() {
     assert_eq!(parse(&["--sections", "--path"]), None);
     let named = parse(&["--path", "./src/x.rs", "--sections", "--path", "--x"]).unwrap();
     assert_eq!(named.named, ["src/x.rs", "--x"]);
-    assert!(named.sections);
+    assert_eq!(named.form, Form::Sections);
     // Beside `--path`, a base is refused; a third positional argument likewise.
     assert_eq!(parse(&["--path", "a", "HEAD"]), None);
     assert_eq!(parse(&["a", "b", "c"]), None);
@@ -414,7 +425,7 @@ fn a_file_named_with_checks_is_read_only_where_the_bash_runs_checked() {
             (path.clone(), diffed)
         })
         .collect();
-    let report = report(false, &listing, &record, &diffs).unwrap();
+    let report = report(Form::Default, &listing, &record, &diffs).unwrap();
     let report = String::from_utf8(report).unwrap();
     assert!(!report.contains("FIX-a-b"), "{report}");
     assert!(report.contains("  - FIX-c-d (docs/adr/FIX-c-d.md) — c.sh\n"));
@@ -581,7 +592,133 @@ fn an_unsearched_successor_drops_nothing_and_an_unread_predecessor_is_refused() 
         "Binding ADRs sensor: nothing to compare — no base given and no main to compare with.\n";
     assert_eq!(plain(false, &Listing::Nothing, &record), nothing);
     record.adrs[1].searched = true;
-    let refusal = report(false, &Listing::Nothing, &record, &Diffs::new())
+    let refusal = report(Form::Default, &Listing::Nothing, &record, &Diffs::new())
         .expect_err("the predecessor is not read");
     assert_eq!(refusal.reason, "file");
+}
+
+/// `--compact` prints what `--sections` prints but an ADR listed, as its `=== <ID> ===` line, its
+/// `We will` sentence on one line, and a line per numbered clause and bold bullet; an ADR of prose
+/// as its title; and a last line that names `--adr`.
+/// Verifies: API-binding-adrs-prints-compact
+#[test]
+fn compact_prints_the_decision_and_its_headings_and_the_titles_of_prose() {
+    let body = "## Decision\n\nWe will have `a.b. c` print\nthe line. More.\n\n\
+                1. **The option `--x`.** It takes.\n   - **indented:** no\n\
+                2. **What it keeps:** all.\n\n**Out of scope:**\n\n- **a bullet** that binds\n\n\
+                ## Enforcement\n\nA sensor.\n";
+    let mut record = record(vec![
+        adr("docs/adr/FIX-a-b.md", "🟢 accepted", "`README.md`", body),
+        adr("docs/adr/FIX-c-d.md", "🟡 proposed", "every ADR", ""),
+        adr("docs/adr/FIX-e-f.md", "🟢 accepted", "`tools/`", ""),
+        adr(
+            "docs/adr/FIX-g-h.md",
+            "🟢 accepted",
+            "`x`",
+            "## Decision\n\nWe will not.\n",
+        ),
+    ]);
+    record.adrs[1].text = b"# FIX-c-d: the title: of prose\n\n- **Status:** \xf0\x9f\x9f\xa1 \
+        proposed\n- **Applies to:** every ADR\n"
+        .to_vec();
+    let listing = Listing::Named(vec![b"README.md".to_vec(), b"x".to_vec()]);
+    let sections = plain(true, &listing, &record);
+    let first = sections.lines().take(5).collect::<Vec<_>>().join("\n");
+    assert_eq!(
+        formed(Form::Compact, &listing, &record),
+        format!(
+            "{first}\n  - FIX-c-d: the title: of prose\n\n\
+             === FIX-a-b ===\nWe will have `a.b. c` print the line.\n  §1 The option `--x`\n  \
+             §2 What it keeps\n  - a bullet\n\n=== FIX-g-h ===\nWe will not.\n\n\
+             Read an ADR's header, Decision, and Enforcement with: nuc sense binding-adrs --adr \
+             <ID>\n"
+        )
+    );
+    assert!(
+        first.ends_with("match the prose against the work:"),
+        "{first}"
+    );
+}
+
+/// `--compact` keeps the first line and the drops of `--sections`, where no path is named too.
+/// Verifies: API-binding-adrs-prints-compact
+#[test]
+fn compact_keeps_the_first_line_and_what_stands_before_the_adrs() {
+    let record = record(vec![adr(
+        "docs/adr/FIX-c-d.md",
+        "🟢 accepted",
+        "every ADR",
+        "",
+    )]);
+    for listing in [Listing::Nothing, changed(&[])] {
+        let sections = plain(true, &listing, &record);
+        let compact = formed(Form::Compact, &listing, &record);
+        let kept = sections.trim_end_matches("  - FIX-c-d: every ADR\n");
+        assert_eq!(
+            compact,
+            format!(
+                "{kept}  - FIX-c-d: T\n\nRead an ADR's header, Decision, and Enforcement with: \
+                 nuc sense binding-adrs --adr <ID>\n"
+            )
+        );
+    }
+}
+
+/// `--compact` with `--sections` is refused, and `--adr` beside any other argument; `--adr` alone
+/// reads its IDs in the order named.
+/// Verifies: API-binding-adrs-prints-compact
+#[test]
+fn compact_and_adr_parse_as_the_adr_decides() {
+    let compact = parse(&["--compact", "--path", "a"]).unwrap();
+    assert_eq!(compact.form, Form::Compact);
+    assert_eq!(
+        parse(&["--compact", "main", "work"]).unwrap().form,
+        Form::Compact
+    );
+    assert_eq!(parse(&["--compact", "--sections"]), None);
+    assert_eq!(parse(&["--sections", "--path", "a", "--compact"]), None);
+    assert_eq!(
+        parse(&["--adr", "B-x", "--adr", "A-y"]).unwrap().adrs,
+        ["B-x", "A-y"]
+    );
+    for refused in [
+        &["--adr"][..],
+        &["--adr", ""],
+        &["--adr", "--path"],
+        &["--adr", "A-y", "--path", "a"],
+        &["--path", "a", "--adr", "A-y"],
+        &["--adr", "A-y", "--compact"],
+        &["--adr", "A-y", "--sections"],
+        &["--adr", "A-y", "main"],
+        &["--adr", "A-y", "main", "work"],
+    ] {
+        assert_eq!(parse(refused), None, "{refused:?}");
+    }
+}
+
+/// `--adr` prints of each ADR named what `--sections` prints of an ADR listed, in the order named.
+/// Verifies: API-binding-adrs-prints-compact
+#[test]
+fn adr_prints_the_sections_of_each_named_in_order() {
+    let a = adr(
+        "docs/adr/FIX-a-b.md",
+        "⚪ superseded",
+        "`x`",
+        "## Decision\n\nA.\n",
+    );
+    let c = adr(
+        "docs/adr/FIX-c-d.md",
+        "🟢 accepted",
+        "prose",
+        "## Enforcement\n\nC.\n",
+    );
+    let out = String::from_utf8(named_sections(&[c, a])).unwrap();
+    let c_at = out
+        .find("=== FIX-c-d (docs/adr/FIX-c-d.md): the header")
+        .unwrap();
+    let a_at = out
+        .find("=== FIX-a-b (docs/adr/FIX-a-b.md): the header")
+        .unwrap();
+    assert!(c_at < a_at, "{out}");
+    assert!(out.contains("## Decision\n\nA.\n"), "{out}");
 }

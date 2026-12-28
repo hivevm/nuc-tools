@@ -1,6 +1,6 @@
 # API-binding-adrs-prints-compact: `nuc sense binding-adrs --compact` prints each binding ADR as its decision and its clause headings, each ADR of prose as its title, and `--adr <ID>` prints an ADR's sections
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the options `--compact` and `--adr` of `nuc sense binding-adrs`, what the sensor prints under them, how they combine with its other arguments, `src/sense/binding_adrs.rs`, and their tests

@@ -128,6 +128,9 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     }
     if sensor.name == binding_adrs::SENSOR.name {
         let parsed = binding_adrs::parse(args).ok_or_else(super::usage)?;
+        if !parsed.adrs.is_empty() {
+            return named_adrs(&tree, &parsed.adrs).map(passed);
+        }
         let report = binding_adrs(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
         return Ok(passed(report));
     }
@@ -982,7 +985,35 @@ fn binding_adrs(tree: &Tree, args: &binding_adrs::Args) -> Result<Vec<u8>, Refus
         refuse_moved_submodule(sensor, drivers, &diff)?;
         diffs.insert(path, binding_adrs::Diffed { file, diff });
     }
-    binding_adrs::report(args.sections, &listing, &record, &diffs)
+    binding_adrs::report(args.form, &listing, &record, &diffs)
+}
+
+/// What `binding-adrs --adr <ID>...` prints: the sections of each ADR named, `docs/adr/<ID>.md` in
+/// the working tree whatever its status, read as `--path` reads the ADRs. An ID that names no
+/// such file is a usage error, and nothing is printed (API-binding-adrs-prints-compact §6).
+fn named_adrs(tree: &Tree, ids: &[&str]) -> Result<Vec<u8>, String> {
+    let change = Change {
+        base: String::new(),
+        head: "HEAD".to_owned(),
+        worktree: true,
+    };
+    let mut adrs = Vec::new();
+    for id in ids {
+        let path = format!("{}/{id}.md", binding_adrs::DIR);
+        let named = !id.contains(['/', '\\'])
+            && crate::adr::is_category_name(&format!("{id}.md"))
+            && tree.is_file_inside(&tree.root.join(&path))?;
+        if !named {
+            return Err(format!("--adr {id}: no ADR {path}; {}", super::usage()));
+        }
+        let text = shown(tree, &change, &path).map_err(|refusal| refusal.to_string())?;
+        adrs.push(binding_adrs::Adr {
+            path: path.into_bytes(),
+            text,
+            searched: false,
+        });
+    }
+    Ok(binding_adrs::named_sections(&adrs))
 }
 
 /// The paths a change touches, as `git diff --name-only --no-renames` names them unquoted under

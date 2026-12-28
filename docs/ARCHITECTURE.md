@@ -287,7 +287,9 @@ golden path and the test pattern an agent copies from are named here.
   does ([API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md)). Six of the ported take
   only the values the shell gathered: binding-adrs
   takes the file and the diff of each path `binding_adrs::checked_paths` names, and the file of
-  each ADR `binding_adrs::superseded` names, which the shell reads before the report; rule-load
+  each ADR `binding_adrs::superseded` names, which the shell reads before the report, and for its
+  own `--adr` the files of the ADRs named
+  ([API-binding-adrs-prints-compact](adr/API-binding-adrs-prints-compact.md)); rule-load
   takes the text of `AGENTS.md`, the report of the port of binding-adrs, and the skills.
   review-binding asks git through a trait, below, since each of its questions depends on the
   answer before, and so does plain-rules through `plain_rules::History` for the history of a

@@ -3103,6 +3103,84 @@ fn binding_adrs_sections_print_prose_by_its_words() {
     );
 }
 
+/// `binding-adrs --compact` prints the ADRs that name a path of the change as their decision and
+/// the headings of their clauses, and ten ADRs of prose one line each, in at most a quarter of the
+/// lines of `--sections`; `--adr` twice prints both ADRs' sections in the order named; an unknown
+/// ID, `--compact` with `--sections`, and `--adr` beside `--path` or `--compact` exit 2.
+/// Verifies: API-binding-adrs-prints-compact
+#[test]
+fn binding_adrs_compact_prints_the_headings_and_adr_the_sections() {
+    let fixture = Fixture::project("sense-binding-adrs-compact", CONFIG, README);
+    let clauses: String = (1..=8)
+        .map(|n| format!("{n}. **Clause {n}.** It holds\n   over\n   five\n   lines\n   here.\n\n"))
+        .collect();
+    let adr = |id: &str, applies: &str| {
+        fixture.write(
+            &format!("docs/adr/{id}.md"),
+            &format!(
+                "# {id}: the title of {id}\n\n- **Status:** 🟢 accepted\n- **Date:** 2026-12-28\n\
+                 - **Applies to:** {applies}\n\n## Context\n\nWhy.\n\n## Decision\n\n\
+                 We will do `a.b` for\n{id}. Then more.\n\n{clauses}\n## Enforcement\n\n\
+                 A test.\n\n- one\n- two\n- three\n- four\n- five\n- six\n"
+            ),
+        );
+    };
+    adr("FIX-a-rule", "`src/a.rs`");
+    adr("FIX-b-rule", "`src/b.rs`");
+    for n in 0..10 {
+        adr(
+            &format!("FIX-p{n}-rule"),
+            "the whole of the work, whatever it touches",
+        );
+    }
+    fixture.commit("record");
+    let run = |args: &[&str]| fixture.nuc(&[&["sense", "binding-adrs"][..], args].concat());
+    let paths = ["--path", "src/a.rs", "--path", "src/b.rs"];
+    let sections = run(&[&["--sections"][..], &paths].concat());
+    let compact = run(&[&["--compact"][..], &paths].concat());
+    assert_eq!(code(&compact), Some(0), "{}", stderr(&compact));
+    let compact = stdout(&compact);
+    let first = stdout(&sections).lines().next().unwrap().to_owned();
+    assert!(compact.starts_with(&format!("{first}\n")), "{compact}");
+    assert!(
+        compact.contains(
+            "\n=== FIX-a-rule ===\nWe will do `a.b` for FIX-a-rule.\n  §1 Clause 1\n  §2 Clause 2\n"
+        ),
+        "{compact}"
+    );
+    assert!(compact.contains("\n=== FIX-b-rule ===\n"), "{compact}");
+    assert!(
+        compact.contains("\n  - FIX-p9-rule: the title of FIX-p9-rule\n"),
+        "{compact}"
+    );
+    assert!(compact.ends_with("--adr <ID>\n"), "{compact}");
+    let lines = compact.lines().count();
+    let full = stdout(&sections).lines().count();
+    assert!(4 * lines <= full, "{lines} of {full} lines");
+    let both = run(&["--adr", "FIX-p3-rule", "--adr", "FIX-a-rule"]);
+    assert_eq!(code(&both), Some(0), "{}", stderr(&both));
+    let both = stdout(&both);
+    let p3 = both
+        .find("=== FIX-p3-rule (docs/adr/FIX-p3-rule.md): the header")
+        .unwrap();
+    let a = both
+        .find("=== FIX-a-rule (docs/adr/FIX-a-rule.md): the header")
+        .unwrap();
+    assert!(p3 < a, "{both}");
+    assert!(both.contains("## Enforcement\n\nA test.\n"), "{both}");
+    for refused in [
+        &["--adr", "FIX-a-rule", "--adr", "FIX-zz-rule"][..],
+        &["--adr", "../README"],
+        &["--compact", "--sections", "--path", "src/a.rs"],
+        &["--adr", "FIX-a-rule", "--path", "src/a.rs"],
+        &["--adr", "FIX-a-rule", "--compact"],
+    ] {
+        let output = run(refused);
+        assert_eq!(code(&output), Some(2), "{refused:?}");
+        assert!(stdout(&output).is_empty(), "{refused:?}");
+    }
+}
+
 /// A partial clone's lazy fetch of an object it lacks starts no transport, so that no command the
 /// repository's configuration names for one runs, not even where it turns the transport back on
 /// (Q-7, Q-11); and an entry whose object the clone lacks is not decided, where reading it as an
