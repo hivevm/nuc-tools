@@ -3,7 +3,7 @@
 ## Problem
 
 Template release v0.16.0 supersedes
-NUC-checks-are-bash (now NUC-checks-run-by-nuc) with `NUC-checks-run-by-nuc`. `nuc` 0.14.0
+the bash ADR (now NUC-checks-run-by-nuc) with `NUC-checks-run-by-nuc`. `nuc` 0.14.0
 has the old ADR built in at several places (#229):
 
 - `traceability/sensor-tests` asks the self-test of each sensor script to cite the old ADR, and two
@@ -128,12 +128,12 @@ check with its ADR.
     bash hooks of v0.11.1 and the trees of v0.14.x and of derived projects go.
 - **`traceability/sensor-tests`** accepts a self-test that cites `NUC-checks-run-by-nuc` where the
   tree's
-  NUC-checks-are-bash (now NUC-checks-run-by-nuc)
+  the bash ADR (now NUC-checks-run-by-nuc)
   reads superseded by it, and the old ADR where it is in force.
 - **`budget/list`** asks a line only of each `NUC-` ADR in force.
 - **`shell/mode`** holds `.github/scripts/*.sh` too, beside `scripts/*.sh` and the skills' scripts.
 - **The texts.** Each message, refusal, and `nuc explain` text that cites
-  NUC-checks-are-bash (now NUC-checks-run-by-nuc) moves
+  the bash ADR (now NUC-checks-run-by-nuc) moves
   to the successor by the map of v0.16.0: clauses 1, 2, and 9 to clause 6; clauses 3, 5, and 6 to
   clause 3; clause 4 to clause 4; clause 7 to clause 5; clause 8 has none. Each that names a script
   under `scripts/` that a release from v0.15.0 does not ship leads with what holds on a tree without
@@ -146,7 +146,7 @@ check with its ADR.
 - **The shims** of 0.15.0:
   - their comments name `nuc gate` and `nuc check`, not the runner;
   - their four refusals cite `NUC-checks-run-by-nuc §3` where the tree has that ADR as a file, and
-    NUC-checks-are-bash §6 (now NUC-checks-run-by-nuc)
+    clause 6 of the bash ADR (now NUC-checks-run-by-nuc)
     otherwise, as the shims' ADR of 0.15.0 (now API-shims-cite-checks-adr) decides;
   - each comment line is within 100 columns.
 - **The tests of the shims** assert each refusal and each warning of every shim by its exit code
@@ -221,7 +221,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 - **The shims' red refusal:** the shims' ADR of 0.15.0 (now API-shims-cite-checks-adr) supersedes
   the first shims' ADR (now API-shims-cite-checks-adr),
   whose clause on what the shim runs fixes the citation of
-  NUC-checks-are-bash §6 (now NUC-checks-run-by-nuc). The review of
+  clause 6 of the bash ADR (now NUC-checks-run-by-nuc). The review of
   ticket 04 found it, and ticket 04 proposes it, not ticket 01.
 
 The texts, the other lines of the shims, and their tests need no ADR: they follow the map of

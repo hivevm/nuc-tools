@@ -14,7 +14,7 @@ names have landed. Then this repository:
 - then takes up template v0.17.0 in a take-up of its own, as the maintainer decided on
   2026-12-27. With 0.16.0, `docs/adr-refs` skips the hooks the pin holds and each file
   `.gitattributes` marks `linguist-generated`, so the deletion of the file of
-  NUC-checks-are-bash (now NUC-checks-run-by-nuc)
+  the bash ADR (now NUC-checks-run-by-nuc)
   leaves the marked copies green. The first run of ticket 12, in
   `.scratch/t12-take-up-v0-17-0-wip.patch`, is its guide: the claim script, its self-test, and its
   library go, and with them the "Claim self-test" table of `nuc.toml` and their paths in the own

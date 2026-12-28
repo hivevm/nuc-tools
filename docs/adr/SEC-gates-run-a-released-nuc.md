@@ -114,8 +114,8 @@ None.
 - **No `nuc` in any gate, and stay on template v0.11.1** — what this repository decided first. The
   gates stay bash, and this repository never takes up the hooks it ships to every project. Its own
   gate would no longer be the one derived projects run.
-- **The switch as a supersession of NUC-checks-are-bash §1** — no project ADR supersedes a `NUC-`
-  clause; it narrows one ([NUC-base-is-fixed §1](NUC-base-is-fixed.md), NUC-checks-are-bash §8).
+- **The switch as a supersession of NUC-checks-run-by-nuc §6** — no project ADR supersedes a `NUC-`
+  clause; it narrows one ([NUC-base-is-fixed §1](NUC-base-is-fixed.md)).
 - **Install `nuc` in CI by the Action, pinned by the SHA of its release commit and exempted from
   Dependabot.** One step and no committed files. But it is an exception to
   SEC-action-shas-checked-by-nuc that moves only by hand. A reviewer cannot tell that pin from a
@@ -137,7 +137,7 @@ None.
 
 - [`docs/SPECIFICATION.md`](../SPECIFICATION.md): G-11, and *Constraints*, on the migration check
   by check.
-- [NUC-checks-are-bash](NUC-checks-are-bash.md): the checks, the hooks, the local gate, and the
+- [NUC-checks-run-by-nuc](NUC-checks-run-by-nuc.md): the checks, the hooks, the local gate, and the
   binary in place of the scripts.
 - [NUC-hooks-run-nuc](NUC-hooks-run-nuc.md): the hooks as pinned shims, clause 4, and its latitude
   for a project that pins actions by SHA.

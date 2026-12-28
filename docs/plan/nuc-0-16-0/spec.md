@@ -7,7 +7,7 @@ template's table on #240 shows, and each can take up v0.16.0 or v0.17.0 with `nu
 `nuc` 0.15.0 still carries what only a tree of v0.15.x needs:
 
 - the branches for
-  NUC-checks-are-bash (now NUC-checks-run-by-nuc)
+  the bash ADR (now NUC-checks-run-by-nuc)
   in force: the texts that cite it, the shims' fallback to it,
   the old branch of `traceability/sensor-tests`, and the clauses `traceability/coverage` counts
   for it;
@@ -72,7 +72,7 @@ The rest of what #236 asks comes with `nuc` 0.16.0 too, in tickets 06 to 08:
 
 A tree of v0.15.x is refused, with the advice to take up v0.16.0 with `nuc` 0.15.0 first. `nuc`
 0.16.0 carries no branch for
-NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force, and no parity harness.
+the bash ADR (now NUC-checks-run-by-nuc) in force, and no parity harness.
 
 ## Existing behaviour
 
@@ -137,7 +137,7 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
 2. As the maintainer of nuc-tools, I want the parity harness, its job, and its corpus gone, so that
    no push waits for a comparison with bash that no release ships.
 3. As the maintainer of nuc-tools, I want the code for
-   NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force gone, so that
+   the bash ADR (now NUC-checks-run-by-nuc) in force gone, so that
    each text and rule asks for the ADR every supported release has.
 4. As the maintainer of a project with product jobs, I want to run my declared checks in several
    gate jobs of `checks.yml`, so that I need no second workflow and no structural test. Until a
@@ -227,7 +227,7 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
   12; SEC-gate-jobs-split-declared-checks flips with the first test of ticket 04, and
   API-tree-without-adapter-reports-nothing with the first test of ticket 05.
 - **The take-up.** Ticket 12 takes up template v0.16.0, not v0.17.0. v0.16.0 keeps the file of
-  NUC-checks-are-bash (now NUC-checks-run-by-nuc),
+  the bash ADR (now NUC-checks-run-by-nuc),
   superseded, so a citation of it in a pinned copy reads `inactive`, which a
   `linguist-generated` mark exempts. v0.17.0 deletes the file, and `nuc` 0.15.0 fails each such
   citation as `unmatched`. `nuc` 0.16.0's `docs/adr-refs` reports nothing on a file
@@ -241,7 +241,7 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
     that takes it up to v0.16.0.
   - `nuc upgrade` takes a tree from v0.16.0 on to a later release only.
   - The code for
-    NUC-checks-are-bash (now NUC-checks-run-by-nuc)
+    the bash ADR (now NUC-checks-run-by-nuc)
     in force goes: its texts, the shims' fallback, the old branch
     of `traceability/sensor-tests`, and its clauses in `traceability/coverage`. So do the paths
     only v0.15.0 needs, and the keys no run can reach.
@@ -330,7 +330,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   v0.16.0, which refuses a tree of
   v0.15.x naming 0.15.0. With it, the supersession of each accepted ADR that
   decides only v0.15.x or
-  NUC-checks-are-bash (now NUC-checks-run-by-nuc) in force. Candidates:
+  the bash ADR (now NUC-checks-run-by-nuc) in force. Candidates:
   the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
   API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries,
   the sensor tests' ADR of 0.15.0 (now API-sensor-tests-cite-checks-adr) (clause 2),
