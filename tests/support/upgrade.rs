@@ -161,13 +161,17 @@ pub fn three_way_project(template: &Fixture) -> Fixture {
     project
 }
 
-/// A project derived from v0.16.0 of a template whose v0.17.0 deletes four libraries, three of
-/// them sourced by own scripts in each of the three forms, and one sourced only in forms that
-/// source nothing: a word of another form, a file without `.sh`, and a script the new release
-/// has. A fifth library the release keeps is sourced too.
+/// A project derived from v0.16.0 of a template whose v0.17.0 deletes six libraries, four of
+/// them sourced by own scripts in each of the three forms, one sourced only by a library an own
+/// script keeps, and one sourced only in forms that source nothing: a word of another form, a
+/// file without `.sh`, and a script the new release has. A library the release keeps is sourced
+/// too.
 pub fn sourced_project() -> Fixture {
     let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
     let sources_gone = "#!/usr/bin/env bash\nsource .agents/lib/gone.sh\n";
+    // The release deletes `selftest.sh` too, and only it sources `table.sh`: the deleted library
+    // an own script keeps is read in turn.
+    let selftest = "#!/usr/bin/env bash\nsource \"$(dirname \"${BASH_SOURCE[0]}\")/table.sh\"\n";
     let template = template(&[
         (
             "v0.16.0",
@@ -176,7 +180,8 @@ pub fn sourced_project() -> Fixture {
                 ("AGENTS.md", Some("# Agents\n")),
                 (".agents/lib/bash.sh", Some("bash\n")),
                 (".agents/lib/root.sh", Some("root\n")),
-                (".agents/lib/selftest.sh", Some("selftest\n")),
+                (".agents/lib/selftest.sh", Some(selftest)),
+                (".agents/lib/table.sh", Some("table\n")),
                 (".agents/lib/gone.sh", Some("gone\n")),
                 (".agents/lib/kept.sh", Some("kept\n")),
                 ("scripts/lib/check.sh", Some("check\n")),
@@ -189,6 +194,7 @@ pub fn sourced_project() -> Fixture {
                 (".agents/lib/bash.sh", None),
                 (".agents/lib/root.sh", None),
                 (".agents/lib/selftest.sh", None),
+                (".agents/lib/table.sh", None),
                 (".agents/lib/gone.sh", None),
                 ("scripts/lib/check.sh", None),
             ],
@@ -203,7 +209,8 @@ pub fn sourced_project() -> Fixture {
         .write("AGENTS.md", "# Agents\n")
         .write(".agents/lib/bash.sh", "bash\n")
         .write(".agents/lib/root.sh", "root\n")
-        .write(".agents/lib/selftest.sh", "selftest\n")
+        .write(".agents/lib/selftest.sh", selftest)
+        .write(".agents/lib/table.sh", "table\n")
         .write(".agents/lib/gone.sh", "gone\n")
         .write(".agents/lib/kept.sh", "kept\n")
         .write("scripts/lib/check.sh", "check\n")

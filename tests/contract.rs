@@ -4626,7 +4626,8 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 }
 
 /// A file the plan would delete that an own script sources stays, in each of the three forms a
-/// word resolves in, and each line that sources it is a judgment. A word of another form sources
+/// word resolves in, and each line that sources it is a judgment. A deleted library kept so is
+/// read in turn, and a file only it sources stays too. A word of another form sources
 /// nothing, nor does a file without `.sh` or a script the new release has, and a file the new
 /// release keeps is no judgment.
 /// Verifies: API-upgrade-keeps-sourced-libraries, G-4
@@ -4647,6 +4648,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     assert_eq!(
         keys,
         [
+            ".agents/lib/selftest.sh:2",
             "scripts/own-plain.sh:2",
             "scripts/own-root.sh:2",
             "scripts/own-root.sh:3",
@@ -4667,6 +4669,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
         ".agents/lib/bash.sh",
         ".agents/lib/root.sh",
         ".agents/lib/selftest.sh",
+        ".agents/lib/table.sh",
         ".agents/lib/kept.sh",
         "scripts/lib/check.sh",
     ] {
@@ -4674,7 +4677,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     }
     assert!(!project.root().join(".agents/lib/gone.sh").exists());
     assert!(
-        stderr(&output).contains("1 written, 1 deleted, 3 listed"),
+        stderr(&output).contains("1 written, 1 deleted, 4 listed"),
         "{}",
         stderr(&output)
     );
