@@ -25,7 +25,6 @@ milestone close with the link of the release.
 - docs/plan/nuc-0-16-1/14-the-citations-sensor.md
 - docs/plan/nuc-0-16-1/15-explain-names-the-rules-of-a-clause.md
 - docs/plan/nuc-0-16-1/16-the-list-of-v0-17-0.md
-- docs/plan/nuc-0-16-1/18-upgrade-without-a-setup-guide.md
 - docs/plan/nuc-0-16-1/19-the-locale-of-the-boundary-check.md
 - docs/plan/nuc-0-16-1/20-measure-counts-the-branch-alone.md
 
