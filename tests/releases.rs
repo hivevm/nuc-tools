@@ -2190,3 +2190,22 @@ fn the_nuc_adrs_nuc_carries_as_cited_are_those_its_tests_cite() {
         .collect();
     assert_eq!(carried, cited);
 }
+
+/// The major and the minor of the crate's version are those of the earliest template release
+/// `nuc` decides, the first entry of `KNOWN`: a release that keeps the floor is a patch, and one
+/// that raises it takes the floor's minor.
+/// Verifies: OPS-nuc-minor-names-its-floor, G-5
+#[test]
+fn the_minor_of_the_crate_is_the_minor_of_its_floor() {
+    let crate_version = Version::parse(env!("CARGO_PKG_VERSION")).expect("a version x.y.z");
+    let floor = nuc::placement::KNOWN[0];
+    assert_eq!(
+        (crate_version.0, crate_version.1),
+        (floor.0, floor.1),
+        "nuc {} decides template releases from v{}.{}.{} on: its major and minor must be the floor's",
+        env!("CARGO_PKG_VERSION"),
+        floor.0,
+        floor.1,
+        floor.2,
+    );
+}
