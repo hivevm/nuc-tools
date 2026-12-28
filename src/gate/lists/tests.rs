@@ -123,10 +123,10 @@ fn ported(script: &str) -> Option<Port> {
 
 /// The fixture list holds each rule that reports at its release in one entry, but
 /// `checks/declared`, which runs beside the list; the `hook/` rules are none of `rules::ALL`. Each
-/// label but those of `shell/mode` and `comments/width` is the last runner's, in its order, with
-/// the port of its script and the words of its line, and each check of the runner the list lacks is
-/// one of [`LEFT_OUT`] or a self-test. The two entries of the GitHub adapter take the labels of
-/// what they run, as [`RELABELLED`] gives them, and no label names a script.
+/// label but those of `shell/mode` and the rules of the width is the last runner's, in its order,
+/// with the port of its script and the words of its line, and each check of the runner the list
+/// lacks is one of [`LEFT_OUT`] or a self-test. The two entries of the GitHub adapter take the
+/// labels of what they run, as [`RELABELLED`] gives them, and no label names a script.
 /// Verifies: API-gate-runs-the-carried-list
 #[test]
 fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
@@ -136,9 +136,7 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     let mut reporting: Vec<String> = rules::ALL
         .iter()
         .map(|rule| rule.id)
-        .filter(|id| {
-            !SILENT.contains(id) && (!rules::OWN.contains(id) || *id == comments_width::RULE_ID)
-        })
+        .filter(|id| !SILENT.contains(id) && (!rules::OWN.contains(id) || WIDTH.contains(id)))
         .map(str::to_owned)
         .collect();
     reporting.sort();
@@ -340,20 +338,59 @@ fn an_entry_names_the_rules_nuc_toml_leaves_off() {
     assert!(matches!(how(&none_on, "Dev Container"), How::Off(off) if off.len() == 7));
 }
 
-/// The entry of `comments/width` runs the rule where `nuc.toml` names it, and is skipped as off
-/// where it does not.
-/// Verifies: API-rule-comments-width-leaves-vendored
+/// The entry `Script modes` runs `shell/mode` where `nuc.toml` turns it on, the two rules of the
+/// shell lint beside it each where it names them, and is skipped only where all three are off.
+/// Verifies: ARCH-rules-ported-or-declared
+#[test]
+fn the_entry_of_script_modes_runs_each_of_its_rules_that_nuc_toml_names() {
+    let shell = ["shell/mode", "shell/sed-in-place", "shell/grep-q-pipefail"];
+    let mut on = every_rule(&entries());
+    assert_eq!(
+        how(&plan(Some(&on), None), MODES),
+        How::InProcess(shell.to_vec())
+    );
+    on.retain(|id| !shell[1..].contains(&id.as_str()));
+    assert_eq!(
+        how(&plan(Some(&on), None), MODES),
+        How::Partly {
+            rules: vec!["shell/mode"],
+            off: shell[1..].to_vec()
+        }
+    );
+    on.retain(|id| id != "shell/mode");
+    assert_eq!(how(&plan(Some(&on), None), MODES), How::Off(shell.to_vec()));
+}
+
+/// The four rules of the width, which the entry `Comment line width` runs.
+const WIDTH: [&str; 4] = [
+    comments_width::RULE_ID,
+    comments_width::PYTHON_ID,
+    comments_width::PROTO_ID,
+    comments_width::WORKFLOWS_ID,
+];
+
+/// The entry of the rules of the width runs each that `nuc.toml` names, and is skipped as off
+/// only where it names none of them.
+/// Verifies: API-comment-width-rules-per-kind
 #[test]
 fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
     let mut on = every_rule(&entries());
     assert_eq!(
         how(&plan(Some(&on), None), COMMENTS),
-        How::InProcess(vec![comments_width::RULE_ID])
+        How::InProcess(WIDTH.to_vec())
+    );
+    on.retain(|id| !WIDTH[1..].contains(&id.as_str()));
+    assert_eq!(
+        how(&plan(Some(&on), None), COMMENTS),
+        How::Partly {
+            rules: vec![comments_width::RULE_ID],
+            off: WIDTH[1..].to_vec()
+        }
     );
     on.retain(|id| id != comments_width::RULE_ID);
     assert_eq!(
         how(&plan(Some(&on), None), COMMENTS),
-        How::Off(vec![comments_width::RULE_ID])
+        How::Off(WIDTH.to_vec())
     );
 }
 
@@ -443,7 +480,7 @@ fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
 
 /// On a tree with `nuc.toml`, each hook answers its check: `pre-commit` 4, or 3 on the end of a
 /// conflicted merge, and the others 3; without one, each passes, and a refusal stands either way.
-/// Verifies: API-shims-cite-checks-adr, Q-1
+/// Verifies: API-pre-push-names-uncommitted-paths, Q-1
 #[test]
 fn with_nuc_toml_each_hook_answers_its_check() {
     let all = |_: &HookRule| true;
@@ -485,7 +522,7 @@ fn with_nuc_toml_each_hook_answers_its_check() {
 
 /// Each list `nuc` carries names the first `nuc` that carries it, which `nuc upgrade` raises a
 /// `minimum` to, and a release past a list is held to that list's.
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {

@@ -53,7 +53,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **take-up** — The move of a derived project from its carried release to a later template
   release: the base replaced, the other files the template changed taken up, and the Template
   release line moved
-  ([API-upgrade-keeps-sourced-libraries](adr/API-upgrade-keeps-sourced-libraries.md)).
+  ([API-upgrade-writes-pin-drops-checks](adr/API-upgrade-writes-pin-drops-checks.md)).
 - **migration** — One mechanical change of a take-up that `nuc upgrade` decides from the two
   template releases and the project's tree: a file written or deleted, or the release line moved.
   _Avoid:_ upgrade step.
@@ -63,8 +63,9 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   nothing for it.
 - **`nuc.toml`** — The file in a derived project that names the minimum version of `nuc` it
   requires.
-- **release commit** — The commit the release workflow writes on top of a tag `vX.Y.Z`, carrying
-  the checksums and the version the Action installs from; tagged `pinned/vX.Y.Z`.
+- **release commit** — The commit the release workflow writes on top of the source commit a
+  trigger tag `source/vX.Y.Z` names, carrying the checksums and the version the Action installs
+  from; tagged `vX.Y.Z` from 0.16.1 on, and `pinned/vX.Y.Z` up to 0.16.0.
 - **major tag** — The tag `vN` that names the release commit of the latest release of major
   version N, and by which projects reference the Action.
 - **marker** — A `Verifies:` line in a file git does not ignore that cites ADRs or criteria by

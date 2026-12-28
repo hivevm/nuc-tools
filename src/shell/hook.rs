@@ -1,5 +1,5 @@
 //! `nuc hook <name>`: the git state a hook decides on, read through git, and the answer the
-//! reference shim acts on (API-shims-cite-checks-adr). It runs no command but git and no
+//! reference shim acts on (API-pre-push-names-uncommitted-paths). It runs no command but git and no
 //! script of the repository (Q-7): where a hook's check runs, it exits 3, or 4 for the
 //! documentation check of `pre-commit`, and the shim runs it.
 
@@ -74,7 +74,7 @@ fn commit_hook(name: &str, args: &[&str], decide: Decide) -> Result<u8, String> 
 }
 
 /// Whether the work tree at `root` has a `nuc.toml`, whose checks `nuc gate` runs by the list
-/// `nuc` carries (API-shims-cite-checks-adr); a test of existence, which reads nothing
+/// `nuc` carries (API-pre-push-names-uncommitted-paths); a test of existence, which reads nothing
 /// (Q-12). Without a work tree there is none.
 fn has_checks(root: Option<&Path>) -> bool {
     root.is_some_and(|root| root.join("nuc.toml").is_file())
@@ -140,23 +140,43 @@ fn refusal_of(finding: &crate::finding::Finding) -> Option<String> {
 const PENDING: &str = "checks-pending-tree";
 const RECORD: &str = "checks-green-trees";
 
-/// Whether the working tree at `root` is clean, so that its green record can hold, told without
-/// running a command of the repository (Q-7, SEC-repository-commands-neutralized-in-submodules).
-/// It is not where the caller's environment names a command git would run that nuc's does not
-/// see; where a submodule is checked out, asked before any git looks into it, whose status would
-/// run its filters; where an active filter's driver cannot be neutralized; or where a tracked path
-/// under an active filter is stat-dirty or racily clean, which git would hash through the filter.
-/// Otherwise git's status decides, every active filter neutralized and no submodule left out, so
-/// that a staged change of a gitlink shows as the bash's git shows it.
+/// Whether the working tree at `root` is clean, as [`worktree`] reads it.
 pub(super) fn clean(root: &Path) -> Result<bool, String> {
-    if git::environment_driver(root)?.is_some() || git::checked_out_submodule(root)?.is_some() {
-        return Ok(false);
+    Ok(worktree(root)? == hook::Worktree::Clean)
+}
+
+/// The working tree at `root`, told without running a command of the repository (Q-7,
+/// SEC-repository-commands-neutralized-in-submodules). It is not decidable where the caller's
+/// environment names a command git would run that nuc's does not see; where a submodule is checked
+/// out, asked before any git looks into it, whose status would run its filters; where an active
+/// filter's driver cannot be neutralized; or where a tracked path under an active filter is
+/// stat-dirty or racily clean, which git would hash through the filter. Otherwise git's status
+/// decides, every active filter neutralized and no submodule left out, so that a staged change of
+/// a gitlink shows as the bash's git shows it: clean, or the paths it lists
+/// (API-pre-push-names-uncommitted-paths).
+pub(super) fn worktree(root: &Path) -> Result<hook::Worktree, String> {
+    if let Some(why) = git::environment_driver(root)? {
+        return Ok(hook::Worktree::Undecided(why));
     }
-    let Ok(filters) = git::filters(root)? else {
-        return Ok(false);
+    if let Some(path) = git::checked_out_submodule(root)? {
+        return Ok(hook::Worktree::Undecided(format!(
+            "the submodule {} is checked out, whose status would run its own commands",
+            String::from_utf8_lossy(&path)
+        )));
+    }
+    let filters = match git::filters(root)? {
+        Ok(filters) => filters,
+        Err(why) => return Ok(hook::Worktree::Undecided(why)),
     };
-    if git::dirty_filtered(root, &filters)?.is_some() {
-        return Ok(false);
+    if let Some((path, how)) = git::dirty_filtered(root, &filters)? {
+        let how = match how {
+            git::Dirty::Changed => "stat-dirty",
+            git::Dirty::Racy => "racily clean",
+        };
+        return Ok(hook::Worktree::Undecided(format!(
+            "{} is {how} under an active filter, which git would run to read it",
+            String::from_utf8_lossy(&path)
+        )));
     }
     let mut args: Vec<&str> = filters
         .keys
@@ -164,7 +184,17 @@ pub(super) fn clean(root: &Path) -> Result<bool, String> {
         .flat_map(|key| ["-c", key.as_str()])
         .collect();
     args.extend(["status", "--porcelain"]);
-    Ok(git::run(root, &args)?.is_empty())
+    let status = git::run(root, &args)?;
+    let paths: Vec<String> = status
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(|line| line.get(3..).unwrap_or(line).to_owned())
+        .collect();
+    Ok(if paths.is_empty() {
+        hook::Worktree::Clean
+    } else {
+        hook::Worktree::Dirty(paths)
+    })
 }
 
 /// `nuc hook pre-push [<remote> [<url>]]`, with git's refs on the standard input, or
@@ -195,12 +225,14 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
     let root = work_tree(&dir)?;
     floor(root.as_deref())?;
     let on = turned_on(root.as_deref())?;
+    let worktree = match &root {
+        Some(root) => worktree(root)?,
+        None => hook::Worktree::None,
+    };
     let tree = match &root {
-        Some(root) if clean(root)? => {
-            git::probe(&dir, &["rev-parse", "-q", "--verify", "HEAD^{tree}"])?
-                .map(|tree| line(&tree).to_owned())
-        }
-        _ => None,
+        Some(_) => git::probe(&dir, &["rev-parse", "-q", "--verify", "HEAD^{tree}"])?
+            .map(|tree| line(&tree).to_owned()),
+        None => None,
     };
     let recorded = match &tree {
         Some(tree) => read_in_git_dir(&green)?.is_some_and(|text| hook::holds(&text, tree)),
@@ -215,6 +247,7 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
         refs: pushed,
         tree,
         recorded,
+        worktree,
         checks: has_checks(root.as_deref()),
         judged,
     };
@@ -224,8 +257,12 @@ fn pre_push(args: &[&str]) -> Result<u8, String> {
     }
     if out.answer == Answer::RunCheck {
         // The tree decided now is the one `--record` records, whatever the checks do meanwhile, and
-        // only for the run of the shim that wrote it.
-        match &state.tree {
+        // only for the run of the shim that wrote it; a tree that is not clean records none.
+        match state
+            .tree
+            .as_ref()
+            .filter(|_| state.worktree == hook::Worktree::Clean)
+        {
             Some(tree) => fs::write(&pending, format!("{tree} {}\n", shim_run()))
                 .map_err(|e| format!("{}: unwritable — {e} — not decided", pending.display()))?,
             None => remove(&pending)?,

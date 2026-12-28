@@ -1,14 +1,19 @@
 # Every key nuc has printed, '<rule ID>:<reason>', read by tests/contract.rs
-# (API-command-line-and-claim-exits), every key a shim writes (API-shims-cite-checks-adr), and
+# (API-command-line-and-claim-exits), every key a shim writes (API-pre-push-names-uncommitted-paths), and
 # every key a refusal of nuc.toml ends in (API-toml-refusals-keyed). A key stays once listed: a
 # reader or a test branches on it in place of a message's wording, so no reason is renamed,
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
 # (API-sensors-ported-to-the-list),
 # and every key of `nuc upgrade`, its judgments and its refusals
-# (API-upgrade-keeps-sourced-libraries), and the key of the floor of `nuc check`, `nuc gate`, and
+# (API-upgrade-writes-pin-drops-checks), and the key of the floor of `nuc check`, `nuc gate`, and
 # every `nuc hook` (API-floor-at-v0-16-0). Of `nuc branch`, the keys of the refusals of the
-# hand-off's sections and of its lane (API-ready-judges-base-and-main).
+# hand-off's sections and of its lane (API-ready-judges-base-and-main). The keys of the refusals of
+# `nuc blobs` (API-nuc-blobs-writes-lists).
 
+blobs/run:hash
+blobs/run:missing
+blobs/run:unreadable
+blobs/run:usage
 boundary/core:adapter
 boundary/core:cli
 branch/ready:lane
@@ -21,6 +26,8 @@ budget/size:over
 budget/size:under
 check/run:floor
 checks/declared:unmatched
+comments/proto:wide
+comments/python:wide
 comments/width:wide
 config/toml:missing
 config/toml:old
@@ -193,6 +200,7 @@ hook/merge-checks:red
 hook/merge-docs:red
 hook/merge-on-feat:feat
 hook/merge-on-main:main
+hook/push-checks:dirty
 hook/push-checks:red
 hook/push-fixups:fixup
 hook/push-to-main:main
@@ -288,7 +296,9 @@ sense/work-measures:environment
 sense/work-measures:floor
 sense/work-measures:git
 sense/work-measures:release
+shell/grep-q-pipefail:pipe
 shell/mode:exec
+shell/sed-in-place:flag
 shim/merge-adr-index:absent
 shim/merge-adr-index:unknown
 shim/pre-commit:absent
@@ -322,6 +332,7 @@ traceability/sensor-tests:uncited
 upgrade/citation:removed
 upgrade/file:added
 upgrade/file:both
+upgrade/file:check
 upgrade/file:deleted
 upgrade/file:kept
 upgrade/file:link
@@ -342,3 +353,4 @@ upgrade/run:version
 upgrade/run:write
 upgrade/runner:dropped
 upgrade/runner:unmoved
+workflows/width:wide

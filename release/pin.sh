@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Writes the release into the files the Action installs from (OPS-feature-in-hivevm-features):
+# Writes the release into the files the Action installs from (OPS-release-tag-on-pinned-commit):
 # SHA256SUMS and VERSION under release/pinned/. The release workflow commits the result as the
 # release commit.
 #

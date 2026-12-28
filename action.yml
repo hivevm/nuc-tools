@@ -1,7 +1,8 @@
-# The GitHub Action of nuc (OPS-feature-in-hivevm-features): installs the nuc of the release this
+# The GitHub Action of nuc (OPS-release-tag-on-pinned-commit): installs the nuc of the release this
 # commit carries, verified against its checksums, and runs it with the given arguments. The release
-# workflow's release/pin.sh writes release/pinned/ into the release commit the major tag vN names;
-# at any other commit the installation fails and nothing runs.
+# workflow's release/pin.sh writes release/pinned/ into the release commit, which the release tag
+# vX.Y.Z (from 0.16.1 on) and the major tag vN name; at any other commit the installation fails and
+# nothing runs.
 name: nuc
 description: Run nuc, the mechanics of the NUC template, from a release verified by its checksums.
 inputs:

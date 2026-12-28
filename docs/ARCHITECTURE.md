@@ -37,10 +37,11 @@ runs as a hook, or CI. What crosses its boundary:
   its lock alone, in the common git directory, or where `NUC_GATE_LOCK` names. `nuc upgrade` writes
   and deletes files of the working tree, and nothing else: no index, no ref, no commit. `nuc remap`
   rewrites files of the working tree that git lists, and nothing else, and prints what its script
-  prints, with its exit codes. `nuc branch` prints on the standard output what the script it ports
-  prints there, and changes the refs, `HEAD`, the index, and the working tree as that script does;
-  its fetch writes the remote-tracking refs. Only `nuc branch claim` with a remote pushes: a commit
-  of its own that creates the ticket's branch there and nothing else.
+  prints, with its exit codes. `nuc blobs` writes the one blob list it names, and nothing else. `nuc
+  branch` prints on the standard output what the script it ports prints there, and changes the refs,
+  `HEAD`, the index, and the working tree as that script does; its fetch writes the remote-tracking
+  refs. Only `nuc branch claim` with a remote pushes: a commit of its own that creates the ticket's
+  branch there and nothing else.
 - **Beside it:** the copies of the template's fixture tables under `tests/tables/`, the record of
   the bash of the last runner of v0.15.0, which the rules are held to; the reference shims, which
   have `nuc gate` run the project's checks where `nuc hook` answers that they run; the release
@@ -102,10 +103,10 @@ golden path and the test pattern an agent copies from are named here.
   a release, before the earliest, `unreleased`, no line, a tag past the range of a version, no
   README, or one that cannot be read. `placement::below_floor` is the floor every command that
   decides a tree asks first, and `placement::refused` adds the key of the command to its reason;
-  `nuc remap` and `nuc measure` decide no tree and ask none. A README before the earliest, and a
-  tree with `scripts/check-all.sh`, which it tests for existence alone, are refused with the
-  reason `placement::FLOOR`, naming `nuc` 0.15.0, which takes the tree up to v0.16.0
-  (API-floor-at-v0-16-0 §1). `placement::checked_as`
+  `nuc remap`, `nuc blobs`, and `nuc measure` decide no tree and ask none. A README before the
+  earliest, and a tree with `scripts/check-all.sh`, which it tests for existence alone, are
+  refused with the reason `placement::FLOOR`, naming `nuc` 0.15.0, which takes the tree up to
+  v0.16.0 (API-floor-at-v0-16-0 §1). `placement::checked_as`
   places a tree for `nuc check`, or says why nowhere; `placement::acted_as` for a sensor and a
   subcommand of `nuc branch`. `nuc gate` and the hooks ask the same functions and restate none.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
@@ -128,12 +129,18 @@ golden path and the test pattern an agent copies from are named here.
   side of what the documentation rules `docs/check-lists`, `docs/template-identity`, and
   `docs/opens-no-issue` read, and share each reading with its documentation rule beside them, so
   that no rule module calls another: the check lists, the readers of a workflow's lines, and the
-  required checks in `src/check_lists.rs`, while each rule decides only which findings. Its walk of
-  a workflow's jobs, `check_lists::walk`, and `check_lists::run_line` are called by no rule, only by
-  their own tests. `github/check-lists` walks a workflow once more in its own
-  `read_from_v0_15_0`, over the readers `src/check_lists.rs` makes public. It takes the workflows
-  that are no gate from `not_gates` of `nuc.toml`, which `src/config.rs` reads, and checks each
-  entry by `check_lists::not_gate`
+  required checks in `src/check_lists.rs`, while each rule decides only which findings. Whether a
+  step runs the list by `nuc gate --ci`, and with which labels, `check_lists::gate_run` alone
+  decides from the value of the `run:` its reader hands it, for `checks/declared`,
+  `github/check-lists`, and `nuc gate`; `check_lists::CHECKS` names the workflow. The two readers
+  stay apart. `checks/declared` reads `checks.yml` by its columns in `checks_declared::read`.
+  `github/check-lists` walks each workflow by its lines in its own `read_from_v0_15_0`, over the
+  readers `src/check_lists.rs` makes public, as the bash of v0.15.0 does and the copied tables
+  hold. One reading would change a verdict of one of them: they part on a `run:` below `with:`,
+  a line before the first job, a plain `run:` that goes on below, a job not at two columns, a
+  step with two `run:`, and a quoted key. It takes the
+  workflows that are no gate from `not_gates` of `nuc.toml`, which `src/config.rs` reads, and
+  checks each entry by `check_lists::not_gate`
   ([API-toml-names-no-gate-workflows](adr/API-toml-names-no-gate-workflows.md)). It holds each
   script such a workflow runs to a `run` of a `[[check]]` table, or to an entry of the list by the
   scripts `gate::PORTED` maps to its port
@@ -141,10 +148,11 @@ golden path and the test pattern an agent copies from are named here.
   the issue template of findings in `src/identity.rs`; and the forms of a command that opens an
   issue in `src/issue.rs`, beside the template's `issue.sh`. The rules `traceability/sensor-tests`
   and `shell/mode` share `held_script` of `src/host.rs`, which scripts of `scripts/` and of a host's
-  subdirectory the template's rules hold alike. `src/host.rs` owns the directory `scripts/host/`,
-  the host and the
-  name of a path in it, and the kind of a script by the name of its file, self-test, check, or
-  sensor; the rules and the shell ask it. The `Tree` lists the hosts' subdirectories in
+  subdirectory the template's rules hold alike; `src/rules/shell_sed_in_place.rs` reads the text
+  of the scripts for `shell/sed-in-place` and, by the same functions, `shell/grep-q-pipefail`.
+  `src/host.rs` owns the directory `scripts/host/`, the host and the name of a path in it, and the
+  kind of a script by the name of its file, self-test, check, or sensor; the rules and the shell
+  ask it. The `Tree` lists the hosts' subdirectories in
   two functions, since the bash lists them two ways: `host_dirs_globbed` by the glob of
   `host_scripts`, links followed, and `host_dirs_found` as `find` reaches them for
   `docs/check-tables`, no link followed. `hooks/toml` takes `nuc.toml` as `src/config.rs` read it
@@ -159,11 +167,13 @@ golden path and the test pattern an agent copies from are named here.
   full-line `//` comments, the Features by the depth of the braces, and the value of a top-level key
   up to the next one, as the bash's awk reads them, never as JSON. A file that is no object of JSON,
   by its strings and brackets alone, is a finding of its own, and no rule reads it. A file of the
-  Dev Container with a NUL byte is not decided. `rules::OWN` holds the two rules of `nuc`'s own,
+  Dev Container with a NUL byte is not decided. `rules::OWN` holds the five rules of `nuc`'s own,
   which port no bash check and so have no row in `tests/releases.tsv`. `comments/width`
   holds a comment line of code to the width of `docs/prose-width`, reusing its reading of a line
-  that cannot break, and leaves out a file marked generated or vendored (`Input::Vendored`); the
-  list of v0.16.0 runs it in an entry of its own, which holds it to no line of the runner.
+  that cannot break, and leaves out a file marked generated or vendored (`Input::Vendored`);
+  `comments/python`, `comments/proto`, and `workflows/width` hold their lines in the same module,
+  `src/rules/comments_width.rs`, by one loop over the files. The list of v0.16.0 runs the four in
+  an entry of its own, which holds them to no line of the runner.
   `checks/declared` holds
   each check `nuc.toml` declares to the `run` key of a step of `checks.yml`, one line of the same
   words, read by the columns of the lines: a job's `steps:`, the items at the column of its first,
@@ -211,16 +221,16 @@ golden path and the test pattern an agent copies from are named here.
   check where it answers 3, `--changed` for the list or `--only "Documentation consistency"
   --verbose` for the documentation check, and that check where `pre-commit` answers 4. A hook runs
   a check only on a tree with a `nuc.toml`
-  ([API-shims-cite-checks-adr](adr/API-shims-cite-checks-adr.md)). Every hook reads the
-  README first, through `placement::refused`, and refuses a tree below
+  ([API-pre-push-names-uncommitted-paths](adr/API-pre-push-names-uncommitted-paths.md)). Every hook
+  reads the README first, through `placement::refused`, and refuses a tree below
   the floor with exit 2 before it reads `nuc.toml`, its key `hook/run:floor`, one for every hook;
   `reference-transaction` asks only where `main` moves, so that `git fetch` keeps working
   (API-floor-at-v0-16-0). Without `nuc` a shim decides in sh,
   with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no
   check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
-  ([API-shims-cite-checks-adr](adr/API-shims-cite-checks-adr.md)). The rules of
-  `hook::ALL` decide every release from the floor on alike and read none. `hook/push-fixups`
+  ([API-pre-push-names-uncommitted-paths](adr/API-pre-push-names-uncommitted-paths.md)). The rules
+  of `hook::ALL` decide every release from the floor on alike and read none. `hook/push-fixups`
   refuses on every tree where it is on, and reads no README;
   `hook::pre_push` decides the refs it judges from the values the shell reads, and the rule shares
   `branch::ready::is_fixup` with `nuc branch ready` and `gate::fixups`
@@ -328,7 +338,7 @@ golden path and the test pattern an agent copies from are named here.
   template's sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-keeps-sourced-libraries](adr/API-upgrade-keeps-sourced-libraries.md)): from the
+  ([API-upgrade-writes-pin-drops-checks](adr/API-upgrade-writes-pin-drops-checks.md)): from the
   README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of
   both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
   judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
@@ -337,18 +347,29 @@ golden path and the test pattern an agent copies from are named here.
   `verify_path` refuses it with `core.protectNTFS` and `core.protectHFS` on; the README the release
   line is spliced into, the project's or the new release's where the plan writes it, or a refusal
   where the plan deletes it; the paths the summary counts, each once; the deletions dropped where a
-  line of an own script sources the file, each line a judgment; each line of a file outside the base
-  that names a `NUC-` ADR the new release lacks, read as the rule `docs/adr-refs` reads a reference;
+  line of an own script sources the file, each line a judgment, its commands split by
+  `src/upgrade/sourced.rs`; the hooks' blob list written by the core of `nuc blobs` where the plan
+  writes the hooks it names; the checks of `nuc.toml` that name a file the plan deletes, edited or
+  judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does; each line
+  of a file outside the base that names a `NUC-` ADR the new release lacks, read as the rule
+  `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-keeps-sourced-libraries](adr/API-upgrade-keeps-sourced-libraries.md)); the rule
+  ([API-upgrade-writes-pin-drops-checks](adr/API-upgrade-writes-pin-drops-checks.md)); the rule
   `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
   fails after the first. The rules and the plan of `src/upgrade.rs` are the third kind of decision
   beside the rules and the hooks
   ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
+- **Blobs** — `src/blobs.rs` turns the bytes of a blob list and the blobs git computed into the
+  new bytes of `docs/adr/NUC.blobs` or `.githooks/nuc.blobs`, with no effect, and keys each refusal
+  `[blobs/run:<reason>]`
+  ([API-nuc-blobs-writes-lists](adr/API-nuc-blobs-writes-lists.md)). `shell::blobs` finds the
+  root, reads the list and the files it names through the tree, has git hash them as
+  `docs/base-blobs` and `hooks/pin` do, refusing one under a filter, and writes the one file in
+  `write`.
 - **Remap** — `src/remap.rs` ports `.agents/skills/normalize/remap.sh` of template release v0.17.0
   with its contract
   ([API-remap-names-its-differences](adr/API-remap-names-its-differences.md)): it reads
@@ -431,7 +452,7 @@ golden path and the test pattern an agent copies from are named here.
   Ctrl-C reaches its programs through the foreground process group, and the next run takes over the
   `pid` file a killed run leaves. A program that has exited takes no place while the run awaits the
   rest of its output. No module of `src/` uses `unsafe` or declares a foreign function
-  ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module of
+  ([ARCH-rules-ported-or-declared](adr/ARCH-rules-ported-or-declared.md)). It is the one module of
   `nuc` that spawns a process other than git
   ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)):
   after the list, the program of each check `nuc.toml` declares, found on the first absolute entry
@@ -442,9 +463,9 @@ golden path and the test pattern an agent copies from are named here.
   `shell::gate` resolves; the structural tests hold both. `gate::declared` puts the checks after the
   list, each that no step of `checks.yml` runs failed with the finding of `checks/declared` instead
   of run, and `gate::clash` refuses one with the label of an entry of the list, or with the label
-  `split_check_lists` gives. Both rules read a gate step by `check_lists::run_value`, which reads
-  the `run:` in YAML quotes or as a block of one line, and `check_lists::gate_ci_command`, the one
-  reader of the `--only` grammar. With `--only`,
+  `split_check_lists` gives. Both rules decide a gate step by `check_lists::gate_run`, which reads
+  the `run:` in YAML quotes or as a block of one line and holds the one reader of the `--only`
+  grammar. With `--only`,
   `gate::only` refuses a label no check or two checks carry, and the shell keeps the checks of the
   plan of the whole list it names. Without `--ci` it leaves out each declared check but the one
   selected; beside `--ci`, where `--only` may stand once or more, `gate::held` still holds each
@@ -465,11 +486,12 @@ golden path and the test pattern an agent copies from are named here.
   or decided by an ADR in force
   ([TEST-copied-tables-record-the-bash](adr/TEST-copied-tables-record-the-bash.md)).
 - **Release tooling** — `release/` builds a binary per target, writes `SHA256SUMS`, checks the
-  tag against the crate's version, writes the release commit, and moves the major tag;
+  trigger tag against the crate's version and the release tags, writes the release commit, and
+  moves the major tag;
   `release/install-nuc.sh` is the installer the Action runs, of which `hivevm/features` carries a
   copy, and refuses a binary whose checksum differs. The tag, the asset names, `SHA256SUMS`, and
   the attestations are the interface `hivevm/features` takes a release by, which changes only with
-  a major release ([OPS-feature-in-hivevm-features](adr/OPS-feature-in-hivevm-features.md)).
+  a major release ([OPS-release-tag-on-pinned-commit](adr/OPS-release-tag-on-pinned-commit.md)).
   `scripts/test-release.sh` tests the tooling, in the runner and before each release;
   `release-test.yml` builds every target on a pull request that changes it, and publishes nothing.
 - **Action** — `action.yml` installs the `nuc` of the release its release commit carries and runs it
@@ -496,9 +518,6 @@ golden path and the test pattern an agent copies from are named here.
   the binary. Two libraries of the template stay at v0.14.5 under `scripts/lib/`, `check.sh` and
   `git.sh`, since the own scripts source them; the template's others come from `.agents/lib/`.
   Besides `scripts/check-build.sh`, these checks are this project's own:
-  `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!` of a process substitution, leaving
-  the template's files by `scripts/template.blobs` out while
-  unchanged (`scripts/lib/template-blobs.sh`), which `comments/width` holds all the same;
   `scripts/check-compose.sh`, the development stacks under `.devcontainer/`, and
   `scripts/check-dashboards.sh`, their Grafana dashboards;
   `scripts/check-git-settings.sh`, the four git settings of the Dev Container in one command;
@@ -661,14 +680,18 @@ and, where `hook/push-fixups` is on, refuses each fixup a ref bound for `main` s
 record holds and whatever release the README names. It reads
 the commits with one `git log` a ref, bounded by `origin/main`, else `main`, and does not decide
 where the sent object or the bound names no commit the repository has, or git cannot list them. It
-passes a push that only deletes, and passes a clean tree that `checks-green-trees` of the common git
-directory holds. Otherwise, where a `nuc.toml` lies in the work tree, it writes the tree of a clean
-`HEAD` to `checks-pending-tree` of the worktree's git directory, with the run its shim names in
-`NUC_HOOK_RUN`, and answers 3; its shim runs the checks and, on green,
+passes a push that only deletes, and passes a push whose tree of `HEAD` `checks-green-trees` of the
+common git directory holds, unless the working tree cannot be told clean. Otherwise, where a
+`nuc.toml` lies in the work tree and `hook/push-checks` is on, it refuses a working tree with
+uncommitted paths as `[hook/push-checks:dirty]`, naming the first 20 and counting the rest
+([API-pre-push-names-uncommitted-paths](adr/API-pre-push-names-uncommitted-paths.md)); it writes
+the tree of a clean `HEAD` to `checks-pending-tree` of the worktree's git directory, with the run
+its shim names in `NUC_HOOK_RUN`, and answers 3; its shim runs the checks and, on green,
 calls `nuc hook pre-push --record`, which moves that tree into the record and keeps the last 50,
 and records nothing where another run's push replaced it. These two files are the only state `nuc`
-keeps between runs. A tree is clean where git's status, every
-active filter neutralized, lists nothing, and none of these holds: the caller's environment names a
+keeps between runs. A tree is clean where it is decidable and git's status, every active filter
+neutralized, lists nothing. It is not decidable, so that its checks run with a notice that says why
+and the record is not read, where one of these holds: the caller's environment names a
 driver, a submodule is checked out, asked before any git looks into it, an active filter's name
 cannot be neutralized, or a tracked path under an active filter is stat-dirty or racily clean
 ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).
@@ -752,13 +775,17 @@ push. The push carries the branch alone: unlike the script's, no tag `push.follo
 add. The remote's own hooks and configuration are the remote's, also for a remote on the same
 machine, and run as they run for the script's push.
 
-A release starts when a human pushes a tag `vX.Y.Z` that names the version of `Cargo.toml`. Its
+A release starts when a human pushes a trigger tag `source/vX.Y.Z` that names the version of
+`Cargo.toml` ([OPS-release-tag-on-pinned-commit](adr/OPS-release-tag-on-pinned-commit.md)). Its
 major and minor are those of the floor, the first entry of `KNOWN` in `src/placement.rs`; a release
 that keeps the floor is a patch, and `tests/releases.rs` holds the two numbers
 ([OPS-nuc-minor-names-its-floor](adr/OPS-nuc-minor-names-its-floor.md)).
-`release.yml` builds the four targets, writes `SHA256SUMS`, attests each binary and verifies the
-attestations, and creates the release as a draft. It writes the release commit on top of the tag,
-which carries the checksums and the version for the Action, tags it `pinned/vX.Y.Z`, moves the
-major tag `vN` to it unless `vN` names a later release, and only then makes the release public. A
-project on `@vN` gets the new release through the moved tag; its Dependabot raises the next major.
+`release.yml` first refuses a version whose release tag `vX.Y.Z` exists. It builds the four
+targets, writes `SHA256SUMS`, attests each binary and verifies the attestations, and creates the
+release as a draft. It writes the release commit, whose one parent is the source commit, carrying
+the checksums and the version for the Action, and tags it `vX.Y.Z`. It makes the release public,
+and only then moves the major tag `vN` to it unless `vN` names a later release. No other tag
+moves; up to 0.16.0, `vX.Y.Z` named the source commit and `pinned/vX.Y.Z` the release commit. A
+project on `@vN` gets the new release through the moved tag, and one on the SHA of a `vX.Y.Z`
+through Dependabot; its Dependabot raises the next major.
 `hivevm/features` takes the release from there, by its own record.

@@ -532,7 +532,7 @@ fn a_rule_module_without_exactly_one_well_formed_id_is_found() {
     }
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn the_core_names_no_effect() {
     let src = root().join("src");
@@ -916,7 +916,7 @@ fn the_shell_reads_only_through_the_guard() {
     );
 }
 
-/// Verifies: Q-8, API-upgrade-keeps-sourced-libraries
+/// Verifies: Q-8, API-upgrade-writes-pin-drops-checks
 #[test]
 fn the_shell_writes_only_where_its_list_says() {
     let found = shell_calls_outside(
@@ -1252,7 +1252,7 @@ fn spawns(source: &str) -> Vec<String> {
 ///
 /// It does not see a start or an option the text does not spell. A macro, a function of another
 /// module, or an option built by `concat!` or an escape passes it.
-/// Verifies: ARCH-rules-git-gate-runs-bash, SEC-gate-jobs-split-declared-checks
+/// Verifies: ARCH-rules-ported-or-declared, SEC-gate-jobs-split-declared-checks
 #[test]
 fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     let src = root().join("src");
@@ -1271,7 +1271,7 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     assert!(
         found.is_empty(),
         "only src/shell/git.rs and src/shell/gate.rs start a process \
-         (ARCH-rules-git-gate-runs-bash, SEC-gate-jobs-split-declared-checks):\n{}",
+         (ARCH-rules-ported-or-declared, SEC-gate-jobs-split-declared-checks):\n{}",
         found.join("\n")
     );
     let git = fs::read_to_string(&git_rs).expect("readable");
@@ -1361,7 +1361,7 @@ fn a_declared_check_built_or_its_program_set_is_found() {
 /// calls no foreign function, such as a `system` or `posix_spawn` that would start a process past
 /// `Command`. The test reads text, as the one above. It refuses a function's ABI (`extern "C" fn`)
 /// as well, which `src/` has no need of.
-/// Verifies: ARCH-rules-git-gate-runs-bash
+/// Verifies: ARCH-rules-ported-or-declared
 #[test]
 fn no_source_names_unsafe_or_extern() {
     let mut found = Vec::new();
@@ -1375,7 +1375,7 @@ fn no_source_names_unsafe_or_extern() {
     }
     assert!(
         found.is_empty(),
-        "src/ uses no unsafe and declares no foreign function (ARCH-rules-git-gate-runs-bash):\n{}",
+        "src/ uses no unsafe and declares no foreign function (ARCH-rules-ported-or-declared):\n{}",
         found.join("\n")
     );
 }

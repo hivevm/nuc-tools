@@ -3,6 +3,7 @@
 
 pub mod adr;
 pub mod bash;
+pub mod blobs;
 pub mod branch;
 pub mod budget;
 pub mod check_lists;

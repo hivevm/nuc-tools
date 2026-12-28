@@ -1,5 +1,5 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-and-claim-exits API-shims-cite-checks-adr
+//! Verifies: API-command-line-and-claim-exits API-pre-push-names-uncommitted-paths
 //! Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
@@ -457,7 +457,7 @@ fn the_pre_commit_shim_runs_the_documentation_check_only_on_4() {
 
 /// On a project of template release v0.17.0, whose record has the ADR on the checks, the refusal
 /// of a red documentation check cites its clause 3 (#229, points 3 and 7).
-/// Verifies: API-shims-cite-checks-adr
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[test]
 fn a_refusal_of_pre_commit_on_a_tree_of_v0_17_0_cites_the_successor() {
     let new = support::cat_id("NUC", "checks-run-by-nuc");
@@ -907,6 +907,21 @@ fn a_merge_on_main_is_refused_and_one_elsewhere_passes_the_documentation_check()
 
 /// The fixture set up for the shim of `hook` to run, on a branch, and the git command that runs
 /// it. A shim this does not know fails the test, so that each new shim is held to fail closed.
+/// Everything the fixture's working tree holds committed, no hook run, so that a push leaves no
+/// uncommitted path for `pre-push` to refuse (API-pre-push-names-uncommitted-paths).
+fn committed(fixture: &Fixture) {
+    fixture.git(&["add", "-A"]);
+    fixture.git(&[
+        "-c",
+        "core.hooksPath=/dev/null",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "work",
+    ]);
+}
+
 fn trigger(fixture: &Fixture, hook: &str) -> &'static [&'static str] {
     match hook {
         "pre-commit" => {
@@ -924,6 +939,7 @@ fn trigger(fixture: &Fixture, hook: &str) -> &'static [&'static str] {
         "pre-push" => {
             remote(fixture);
             fixture.git(&["switch", "-q", "-c", "feature"]);
+            committed(fixture);
             PUSH
         }
         "merge-adr-index" => {
@@ -982,7 +998,7 @@ fn says(output: &Output, hook: &str, kind: &str, key: &str) {
 
 /// Without `nuc` each hook passes what leaves `main` alone and runs no check: with one warning in
 /// its key, and `reference-transaction` without a word.
-/// Verifies: API-shims-cite-checks-adr, G-5
+/// Verifies: API-pre-push-names-uncommitted-paths, G-5
 #[test]
 fn every_hook_without_nuc_passes_off_main_and_runs_no_check() {
     for (hook, key) in [
@@ -1004,7 +1020,7 @@ fn every_hook_without_nuc_passes_off_main_and_runs_no_check() {
     }
 }
 
-/// Verifies: API-shims-cite-checks-adr, G-5
+/// Verifies: API-pre-push-names-uncommitted-paths, G-5
 #[test]
 fn a_commit_and_a_merge_on_main_are_refused_without_nuc_and_a_detached_head_passes() {
     let fixture = shimmed_only("hooks-absent-main-commit", "pre-commit");
@@ -1049,7 +1065,7 @@ fn a_commit_and_a_merge_on_main_are_refused_without_nuc_and_a_detached_head_pass
 
 /// Without `nuc` the local `main` moves to a commit `origin/main` lacks, without a word. The same
 /// move with `nuc` is refused first, which shows that git runs the shim.
-/// Verifies: API-shims-cite-checks-adr, G-5
+/// Verifies: API-pre-push-names-uncommitted-paths, G-5
 #[test]
 fn every_update_of_a_ref_passes_without_nuc() {
     let fixture = shimmed_only("hooks-absent-main-moves", "reference-transaction");
@@ -1073,7 +1089,7 @@ fn every_update_of_a_ref_passes_without_nuc() {
 }
 
 /// A last line without a newline, as another caller than git may hand the shim, counts too.
-/// Verifies: API-shims-cite-checks-adr, G-5
+/// Verifies: API-pre-push-names-uncommitted-paths, G-5
 #[cfg(unix)]
 #[test]
 fn a_push_line_without_a_newline_is_read_without_nuc() {
@@ -1114,7 +1130,7 @@ fn a_push_line_without_a_newline_is_read_without_nuc() {
 /// Without `nuc` a push is refused by its remote ref alone: where the line of `main` is not the
 /// last, where its local ref holds blanks, and where it deletes; a local `main` pushed to another
 /// branch, and a branch whose name only starts with `main`, pass.
-/// Verifies: API-shims-cite-checks-adr, G-5
+/// Verifies: API-pre-push-names-uncommitted-paths, G-5
 #[test]
 fn a_push_to_the_remotes_main_is_refused_without_nuc() {
     let pushed = |name: &str, refspecs: &[&str]| {
@@ -1170,7 +1186,7 @@ fn a_push_to_the_remotes_main_is_refused_without_nuc() {
 
 /// Without `nuc` the driver merges the index as git merges any text: edits apart merge, and rows
 /// both sides add conflict, with the labels git hands the driver.
-/// Verifies: API-shims-cite-checks-adr, G-5
+/// Verifies: API-pre-push-names-uncommitted-paths, G-5
 #[test]
 fn the_index_merges_as_text_without_nuc() {
     let index = "docs/adr/README.md";
@@ -1206,7 +1222,7 @@ fn the_index_merges_as_text_without_nuc() {
     );
 }
 
-/// Verifies: API-shims-cite-checks-adr, API-toml-refusals-keyed, G-5
+/// Verifies: API-pre-push-names-uncommitted-paths, API-toml-refusals-keyed, G-5
 #[test]
 fn every_shim_stops_with_a_nuc_too_old() {
     for hook in every_shim() {
@@ -1564,7 +1580,7 @@ fn runs_as_tabled(n: usize, case: &ShimCase, successor: bool) {
 /// to the keys the shims write, and each shim has a case with `nuc` and one without. The case the
 /// tests before lacked: `merge-adr-index` exits with the code it does not know, which git takes as
 /// a conflict, where the other shims exit 1.
-/// Verifies: API-shims-cite-checks-adr, G-5
+/// Verifies: API-pre-push-names-uncommitted-paths, G-5
 #[cfg(unix)]
 #[test]
 fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
@@ -1606,7 +1622,7 @@ fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
 
 /// Each of the four refusals of a red check cites §3 of the ADR on the checks, whether the tree has
 /// its file or not: every tree `nuc` decides has that ADR in force (API-floor-at-v0-16-0).
-/// Verifies: API-shims-cite-checks-adr
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[cfg(unix)]
 #[test]
 fn the_red_refusals_cite_the_adr_on_the_checks_on_every_tree() {
@@ -1662,7 +1678,7 @@ fn pushing(name: &str, body: &str) -> Fixture {
     fixture
 }
 
-/// Verifies: API-shims-cite-checks-adr
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[test]
 fn a_red_check_refuses_the_push_and_ends_in_its_key() {
     let fixture = pushing("hooks-push-red", "exit 1");
@@ -1739,6 +1755,71 @@ fn a_tree_written_into_the_record_by_hand_skips_the_checks() {
     assert!(!both(&output).contains("check output"), "the checks ran");
 }
 
+/// A push from a working tree with an uncommitted change is refused where its checks would run,
+/// the path named and no check run; a tree the record holds passes all the same, and so does a
+/// push with `hook/push-checks` off. Past twenty paths, the rest are counted.
+/// Verifies: API-pre-push-names-uncommitted-paths
+#[test]
+fn a_dirty_tree_refuses_the_push_and_names_its_paths() {
+    let fixture = pushing(
+        "hooks-push-dirty",
+        "echo \"check output for the test\"\nexit 0",
+    );
+    fixture.write("notes.txt", "uncommitted\n");
+    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+    assert!(!output.status.success(), "a dirty tree pushed");
+    let said = both(&output);
+    assert!(
+        said.contains("[hook/push-checks:dirty]")
+            && said.contains("notes.txt")
+            && said.contains("commit or stash them, or push from a clean worktree"),
+        "{said}"
+    );
+    assert!(!said.contains("check output"), "the checks ran: {said}");
+    assert!(!fixture.root().join(".git/checks-pending-tree").exists());
+
+    // The record holds the tree of HEAD: the push passes, the working tree aside.
+    std::fs::write(
+        fixture.root().join(".git/checks-green-trees"),
+        format!("{}\n", head_tree(&fixture)),
+    )
+    .expect("the record is written");
+    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+    assert!(output.status.success(), "{}", both(&output));
+    assert!(
+        both(&output).contains("pre-push: the checks passed on this tree before; not run again."),
+        "{}",
+        both(&output)
+    );
+
+    // Twenty-two uncommitted paths: twenty named, two counted.
+    let fixture = pushing("hooks-push-dirty-many", "exit 0");
+    for n in 0..22 {
+        fixture.write(&format!("u{n:02}.txt"), "u\n");
+    }
+    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+    let said = both(&output);
+    assert!(!output.status.success(), "a dirty tree pushed");
+    assert!(
+        said.contains("u19.txt") && !said.contains("u20.txt") && said.contains("and 2 more"),
+        "{said}"
+    );
+
+    // With hook/push-checks off, nothing is refused for the working tree.
+    let fixture = pushing("hooks-push-dirty-off", "exit 1");
+    let toml = std::fs::read_to_string(fixture.root().join("nuc.toml")).expect("nuc.toml");
+    fixture.write("nuc.toml", &toml.replace("\"hook/push-checks\", ", ""));
+    fixture.commit("off");
+    fixture.write("notes.txt", "uncommitted\n");
+    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+    assert!(output.status.success(), "{}", both(&output));
+    assert!(
+        !both(&output).contains("push-checks:dirty"),
+        "{}",
+        both(&output)
+    );
+}
+
 /// A tree recorded green is still taken as not clean where the caller's environment names a command
 /// git's status would run that `nuc`'s git does not see, so the checks run.
 /// Verifies: SEC-repository-commands-neutralized-in-submodules
@@ -1765,6 +1846,34 @@ fn a_driver_of_the_caller_s_environment_runs_the_checks() {
             both(&output)
         );
     }
+}
+
+/// A working tree that cannot be told clean has its checks run, and writes no pending tree, so that
+/// their pass records none: the tree of `HEAD` is not what they judge. A clean tree writes it.
+/// Verifies: API-pre-push-names-uncommitted-paths
+#[test]
+fn an_undecided_tree_writes_no_pending_tree() {
+    let pending = |fixture: &Fixture| fixture.root().join(".git/checks-pending-tree").exists();
+    let fixture = shimmed_only("hooks-pending-clean", "pre-push");
+    checks(&fixture, 0);
+    let output = direct(&fixture, "pre-push", &[]);
+    assert_eq!(output.status.code(), Some(3), "{}", both(&output));
+    assert!(pending(&fixture), "a clean tree writes its pending tree");
+
+    let fixture = shimmed_only("hooks-pending-undecided", "pre-push");
+    checks(&fixture, 0);
+    let output = direct(
+        &fixture,
+        "pre-push",
+        &[("GIT_EXTERNAL_DIFF", std::ffi::OsString::from("cat"))],
+    );
+    assert_eq!(output.status.code(), Some(3), "{}", both(&output));
+    assert!(
+        both(&output).contains("pre-push: the checks judge the working tree"),
+        "{}",
+        both(&output)
+    );
+    assert!(!pending(&fixture), "an undecided tree wrote a pending tree");
 }
 
 /// A pushing fixture whose checks fail with a line of their own, with `data.bin` under the filter
@@ -1857,8 +1966,9 @@ fn pre_push_runs_no_filter_to_tell_a_clean_tree() {
 }
 
 /// A checked-out submodule takes the tree as not clean before any git looks into it, whose own
-/// filter would run for a stat-dirty file; a staged change of the gitlink of a submodule that is
-/// not checked out runs the checks too, as the bash's status shows it.
+/// filter would run for a stat-dirty file, and its checks run with the notice; a staged change of
+/// the gitlink of a submodule that is not checked out is an uncommitted path, as the bash's status
+/// shows it, and refuses the push.
 /// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
@@ -1909,6 +2019,12 @@ fn pre_push_takes_a_submodule_as_git_shows_it_without_looking_into_it() {
     .expect("the record is written");
     let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
     assert!(ran_the_checks(&output), "{}", both(&output));
+    assert!(
+        both(&output).contains("pre-push: the checks judge the working tree")
+            && both(&output).contains("the submodule sm is checked out"),
+        "{}",
+        both(&output)
+    );
     assert!(!canary.exists(), "pre-push ran the submodule's filter");
 
     // A submodule not checked out, its gitlink's next commit staged.
@@ -1934,13 +2050,17 @@ fn pre_push_takes_a_submodule_as_git_shows_it_without_looking_into_it() {
         "--cacheinfo",
         &format!("160000,{second},tools/sub"),
     ]);
-    std::fs::write(
-        fixture.root().join(".git/checks-green-trees"),
-        format!("{}\n", head_tree(&fixture)),
-    )
-    .expect("the record is written");
     let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
-    assert!(ran_the_checks(&output), "{}", both(&output));
+    assert!(
+        !output.status.success() && both(&output).contains("tools/sub"),
+        "{}",
+        both(&output)
+    );
+    assert!(
+        both(&output).contains("[hook/push-checks:dirty]"),
+        "{}",
+        both(&output)
+    );
 }
 
 #[test]
@@ -3216,6 +3336,7 @@ fn direct(fixture: &Fixture, hook: &str, vars: &[(&str, std::ffi::OsString)]) ->
         "pre-push" => {
             remote(fixture);
             fixture.git(&["switch", "-q", "-c", "feature"]);
+            committed(fixture);
             (
                 vec!["origin".to_owned(), "url".to_owned()],
                 push_line(fixture),
@@ -3512,7 +3633,7 @@ fn logging(fixture: &Fixture, code: &str) -> (PathBuf, PathBuf) {
 /// the contract says: `pre-commit` the one on 3 and the other on 4, `pre-merge-commit` the
 /// documentation check on 3, `pre-push` the checks on 3 and then `--record`; on 0 none, and the
 /// shims that run no check never.
-/// Verifies: API-shims-cite-checks-adr
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[test]
 fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
     let docs = "gate|--only|Documentation consistency|--verbose|";
@@ -3559,7 +3680,7 @@ fn a_shim_runs_nuc_gate_only_where_the_contract_says() {
 /// it does not know: each shim that runs a check refuses red with the key of its hook rule, as a
 /// check that cannot run. A `nuc.toml` whose `minimum` names the `nuc` of the shims stops such a
 /// `nuc` before, as `every_shim_stops_with_a_nuc_too_old` shows.
-/// Verifies: API-shims-cite-checks-adr, G-5, Q-1
+/// Verifies: API-pre-push-names-uncommitted-paths, G-5, Q-1
 #[test]
 fn a_nuc_without_gate_is_refused_by_every_shim_that_runs_a_check() {
     for (hook, answer, key) in [
@@ -3639,7 +3760,7 @@ fn through_the_shims(fixture: &Fixture) -> [Output; 3] {
 /// the list `nuc` carries for v0.16.0. Where it names no release, or there is none, `nuc gate` has
 /// no list, so the shims refuse red. Where `nuc.toml` is missing, and where it turns the rules
 /// off, each passes.
-/// Verifies: API-shims-cite-checks-adr, G-2, Q-1
+/// Verifies: API-pre-push-names-uncommitted-paths, G-2, Q-1
 #[test]
 fn a_hook_checks_where_nuc_toml_turns_its_rule_on() {
     let newest = format!("v{}", nuc::placement::newest());
@@ -3702,7 +3823,7 @@ fn a_hook_checks_where_nuc_toml_turns_its_rule_on() {
 
 /// The commit that concludes a conflicted merge answers 3 on a tree with a `nuc.toml`, and a
 /// commit on `main` is refused at its ref before any check.
-/// Verifies: API-shims-cite-checks-adr
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[test]
 fn a_concluded_merge_answers_its_check_and_main_is_refused_first() {
     let fixture = shimmed("hooks-runnerless-concluded");
@@ -3722,7 +3843,7 @@ fn a_concluded_merge_answers_its_check_and_main_is_refused_first() {
 /// A README no hook can read, one with a NUL byte, is not decided by `pre-commit` and `pre-push`
 /// whatever rules `nuc.toml` turns on: the floor reads it before any rule decides, and it may name
 /// a release before v0.16.0 (API-floor-at-v0-16-0 §1, Q-1).
-/// Verifies: API-shims-cite-checks-adr, API-floor-at-v0-16-0, Q-1
+/// Verifies: API-pre-push-names-uncommitted-paths, API-floor-at-v0-16-0, Q-1
 #[test]
 fn a_readme_no_hook_can_read_is_not_decided_whatever_rules_are_on() {
     let unreadable = "a\0b\n";
@@ -3747,7 +3868,7 @@ fn a_readme_no_hook_can_read_is_not_decided_whatever_rules_are_on() {
 }
 
 /// A tree the record holds passes a push, whatever release from v0.16.0 on the README names.
-/// Verifies: API-shims-cite-checks-adr
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[test]
 fn a_recorded_tree_is_pushed_without_its_checks() {
     for readme in [carrying("v0.16.0"), carrying("v99.0.0")] {
@@ -3769,7 +3890,7 @@ fn a_recorded_tree_is_pushed_without_its_checks() {
 /// runs the check through `--only`, the push runs the list, which holds no self-test. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a check run as bash would fail.
-/// Verifies: API-shims-cite-checks-adr, API-gate-runs-the-carried-list, G-11, Q-4
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");
@@ -3850,7 +3971,7 @@ fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
 /// sees neither, and reads the index as it stood before the commit, as the bash hook's check does.
 /// A stand-in `nuc hook` answers 3, so that the shim runs the check `nuc.toml` declares, which a
 /// commit that concludes no merge, the only one that can be partial, does not run.
-/// Verifies: API-shims-cite-checks-adr, SEC-gate-jobs-split-declared-checks
+/// Verifies: API-pre-push-names-uncommitted-paths, SEC-gate-jobs-split-declared-checks
 #[cfg(unix)]
 #[test]
 fn a_partial_commit_hands_the_check_no_temporary_index() {

@@ -114,11 +114,11 @@ pub const SHIMS: &[Shims] = &[
     Shims {
         release: "0.16.1",
         blobs: [
-            "9ce7fabe942ee14fb990144d527e5c2acba06fcf",
-            "944c65384fc2a88ab2a497c7ce4d58f66f19d1ed",
-            "e3668f52a69dabfbb76fd73903f3b0990d1885a0",
-            "a826accc328d0ece4ab0dd9ce3c93de4d165a603",
-            "40e7bd2a61c4f881fcabb23f44cef629b7bc9fe1",
+            "8753049952d75e5bee3683dbedc485ea5b0db084",
+            "855cb761f543ef561a759be723f19d895a32f216",
+            "b91bcd0a6c42d145dcdfa856f923a52308a4976a",
+            "7ae3a3fdfba82c00dc59b134f22f11d479c9e28e",
+            "785079dd1941182d57ce1a1c3a693b7fa8921ba5",
         ],
         rules: &HOOK_RULES_0_11,
     },

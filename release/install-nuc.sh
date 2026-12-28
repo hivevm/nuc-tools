@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 # Installs the nuc of one release, verified against the checksums the caller carries
-# (OPS-feature-in-hivevm-features). The GitHub Action runs it with the SHA256SUMS and the VERSION
+# (OPS-release-tag-on-pinned-commit). The GitHub Action runs it with the SHA256SUMS and the VERSION
 # its release commit holds, and hivevm/features carries a copy for its Feature; a binary whose
 # checksum differs is deleted and the installation fails.
 #

@@ -29,7 +29,7 @@ link of the release.
 - docs/plan/nuc-0-16-1/02-drop-the-wait-on-substitution-check.md
 - docs/plan/nuc-0-16-1/03-one-reader-of-the-checks-workflow.md
 - docs/plan/nuc-0-16-1/04-the-release-tag-names-the-pinned-commit.md
-- docs/plan/nuc-0-16-1/05-pre-push-judges-the-pushed-tree.md
+- docs/plan/nuc-0-16-1/05-pre-push-names-uncommitted-paths.md
 - docs/plan/nuc-0-16-1/06-a-command-writes-the-blob-list.md
 - docs/plan/nuc-0-16-1/08-upgrade-reads-more-forms-of-source.md
 - docs/plan/nuc-0-16-1/09-width-of-python-proto-and-workflows.md

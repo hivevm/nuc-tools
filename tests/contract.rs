@@ -8,7 +8,7 @@ mod support;
 
 use support::gate::{docs_rules, gate_fixture, stub};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
-use support::{CONFIG, Fixture, README, sensor_of, stderr, stdout};
+use support::{CONFIG, Fixture, README, cat_id, sensor_of, stderr, stdout};
 
 fn code(output: &std::process::Output) -> Option<i32> {
     output.status.code()
@@ -288,7 +288,7 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 }
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
-/// Verifies: API-shims-cite-checks-adr, API-gate-runs-the-carried-list
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list
 /// Verifies: API-gate-runs-the-carried-list
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
@@ -474,7 +474,7 @@ fn no_explain_text_leads_with_a_script_and_none_cites_the_old_adr() {
 /// Every key `nuc` has printed, kept beside this test.
 const RULE_KEYS: &str = include_str!("contract.rule-keys");
 
-/// The keys the shims under `shims/` write (API-shims-cite-checks-adr):
+/// The keys the shims under `shims/` write (API-pre-push-names-uncommitted-paths):
 /// `[shim/<hook>:<reason>]` for a refusal or a warning of a shim's own, its hook the shim's own
 /// name, and `[hook/<rule>:red]` for a red check, its rule one of `hook::ALL`.
 fn shim_keys() -> Vec<(String, String)> {
@@ -514,9 +514,23 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// Verifies: API-command-line-and-claim-exits, API-shims-cite-checks-adr, G-6
+/// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]` and
+/// `[blobs/run:<reason>]` (API-nuc-blobs-writes-lists).
+fn run_keys() -> Vec<(String, String)> {
+    let keyed = |run: &str, reasons: &[&str]| -> Vec<(String, String)> {
+        reasons
+            .iter()
+            .map(|reason| (run.to_owned(), (*reason).to_owned()))
+            .collect()
+    };
+    let mut keys = keyed(nuc::upgrade::RUN, nuc::upgrade::RUN_REASONS);
+    keys.extend(keyed(nuc::blobs::RUN, nuc::blobs::RUN_REASONS));
+    keys
+}
+
+/// Verifies: API-command-line-and-claim-exits, API-pre-push-names-uncommitted-paths, G-6
 /// Verifies: API-toml-refusals-keyed, API-sensors-ported-to-the-list
-/// Verifies: API-upgrade-keeps-sourced-libraries, API-floor-at-v0-16-0
+/// Verifies: API-upgrade-writes-pin-drops-checks, API-floor-at-v0-16-0
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     assert!(
@@ -564,11 +578,7 @@ fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
                 .iter()
                 .map(move |reason| (rule.id.to_owned(), (*reason).to_owned()))
         }))
-        .chain(
-            nuc::upgrade::RUN_REASONS
-                .iter()
-                .map(|reason| (nuc::upgrade::RUN.to_owned(), (*reason).to_owned())),
-        )
+        .chain(run_keys())
         .chain([(nuc::gate::FIXUPS.to_owned(), nuc::gate::FIXUP.to_owned())])
         .chain(
             [nuc::branch::ready::SECTIONS, nuc::branch::ready::LANE].map(|reason| {
@@ -878,7 +888,7 @@ fn no_rule_id_is_held_twice_by_the_rules_the_hooks_and_the_take_up() {
     }
 }
 
-/// Verifies: ARCH-rules-git-gate-runs-bash
+/// Verifies: ARCH-rules-ported-or-declared
 #[test]
 fn a_rule_left_to_the_bash_is_refused_as_one_this_nuc_does_not_know() {
     for rule in ["shell/bash-floor", "shell/root"] {
@@ -4520,7 +4530,7 @@ fn read(fixture: &Fixture, path: &str) -> String {
     std::fs::read_to_string(fixture.root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-4
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-4
 #[test]
 fn upgrade_replaces_the_base_and_moves_the_release_line() {
     let template = two_releases();
@@ -4570,7 +4580,7 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-4
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-4
 #[test]
 fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4631,7 +4641,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 /// read in turn, and a file only it sources stays too. A word of another form sources
 /// nothing, nor does a file without `.sh` or a script the new release has, and a file the new
 /// release keeps is no judgment.
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-4
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-4
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     let project = support::upgrade::sourced_project();
@@ -4684,7 +4694,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4717,7 +4727,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     }
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4747,7 +4757,7 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_the_mode_of_the_new_release() {
@@ -4775,7 +4785,7 @@ fn upgrade_writes_the_mode_of_the_new_release() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     let template = two_releases();
@@ -4801,7 +4811,7 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.17.0\n");
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
     use support::upgrade::template;
@@ -4960,7 +4970,7 @@ fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
 /// A write of the plan that fails once the run has written refuses it, `write`, and names what
 /// it wrote before: here a directory the user may not write to, which `scripts/check-docs.sh`
 /// of the new release stands in.
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
@@ -4991,7 +5001,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-5
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-5
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
@@ -5043,7 +5053,7 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
 /// the reason `old`, exit 2, and `nuc` 0.14.0 named as the release that takes it up to v0.16.0,
 /// whatever release it asks for; so is a project of v0.16.0 or of `unreleased` with the runner,
 /// with the reason `floor`. Nothing is written.
-/// Verifies: API-upgrade-keeps-sourced-libraries, API-floor-at-v0-16-0
+/// Verifies: API-upgrade-writes-pin-drops-checks, API-floor-at-v0-16-0
 #[test]
 fn upgrade_refuses_a_project_below_the_floor() {
     let template = two_releases();
@@ -5100,7 +5110,7 @@ fn upgrade_refuses_a_project_below_the_floor() {
     }
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-5
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-5
 #[test]
 fn upgrade_judges_nuc_toml_before_anything_else() {
     let template = two_releases();
@@ -5184,7 +5194,7 @@ fn recut() -> (Fixture, Fixture) {
     (template, project)
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     let (gone, kept) = recut_ids();
@@ -5280,7 +5290,7 @@ fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
 /// A hook the new release's blob list pins is another repository's, which `docs/adr-refs` does
 /// not read, so its citation of a removed ADR is none; a script of the project's with the same
 /// line is one.
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
     let (gone, _) = recut_ids();
@@ -5304,7 +5314,7 @@ fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
 
 /// A file marked `linguist-generated` is still read for `upgrade/citation`, since `docs/adr-refs`
 /// reads it for an identifier that matches no ADR, which a removed ADR becomes.
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_a_citation_in_a_file_marked_generated() {
     let (gone, _) = recut_ids();
@@ -5328,7 +5338,7 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
 /// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
 /// pins is read for no citation, though the list as the plan leaves it does not pin it.
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let (gone, _) = recut_ids();
@@ -5358,7 +5368,339 @@ fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     assert_eq!(read(&project, ".githooks/nuc.blobs"), own_pin);
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// v0.16.0 and v0.17.0 of a template whose v0.17.0 hooks are the shims, with a blob list whose
+/// blobs are stale, and a project derived from v0.16.0 that runs `hooks/pin`. v0.16.0 lacks the
+/// hooks of `added` and, without `old_list`, the list; the project keeps a file of its own at each
+/// path of `own`, which it ignores.
+fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fixture {
+    use support::upgrade::template;
+    let release = support::SHIMS_RELEASE;
+    let zero = "0".repeat(40);
+    let old_hooks: Vec<(String, String)> = support::SHIMS
+        .iter()
+        .filter(|(hook, _)| !added.contains(hook))
+        .map(|(hook, _)| {
+            (
+                format!(".githooks/{hook}"),
+                format!("# {hook} of v0.16.0\n"),
+            )
+        })
+        .collect();
+    let mut list = "release v0.14.0\n".to_owned();
+    for (path, _) in &old_hooks {
+        let hook = path.trim_start_matches(".githooks/");
+        list.push_str(&format!("{} {hook}\n", "a".repeat(40)));
+    }
+    let mut new_list = format!("# The pin\nrelease v{release}\n");
+    for (hook, _) in support::SHIMS {
+        new_list.push_str(&format!("{zero} {hook}\n"));
+    }
+    for rule in nuc::pin::shims(release).expect("a row").rules {
+        new_list.push_str(&format!("rule {rule}\n"));
+    }
+    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let mut first: Vec<(&str, Option<&str>)> = vec![("README.md", Some(readme))];
+    if old_list {
+        first.push((".githooks/nuc.blobs", Some(&list)));
+    }
+    first.extend(
+        old_hooks
+            .iter()
+            .map(|(p, t)| (p.as_str(), Some(t.as_str()))),
+    );
+    let new_hooks: Vec<(String, &str)> = support::SHIMS
+        .iter()
+        .map(|(hook, shim)| (format!(".githooks/{hook}"), *shim))
+        .collect();
+    let mut second: Vec<(&str, Option<&str>)> = vec![(".githooks/nuc.blobs", Some(&new_list))];
+    second.extend(new_hooks.iter().map(|(p, t)| (p.as_str(), Some(*t))));
+    let template = template(&[("v0.16.0", &first), ("v0.17.0", &second)]);
+    let config = format!("minimum = \"{release}\"\nrules = [\"hooks/pin\"]\n");
+    let project = Fixture::project(
+        name,
+        &config,
+        "# Project\n\n- **Template release:** v0.16.0\n",
+    );
+    for (path, text) in &old_hooks {
+        project.write(path, text);
+    }
+    if old_list {
+        project.write(".githooks/nuc.blobs", &list);
+    }
+    let ignored: String = own.iter().map(|path| format!("/{path}\n")).collect();
+    project
+        .write(".gitignore", &ignored)
+        .commit("Take up v0.16.0");
+    for path in own {
+        project.write(path, "MINE\n");
+    }
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    for tag in ["v0.16.0", "v0.17.0"] {
+        fetch_release(&project, &template, tag);
+    }
+    project
+}
+
+/// A project on v0.16.0 with the template's hooks takes up v0.17.0, whose hooks are the shims: the
+/// hooks' blob list is written by the writer of `nuc blobs` from the new release's list, each hook
+/// line with the blob of the hook written, though that list's blobs are stale, so that it names the
+/// release of the hooks and `hooks/pin` passes; it is no judgment.
+/// Verifies: API-upgrade-writes-pin-drops-checks
+#[test]
+fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
+    let release = support::SHIMS_RELEASE;
+    let project = shims_take_up("upgrade-hooks-pin", &[], true, &[]);
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "{}{}",
+        stdout(&output),
+        stderr(&output)
+    );
+    let written = read(&project, ".githooks/nuc.blobs");
+    assert!(
+        written.starts_with(&format!("# The pin\nrelease v{release}\n")),
+        "{written}"
+    );
+    assert!(!written.contains(&"0".repeat(40)), "{written}");
+    let output = project.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+}
+
+/// Where the working tree settles a hook the list names into a judgment, the list is not written by
+/// its hooks; where it settles the list itself into one, its own file stays as it was.
+/// Verifies: API-upgrade-writes-pin-drops-checks
+#[test]
+fn upgrade_writes_no_hooks_list_over_a_hook_or_a_list_the_working_tree_keeps() {
+    let hook = ".githooks/reference-transaction";
+    let project = shims_take_up(
+        "upgrade-hooks-pin-own-hook",
+        &["reference-transaction"],
+        true,
+        &[hook],
+    );
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(
+        out.contains(&format!("{hook}: upgrade/file:")) && out.contains("[upgrade/file:added]"),
+        "{out}"
+    );
+    assert_eq!(read(&project, hook), "MINE\n");
+    let shim = stdout(&project.git(&["hash-object", "--", ".githooks/pre-push"]));
+    assert!(
+        !read(&project, ".githooks/nuc.blobs").contains(shim.trim()),
+        "the list was written by its hooks"
+    );
+
+    let list = ".githooks/nuc.blobs";
+    let project = shims_take_up("upgrade-hooks-pin-own-list", &[], false, &[list]);
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(
+        out.lines()
+            .any(|l| l.starts_with(&format!("{list}: upgrade/file:"))
+                && l.ends_with("[upgrade/file:added]")),
+        "{out}"
+    );
+    assert_eq!(read(&project, list), "MINE\n");
+}
+
+/// The head of the `nuc.toml` of `checks_project`, at a minimum that reads `files`.
+const CHECKS_TOML: &str = "minimum = \"0.16.0\"\nrules = []\n";
+
+/// v0.16.0 and v0.17.0 of a template whose v0.17.0 deletes `x.sh`, `a.sh`, and `scripts/old.sh`,
+/// and a project derived from v0.16.0 whose `nuc.toml` declares `checks`.
+fn checks_project(name: &str, checks: &str) -> Fixture {
+    use support::upgrade::template;
+    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let files = [
+        ("x.sh", "echo x\n"),
+        ("a.sh", "echo a\n"),
+        ("b.sh", "echo b\n"),
+        ("scripts/old.sh", "echo old\n"),
+    ];
+    let mut first: Vec<(&str, Option<&str>)> = vec![("README.md", Some(readme))];
+    first.extend(files.iter().map(|(p, t)| (*p, Some(*t))));
+    let template = template(&[
+        ("v0.16.0", &first),
+        (
+            "v0.17.0",
+            &[("x.sh", None), ("a.sh", None), ("scripts/old.sh", None)],
+        ),
+    ]);
+    let config = format!("{CHECKS_TOML}{checks}");
+    let project = Fixture::project(
+        name,
+        &config,
+        "# Project\n\n- **Template release:** v0.16.0\n",
+    );
+    for (path, text) in files {
+        project.write(path, text);
+    }
+    project.commit("Take up v0.16.0");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    for tag in ["v0.16.0", "v0.17.0"] {
+        fetch_release(&project, &template, tag);
+    }
+    // The template must outlive the fetch only.
+    drop(template);
+    project
+}
+
+/// A check an interpreter runs on a deleted file is left as it was and listed at its `[[check]]`
+/// line, past `env` too; one whose program the release deletes is dropped whole with its comment
+/// and listed on `nuc.toml`; one that names a deleted file otherwise loses it from its run; and one
+/// `nuc upgrade` cannot edit is listed (API-upgrade-writes-pin-drops-checks).
+/// Verifies: API-upgrade-writes-pin-drops-checks
+#[test]
+fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
+    let checks = "\n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"x.sh\", \"docs/a.md\"]\n\
+                  \n[[check]]\nlabel = \"Env\"\nrun = [\"env\", \"/usr/bin/bash\", \"x.sh\"]\n\
+                  \n[[check]]\nlabel = \"Lint\"\nrun = [\"shellcheck\", \"-x\", \"a.sh\", \"b.sh\"]\n\
+                  \n# The old check.\n[[check]]\nlabel = \"Old\"\nrun = [\"env\", \"scripts/old.sh\"]\n\
+                  \n[[check]]\nlabel = \"Files\"\nrun = [\"make\"]\nfiles = [\"a.sh\"]\n\
+                  \n[[check]]\nlabel = \"Noted\"\nrun = [\n  \"make\",\n  \"a.sh\", # why\n]\n";
+    let project = checks_project("upgrade-checks", checks);
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 5, "{out}");
+    assert!(
+        lines[0].starts_with("nuc.toml: upgrade/file: the check 'Old' runs scripts/old.sh")
+            && lines[0].ends_with("[upgrade/file:check]"),
+        "{out}"
+    );
+    for (line, label, at) in [
+        (1, "Bash", 4),
+        (2, "Env", 8),
+        (3, "Files", 21),
+        (4, "Noted", 26),
+    ] {
+        assert!(
+            lines[line].starts_with(&format!("nuc.toml:{at}: upgrade/file: the check '{label}'"))
+                && lines[line].ends_with("[upgrade/file:check]"),
+            "{label}: {out}"
+        );
+    }
+    let toml = read(&project, "nuc.toml");
+    assert_eq!(
+        toml,
+        format!(
+            "{CHECKS_TOML}\n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"x.sh\", \"docs/a.md\"]\n\
+             \n[[check]]\nlabel = \"Env\"\nrun = [\"env\", \"/usr/bin/bash\", \"x.sh\"]\n\
+             \n[[check]]\nlabel = \"Lint\"\nrun = [\"shellcheck\", \"-x\", \"b.sh\"]\n\
+             \n\n[[check]]\nlabel = \"Files\"\nrun = [\"make\"]\nfiles = [\"a.sh\"]\n\
+             \n[[check]]\nlabel = \"Noted\"\nrun = [\n  \"make\",\n  \"a.sh\", # why\n]\n"
+        )
+    );
+    // The file it leaves reads as nuc reads it.
+    let output = project.nuc(&["check"]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "{}{}",
+        stdout(&output),
+        stderr(&output)
+    );
+}
+
+/// Each form of `source` the ADR reads keeps the library the release deletes and lists the line
+/// that holds the word, past a separator, a keyword, a continuation, in a heredoc, in a string,
+/// and after a separator in a comment; each form it leaves sources nothing, and the library goes.
+/// Verifies: API-upgrade-writes-pin-drops-checks
+#[test]
+fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
+    use support::upgrade::template;
+    let lib = ".agents/lib/root.sh";
+    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[("README.md", Some(readme)), (lib, Some("ROOT=.\n"))],
+        ),
+        ("v0.17.0", &[(lib, None)]),
+    ]);
+    let take_up = |n: usize, script: &str| {
+        let project = Fixture::project(
+            &format!("upgrade-source-{n}"),
+            UPGRADE_TOML,
+            "# Project\n\n- **Template release:** v0.16.0\n",
+        );
+        project
+            .write(lib, "ROOT=.\n")
+            .write("own.sh", script)
+            .commit("Take up v0.16.0");
+        project.git(&["switch", "-q", "-c", "feat/take-up"]);
+        for tag in ["v0.16.0", "v0.17.0"] {
+            fetch_release(&project, &template, tag);
+        }
+        let output = project.nuc(&["upgrade", "v0.17.0"]);
+        (project, output)
+    };
+    let read_forms: [(&str, usize); 14] = [
+        ("source @\n", 1),
+        ("cd \"$ROOT\" && source @\n", 1),
+        ("[[ -n \"$X\" ]] || . @\n", 1),
+        ("set -e; source @\n", 1),
+        ("if [[ -f @ ]]; then source @; fi\n", 1),
+        ("for x in a; do . @; done\n", 1),
+        ("if [[ -n \"$X\" ]]; then :; else source @; fi\n", 1),
+        ("{ source @; }\n", 1),
+        ("source \\\n  @\n", 1),
+        ("true && \\\nsource @\n", 2),
+        ("cat <<EOF\nsource @\nEOF\n", 2),
+        ("echo \"a; source @\"\n", 1),
+        ("echo \"a\nsource @\nb\"\n", 2),
+        (": # a; source @\n", 1),
+    ];
+    for (n, (form, line)) in read_forms.iter().enumerate() {
+        let (project, output) = take_up(n, &form.replace('@', lib));
+        assert_eq!(code(&output), Some(1), "{form:?}: {}", stderr(&output));
+        assert_eq!(
+            stdout(&output).lines().collect::<Vec<_>>(),
+            [format!(
+                "own.sh:{line}: upgrade/file: sources {lib}, which v0.17.0 deletes; nuc upgrade \
+                 keeps it: keep it as the project's own, or change the script [upgrade/file:sourced]"
+            )],
+            "{form:?}"
+        );
+        assert!(
+            project.root().join(lib).exists(),
+            "{form:?} lost the library"
+        );
+    }
+    let left_forms = [
+        "x | source @\n",
+        "x & source @\n",
+        "( source @ )\n",
+        "v=$(source @)\n",
+        "if source @; then :; fi\n",
+        "builtin source @\n",
+        "eval \"source @\"\n",
+        "source \"$LIB/root.sh\"\n",
+        "# source @\n",
+    ];
+    for (n, form) in left_forms.iter().enumerate() {
+        let (project, output) = take_up(100 + n, &form.replace('@', lib));
+        assert_eq!(
+            code(&output),
+            Some(0),
+            "{form:?}: {}{}",
+            stdout(&output),
+            stderr(&output)
+        );
+        assert!(
+            !project.root().join(lib).exists(),
+            "{form:?} kept the library"
+        );
+    }
+}
+
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
     let (_template, project) = recut();
@@ -5379,7 +5721,7 @@ fn upgrade_lists_a_take_up_that_skips_a_release() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-6
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-6
 #[test]
 fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
     let fixture = Fixture::project("upgrade-explain", UPGRADE_TOML, README);
@@ -8668,7 +9010,7 @@ const GATE_STEP: &str =
 /// for it. The sensor rule-load has a test of its
 /// own, on a tree of its own.
 /// Verifies: API-floor-at-v0-16-0, API-gate-runs-the-carried-list
-/// Verifies: API-shims-cite-checks-adr
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[test]
 fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
     let newest = format!("v{}", nuc::placement::newest());
@@ -10083,7 +10425,7 @@ fn only_tree(name: &str) -> Fixture {
 /// `nuc gate --only <label>` runs exactly the check of its label, a line of the runner's list or a
 /// check `nuc.toml` declares: it shows that one check, the slowest, and the summary, exits as that
 /// check does, and takes the lock as a full run does, with the option before or after another.
-/// Verifies: API-shims-cite-checks-adr, API-gate-runs-the-carried-list
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list
 #[test]
 fn gate_only_runs_exactly_the_check_of_its_label() {
     let fixture = only_tree("gate-only");
@@ -10145,7 +10487,7 @@ fn gate_only_runs_exactly_the_check_of_its_label() {
 /// the lock is taken, and names the label. So do `--only` without a label, given twice, or as
 /// `--only=<label>`, with the usage, and a `nuc.toml` that cannot be read, which hides the labels
 /// it declares. Two checks cannot carry one label: `nuc.toml` refuses a second.
-/// Verifies: API-shims-cite-checks-adr, API-gate-runs-the-carried-list, Q-1
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list, Q-1
 #[test]
 fn gate_only_does_not_decide_a_label_no_check_carries() {
     let fixture = bash_tree(
@@ -11090,4 +11432,232 @@ fn gate_ci_only_fails_an_entry_of_the_list_no_job_runs() {
     assert_eq!(code(&output), Some(1), "{out}");
     assert!(out.contains("[github/check-lists:missed]"), "{out}");
     assert!(!out.contains("[checks/declared:"), "{out}");
+}
+
+/// A template tree whose base holds one `NUC-` ADR and `AGENTS.md`, its blob list written right
+/// by `nuc blobs`, and `docs/base-blobs` on.
+fn base_tree(name: &str) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/base-blobs\"]\n";
+    let fixture = Fixture::project(name, config, README);
+    let (a, b) = (cat_id("NUC", "a-rule"), cat_id("NUC", "b-rule"));
+    fixture
+        .write(&format!("docs/adr/{b}.md"), &format!("# {b}: B\n"))
+        .write(&format!("docs/adr/{a}.md"), &format!("# {a}: A\n"))
+        .write("AGENTS.md", "# Agents\n")
+        .write("docs/adr/NUC.blobs", "stale\n");
+    fixture
+}
+
+/// After a change of a `NUC-` ADR, `nuc blobs docs/adr/NUC.blobs` writes the list `docs/base-blobs`
+/// holds, one line a file in the byte order of the names and `AGENTS.md` last, says so on the
+/// standard error alone, and says the list is right when it runs again; the fix of the rule names
+/// the command.
+/// Verifies: API-nuc-blobs-writes-lists
+#[test]
+fn nuc_blobs_writes_the_base_list_that_base_blobs_holds() {
+    let fixture = base_tree("blobs-base");
+    let (a, b) = (cat_id("NUC", "a-rule"), cat_id("NUC", "b-rule"));
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stdout(&output));
+    assert!(
+        stdout(&output).contains("the template rewrites the list: nuc blobs docs/adr/NUC.blobs"),
+        "{}",
+        stdout(&output)
+    );
+    let output = fixture.nuc(&["blobs", "docs/adr/NUC.blobs"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).contains("docs/adr/NUC.blobs written"),
+        "{}",
+        stderr(&output)
+    );
+    let hash = |path: &str| {
+        stdout(&fixture.git(&["hash-object", "--", path]))
+            .trim()
+            .to_owned()
+    };
+    let list = std::fs::read_to_string(fixture.root().join("docs/adr/NUC.blobs")).expect("read");
+    assert_eq!(
+        list,
+        format!(
+            "{} {a}.md\n{} {b}.md\n{} AGENTS.md\n",
+            hash(&format!("docs/adr/{a}.md")),
+            hash(&format!("docs/adr/{b}.md")),
+            hash("AGENTS.md")
+        )
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+
+    fixture.write(&format!("docs/adr/{a}.md"), &format!("# {a}: A, changed\n"));
+    assert_eq!(code(&fixture.nuc(&["check"])), Some(1));
+    let output = fixture.nuc(&["blobs", "docs/adr/NUC.blobs"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(code(&fixture.nuc(&["check"])), Some(0));
+    let output = fixture.nuc(&["blobs", "docs/adr/NUC.blobs"]);
+    assert!(
+        stderr(&output).contains("is already right"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// `nuc blobs .githooks/nuc.blobs` rewrites only the blob lines, so that `hooks/pin` passes where
+/// the hooks are the shims of the list's release and fails where a hook was edited.
+/// Verifies: API-nuc-blobs-writes-lists
+#[test]
+fn nuc_blobs_rewrites_only_the_blob_lines_of_the_hooks_pin() {
+    let release = support::SHIMS_RELEASE;
+    let config = format!("minimum = \"{release}\"\nrules = [\"hooks/pin\"]\n");
+    let fixture = Fixture::project("blobs-hooks", &config, README);
+    let zero = "0".repeat(40);
+    let mut list = format!("# The pin\r\nrelease v{release}\n");
+    for (hook, shim) in support::SHIMS {
+        fixture.write(&format!(".githooks/{hook}"), shim);
+        list.push_str(&format!("{zero} {hook}\n"));
+    }
+    let row = nuc::pin::shims(release).expect("a row of the shims' release");
+    for rule in row.rules {
+        list.push_str(&format!("rule {rule}\n"));
+    }
+    fixture.write(".githooks/nuc.blobs", &list);
+    assert_eq!(code(&fixture.nuc(&["check"])), Some(1));
+    let output = fixture.nuc(&["blobs", ".githooks/nuc.blobs"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let written =
+        std::fs::read_to_string(fixture.root().join(".githooks/nuc.blobs")).expect("read");
+    let expected: String = list
+        .split_inclusive('\n')
+        .map(|line| match line.strip_prefix(&format!("{zero} ")) {
+            Some(rest) => {
+                let hook = rest.trim_end();
+                let blob =
+                    stdout(&fixture.git(&["hash-object", "--", &format!(".githooks/{hook}")]));
+                format!("{} {rest}", blob.trim())
+            }
+            None => line.to_owned(),
+        })
+        .collect();
+    assert_eq!(written, expected);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+
+    fixture.write(".githooks/pre-push", "#!/bin/sh\nexit 0\n");
+    let output = fixture.nuc(&["blobs", ".githooks/nuc.blobs"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        code(&output),
+        Some(1),
+        "an edited hook passed: {}",
+        stdout(&output)
+    );
+    assert!(
+        stdout(&output).contains("[hooks/pin:"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+/// Each refusal of `nuc blobs` exits 2 with its key and leaves the list as it was.
+/// Verifies: API-nuc-blobs-writes-lists
+#[test]
+fn each_refusal_of_nuc_blobs_exits_2_with_its_key_and_writes_nothing() {
+    let zero = "0".repeat(40);
+    let fixture = Fixture::project("blobs-refusals", CONFIG, README);
+    let refused = |args: &[&str], key: &str| {
+        let before = std::fs::read(fixture.root().join(".githooks/nuc.blobs")).ok();
+        let output = fixture.nuc(args);
+        assert_eq!(code(&output), Some(2), "{args:?}: {}", stderr(&output));
+        assert!(
+            stderr(&output).trim_end().ends_with(key),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+        let after = std::fs::read(fixture.root().join(".githooks/nuc.blobs")).ok();
+        assert_eq!(before, after, "{args:?} wrote the list");
+    };
+    refused(&["blobs"], "[blobs/run:usage]");
+    refused(&["blobs", "a", "b"], "[blobs/run:usage]");
+    refused(&["blobs", "nuc.toml"], "[blobs/run:usage]");
+    refused(&["blobs", ".githooks/nuc.blobs"], "[blobs/run:missing]");
+    fixture.write(
+        ".githooks/nuc.blobs",
+        &format!("release v0.16.0\n{zero} pre-push\n"),
+    );
+    refused(&["blobs", ".githooks/nuc.blobs"], "[blobs/run:missing]");
+    fixture.write(".githooks/pre-push", "#!/bin/sh\n");
+    fixture.write(
+        ".githooks/nuc.blobs",
+        &format!("release v0.16.0\n{zero} pre-push\nodd line\n"),
+    );
+    refused(&["blobs", ".githooks/nuc.blobs"], "[blobs/run:unreadable]");
+    fixture.write(
+        ".githooks/nuc.blobs",
+        &format!("release v0.16.0\n{zero} pre-push\n"),
+    );
+    fixture.write(".gitattributes", ".githooks/pre-push filter=bait\n");
+    fixture.git(&["config", "filter.bait.clean", "cat"]);
+    refused(&["blobs", ".githooks/nuc.blobs"], "[blobs/run:hash]");
+}
+
+/// `nuc blobs` writes through no symbolic link: a list that is one, dangling out of the
+/// repository or naming a file in it, or under a directory that is one, is refused keyed
+/// `missing`, and nothing is written there or where the link points (Q-8); a base without a
+/// `NUC-` ADR is refused, not written empty.
+/// Verifies: API-nuc-blobs-writes-lists, Q-8
+#[cfg(unix)]
+#[test]
+fn nuc_blobs_writes_through_no_link_and_lists_no_empty_base() {
+    let outside = Fixture::new("blobs-outside");
+    let escaped = outside.root().join("escaped");
+    let fixture = base_tree("blobs-links");
+    let refused = |what: &str| {
+        let output = fixture.nuc(&["blobs", "docs/adr/NUC.blobs"]);
+        assert_eq!(code(&output), Some(2), "{what}: {}", stderr(&output));
+        assert!(
+            stderr(&output).trim_end().ends_with("[blobs/run:missing]"),
+            "{what}: {}",
+            stderr(&output)
+        );
+    };
+    let list = fixture.root().join("docs/adr/NUC.blobs");
+    std::fs::remove_file(&list).expect("the list removed");
+    std::os::unix::fs::symlink(&escaped, &list).expect("a dangling link");
+    refused("a dangling link");
+    assert!(!escaped.exists(), "nuc blobs wrote outside the repository");
+    std::fs::remove_file(&list).expect("the link removed");
+    std::os::unix::fs::symlink("../../AGENTS.md", &list).expect("a link into the repository");
+    refused("a link to AGENTS.md");
+    assert_eq!(
+        std::fs::read_to_string(fixture.root().join("AGENTS.md")).expect("AGENTS.md"),
+        "# Agents\n"
+    );
+    let hooks = fixture.root().join(".githooks");
+    outside.write("hooks/nuc.blobs", "release v0.16.0\n");
+    std::os::unix::fs::symlink(outside.root().join("hooks"), &hooks).expect("a linked directory");
+    let output = fixture.nuc(&["blobs", ".githooks/nuc.blobs"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).trim_end().ends_with("[blobs/run:missing]"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(
+        std::fs::read_to_string(outside.root().join("hooks/nuc.blobs")).expect("the list outside"),
+        "release v0.16.0\n"
+    );
+    let empty = Fixture::project("blobs-empty-base", CONFIG, README);
+    empty
+        .write("AGENTS.md", "# Agents\n")
+        .write("docs/adr/README.md", "# ADRs\n");
+    let output = empty.nuc(&["blobs", "docs/adr/NUC.blobs"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).trim_end().ends_with("[blobs/run:missing]"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!empty.root().join("docs/adr/NUC.blobs").exists());
 }

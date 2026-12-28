@@ -15,9 +15,9 @@ use super::{EARLIEST, Input, Inputs, Rule, read_lines};
 use crate::adr::show;
 use crate::bash::{find, is_space};
 use crate::check_lists::{
-    CHECKS, GUIDE, TOML, finding_of, gate_ci_command, gate_ci_only, indented_key, job_line, key_at,
-    key_line, line_script, not_gates_declared, required_checks, run_key, run_value, skip_spaces,
-    strategy_matrix,
+    CHECKS, GUIDE, TOML, UNDECIDING_JOB_KEYS, UNDECIDING_STEP_KEYS, finding_of, gate_ci_only,
+    gate_run, indented_key, job_line, key_at, key_line, line_script, not_gates_declared,
+    required_checks, run_key, skip_spaces, strategy_matrix,
 };
 use crate::config::Version;
 use crate::finding::Finding;
@@ -259,9 +259,6 @@ struct Workflows {
 // a `bash scripts/check-all.sh` step is a script run beside it
 // (API-rules-read-the-carried-list §3, API-toml-names-no-gate-workflows §2).
 
-/// The job keys that keep a gate job from deciding.
-const JOB_KEYS: [&[u8]; 3] = [b"if", b"continue-on-error", b"needs"];
-
 /// The state of the bash's loop over one workflow.
 struct Reading<'a, 'w> {
     rel: &'a str,
@@ -336,7 +333,7 @@ impl Workflows {
                 key = Some(k);
                 r.step_done();
                 r.step_ind = None;
-                if !r.job.is_empty() && JOB_KEYS.contains(&k) {
+                if !r.job.is_empty() && UNDECIDING_JOB_KEYS.iter().any(|key| key.as_bytes() == k) {
                     r.job_keys.push(k);
                 }
             }
@@ -389,8 +386,7 @@ fn block_gate(lines: &[&[u8]], at: usize) -> Option<(Vec<String>, usize)> {
     if below.next().is_some() {
         return None;
     }
-    let command = run_value(value, &[text])?;
-    Some((gate_ci_command(&command)?, at + 1 + first))
+    Some((gate_run(value, &[text])?, at + 1 + first))
 }
 
 impl<'a> Reading<'a, '_> {
@@ -487,7 +483,7 @@ impl<'a> Reading<'a, '_> {
                 let job = show(self.job);
                 let key = show(k);
                 match k {
-                    b"if" | b"continue-on-error" => self.add(
+                    k if UNDECIDING_STEP_KEYS.iter().any(|key| key.as_bytes() == k) => self.add(
                         "optional",
                         format!(
                             "job '{job}' runs the list on a step with its own '{key}:' — a gate \

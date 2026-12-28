@@ -1,6 +1,6 @@
 //! `nuc upgrade <tag>`: the take-up of a template release, decided from three trees, the old
 //! release's, the new release's, and the project's `HEAD`, as a plan the shell writes into the
-//! working tree once no refusal stands (API-upgrade-keeps-sourced-libraries). Every function here
+//! working tree once no refusal stands (API-upgrade-writes-pin-drops-checks). Every function here
 //! is pure; the shell reads the trees and the README, and carries out the plan.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,6 +11,9 @@ use crate::bash;
 use crate::config::Version;
 use crate::finding::Finding;
 use crate::rules::{Carried, docs_base_blobs, docs_template_release};
+
+pub mod checks;
+pub mod sourced;
 
 /// A rule of `nuc upgrade`: the ID and reasons of the judgments it lists, and what `nuc explain`
 /// gives for it. `nuc.toml` turns none of them on or off.
@@ -47,17 +50,26 @@ pub const KEPT: &str = "kept";
 /// A line of an own script that sources a file the plan keeps for it.
 pub const SOURCED: &str = "sourced";
 
+/// A declared check of `nuc.toml` dropped for its deleted program, or one on a deleted file that
+/// the plan cannot edit.
+pub const CHECK: &str = "check";
+
 /// The judgments on a path of the tree.
 pub const FILE: Rule = Rule {
     id: "upgrade/file",
-    reasons: &[TEMPLATE, ADDED, BOTH, DELETED, KEPT, SOURCED, LINK, MODE],
+    reasons: &[
+        TEMPLATE, ADDED, BOTH, DELETED, KEPT, SOURCED, CHECK, LINK, MODE,
+    ],
     explain: "nuc upgrade takes up a path of a template release only where the project left it as \
               its release had it, and writes regular files only; it never writes or deletes a \
               path of the template's own plan or backlog, under docs/plan/ or docs/backlog/, and \
               lists each such path the release adds, changes, or deletes; it keeps a file the \
               release deletes that an own script sources, and lists each line that sources it; it \
-              lists each other path for the maintainer to take up by hand, and leaves its bytes as \
-              they are (API-upgrade-keeps-sourced-libraries).",
+              writes the hooks' blob list with the hooks it writes; it drops from nuc.toml a \
+              check whose program the release deletes and each deleted argument of another, and \
+              lists a check it drops or cannot edit so; it lists each other path for the \
+              maintainer to take up by hand, and leaves its bytes as they are \
+              (API-upgrade-writes-pin-drops-checks).",
 };
 
 /// A citation of a `NUC-` ADR the new release lacks.
@@ -69,7 +81,7 @@ pub const CITATION: Rule = Rule {
     reasons: &[REMOVED],
     explain: "a line of the project names a NUC- ADR the new release no longer has; nuc upgrade \
               moves no citation, and the maintainer moves it by the map in the release's notes \
-              (API-upgrade-keeps-sourced-libraries). A file the hooks' blob list pins, of the new \
+              (API-upgrade-writes-pin-drops-checks). A file the hooks' blob list pins, of the new \
               release or as the plan leaves it, docs/adr/template.md, and a superseded or \
               rejected ADR hold none, as docs/adr-refs reads none of them.",
 };
@@ -82,18 +94,18 @@ pub const NOTES: Rule = Rule {
     id: "upgrade/notes",
     reasons: &[SKIPPED],
     explain: "the take-up skips releases between the two, whose notes may ask for more than files; \
-              the maintainer reads each (API-upgrade-keeps-sourced-libraries).",
+              the maintainer reads each (API-upgrade-writes-pin-drops-checks).",
 };
 
 /// The lines of the project's runner across the cut, the release without
 /// `scripts/check-all.sh`, which `nuc` 0.14.0 lists and this `nuc` never reports: it takes up no
-/// release before v0.15.0 (API-upgrade-keeps-sourced-libraries). Its keys stay, as a key stays once
+/// release before v0.15.0 (API-upgrade-writes-pin-drops-checks). Its keys stay, as a key stays once
 /// listed.
 pub const RUNNER_RULE: Rule = Rule {
     id: "upgrade/runner",
     reasons: &["dropped", "unmoved"],
     explain: "This nuc takes up no release before v0.15.0, so it reports nothing under this \
-              rule (API-upgrade-keeps-sourced-libraries). nuc 0.14.0 takes a project across the \
+              rule (API-upgrade-writes-pin-drops-checks). nuc 0.14.0 takes a project across the \
               cut, the release without scripts/check-all.sh, and lists the run lines of its \
               runner it cannot move into nuc.toml.",
 };
@@ -111,7 +123,7 @@ pub const RUN_REASONS: &[&str] = &[
 ];
 
 /// The earliest release a take-up starts from, the earliest `nuc` decides
-/// (API-upgrade-keeps-sourced-libraries): a project before it takes up v0.15.0 with `nuc` 0.14.0
+/// (API-upgrade-writes-pin-drops-checks): a project before it takes up v0.15.0 with `nuc` 0.14.0
 /// first.
 pub const EARLIEST: Version = crate::rules::EARLIEST;
 
@@ -293,7 +305,7 @@ pub fn is_base(path: &str) -> bool {
 }
 
 /// Whether the path is the template's own work, its plan or its backlog, which a take-up never
-/// writes or deletes (API-upgrade-keeps-sourced-libraries).
+/// writes or deletes (API-upgrade-writes-pin-drops-checks).
 fn is_template_work(path: &str) -> bool {
     path.starts_with("docs/plan/") || path.starts_with("docs/backlog/")
 }
@@ -435,14 +447,14 @@ pub fn plan(
 }
 
 /// Whether the file at `path` is an own script against the new release `new`: its path ends in
-/// `.sh`, and the new release has no file there (API-upgrade-keeps-sourced-libraries).
+/// `.sh`, and the new release has no file there (API-upgrade-writes-pin-drops-checks).
 fn own_script(path: &str, new: &Tree) -> bool {
     path.ends_with(".sh") && !new.contains_key(path)
 }
 
 /// The files `keep_sourced` may read, each by path with its object: the own scripts of the tree as
 /// the plan leaves it, and each own script the plan deletes outside the base, which a line that
-/// sources it may keep (API-upgrade-keeps-sourced-libraries).
+/// sources it may keep (API-upgrade-writes-pin-drops-checks).
 pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, String> {
     let mut files = kept_files(plan, head);
     for (path, change) in &plan.changes {
@@ -458,7 +470,7 @@ pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, 
 }
 
 /// The deletions the plan drops where an own script sources the file, each line that sources it a
-/// judgment `sourced` at its `file:line` (API-upgrade-keeps-sourced-libraries). `scripts` are the
+/// judgment `sourced` at its `file:line` (API-upgrade-writes-pin-drops-checks). `scripts` are the
 /// files `sourced_inputs` names, by path with their bytes. A file kept so is in the tree as the
 /// plan leaves it, so its own lines are read in turn, until no script is left to read. Each line
 /// that sources a file the plan deleted is listed, kept by an earlier pass or not. A script the
@@ -495,10 +507,15 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
             if !own_script(path, new) || deleted.contains(path) || !read.insert(path.clone()) {
                 continue;
             }
-            for (n, line) in bash::awk_lines(text.as_ref()).into_iter().enumerate() {
-                let Some(target) = sourced_path(path, line) else {
+            let mut seen = BTreeSet::new();
+            for (n, command) in sourced::commands(text.as_ref()) {
+                let Some(target) = sourced::sourced_path(path, &command) else {
                     continue;
                 };
+                // A line read joined and on its own is listed once.
+                if !seen.insert((n, target.clone())) {
+                    continue;
+                }
                 if !planned.contains(&target) {
                     continue;
                 }
@@ -512,7 +529,7 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
                         rule: FILE.id,
                         reason: SOURCED,
                         file: path.clone(),
-                        line: Some(n + 1),
+                        line: Some(n),
                         message: format!(
                             "sources {target}, which {} deletes; nuc upgrade keeps it: keep it as \
                              the project's own, or change the script",
@@ -554,80 +571,6 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
             ),
         };
     }
-}
-
-/// The path from the root that a line of the script at `script` sources: its first word is
-/// `source` or `.`, and its next word a path from the root, a path behind
-/// `"$(dirname "${BASH_SOURCE[0]}")/"` from the script's directory, or a path behind `"$ROOT/"` or
-/// `"${ROOT}/"` from the root, quotes dropped and `.` and `..` folded. None for a word of any other
-/// form, a quote left open among them.
-fn sourced_path(script: &str, line: &[u8]) -> Option<String> {
-    let line = std::str::from_utf8(line).ok()?.trim_start();
-    let rest = line
-        .strip_prefix("source")
-        .or_else(|| line.strip_prefix('.'))?;
-    if !rest.starts_with([' ', '\t']) {
-        return None;
-    }
-    let rest = rest.trim_start();
-    let ends_word = |after: &str| {
-        after.is_empty()
-            || after.starts_with(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|'))
-    };
-    let (base, path) = if let Some(inner) = rest.strip_prefix('\'') {
-        let end = inner.find('\'')?;
-        ends_word(&inner[end + 1..]).then_some(("", &inner[..end]))?
-    } else {
-        let (word, quoted) = match rest.strip_prefix('"') {
-            Some(inner) => (inner, true),
-            None => (rest, false),
-        };
-        let (base, tail) =
-            if let Some(tail) = word.strip_prefix("$(dirname \"${BASH_SOURCE[0]}\")/") {
-                (script.rsplit_once('/').map_or("", |(dir, _)| dir), tail)
-            } else if let Some(tail) = word
-                .strip_prefix("$ROOT/")
-                .or_else(|| word.strip_prefix("${ROOT}/"))
-            {
-                ("", tail)
-            } else {
-                ("", word)
-            };
-        let (end, after) = if quoted {
-            let end = tail.find('"')?;
-            (end, &tail[end + 1..])
-        } else {
-            let end = tail
-                .find(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|'))
-                .unwrap_or(tail.len());
-            (end, &tail[end..])
-        };
-        if !ends_word(after) {
-            return None;
-        }
-        (base, &tail[..end])
-    };
-    if path.is_empty()
-        || path.starts_with('/')
-        || path.contains(['$', '`', '\\', '"', '\'', '*', '?', '['])
-    {
-        return None;
-    }
-    let mut folded: Vec<&str> = if base.is_empty() {
-        Vec::new()
-    } else {
-        base.split('/').collect()
-    };
-    for component in path.split('/') {
-        match component {
-            "" | "." => {}
-            ".." => {
-                folded.pop()?;
-            }
-            name => folded.push(name),
-        }
-    }
-    (!folded.is_empty()).then(|| folded.join("/"))
 }
 
 /// The judgment that the take-up skips releases: none where the new release is the one after the
@@ -739,6 +682,60 @@ pub fn citations<T: AsRef<[u8]>>(
         }
     }
     found
+}
+
+/// The hooks' blob list, `.githooks/nuc.blobs`, written where the plan writes a hook the new
+/// release's list names (API-upgrade-writes-pin-drops-checks): by the writer of `nuc blobs`, from
+/// the new release's list, each hook line with the blob of that hook as the plan leaves it. It
+/// holds where each hook that list names takes or has the new release's entry, whatever the
+/// project's list holds, which is then no judgment; the bytes are given where they differ from the
+/// new release's list. Where a hook stays a judgment, or the list is a link, nothing changes.
+pub fn pinned_hooks_written(
+    plan: &mut Plan,
+    head: &Tree,
+    now: &Tree,
+    list: Option<&[u8]>,
+) -> Option<Vec<u8>> {
+    let pin = crate::pin::LIST;
+    let entry = now.get(pin).filter(|entry| entry.kind.regular())?;
+    let list = list?;
+    let hooks = crate::blobs::hooks_named(list).ok()?;
+    let path = |hook: &String| format!(".githooks/{hook}");
+    let judged = |plan: &Plan, path: &str| plan.judgments.iter().any(|j| j.file == path);
+    let writes = hooks
+        .iter()
+        .any(|hook| matches!(plan.changes.get(&path(hook)), Some(Change::Write(_))));
+    if !writes
+        || [LINK, TEMPLATE].iter().any(|reason| {
+            plan.judgments
+                .iter()
+                .any(|j| j.file == pin && j.reason == *reason)
+        })
+    {
+        return None;
+    }
+    let mut blobs = BTreeMap::new();
+    for hook in &hooks {
+        let at = path(hook);
+        let new = now.get(&at).filter(|entry| entry.kind.regular())?;
+        let left = match plan.changes.get(&at) {
+            Some(change) => *change == Change::Write(new.clone()),
+            None => head.get(&at) == Some(new),
+        };
+        if !left || judged(plan, &at) {
+            return None;
+        }
+        blobs.insert(hook.clone(), new.object.clone());
+    }
+    let bytes = crate::blobs::hooks_list(list, &blobs).ok()?;
+    if head.get(pin) == Some(entry) && bytes == list {
+        return None;
+    }
+    plan.judgments
+        .retain(|j| !(j.rule == FILE.id && j.file == pin));
+    plan.changes
+        .insert(pin.to_owned(), Change::Write(entry.clone()));
+    (bytes != list).then_some(bytes)
 }
 
 /// The judgment on the hooks' blob list, `.githooks/nuc.blobs`, where the plan leaves the list
@@ -1134,6 +1131,78 @@ mod tests {
     use super::*;
     use crate::testing::cat_id;
 
+    /// The hooks' list is written where the plan writes a hook it names and each hook it names is
+    /// the new release's, its judgment dropped and the bytes given where its blobs are stale; it is
+    /// left where a hook stays a judgment, where the list is a link, and where the project's list
+    /// is already the one to write.
+    /// Verifies: API-upgrade-writes-pin-drops-checks
+    #[test]
+    fn the_hooks_list_is_written_only_where_each_hook_it_names_is_the_releases() {
+        let file = |object: &str| Entry {
+            kind: Kind::File,
+            object: object.to_owned(),
+        };
+        let pin = crate::pin::LIST;
+        let (one, two) = ("1".repeat(40), "2".repeat(40));
+        let list = format!(
+            "release v0.16.0\n{} pre-push\n{} pre-commit\n",
+            "0".repeat(40),
+            "0".repeat(40)
+        );
+        let now: Tree = [
+            (pin.to_owned(), file("list")),
+            (".githooks/pre-push".to_owned(), file(&one)),
+            (".githooks/pre-commit".to_owned(), file(&two)),
+        ]
+        .into();
+        let mut head = now.clone();
+        head.insert(".githooks/pre-push".to_owned(), file("old"));
+        head.insert(pin.to_owned(), file("own"));
+        let plan_of = |judged: &[(&str, &'static str)]| {
+            let mut plan = Plan::default();
+            plan.changes
+                .insert(".githooks/pre-push".to_owned(), Change::Write(file(&one)));
+            for (path, reason) in judged {
+                plan.judgments.push(judgment(path, reason, String::new()));
+            }
+            plan
+        };
+        let mut plan = plan_of(&[(pin, BOTH)]);
+        let bytes = pinned_hooks_written(&mut plan, &head, &now, Some(list.as_bytes()));
+        assert_eq!(
+            bytes.as_deref(),
+            Some(format!("release v0.16.0\n{one} pre-push\n{two} pre-commit\n").as_bytes())
+        );
+        assert_eq!(plan.changes.get(pin), Some(&Change::Write(file("list"))));
+        assert!(plan.judgments.is_empty());
+        // A hook the project changed stays a judgment, and so does the list.
+        let mut changed = head.clone();
+        changed.insert(".githooks/pre-commit".to_owned(), file("mine"));
+        let mut plan = plan_of(&[(pin, BOTH), (".githooks/pre-commit", BOTH)]);
+        assert_eq!(
+            pinned_hooks_written(&mut plan, &changed, &now, Some(list.as_bytes())),
+            None
+        );
+        assert_eq!((plan.changes.len(), plan.judgments.len()), (1, 2));
+        // A list that is a link is left to its judgment.
+        let mut plan = plan_of(&[(pin, LINK)]);
+        assert_eq!(
+            pinned_hooks_written(&mut plan, &head, &now, Some(list.as_bytes())),
+            None
+        );
+        assert!(!plan.changes.contains_key(pin));
+        // The project's list is already the new release's, and right.
+        let right = format!("release v0.16.0\n{one} pre-push\n{two} pre-commit\n");
+        let mut kept = head.clone();
+        kept.insert(pin.to_owned(), file("list"));
+        let mut plan = plan_of(&[]);
+        assert_eq!(
+            pinned_hooks_written(&mut plan, &kept, &now, Some(right.as_bytes())),
+            None
+        );
+        assert!(!plan.changes.contains_key(pin));
+    }
+
     fn file(object: &str) -> Entry {
         Entry {
             kind: Kind::File,
@@ -1179,7 +1248,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-keeps-sourced-libraries
+    /// Verifies: API-upgrade-writes-pin-drops-checks
     #[test]
     fn a_release_before_v0_16_0_is_refused() {
         let readme = "- **Template release:** v0.15.2\n";
@@ -1941,7 +2010,7 @@ mod tests {
 
     #[test]
     fn a_line_sources_a_path_in_three_forms_and_no_other() {
-        let at = |line: &str| sourced_path(".github/scripts/check.sh", line.as_bytes());
+        let at = |line: &str| sourced::sourced_path(".github/scripts/check.sh", line);
         let root = Some(".agents/lib/bash.sh".to_owned());
         assert_eq!(at("source .agents/lib/bash.sh"), root);
         assert_eq!(at("  . './.agents/lib/bash.sh' || exit 2"), root);
@@ -2024,7 +2093,7 @@ mod tests {
 
     #[test]
     fn a_word_glued_to_its_quote_or_with_an_open_quote_sources_nothing() {
-        let at = |line: &str| sourced_path("own.sh", line.as_bytes());
+        let at = |line: &str| sourced::sourced_path("own.sh", line);
         for other in [
             "source \".agents/lib/bash.sh\".bak",
             "source \".agents/lib/\"bash.sh",

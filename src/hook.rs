@@ -1,8 +1,8 @@
 //! The decisions of `nuc hook`: what each git hook of the template decides from the git state, as
-//! the bash hook of the release does (API-shims-cite-checks-adr). The shell reads the state;
-//! these functions decide on it, and the reference shim runs the project's check where they say it
-//! runs. The rules decide every tree alike and read no release; the shell refuses a tree below
-//! the floor before any of them decides (API-floor-at-v0-16-0 §1).
+//! the bash hook of the release does (API-pre-push-names-uncommitted-paths). The shell reads the
+//! state; these functions decide on it, and the reference shim runs the project's check where they
+//! say it runs. The rules decide every tree alike and read no release; the shell refuses a tree
+//! below the floor before any of them decides (API-floor-at-v0-16-0 §1).
 
 use crate::branch::ready::is_fixup;
 use crate::finding::Finding;
@@ -104,15 +104,17 @@ pub const PUSH_TO_MAIN: HookRule = HookRule {
 /// The full check, with `--changed`, before a push.
 pub const PUSH_CHECKS: HookRule = HookRule {
     id: "hook/push-checks",
-    reasons: &[],
+    reasons: &["dirty"],
     // The ADR is spelt in two parts: this repository's record lacks it, and `docs/adr-refs` reads
     // a whole identifier as a citation of the record.
     explain: concat!(
         "the checks pass before anything is pushed (NUC-",
         "checks-run-by-nuc §3, as the shim's refusal cites it), so the pre-push hook has nuc gate \
          --changed run the checks of the list nuc carries and those nuc.toml declares before a \
-         push that sends a ref, unless they passed before on the clean tree it pushes, and \
-         refuses the push while they are red"
+         push that sends a ref, unless they passed before on the tree it pushes, and \
+         refuses the push while they are red; it refuses a push from a working tree with \
+         uncommitted paths, which the checks would judge in place of what the push sends, and \
+         names them (API-pre-push-names-uncommitted-paths)"
     ),
     ports_bash: true,
 };
@@ -167,7 +169,7 @@ pub fn find(id: &str) -> Option<&'static HookRule> {
 
 /// What a hook answers the shim: pass, refuse with its findings, pass so far and the check of the
 /// hook runs now, or pass so far and the documentation check runs now, exit 0, 1, 3, and 4
-/// (API-shims-cite-checks-adr).
+/// (API-pre-push-names-uncommitted-paths).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     Pass,
@@ -312,16 +314,37 @@ pub fn pushed_refs(input: &str) -> Result<Vec<PushedRef>, String> {
 pub struct Push {
     /// Each ref the push sends.
     pub refs: Vec<PushedRef>,
-    /// The tree of `HEAD` where the working tree is clean, none otherwise or without a work tree.
+    /// The tree of `HEAD`, where there is a work tree and `HEAD` names a commit.
     pub tree: Option<String>,
     /// Whether the record of green trees holds that tree.
     pub recorded: bool,
+    /// The working tree as git's status tells it without a command of the repository.
+    pub worktree: Worktree,
     /// Whether the repository has a work tree with `nuc.toml` in it, whose checks `nuc gate` runs.
     pub checks: bool,
     /// The commits of each ref bound for `main`, read only where the push is judged; none
     /// otherwise.
     pub judged: Vec<Judged>,
 }
+
+/// The working tree as `pre-push` reads it, without a command of the repository (Q-7): one of the
+/// three outcomes of the reading of API-pre-push-names-uncommitted-paths, or none without a work
+/// tree.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Worktree {
+    /// No work tree.
+    #[default]
+    None,
+    /// Clean: git's status lists no path.
+    Clean,
+    /// Not clean: the paths git's status lists, each as it writes it.
+    Dirty(Vec<String>),
+    /// Not decidable without a command of the repository, and why.
+    Undecided(String),
+}
+
+/// How many uncommitted paths the refusal names; it counts the rest.
+pub const DIRTY_NAMED: usize = 20;
 
 /// A ref of the push and the commits it sends that its bound lacks, each as git's `%h %s` gives
 /// it: the short hash, a blank, and the subject, the first paragraph of the message with its lines
@@ -438,17 +461,62 @@ pub fn pre_push(state: &Push, on: &dyn Fn(&HookRule) -> bool) -> PushAnswer {
         .refs
         .iter()
         .all(|pushed| pushed.local_object.is_none());
+    // A working tree no reading decides keeps the wider refusal: its checks run, the record not
+    // read (SEC-repository-commands-neutralized-in-submodules).
+    let undecided = matches!(state.worktree, Worktree::Undecided(_));
     let answer = if !state.refs.is_empty() && only_deletes {
         Answer::Pass
-    } else if state.tree.is_some() && state.recorded {
+    } else if state.tree.is_some() && state.recorded && !undecided {
         notices.push("pre-push: the checks passed on this tree before; not run again.".to_owned());
         Answer::Pass
     } else if state.checks && on(&PUSH_CHECKS) {
-        Answer::RunCheck
+        match &state.worktree {
+            // A push that sends no ref has nothing the working tree could stand in for.
+            Worktree::Dirty(_) if state.refs.is_empty() => Answer::Pass,
+            Worktree::Dirty(paths) => Answer::refuse(dirty(&state.refs, paths)),
+            Worktree::Undecided(why) => {
+                notices.push(format!(
+                    "pre-push: the checks judge the working tree, which may hold what the push \
+                     does not send: {why}"
+                ));
+                Answer::RunCheck
+            }
+            Worktree::Clean | Worktree::None => Answer::RunCheck,
+        }
     } else {
         Answer::Pass
     };
     PushAnswer { notices, answer }
+}
+
+/// The refusal of a push from a working tree with uncommitted paths, at the first ref the push
+/// sends: the first [`DIRTY_NAMED`] paths and the count of the rest
+/// (API-pre-push-names-uncommitted-paths).
+fn dirty(refs: &[PushedRef], paths: &[String]) -> Finding {
+    let at = refs
+        .iter()
+        .find(|pushed| pushed.local_object.is_some())
+        .or(refs.first())
+        .map_or_else(String::new, |pushed| pushed.remote_ref.clone());
+    let mut named = paths
+        .iter()
+        .take(DIRTY_NAMED)
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+    if paths.len() > DIRTY_NAMED {
+        named.push_str(&format!(" and {} more", paths.len() - DIRTY_NAMED));
+    }
+    Finding {
+        rule: PUSH_CHECKS.id,
+        reason: "dirty",
+        file: at,
+        line: None,
+        message: format!(
+            "the working tree has uncommitted paths, and the checks would judge them, not what the \
+             push sends: {named} — commit or stash them, or push from a clean worktree"
+        ),
+    }
 }
 
 /// The record of green trees with `tree` added last: the other trees it holds, the last
@@ -778,9 +846,57 @@ mod tests {
                 .collect(),
             tree: Some("t".to_owned()),
             recorded: false,
+            worktree: Worktree::Clean,
             checks: true,
             judged: Vec::new(),
         }
+    }
+
+    /// A dirty tree is refused at the ref the push sends, its first twenty paths named and the rest
+    /// counted, unless the record holds the tree of `HEAD` or the rule is off; a tree no reading
+    /// decides runs the checks with the notice, the record not read.
+    /// Verifies: API-pre-push-names-uncommitted-paths
+    #[test]
+    fn a_dirty_tree_is_refused_and_an_undecided_one_runs_the_checks() {
+        let all = |_: &HookRule| true;
+        let mut state = push(&[("refs/heads/gone", false), ("refs/heads/feature", true)]);
+        let paths: Vec<String> = (0..23).map(|n| format!("p{n:02}")).collect();
+        state.worktree = Worktree::Dirty(paths);
+        let Answer::Refuse(findings) = pre_push(&state, &all).answer else {
+            panic!("a dirty tree is refused");
+        };
+        assert_eq!(findings.len(), 1);
+        let finding = &findings[0];
+        assert_eq!(
+            (finding.rule, finding.reason),
+            ("hook/push-checks", "dirty")
+        );
+        assert_eq!(finding.file, "refs/heads/feature");
+        assert!(
+            finding.message.contains("p19 and 3 more") && !finding.message.contains("p20"),
+            "{}",
+            finding.message
+        );
+
+        state.recorded = true;
+        assert_eq!(pre_push(&state, &all).answer, Answer::Pass);
+        state.recorded = false;
+        let off = |rule: &HookRule| rule.id != PUSH_CHECKS.id;
+        assert_eq!(pre_push(&state, &off).answer, Answer::Pass);
+
+        let mut none = state.clone();
+        none.refs.clear();
+        assert_eq!(pre_push(&none, &all).answer, Answer::Pass);
+
+        state.worktree = Worktree::Undecided("why".to_owned());
+        state.recorded = true;
+        let out = pre_push(&state, &all);
+        assert_eq!(out.answer, Answer::RunCheck);
+        assert!(
+            out.notices.iter().any(|notice| notice.ends_with(": why")),
+            "{:?}",
+            out.notices
+        );
     }
 
     #[test]

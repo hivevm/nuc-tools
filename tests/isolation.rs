@@ -181,6 +181,23 @@ fn recorded(bait: &Bait) {
         .write(".git/checks-green-trees", &format!("{}\n", tree.trim()));
 }
 
+/// A base of one `NUC-` ADR and `AGENTS.md`, committed, which `nuc blobs` hashes.
+fn based(bait: &Bait) {
+    let name = support::cat_id("NUC", "a-rule");
+    bait.checkout
+        .write(&format!("docs/adr/{name}.md"), &format!("# {name}: A\n"))
+        .write("AGENTS.md", "# Agents\n")
+        .commit("a base");
+}
+
+/// `feat/work` with all its changes committed but one untracked file, `notes-new.txt`, which no
+/// filter reads: the uncommitted path `pre-push` names.
+fn uncommitted(bait: &Bait) {
+    on_branch(bait);
+    bait.checkout.commit("the rest");
+    bait.checkout.write("notes-new.txt", "new\n");
+}
+
 /// [`claimable`], and a file `.git/remotes/a/b`, which git does not read for the name `a/b`, a
 /// path.
 fn claimable_by_path(bait: &Bait) {
@@ -440,19 +457,36 @@ const ROWS: &[Row] = &[
         1,
         "[hook/merge-on-feat:feat]",
     ),
+    // A checked-out submodule leaves the working tree undecided: the checks run, exit 3, with the
+    // notice that names it. Spared the submodule, with an untracked file beside the bait's
+    // filter, the filter stays unrun while the uncommitted path is read, and the push is refused
+    // for it, exit 1
+    // (API-pre-push-names-uncommitted-paths).
     Row {
         input: Input::Push,
+        also: &["the submodule sub is checked out"],
         ..row(
             &["hook", "pre-push", "origin", "url"],
             on_branch,
             &[],
             3,
-            "",
+            "pre-push: the checks judge the working tree",
+        )
+    },
+    Row {
+        input: Input::Push,
+        also: &["notes-new.txt"],
+        ..row(
+            &["hook", "pre-push", "origin", "url"],
+            uncommitted,
+            &["submodule"],
+            1,
+            "[hook/push-checks:dirty]",
         )
     },
     // A tree recorded green skips the checks, exit 0, unless the environment names a driver the
-    // status would run: then the hook takes the tree as not clean and its checks run, exit 3. It
-    // prints nothing that names the environment, so the pair of rows shows the side it takes.
+    // status would run: then the hook takes the tree as undecided and its checks run, exit 3, with
+    // the notice that says why.
     Row {
         input: Input::Push,
         ..row(
@@ -471,7 +505,7 @@ const ROWS: &[Row] = &[
             recorded,
             &["submodule", "attributes"],
             3,
-            "",
+            "pre-push: the checks judge the working tree",
         )
     },
     Row {
@@ -935,6 +969,15 @@ const ROWS: &[Row] = &[
     },
     // `nuc remap` lists and reads the tree through git and runs nothing of it.
     row(&["remap", "remap.map"], remappable, &[], 0, ""),
+    // `nuc blobs` hashes the base through git, refusing a file under the bait's filter, and runs
+    // nothing of it (API-nuc-blobs-writes-lists).
+    row(
+        &["blobs", "docs/adr/NUC.blobs"],
+        based,
+        &[],
+        2,
+        "[blobs/run:hash]",
+    ),
     row(
         &["explain", "docs/template-release"],
         on_main,
@@ -1069,6 +1112,7 @@ fn command_of(args: &[&str]) -> String {
 /// Every row of the table on a bait repository of its own: each first ends as the row says, with
 /// its answer, and then has left no canary and started no maintenance (Q-7).
 /// Verifies: Q-7, SEC-repository-commands-neutralized-in-submodules
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[cfg(unix)]
 #[test]
 fn every_command_runs_no_bait_of_the_repository() {
@@ -1420,7 +1464,7 @@ fn the_network_blocked_changes_nothing() {
     assert_eq!(bait.ran(), Vec::<String>::new(), "nuc check ran a bait");
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, Q-8
+/// Verifies: API-upgrade-writes-pin-drops-checks, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
@@ -1447,7 +1491,7 @@ fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
     assert!(!project.root().join("AGENTS.md").exists());
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, Q-8
+/// Verifies: API-upgrade-writes-pin-drops-checks, Q-8
 #[test]
 fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree() {
     use support::upgrade::{derived, fetch_release, two_releases};
@@ -1494,7 +1538,7 @@ fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree()
     }
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, Q-8
+/// Verifies: API-upgrade-writes-pin-drops-checks, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
@@ -1518,7 +1562,7 @@ fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, Q-9
+/// Verifies: API-upgrade-writes-pin-drops-checks, Q-9
 #[test]
 fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     use support::upgrade::{derived, two_releases};
@@ -1564,7 +1608,7 @@ fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, Q-10
+/// Verifies: API-upgrade-writes-pin-drops-checks, Q-10
 #[test]
 fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     use support::upgrade::{derived, two_releases};
@@ -1613,7 +1657,7 @@ fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     }
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, Q-12
+/// Verifies: API-upgrade-writes-pin-drops-checks, Q-12
 #[cfg(unix)]
 #[test]
 fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
@@ -1653,7 +1697,7 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
     }
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, Q-11
+/// Verifies: API-upgrade-writes-pin-drops-checks, Q-11
 #[cfg(target_os = "linux")]
 #[test]
 fn upgrade_without_the_network_writes_and_lists_what_it_does_with_it() {

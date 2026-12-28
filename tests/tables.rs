@@ -8,7 +8,7 @@
 //! self-test of the check builds it, runs `nuc check`, or `nuc sense plain-rules` for the table of
 //! that sensor, and compares the exit and the expected key and subjects as the header reads them.
 //! Every case that does not agree stands in `tests/tables.cases`, pending on the ticket that ports
-//! it, not ported (ARCH-rules-git-gate-runs-bash), or decided by an ADR in force. A line of a table
+//! it, not ported (ARCH-rules-ported-or-declared), or decided by an ADR in force. A line of a table
 //! that is no case, blank line, or comment stops the read and names the line.
 //!
 //! The trees of the record and the GitHub tables are built without the runner
@@ -27,12 +27,13 @@
 //! `unreleased`, the newest release `nuc` knows, which is the release of the copies once the port
 //! reaches it; until then, a case that release changed stands as pending. The scripts the steps of
 //! `check-shell.txt` write are stand-ins with the kind's name, and the copy of the template's
-//! `scripts/lib/` that table's tree holds is left out: `nuc` reads no script's content and no file
-//! below `scripts/lib/` (ARCH-rules-git-gate-runs-bash). In that table `nuc` runs `shell/mode`, the
-//! one rule of the area it ports. The tree of `check-devcontainer.txt` is written as its header
-//! describes it and staged nowhere, since the bash's tree is not under git; a case that passes
-//! expects the key of the bash's line of a passing check, which `nuc` does not print, and stands
-//! in the list as decided, where it must still exit 0 without a finding of its area.
+//! `scripts/lib/` that table's tree holds is left out: `nuc` runs no script and reads no file below
+//! `scripts/lib/` (ARCH-rules-ported-or-declared). In that table `nuc` runs the three rules of the
+//! area it ports, `shell/mode`, `shell/sed-in-place`, and `shell/grep-q-pipefail`. The tree of
+//! `check-devcontainer.txt` is written as its header describes it and staged nowhere, since the
+//! bash's tree is not under git; a case that passes expects the key of the bash's line of a
+//! passing check, which `nuc` does not print, and stands in the list as decided, where it must
+//! still exit 0 without a finding of its area.
 //! The tree of `check-hooks.txt` holds the five hooks as the shims of a release of nuc-tools the
 //! table of `hooks/pin` carries, a blob list of that release pinning them with its `hook/` rules,
 //! which are those of the template's list of the copies' release, and its `nuc.toml`,
@@ -1833,7 +1834,7 @@ fn decided_floor(status: Option<&str>, code: Option<i32>, err: &str) -> Option<S
     })
 }
 
-/// The rules `nuc` leaves to the bash (ARCH-rules-git-gate-runs-bash).
+/// The rules `nuc` leaves to the bash (ARCH-rules-ported-or-declared).
 const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 
 /// Each case of the copies agrees with `nuc` or stands in `tests/tables.cases`, and each case

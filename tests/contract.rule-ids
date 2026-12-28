@@ -5,6 +5,8 @@ boundary/core
 budget/list
 budget/size
 checks/declared
+comments/proto
+comments/python
 comments/width
 devcontainer/definition
 devcontainer/git-settings
@@ -49,14 +51,17 @@ hook/push-fixups
 hook/push-to-main
 hooks/pin
 hooks/toml
+shell/grep-q-pipefail
 shell/mode
+shell/sed-in-place
 traceability/citations
 traceability/coverage
 traceability/criteria
 traceability/sensor-tests
+workflows/width
 
 # The judgments of nuc upgrade, which no nuc.toml names, and which a reader branches on alike
-# (API-upgrade-keeps-sourced-libraries).
+# (API-upgrade-writes-pin-drops-checks).
 upgrade/file
 upgrade/citation
 upgrade/notes

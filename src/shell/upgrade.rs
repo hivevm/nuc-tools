@@ -1,4 +1,4 @@
-//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-keeps-sourced-libraries). It reads
+//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-writes-pin-drops-checks). It reads
 //! `nuc.toml` as `nuc check` does where the project has one, the release the README names, the two
 //! template tags under `refs/template/`, and the trees of both and of `HEAD`; the core decides the
 //! plan; the shell refuses before the first write what the plan or the working tree does not
@@ -13,7 +13,7 @@ use std::path::Path;
 
 use crate::config;
 use crate::finding::Finding;
-use crate::upgrade::{self, Change, Entry, Found, Kind, Plan, Refusal, Tree, WorkTree};
+use crate::upgrade::{self, Change, Entry, Found, Kind, Plan, Refusal, Tree, WorkTree, checks};
 
 use super::tree::Tree as Repo;
 use super::{FOUND, PASSED, git};
@@ -28,7 +28,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&start)?;
     let repo = Repo::new(root)?;
-    // A project without nuc.toml has no minimum to judge (API-upgrade-keeps-sourced-libraries).
+    // A project without nuc.toml has no minimum to judge (API-upgrade-writes-pin-drops-checks).
     if let Some(text) = repo
         .read(&repo.root.join("nuc.toml"))
         .map_err(config::unreadable)?
@@ -65,9 +65,8 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     );
     let mut plan = upgrade::plan(&was, &now, &head, (old, new), carries_mode(&root)?);
     keep_sourced(&root, &mut plan, &head, &now, new)?;
-    upgrade::refuse_paths(&plan, &head).map_err(|r| r.to_string())?;
-    let work = work_tree(&root, &plan)?;
-    upgrade::settle(&mut plan, &head, &work).map_err(|r| r.to_string())?;
+    settle(&root, &mut plan, &head)?;
+    let hooks_pin = hooks_pin(&root, &mut plan, &head, &now)?;
     let (blobs, mut judgments) = read_and_cite(&root, &plan, &head, [&was, &now], new)?;
     let pin = |tree: &Tree| {
         pin_list(tree)
@@ -76,10 +75,20 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     };
     upgrade::pinned_hooks_judged(&mut plan, [pin(&was), pin(&now)]);
     judgments.extend(upgrade::skipped(old, new));
+    let toml = toml_left(&plan, &head, &blobs);
+    let toml = checks::declared(&mut plan, toml, |text| {
+        config::read(text, super::running()).is_ok()
+    });
     let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
     let mut spliced: Vec<(&str, &[u8])> = Vec::new();
     if let Some(readme) = readme.as_deref() {
         spliced.push(("README.md", readme));
+    }
+    if let Some(list) = hooks_pin.as_deref() {
+        spliced.push((crate::pin::LIST, list));
+    }
+    if let Some(toml) = toml.as_deref() {
+        spliced.push((checks::TOML, toml));
     }
     write_plan(&root, &plan, &blobs, &spliced)?;
     plan.judgments.extend(judgments);
@@ -105,6 +114,50 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     } else {
         FOUND
     })
+}
+
+/// The hooks' list the plan writes, decided once the plan is settled, so that a hook settled into a
+/// judgment leaves it, and settled in turn where the plan now writes it: the bytes to write where
+/// they differ from the new release's list and the settled plan still writes it. The new
+/// release's list is read before the first write; none is read where it has none.
+fn hooks_pin(
+    root: &Path,
+    plan: &mut Plan,
+    head: &Tree,
+    now: &Tree,
+) -> Result<Option<Vec<u8>>, String> {
+    let list = match pin_list(now) {
+        Some(entry) => {
+            read_blobs(root, &BTreeSet::from([entry.object.as_str()]))?.remove(&entry.object)
+        }
+        None => None,
+    };
+    let before = plan.changes.get(crate::pin::LIST).cloned();
+    let bytes = upgrade::pinned_hooks_written(plan, head, now, list.as_deref());
+    if plan.changes.get(crate::pin::LIST) != before.as_ref() {
+        settle(root, plan, head)?;
+    }
+    Ok(bytes.filter(|_| plan.changes.contains_key(crate::pin::LIST)))
+}
+
+/// The plan settled against the working tree: each path refused that no platform writes, and each
+/// write the working tree has a path of its own at a judgment.
+fn settle(root: &Path, plan: &mut Plan, head: &Tree) -> Result<(), String> {
+    upgrade::refuse_paths(plan, head).map_err(|r| r.to_string())?;
+    let work = work_tree(root, plan)?;
+    upgrade::settle(plan, head, &work).map_err(|r| r.to_string())
+}
+
+/// The bytes of `nuc.toml` as the plan leaves it: the new release's where the plan writes it, the
+/// project's where it keeps it, none where it deletes it or the project has no regular file there.
+fn toml_left<'a>(plan: &Plan, head: &Tree, blobs: &'a Blobs) -> Option<&'a [u8]> {
+    match plan.changes.get(checks::TOML) {
+        Some(Change::Write(entry)) => Some(entry),
+        Some(Change::Delete) => None,
+        None => head.get(checks::TOML).filter(|entry| entry.kind.regular()),
+    }
+    .and_then(|entry| blobs.get(&entry.object))
+    .map(Vec::as_slice)
 }
 
 /// The README's bytes as they are, which the release line is spliced into, every other byte kept;
@@ -307,7 +360,7 @@ fn found(root: &Path, path: &str) -> Found {
 
 /// The deletions dropped where an own script sources the file, read from the files
 /// `upgrade::sourced_inputs` names, in one batch before the first write; none is read where there
-/// is none (API-upgrade-keeps-sourced-libraries).
+/// is none (API-upgrade-writes-pin-drops-checks).
 fn keep_sourced(
     root: &Path,
     plan: &mut Plan,
@@ -358,7 +411,7 @@ fn read_and_cite(
     }));
     let blobs = read_blobs(root, &objects)?;
     // A hook the new release's list pins is read for no citation, as one the list the plan
-    // leaves pins is not (API-upgrade-keeps-sourced-libraries).
+    // leaves pins is not (API-upgrade-writes-pin-drops-checks).
     let pinned_now = pin_list(now)
         .map(|entry| crate::pin::pinned_files(&blobs[&entry.object]))
         .unwrap_or_default();

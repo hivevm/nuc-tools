@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Builds the release binary of nuc for one target into a directory, named as the release names
-# it: nuc-<target>, with .exe on Windows (OPS-feature-in-hivevm-features). The toolchain is the one
-# rust-toolchain.toml pins; the target is added to it.
+# it: nuc-<target>, with .exe on Windows (OPS-release-tag-on-pinned-commit). The toolchain is the
+# one rust-toolchain.toml pins; the target is added to it.
 #
 # Usage:
 #     release/build.sh <target> <output directory>

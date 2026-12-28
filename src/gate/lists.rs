@@ -96,11 +96,12 @@ pub fn carried_since(release: Version) -> Option<Version> {
         .map(|(_, since)| *since)
 }
 
-/// The label of the entry that runs `shell/mode`, which the last runner ran in its shell lint.
+/// The label of the entry that runs `shell/mode`, which the last runner ran in its shell lint, and
+/// beside it `shell/sed-in-place` and `shell/grep-q-pipefail` (ARCH-rules-ported-or-declared §11).
 pub const MODES: &str = "Script modes";
 
-/// The label of the entry that runs `comments/width`, which no runner ran
-/// (API-rule-comments-width-leaves-vendored §8).
+/// The label of the entry that runs `comments/width` and the other rules of the width, which no
+/// runner ran (API-comment-width-rules-per-kind §8).
 pub const COMMENTS: &str = "Comment line width";
 
 /// An entry of `script` under `label`, by the table of the scripts `nuc gate` ports.
@@ -124,9 +125,10 @@ const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
 /// The list of template release v0.16.0, the earliest `nuc` decides, as `nuc` 0.15.0 carried it
 /// for v0.15.0, the first that ships no `scripts/`: the checks of the last runner, the one of the
 /// template's `main` at the commit of the copies, ebf7c7a7, each under that runner's label and in
-/// its order, `shell/mode` in an entry of its own (API-gate-runs-the-carried-list §1), and
-/// `comments/width`, which ports no check of the runner, in one of its own
-/// (API-rule-comments-width-leaves-vendored §8). The two entries of the GitHub adapter are
+/// its order, `shell/mode` with the two other rules of the shell lint in an entry of its own
+/// (API-gate-runs-the-carried-list §1, ARCH-rules-ported-or-declared §11), and `comments/width`
+/// with the other rules of the width, which port no check of the runner, in one of its own
+/// (API-comment-width-rules-per-kind §8). The two entries of the GitHub adapter are
 /// labelled by what they run (API-gate-runs-the-carried-list §7).
 const V0_16_0: &[Entry] = &[
     entry("Documentation consistency", "scripts/check-docs.sh"),
@@ -167,13 +169,18 @@ const V0_16_0: &[Entry] = &[
     entry("Hooks pin", "scripts/check-hooks.sh"),
     Entry {
         label: MODES,
-        port: Port::Rules(&["shell/mode"]),
+        port: Port::Rules(&["shell/mode", "shell/sed-in-place", "shell/grep-q-pipefail"]),
         args: &[],
         range: None,
     },
     Entry {
         label: COMMENTS,
-        port: Port::Rules(&["comments/width"]),
+        port: Port::Rules(&[
+            "comments/width",
+            "comments/python",
+            "comments/proto",
+            "workflows/width",
+        ]),
         args: &[],
         range: None,
     },

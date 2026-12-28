@@ -63,8 +63,9 @@ pub enum Port {
 /// The table of the scripts `nuc gate` runs in-process (API-gate-runs-the-carried-list §1), from
 /// template release v0.15.0 on, the earliest `nuc` decides. A rule and a sensor name the release
 /// they report from themselves, and the table names neither. `scripts/check-shell.sh` is not here:
-/// ShellCheck, `shell/root`, and `shell/bash-floor` are left to the bash
-/// (ARCH-rules-git-gate-runs-bash).
+/// its ported rules, `shell/mode`, `shell/sed-in-place`, and `shell/grep-q-pipefail`, run from the
+/// entry `Script modes` of the list, and ShellCheck, `shell/root`, and `shell/bash-floor` are left
+/// to a check `nuc.toml` declares (ARCH-rules-ported-or-declared).
 pub const PORTED: &[(&str, Port)] = &[
     (
         "scripts/check-docs.sh",
@@ -378,7 +379,7 @@ pub trait Labelled {
 /// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a check of
 /// the list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
 /// decided, and neither is one while `nuc.toml` cannot be read, for why, since the labels it
-/// declares are unknown (API-shims-cite-checks-adr).
+/// declares are unknown (API-pre-push-names-uncommitted-paths).
 pub fn only(
     list: &[impl Labelled],
     checks: Result<&[Declared], &str>,
@@ -412,9 +413,6 @@ pub fn only(
         )),
     }
 }
-
-/// The workflow each declared check stands in as a step (SEC-gate-jobs-split-declared-checks §8).
-pub const WORKFLOW: &str = ".github/workflows/checks.yml";
 
 /// The label of the check that fails in place of the checks of a `nuc.toml` that cannot be read.
 pub const UNREAD: &str = "The checks nuc.toml declares";

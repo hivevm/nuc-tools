@@ -2965,10 +2965,109 @@ fn a_wide_line_the_bash_counts_otherwise_is_not_decided() {
     );
 }
 
+/// `shell/sed-in-place` and `shell/grep-q-pipefail` hold the scripts git lists where `nuc.toml`
+/// names them, each with its key, a comment line left out and a pipe into `grep -q` held only in a
+/// file that sets `pipefail`; a tree that names neither is not held by them.
+/// Verifies: ARCH-rules-ported-or-declared
+#[test]
+fn the_shell_rules_hold_sed_in_place_and_a_quiet_grep_under_pipefail() {
+    let script = "#!/usr/bin/env bash\nset -euo pipefail\n# sed -i s f\nsed -i.bak s f\nsed -i '' s f\n\
+                  x | grep -qE a && echo found\n";
+    let spared = "#!/bin/sh\nx | grep -q a\n";
+    let config =
+        "minimum = \"0.16.0\"\nrules = [\"shell/sed-in-place\", \"shell/grep-q-pipefail\"]\n";
+    let fixture = Fixture::project("shell-lint", config, README);
+    fixture
+        .write(".github/scripts/edit.sh", script)
+        .write("spared.sh", spared);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2, "{out}");
+    assert!(
+        lines[0].starts_with(".github/scripts/edit.sh:5: shell/sed-in-place: GNU sed's in-place")
+            && lines[0].ends_with("[shell/sed-in-place:flag]"),
+        "{out}"
+    );
+    assert!(
+        lines[1]
+            .starts_with(".github/scripts/edit.sh:6: shell/grep-q-pipefail: a pipe into grep -q")
+            && lines[1].ends_with("[shell/grep-q-pipefail:pipe]"),
+        "{out}"
+    );
+    let off = only("shell-lint-off", "docs/template-release", README);
+    off.write("a.sh", script);
+    let output = off.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+}
+
+/// `comments/python`, `comments/proto`, and `workflows/width` hold their lines where `nuc.toml`
+/// names them, each with its key: a `#` comment and a docstring of Python, a `//` comment of proto,
+/// and a line of a workflow that is no comment, while a pinned action with its version and a URL
+/// alone pass. Where `nuc.toml` turns on `comments/width` alone, its verdicts are those of 0.16.0.
+/// Verifies: API-comment-width-rules-per-kind
+#[test]
+fn the_rules_of_the_width_of_python_proto_and_workflows_hold_where_named() {
+    let words = "word ".repeat(24);
+    let words = words.trim_end();
+    let sha = "a".repeat(40);
+    let url = format!("https://example.invalid/{}", "a".repeat(100));
+    let workflow = format!(
+        "name: {words}\non: push\n# {words}\njobs:\n  a:\n    runs-on: x\n    steps:\n      \
+         - uses: owner/a-long-action-name-to-pass-the-width@{sha} # v1.2.3\n      - run: {url}\n"
+    );
+    let files = |fixture: &Fixture| {
+        fixture
+            .write("a.py", &format!("# {words}\n\"\"\"{words}\n\"\"\"\n"))
+            .write("a.proto", &format!("// {words}\n"))
+            .write(".github/workflows/a.yml", &workflow);
+    };
+    let config = "minimum = \"0.16.0\"\nrules = [\"comments/python\", \"comments/proto\", \
+                  \"workflows/width\"]\n";
+    let fixture = Fixture::project("width-kinds", config, README);
+    files(&fixture);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "a.py:1: comments/python: 121 columns — wrap the comment at 100 [comments/python:wide]\n\
+         a.py:2: comments/python: 122 columns — wrap the comment at 100 [comments/python:wide]\n\
+         a.proto:1: comments/proto: 122 columns — wrap the comment at 100 [comments/proto:wide]\n\
+         .github/workflows/a.yml:1: workflows/width: 125 columns — wrap the line at 100 \
+         [workflows/width:wide]\n\
+         .github/workflows/a.yml:3: workflows/width: 121 columns — wrap the line at 100 \
+         [workflows/width:wide]\n"
+    );
+    let old = only("width-comments-alone", "comments/width", README);
+    files(&old);
+    let output = old.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        ".github/workflows/a.yml:3: comments/width: 121 columns — wrap the comment at 100 \
+         [comments/width:wide]\n"
+    );
+    // With both on, and no other rule that reads nuc.toml, a comment line of a workflow is the
+    // finding of comments/width alone.
+    let config = "minimum = \"0.16.0\"\nrules = [\"comments/width\", \"workflows/width\"]\n";
+    let both = Fixture::project("width-both", config, README);
+    files(&both);
+    let output = both.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        ".github/workflows/a.yml:3: comments/width: 121 columns — wrap the comment at 100 \
+         [comments/width:wide]\n\
+         .github/workflows/a.yml:1: workflows/width: 125 columns — wrap the line at 100 \
+         [workflows/width:wide]\n"
+    );
+}
+
 /// `comments/width` reads the files git lists, but a hook the blob list of the hooks pins and a
 /// file marked `linguist-generated`, and the JSON document and the SARIF log carry its findings as
 /// the text does (G-7). A tree whose `nuc.toml` does not name the rule is not held by it.
-/// Verifies: API-rule-comments-width-leaves-vendored
+/// Verifies: API-comment-width-rules-per-kind
 #[test]
 fn comments_width_holds_the_files_git_lists_but_a_pinned_hook_and_a_generated_file() {
     let long = format!("# {}\n", "word ".repeat(24).trim_end());
@@ -3016,7 +3115,7 @@ fn comments_width_holds_the_files_git_lists_but_a_pinned_hook_and_a_generated_fi
 
 /// `comments/width` leaves out a file `.gitattributes` marks `linguist-vendored`, set or true, and
 /// reads one the attribute leaves unset or false; `docs/prose-width` still reads a vendored file.
-/// Verifies: API-rule-comments-width-leaves-vendored
+/// Verifies: API-comment-width-rules-per-kind
 #[test]
 fn comments_width_leaves_out_a_vendored_file_that_other_rules_still_read() {
     let long = format!("# {}\n", "word ".repeat(24).trim_end());
@@ -3062,7 +3161,7 @@ fn comments_width_leaves_out_a_vendored_file_that_other_rules_still_read() {
 /// The shims of this `nuc`, under `.githooks/` with no blob list to pin them, hold every comment
 /// line to 100 columns: a project that turns `comments/width` on is green on them whether it pins
 /// them or not (#229, point 6).
-/// Verifies: API-rule-comments-width-leaves-vendored
+/// Verifies: API-comment-width-rules-per-kind
 #[test]
 fn comments_width_reports_nothing_on_the_shims_unpinned() {
     let fixture = only("comments-width-shims", "comments/width", README);

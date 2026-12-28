@@ -1,11 +1,11 @@
-//! The readings of the check lists that the rules `docs/check-lists` and `github/check-lists`
-//! share here, beside them, so that no rule module calls another: the files the lists stand in,
-//! the `# Not a gate:` lines and the `run` lines of `scripts/check-all.sh`, the one walk of a
-//! workflow's jobs, their matrices, and the scripts their steps run, and the required checks of
-//! `CONTRIBUTING.md`. Each rule keeps only what it decides from what [`walk`] hands it.
-//! The template's GitHub adapter `scripts/host/github/check-github.sh` holds the GitHub side of
-//! them, and its `scripts/check-docs.sh` the runner's. `nuc gate` reads the
-//! runner's list through [`run_line`] (API-gate-runs-the-carried-list §1).
+//! The readings of the check lists that the rules `checks/declared` and `github/check-lists` share
+//! here, beside them, so that no rule module calls another: the files the lists stand in, the
+//! `# Not a gate:` lines of `scripts/check-all.sh`, the lines of a workflow's jobs, their matrices,
+//! and the scripts their steps run, and the required checks of `CONTRIBUTING.md`. Whether a step
+//! runs the list by `nuc gate --ci`, and which labels it runs, [`gate_run`] alone decides from the
+//! value of the step's `run:` each rule's reader hands it, for both rules and for `nuc gate`
+//! (SEC-gate-jobs-split-declared-checks §8). The path of the checks workflow is [`CHECKS`]. The
+//! template's GitHub adapter `scripts/host/github/check-github.sh` holds the GitHub side of them.
 
 use crate::adr::show;
 use crate::bash;
@@ -33,6 +33,8 @@ pub struct CheckLists {
     pub without_adapter: bool,
 }
 
+/// The checks workflow, the one name of its path: the gate jobs of CI, and the steps that run the
+/// declared checks (SEC-gate-jobs-split-declared-checks §8).
 pub const CHECKS: &str = ".github/workflows/checks.yml";
 
 /// The directory of the GitHub adapter, which a project on another host deletes.
@@ -379,93 +381,6 @@ fn flow_matrix(line: &[u8]) -> bool {
     })
 }
 
-/// A workflow as the bash's awk pass walks it: what its steps run before the first job, in no job,
-/// and its jobs.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Walk<'a> {
-    /// The script each step under `jobs:` before the first job runs, in order.
-    pub lead: Vec<&'a [u8]>,
-    /// The jobs, in order.
-    pub jobs: Vec<Job<'a>>,
-}
-
-/// A job of a workflow as the bash's awk pass walks it.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Job<'a> {
-    /// Its name.
-    pub name: &'a [u8],
-    /// Whether a line of it opens the matrix of its strategy.
-    pub matrix: bool,
-    /// The script each of its steps runs, in order.
-    pub scripts: Vec<&'a [u8]>,
-    /// Whether a step of it runs the runner's list by [`gate_ci_step`], which the template's bash
-    /// counts from v0.14.5 on.
-    pub gate_ci: bool,
-}
-
-/// The walk of a workflow as the bash's awk pass reads it. Only the lines after a `jobs:` count, a
-/// job line opens a job and forgets the key the job before it stood under, and a step's script is
-/// [`step_script`]'s, a host's among them. Another key of the top level, `^[^[:space:]#]`, ends
-/// the jobs, as `on:` may stand below them.
-pub fn walk(text: &[u8]) -> Walk<'_> {
-    let mut walk = Walk {
-        lead: Vec::new(),
-        jobs: Vec::new(),
-    };
-    let mut in_jobs = false;
-    let mut key: Option<&[u8]> = None;
-    for line in read_lines(text) {
-        if line.starts_with(b"jobs:") {
-            in_jobs = true;
-            continue;
-        }
-        if line.first().is_some_and(|&b| !is_space(b) && b != b'#') {
-            in_jobs = false;
-        }
-        if !in_jobs {
-            continue;
-        }
-        if let Some(name) = job_line(line) {
-            walk.jobs.push(Job {
-                name,
-                matrix: false,
-                scripts: Vec::new(),
-                gate_ci: false,
-            });
-            key = None;
-            continue;
-        }
-        if let Some(k) = key_line(line) {
-            key = Some(k);
-        }
-        if strategy_matrix(key, line)
-            && let Some(job) = walk.jobs.last_mut()
-        {
-            job.matrix = true;
-        }
-        if gate_ci_step(line) {
-            // The bash goes on to the next line, and in no job counts for none.
-            if let Some(job) = walk.jobs.last_mut() {
-                job.gate_ci = true;
-            }
-            continue;
-        }
-        if let Some(script) = step_script(line) {
-            match walk.jobs.last_mut() {
-                Some(job) => job.scripts.push(script),
-                None => walk.lead.push(script),
-            }
-        }
-    }
-    walk
-}
-
-/// Whether the line is a one-line step that runs the list by `nuc gate --ci`, as
-/// [`gate_ci_only`] reads it, by the whole list or by labels.
-pub fn gate_ci_step(line: &[u8]) -> bool {
-    gate_ci_only(line).is_some()
-}
-
 /// The labels of the options `--only` of a one-line step `nuc gate --ci`, none for a step that
 /// runs every check, and `None` for a line that is no such step. The step is the line the
 /// template's bash of v0.14.5 matches,
@@ -475,9 +390,25 @@ pub fn gate_ci_step(line: &[u8]) -> bool {
 /// each label one word as [`only_label`] reads it. The value of the `run:` may stand in YAML
 /// quotes, as [`run_value`] reads it (SEC-gate-jobs-split-declared-checks §8, §10).
 pub fn gate_ci_only(line: &[u8]) -> Option<Vec<String>> {
-    let value = run_key(line)?;
-    gate_ci_command(&run_value(value, &[])?)
+    gate_run(run_key(line)?, &[])
 }
+
+/// The labels of `--only` of a step whose `run:` has the value `value` after its colon and the
+/// lines of content `below` it, none for a step that runs every check, and `None` for a step that
+/// is no gate step: the value as [`run_value`] reads it where it is one line, and that line a
+/// command `nuc gate --ci` as `gate_ci_command` reads it. Both `checks/declared` and
+/// `github/check-lists` decide a gate step by it alone (SEC-gate-jobs-split-declared-checks §8).
+pub fn gate_run(value: &[u8], below: &[&[u8]]) -> Option<Vec<String>> {
+    gate_ci_command(&run_value(value, below)?)
+}
+
+/// The keys of a step, or of its job, that keep a gate step from deciding: it may be skipped, or
+/// fail and still pass (NUC-host-is-an-adapter §4).
+pub const UNDECIDING_STEP_KEYS: [&str; 2] = ["if", "continue-on-error"];
+
+/// The keys of a job that keep its gate steps from deciding: those of a step, and `needs:`, since a
+/// job is skipped with a job it needs (SEC-gate-jobs-split-declared-checks §8).
+pub const UNDECIDING_JOB_KEYS: [&str; 3] = ["if", "continue-on-error", "needs"];
 
 /// The text after the `run:` of a line that opens with it, an item's `- ` before it allowed, and
 /// one blank or more after it.
@@ -567,10 +498,9 @@ fn trim_spaces(s: &[u8]) -> &[u8] {
 /// The labels of the options `--only` of a command `nuc gate --ci`, the value of a `run:`, none
 /// for a command that runs every check, and `None` for any other: `nuc gate`, `--verbose` or not,
 /// `--ci` and three variables in double quotes, none or more options `--only <label>`, each label
-/// one word as [`only_label`] reads it, and `--verbose` or not, the words apart by blanks. Both
-/// `checks/declared` and `github/check-lists` read a gate step by it
-/// (SEC-gate-jobs-split-declared-checks §8).
-pub fn gate_ci_command(command: &[u8]) -> Option<Vec<String>> {
+/// one word as [`only_label`] reads it, and `--verbose` or not, the words apart by blanks; read
+/// through [`gate_run`] (SEC-gate-jobs-split-declared-checks §8).
+fn gate_ci_command(command: &[u8]) -> Option<Vec<String>> {
     let mut s = skip_spaces(command)
         .strip_prefix(b"nuc")
         .and_then(|s| space_then(s, b"gate"))?;
@@ -641,22 +571,6 @@ fn spaces_then(s: &[u8]) -> Option<&[u8]> {
     (rest.len() < s.len()).then_some(rest)
 }
 
-/// The script a step runs, `run:[[:space:]]+bash[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh)`, the
-/// leftmost match and the longest there, a host's script among them,
-/// `scripts/(host/[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+\.sh`.
-fn step_script(line: &[u8]) -> Option<&[u8]> {
-    (0..line.len()).find_map(|i| {
-        let rest = line[i..].strip_prefix(b"run:")?;
-        let rest = space_then(rest, b"bash")?;
-        let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
-        if spaces == 0 {
-            return None;
-        }
-        let s = &rest[spaces..];
-        host_script_at(s).or_else(|| script_at(s, false))
-    })
-}
-
 /// A step that runs a script, as the template's bash of v0.15.0 matches it from the start of the
 /// line, `^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]+bash[[:space:]]+`
 /// `(scripts/(host/[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+\.sh)([[:space:]].*)?$`: the script, and the
@@ -717,29 +631,6 @@ fn space_then<'a>(s: &'a [u8], word: &[u8]) -> Option<&'a [u8]> {
     s[spaces..].strip_prefix(word)
 }
 
-/// A `run "<label>" <script>` line of `check-all.sh` as the rules read it,
-/// `^[[:space:]]*run[[:space:]]+"([^"]*)"[[:space:]]+(scripts/[A-Za-z0-9._-]+\.sh)`: the label
-/// between its quotes, the script, and the bytes after the script. `nuc gate` reads its list
-/// through it (API-gate-runs-the-carried-list §1).
-pub fn run_line(line: &[u8]) -> Option<(&[u8], &[u8], &[u8])> {
-    let spaces = line.iter().take_while(|&&b| is_space(b)).count();
-    let rest = line[spaces..].strip_prefix(b"run")?;
-    let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
-    if spaces == 0 {
-        return None;
-    }
-    let rest = rest[spaces..].strip_prefix(b"\"")?;
-    let close = rest.iter().position(|&b| b == b'"')?;
-    let label = &rest[..close];
-    let rest = &rest[close + 1..];
-    let spaces = rest.iter().take_while(|&&b| is_space(b)).count();
-    if spaces == 0 {
-        return None;
-    }
-    let script = script_at(&rest[spaces..], false)?;
-    Some((label, script, &rest[spaces + script.len()..]))
-}
-
 /// The text after `^#[[:space:]]*<label>[[:space:]]*`.
 pub fn comment_value<'a>(line: &'a [u8], label: &[u8]) -> Option<&'a [u8]> {
     let rest = line.strip_prefix(b"#")?;
@@ -758,15 +649,6 @@ pub fn not_gate_name(line: &[u8]) -> Option<&[u8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn job<'a>(name: &'a str, matrix: bool, scripts: &[&'a str]) -> Job<'a> {
-        Job {
-            name: name.as_bytes(),
-            matrix,
-            scripts: scripts.iter().map(|s| s.as_bytes()).collect(),
-            gate_ci: false,
-        }
-    }
 
     /// A step runs the runner's list by `nuc gate --ci` where the template's bash of v0.14.5
     /// matches it: each line decided as `[[ $line =~ $gate_ci ]]` of `check-github.sh` decides it
@@ -829,7 +711,7 @@ mod tests {
             ),
             ("      - - run: nuc gate --ci \"$A\" \"$B\" \"$C\"", false),
         ] {
-            assert_eq!(gate_ci_step(line.as_bytes()), is, "{line:?}");
+            assert_eq!(gate_ci_only(line.as_bytes()).is_some(), is, "{line:?}");
         }
     }
 
@@ -907,42 +789,6 @@ mod tests {
         }
     }
 
-    /// A `nuc gate --ci` step marks its job, and before the first job it marks none.
-    #[test]
-    fn a_gate_ci_step_marks_its_job() {
-        let text = b"jobs:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n  a:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n  b:\n      - run: make\n";
-        let jobs = walk(text).jobs;
-        assert_eq!(
-            jobs.iter()
-                .map(|job| (job.name, job.gate_ci, job.scripts.len()))
-                .collect::<Vec<_>>(),
-            [(&b"a"[..], true, 0), (&b"b"[..], false, 0)]
-        );
-    }
-
-    /// What stands before `jobs:` is no job; a step before the first job runs its script in none;
-    /// a job forgets the strategy of the job before it; and a matrix opens only under a strategy.
-    #[test]
-    fn the_walk_reads_the_jobs_as_the_bash_s_awk_pass_reads_them() {
-        let text = b"on:\n  push:\njobs:\n      - run: bash scripts/a.sh\n  docs:\n    strategy:\n  build:\n      matrix:\n  test:\n    strategy:\n      matrix:\n        os: [a]\n      - run: bash scripts/b.sh\n";
-        assert_eq!(
-            walk(text),
-            Walk {
-                lead: vec![&b"scripts/a.sh"[..]],
-                jobs: vec![
-                    job("docs", false, &[]),
-                    job("build", false, &[]),
-                    job("test", true, &["scripts/b.sh"]),
-                ],
-            }
-        );
-        let none = Walk {
-            lead: Vec::new(),
-            jobs: Vec::new(),
-        };
-        assert_eq!(walk(b"on: [push]\n"), none);
-    }
-
     /// A job line is a name at two spaces and nothing but space or a comment after its colon.
     #[test]
     fn a_job_line_is_a_name_at_two_spaces() {
@@ -960,50 +806,16 @@ mod tests {
         }
     }
 
-    /// A job's name may hold a capital or an underscore and a comment may follow its colon, and
-    /// the next key of the top level ends the jobs, a comment there not.
+    /// A job's name may hold a capital or an underscore and a comment may follow its colon, and a
+    /// required check's name may hold them too.
     #[test]
-    fn a_job_of_any_name_is_seen_up_to_the_next_key_of_the_top_level() {
+    fn a_job_of_any_name_is_a_job_line() {
         for line in ["  Build_it:", "  _a:", "  build: # why", "  build:\t#"] {
             let name = line.trim_start().split(':').next().expect("a name");
             assert_eq!(job_line(line.as_bytes()), Some(name.as_bytes()), "{line}");
         }
-        let text = b"jobs:\n  a:\n# c\n\n  b:\non:\n  push:\njobs:\n  c:\n";
-        let names: Vec<&[u8]> = walk(text).jobs.iter().map(|job| job.name).collect();
-        assert_eq!(names, [&b"a"[..], b"b", b"c"]);
         let line = b"`docs` `Build` `_a (x)` `1a`";
         assert_eq!(check_names(line), [&b"docs"[..], b"Build", b"_a (x)"]);
-    }
-
-    /// A step's script follows `run:`, spaces, `bash`, and spaces; a host's script needs a host
-    /// and a name before `.sh`, and is the longest the pattern takes.
-    #[test]
-    fn a_step_s_script_is_the_longest_the_pattern_takes_a_host_s_among_them() {
-        for (line, script) in [
-            ("- run: bash scripts/a.sh.sh --x", Some("scripts/a.sh.sh")),
-            (
-                "      - run:  bash  scripts/a.sh.sh --x",
-                Some("scripts/a.sh.sh"),
-            ),
-            ("- run: bash scripts/.sh", None),
-            ("- run: bashscripts/a.sh", None),
-            (
-                "- run: bash scripts/host/g/a.sh.sh",
-                Some("scripts/host/g/a.sh.sh"),
-            ),
-            ("- run: bash scripts/host//a.sh", None),
-            ("- run: bash scripts/host/g/.sh", None),
-            (
-                "- run: bash scripts/host/g/a.sh",
-                Some("scripts/host/g/a.sh"),
-            ),
-        ] {
-            assert_eq!(
-                step_script(line.as_bytes()),
-                script.map(str::as_bytes),
-                "{line}"
-            );
-        }
     }
 
     /// From v0.15.0 a step runs a script only where its line opens with the `run:`, and the
@@ -1033,6 +845,16 @@ mod tests {
             ("      -run: bash scripts/a.sh", None),
             ("      - run: bash scripts/host//a.sh", None),
             ("      - run: bashscripts/a.sh", None),
+            (
+                "- run: bash scripts/a.sh.sh --x",
+                Some(("scripts/a.sh.sh", " --x")),
+            ),
+            ("- run: bash scripts/.sh", None),
+            (
+                "- run: bash scripts/host/g/a.sh.sh",
+                Some(("scripts/host/g/a.sh.sh", "")),
+            ),
+            ("- run: bash scripts/host/g/.sh", None),
         ] {
             let read =
                 read.map(|(script, rest): (&str, &str)| (script.as_bytes(), rest.as_bytes()));

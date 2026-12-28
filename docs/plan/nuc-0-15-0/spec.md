@@ -58,10 +58,11 @@ the cut, or the parity trees of those releases.
   parity tree of the last runner pin.
 - **`nuc upgrade`.** It takes a tree across the cut, v0.14.x to v0.15.0, by
   the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
-  API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries, and from v0.15.0 to
-  a later release by the paths the release changes.
-  It writes each path the release adds, `docs/plan/` and `docs/backlog/` included. Its tests and
-  the replay of this repository's take-up pin it.
+  the ADR that read no pinned hook
+  (now API-upgrade-writes-pin-drops-checks), and from v0.15.0
+  to a later release by the paths the release changes. It writes each path the release adds,
+  `docs/plan/` and `docs/backlog/` included. Its tests and the replay of this repository's take-up
+  pin it.
 - **The rules that #229 changes.** `traceability/sensor-tests`, `budget/list`, and `shell/mode`
   decide a tree held to the list as the last runner did. Each change is a change of a check of a
   release without bash, so it needs an ADR
@@ -147,7 +148,8 @@ check with its ADR.
   - their comments name `nuc gate` and `nuc check`, not the runner;
   - their four refusals cite `NUC-checks-run-by-nuc §3` where the tree has that ADR as a file, and
     clause 6 of the bash ADR (now NUC-checks-run-by-nuc)
-    otherwise, as the shims' ADR of 0.15.0 (now API-shims-cite-checks-adr) decides;
+    otherwise, as the shims' ADR of 0.15.0
+    (now API-pre-push-names-uncommitted-paths) decides;
   - each comment line is within 100 columns.
 - **The tests of the shims** assert each refusal and each warning of every shim by its exit code
   and its key, with `nuc` and without it, as clause 6 of NUC-hooks-run-nuc at v0.16.0
@@ -201,14 +203,15 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   - with it, the supersession or the narrowing of each accepted ADR that decides only the releases
     before v0.15.0. Candidates:
     the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
-    API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries,
-    API-hook-fixups-v0-14-2,
-    the floor ADR of nuc 0.14.0 (now API-floor-at-v0-16-0),
+    the ADR that read no pinned hook
+    (now API-upgrade-writes-pin-drops-checks),
+    API-hook-fixups-v0-14-2, the floor ADR of nuc 0.14.0 (now API-floor-at-v0-16-0),
     TEST-parity-runs-as-declared-check (now TEST-copied-tables-record-the-bash), and the parts of
     DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies),
-    ARCH-rules-git-gate-runs-bash, API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
-    and the first shims' ADR (now API-shims-cite-checks-adr)
-    that read the bash of a release. The ticket names the final set and the clause table.
+    ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared),
+    API-gate-runs-runner-lists (now API-gate-runs-the-carried-list), and the first shims' ADR
+    (now API-pre-push-names-uncommitted-paths) that read the bash of a
+    release. The ticket names the final set and the clause table.
 - **Under DEV-checks-change-here-after-bash §2 (now DEV-checks-change-here-against-copies):** one
   ADR each for `traceability/sensor-tests`,
   `budget/list`, and `shell/mode`, each with its rule ID and first release, v0.16.0 for the first,
@@ -218,9 +221,9 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 - **`files`:** whether skipping a path with no file is within the ADR of declared checks
   (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks) ("the files git
   lists") or needs its successor; the ticket says which.
-- **The shims' red refusal:** the shims' ADR of 0.15.0 (now API-shims-cite-checks-adr) supersedes
-  the first shims' ADR,
-  whose clause on what the shim runs fixes the citation of
+- **The shims' red refusal:** the shims' ADR of 0.15.0
+  (now API-pre-push-names-uncommitted-paths) supersedes the first shims'
+  ADR, whose clause on what the shim runs fixes the citation of
   clause 6 of the bash ADR (now NUC-checks-run-by-nuc). The review of
   ticket 04 found it, and ticket 04 proposes it, not ticket 01.
 

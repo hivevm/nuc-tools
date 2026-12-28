@@ -17,6 +17,10 @@ is work in the template repository.
 
 Narrowed on 2026-12-28, when the revision closed `nuc-0-16-0`: `nuc` 0.12.0 and its pin landed,
 `nuc` carries the lists of v0.15.0 and later, and `nuc remap` ports the map script (0.16.0). Left:
-the shell lint (its own entry), `sensor-repo-settings.sh` and the setup scripts, which the
+`sensor-repo-settings.sh` and the setup scripts, which the
 maintainer moved to the plan of `nuc` 0.17.0 on 2026-12-27, `scripts/lib/`, and the sensor of red
 commits.
+
+Narrowed on 2026-12-28 by ticket 10 of `nuc-0-16-1`: `nuc` 0.16.1 ports `shell/sed-in-place` and
+`shell/grep-q-pipefail`, and leaves ShellCheck, `shell/root`, and `shell/bash-floor` to declared
+checks (ARCH-rules-ported-or-declared).

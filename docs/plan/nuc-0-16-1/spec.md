@@ -58,8 +58,8 @@ With `nuc` 0.16.1, a project:
   shell script. The record says that `shell/root` and `shell/bash-floor` are not ported, and why.
 
 Each new rule of 0.16.1 runs as `comments/width` does: from an entry of the list `nuc` carries,
-shown as skipped while `nuc.toml` leaves its rules off, so a patch turns no green project red. The
-ADRs decide which entry each joins. This repository turns them on once it runs 0.16.1, since the
+and does not run while `nuc.toml` leaves it off, so a patch turns no green project red. The ADRs
+decide which entry each joins. This repository turns them on once it runs 0.16.1, since the
 released 0.16.0 that gates it refuses a rule it does not know.
 
 With `nuc` 0.16.2, a project:
@@ -102,15 +102,14 @@ for every release.
 - Q-3: a SHA pin of the Action installs the attested binary.
 - Q-6: no green project turns red; the new shell and width rules run only where `nuc.toml` turns
   them on, and a tree on v0.17.0 that still names `docs/check-lists` stays green.
-- Q-8, Q-9: the temporary worktree of the pre-push hook lies inside the repository's git
-  directory, writes nothing outside the repository, and acts on no other repository.
+- Q-7: the pre-push hook reads the uncommitted paths without a command of the repository.
 
 ## User stories
 
 1. As a maintainer of a project that pins actions by SHA, I want Dependabot's update of the
    Action's pin to keep installing `nuc`, so that I can drop my own installer.
-2. As a contributor, I want the pre-push hook to judge the commits I push, so that a local edit I
-   do not push neither blocks nor passes my push.
+2. As a contributor, I want the pre-push hook to say when a local edit I do not push would decide
+   my push, so that I neither read a refusal wrongly nor pass a red push by an uncommitted fix.
 3. As the template's maintainer, I want one command that writes `docs/adr/NUC.blobs`, so that a
    correction of a `NUC-` ADR costs no hashing by hand.
 4. As a maintainer taking up a release, I want `nuc upgrade` to write the hooks' pin and drop the
@@ -142,13 +141,13 @@ for every release.
 - From 0.16.1 on, the release tag `vX.Y.Z` names the commit that carries the pinned checksums;
   the tags of earlier releases stay, and the README says from which release a SHA pin works. How
   the release workflow gets there from the human's tag is the ADR's.
-- The pre-push hook judges the tree of the pushed head. Only with a dirty working tree does the
-  gate run in a temporary worktree of that head, inside the repository's git directory; the result
-  is kept by that tree as today. Whether the shim or `nuc` makes the worktree is the ADR's; a
-  changed shim is a new row of the pin table.
+- The pre-push hook refuses a push from a dirty working tree where its checks would run, names the
+  uncommitted paths, and says to commit, stash, or push from a clean worktree (#255, option 2,
+  chosen on 2026-12-28 after a review of the temporary worktree). A clean tree runs as today. The
+  shims change in their header comment alone, and the row of 0.16.1 of the pin table takes them.
 - One writer of blob lists serves both the blob list of the base and the hooks' pin.
-- The new rules of 0.16.1 run from an entry of the carried list, skipped while `nuc.toml` leaves
-  them off, as `comments/width` does. This repository turns them on in its take-up of 0.16.1,
+- The new rules of 0.16.1 run from an entry of the carried list, and none runs while `nuc.toml`
+  leaves it off, as `comments/width` does. This repository turns them on in its take-up of 0.16.1,
   after the pin, because the gate runs the released `nuc`.
 - The take-up of each release by this repository runs on a branch of its own after the release,
   not on the branch of the milestone.
@@ -164,12 +163,12 @@ for every release.
 
 - The contract tests and the rule tests of the touched rules, as for each rule today; the copied
   cases move only where an ADR says so, listed in the cases file.
-- The hook tests drive the pre-push hook on a fixture with a dirty working tree, one change in the
-  push and one outside it.
+- The hook tests drive the pre-push hook on a fixture with a dirty working tree, and on one whose
+  record holds the tree of `HEAD`.
 - The release change is tested by the release tooling's self-test and by the release test on a
   dispatch before a tag.
 - The tests of the releases `nuc` knows hold the list of v0.17.0 and the floor.
-- The isolation tests cover the pre-push hook's temporary worktree.
+- The isolation tests cover the pre-push hook's reading of the uncommitted paths.
 
 ## Out of scope
 
@@ -186,23 +185,29 @@ for every release.
 
 ## ADR impact
 
-Bound by, among others: OPS-feature-in-hivevm-features, API-shims-cite-checks-adr,
-NUC-hooks-run-nuc, NUC-base-is-fixed, API-upgrade-keeps-sourced-libraries,
-API-rule-comments-width-leaves-vendored, ARCH-rules-git-gate-runs-bash,
+Bound by, among others: OPS-feature-in-hivevm-features (now OPS-release-tag-on-pinned-commit),
+API-shims-cite-checks-adr (now API-pre-push-names-uncommitted-paths), NUC-hooks-run-nuc,
+NUC-base-is-fixed, API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks),
+API-rule-comments-width-leaves-vendored (now API-comment-width-rules-per-kind),
+ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared),
 API-command-line-and-claim-exits, API-budget-counts-adrs-in-force, API-rules-read-the-carried-list,
 API-gate-runs-the-carried-list, API-sensors-ported-to-the-list, API-floor-at-v0-16-0,
 API-reads-outside-measure-alone, and OPS-nuc-minor-names-its-floor.
 
 Proposed before the code, in ticket 01 for 0.16.1:
 
-- a successor of OPS-feature-in-hivevm-features, on the commit the tag names (#252);
-- a successor of API-shims-cite-checks-adr, on the tree the pre-push hook judges (#255);
+- a successor of OPS-feature-in-hivevm-features (now OPS-release-tag-on-pinned-commit), on the
+  commit the tag names (#252);
+- a successor of API-shims-cite-checks-adr (now API-pre-push-names-uncommitted-paths), on the
+  refusal of a dirty tree in the pre-push hook (#255);
 - the command that writes a blob list, and the fix of `docs/base-blobs` (#256);
-- a successor of API-upgrade-keeps-sourced-libraries: the hooks' pin, the declared checks of
-  deleted files, and the forms of `source` it reads;
-- a successor of API-rule-comments-width-leaves-vendored, on Python, proto, and workflows (#251);
-- a successor of ARCH-rules-git-gate-runs-bash, on the rules left to a bash no release ships, the
-  runner lines its clause 6 lets the gate start bash for, and the two shell rules ported (#218).
+- a successor of API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks): the
+  hooks' pin, the declared checks of deleted files, and the forms of `source` it reads;
+- a successor of API-rule-comments-width-leaves-vendored (now API-comment-width-rules-per-kind), on
+  Python, proto, and workflows (#251);
+- a successor of ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared), on the rules
+  left to a bash no release ships, the runner lines its clause 6 lets the gate start bash for, and
+  the two shell rules ported (#218).
 
 The ADRs of the new rules name the entry of the carried list each runs from.
 
