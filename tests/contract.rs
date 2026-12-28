@@ -7912,7 +7912,7 @@ fn branch_ready_refuses_without_a_committer() {
     let head = diverged.head();
     hand_off(checkout);
     let empty = checkout.root().join(".git/system-empty");
-    std::fs::write(&empty, "").expect("the system file is written");
+    std::fs::write(&empty, system_include()).expect("the system file is written");
     let output = checkout.nuc_with(
         &[
             ("GIT_CONFIG_SYSTEM", empty.to_str().expect("a UTF-8 path")),
@@ -7956,10 +7956,28 @@ fn identity_by_system_file(checkout: &Fixture) -> String {
     let system = checkout.root().join(".git/system-identity");
     std::fs::write(
         &system,
-        "[user]\n\tname = System Person\n\temail = system@example.invalid\n",
+        format!(
+            "{}[user]\n\tname = System Person\n\temail = system@example.invalid\n",
+            system_include()
+        ),
     )
     .expect("the system file is written");
     system.to_str().expect("a UTF-8 path").to_owned()
+}
+
+/// An include of the host's own system configuration, where it has one, so that a file
+/// `GIT_CONFIG_SYSTEM` names takes away none of its drivers, such as the `filter.lfs` of a CI
+/// runner, which `nuc branch ready` would refuse as `[branch/ready:environment]`.
+fn system_include() -> String {
+    let output = support::cleared(&mut std::process::Command::new("git"))
+        .args(["config", "--system", "--show-origin", "--list", "-z"])
+        .output()
+        .expect("git runs");
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.split('\0')
+        .find_map(|field| field.strip_prefix("file:"))
+        .map(|path| format!("[include]\n\tpath = \"{}\"\n", config_quoted(path)))
+        .unwrap_or_default()
 }
 
 /// Where the identity comes only from the file `GIT_CONFIG_SYSTEM` names, the claim writes its
