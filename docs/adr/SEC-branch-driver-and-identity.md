@@ -111,11 +111,12 @@ refuse every other merge driver a path it merges would run.
   that move where git reads its configuration: `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` and its
   entries, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, and `GIT_CONFIG_NOSYSTEM`.
   The claim and the hand-off, which write new commits, ask for the author too, `git var
-  GIT_AUTHOR_IDENT`. The step passes the name and the address git tells as `GIT_COMMITTER_NAME`
-  and `GIT_COMMITTER_EMAIL`, and for the claim and the hand-off as `GIT_AUTHOR_NAME` and
-  `GIT_AUTHOR_EMAIL`. The rebase passes no author, so that each commit keeps its own. The
-  variables of the caller themselves stay out of every other call, and the identity variables of
-  the caller's environment count for nothing.
+  GIT_AUTHOR_IDENT`. The step sets the name and the address git tells with `-c`, as
+  `committer.name` and `committer.email`, and for the claim and the hand-off as `author.name` and
+  `author.email`. It sets them on the calls that write commits alone, `commit-tree` and `rebase`.
+  The rebase gets no author, so that each commit keeps its own. The environment of every call
+  stays the allowlist of SEC-git-transport-on-users-route. The caller's variables that move the
+  configuration stay out of every other call, and its identity variables count for nothing.
 - **No identity:** where git tells none, the step is not decided before it writes: exit 2, key
   `[branch/<name>:identity]`. The message names each of those variables the caller set, under
   which git told none. It also says that `nuc` takes no `GIT_AUTHOR_*` or `GIT_COMMITTER_*` of the
@@ -136,6 +137,9 @@ None.
 - **Pass `GIT_AUTHOR_*` and `GIT_COMMITTER_*` of the environment** — the second way of #275. It
   helps only a user who sets them, and the Dev Container of the issue sets none. The maintainer
   kept the identity to the configuration.
+- **Set the identity read as `GIT_COMMITTER_NAME` and its kin** — the first way of #275 as it
+  reads. It widens the environment of git's calls past the allowlist of
+  SEC-git-transport-on-users-route, which `-c` on the writing calls does not.
 - **Pass the variables that move the configuration to the commit itself** — git would read
   the configuration's filters and drivers under them in the very step that writes, against Q-7.
 - **Name the cause in the refusal alone** — the third way of #275, kept as the message of a
