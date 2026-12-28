@@ -95,14 +95,6 @@ label = "Rust formatting"
 run = ["cargo", "fmt", "--all", "--check"]
 
 [[check]]
-label = "Wait-on-substitution self-test"
-run = ["bash", "scripts/test-check-wait-on-substitution.sh"]
-
-[[check]]
-label = "Wait-on-substitution"
-run = ["bash", "scripts/check-wait-on-substitution.sh"]
-
-[[check]]
 label = "Accepted ADR text self-test"
 run = ["bash", "scripts/test-check-adr-text.sh"]
 

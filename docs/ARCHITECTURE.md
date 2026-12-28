@@ -496,9 +496,6 @@ golden path and the test pattern an agent copies from are named here.
   the binary. Two libraries of the template stay at v0.14.5 under `scripts/lib/`, `check.sh` and
   `git.sh`, since the own scripts source them; the template's others come from `.agents/lib/`.
   Besides `scripts/check-build.sh`, these checks are this project's own:
-  `scripts/check-wait-on-substitution.sh`, no `wait` for the `$!` of a process substitution, leaving
-  the template's files by `scripts/template.blobs` out while
-  unchanged (`scripts/lib/template-blobs.sh`), which `comments/width` holds all the same;
   `scripts/check-compose.sh`, the development stacks under `.devcontainer/`, and
   `scripts/check-dashboards.sh`, their Grafana dashboards;
   `scripts/check-git-settings.sh`, the four git settings of the Dev Container in one command;

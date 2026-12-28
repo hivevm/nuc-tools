@@ -68,8 +68,7 @@ scripts/sensor-*.sh   # sensors: the unrun lines, a check of nuc.toml; the survi
                       # the review that no table declares
 scripts/test-*.sh     # self-tests of the checks, the sensors, and the scripts run by hand
 scripts/lib/          # what the own scripts share: the findings of a check (check.sh) and git
-                      # (git.sh), copies of template release v0.14.5; the template's files the own
-                      # checks leave out (template-blobs.sh)
+                      # (git.sh), copies of template release v0.14.5
 scripts/fixtures/     # the cases of a check as a table, which its self-test reads
 .githooks/            # git hooks, the pinned shims of nuc: nothing lands on main locally; checks
                       # before a commit, a merge, and a push; their blob list nuc.blobs
