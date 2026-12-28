@@ -12284,6 +12284,8 @@ const NUC_DECIDES: &str = include_str!("contract.nuc-decides");
 #[test]
 fn each_rule_a_nuc_adr_names_decides_that_adr() {
     let span = regex::Regex::new(r"`([a-z0-9-]+/[a-z0-9-]+)`").expect("pattern");
+    // `the rules docs/adr-` or `the rules devcontainer/` names each rule the span starts.
+    let prefix = regex::Regex::new(r"rules `([a-z0-9-]+/(?:[a-z0-9-]*-)?)`").expect("pattern");
     let excepted: Vec<(&str, &str)> = NUC_DECIDES
         .lines()
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
@@ -12313,7 +12315,7 @@ fn each_rule_a_nuc_adr_names_decides_that_adr() {
         let text = std::fs::read_to_string(dir.join(name)).expect("the ADR reads");
         let id = name.trim_end_matches(".md");
         let status = text.lines().find(|l| l.starts_with("- **Status:**"));
-        if !status.is_some_and(|l| l.contains("accepted")) {
+        if status.and_then(|l| l.split_whitespace().last()) != Some("accepted") {
             continue;
         }
         let applies = text.lines().find(|l| l.starts_with("- **Applies to:**"));
@@ -12329,11 +12331,19 @@ fn each_rule_a_nuc_adr_names_decides_that_adr() {
             section("Decision"),
             section("Enforcement")
         );
-        for found in span.captures_iter(&read) {
-            let rule = &found[1];
-            let Some(decider) = deciders.iter().find(|d| d.id == rule) else {
-                continue;
-            };
+        let exact = span
+            .captures_iter(&read)
+            .map(|found| (found[1].to_owned(), false));
+        let starts = prefix
+            .captures_iter(&read)
+            .map(|found| (found[1].to_owned(), true));
+        let named = exact.chain(starts).flat_map(|(span, starts)| {
+            deciders
+                .iter()
+                .filter(move |d| d.id == span || (starts && d.id.starts_with(span.as_str())))
+        });
+        for decider in named {
+            let rule = decider.id;
             if excepted.contains(&(id, rule)) {
                 continue;
             }

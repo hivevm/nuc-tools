@@ -1,3 +1,7 @@
 # The pairs of a NUC- ADR and a rule it names in its Applies to, its Decision, or its Enforcement
 # whose `decides` need not name that ADR, read by tests/contract.rs, one per line:
-# <ADR> <rule ID> <reason>. None so far: each rule such an ADR names decides it.
+# <ADR> <rule ID> <reason>.
+NUC-template-learns-from-projects docs/template-identity named by Applies to alone; github/template-identity holds clause 6 since v0.14.2
+NUC-adrs-are-named-by-category docs/adr-numbering reports nothing on every release nuc decides; kept only as a known ID
+NUC-container-hides-host-daemon devcontainer/nuc named by the prefix in Applies to alone; it holds clauses of NUC-hooks-run-nuc
+NUC-decisions-cite-tests traceability/sensor-tests named by the prefix in Applies to alone; it holds the self-test of the checks ADR's sensors

@@ -34,7 +34,7 @@ pub const RULE: Rule = Rule {
               change to the ADRs that bind it, so a row that misstates what its ADR governs, or \
               stands in the wrong table, misroutes them. A row links '<CAT>-<slug>.md' of its own \
               identifier, and the index lists no ADR of the base.",
-    decides: &["NUC-adrs-are-named-by-category"],
+    decides: &["NUC-adrs-are-named-by-category §5"],
     reads: &[Input::Adr],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),
