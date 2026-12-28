@@ -523,12 +523,12 @@ golden path and the test pattern an agent copies from are named here.
 
   Two sensors are this project's own too. `scripts/sensor-unrun-lines.sh` runs the suite under
   cargo-llvm-cov and names each line a change adds under `src/` that no test runs, and fails on none
-  of them ([OPS-unrun-lines-declared-in-toml](adr/OPS-unrun-lines-declared-in-toml.md)). The Dev
+  of them ([OPS-unrun-lines-sensor-in-toml](adr/OPS-unrun-lines-sensor-in-toml.md)). The Dev
   Container and the job `checks` install the cargo-llvm-cov it runs by
   `.devcontainer/install-cargo-llvm-cov.sh`, which pins it by checksum.
   `scripts/sensor-surviving-mutants.sh` runs cargo-mutants over the same change and names each
   mutant that survives the tests
-  ([DEV-review-reads-mutants-on-instruction](adr/DEV-review-reads-mutants-on-instruction.md)).
+  ([DEV-mutants-sensor-runs-on-instruction](adr/DEV-mutants-sensor-runs-on-instruction.md)).
   It costs a run of the tests per mutant, so the `review` skill names it as a step, and no gate
   runs it. Its copies, build, and output stand under `target/mutants/`. The Dev Container alone
   installs its tool, by `.devcontainer/install-cargo-mutants.sh`.
@@ -555,7 +555,7 @@ golden path and the test pattern an agent copies from are named here.
   asserted. Of the parent's variables it passes `PATH` and `SystemRoot`, and in a build with
   `cfg(coverage)` `LLVM_PROFILE_FILE` as well, so that the `nuc` a test runs writes its profile
   where cargo-llvm-cov reads it, not into the fixture
-  ([OPS-unrun-lines-declared-in-toml](adr/OPS-unrun-lines-declared-in-toml.md));
+  ([OPS-unrun-lines-sensor-in-toml](adr/OPS-unrun-lines-sensor-in-toml.md));
   an ADR identifier, a marker, or a section reference a test writes but does not mean comes from
   `src/testing.rs` or `tests/support/`, since the gate reads the tests as text. A test
   that reads this repository's own tree takes its root from `tests/support/sources.rs`, which fails

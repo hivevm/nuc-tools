@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 #[cfg(not(coverage))]
 const PASSED: &[&str] = &["PATH", "SystemRoot"];
 /// Built for coverage, also `LLVM_PROFILE_FILE`, so that the `nuc` a test runs writes its profile
-/// where cargo-llvm-cov reads it, not into the fixture (OPS-unrun-lines-declared-in-toml).
+/// where cargo-llvm-cov reads it, not into the fixture (OPS-unrun-lines-sensor-in-toml).
 #[cfg(coverage)]
 const PASSED: &[&str] = &["PATH", "SystemRoot", "LLVM_PROFILE_FILE"];
 

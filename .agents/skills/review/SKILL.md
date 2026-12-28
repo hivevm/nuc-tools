@@ -40,7 +40,7 @@ The reviewer runs in a context that did not write the change and is handed only:
   [`scripts/sensor-surviving-mutants.sh`](../../../scripts/sensor-surviving-mutants.sh) on the
   change, which names each mutant of the lines it adds under `src/` that the tests let pass. The
   implementer runs it before the hand-off, since `nuc gate` does not
-  ([DEV-review-reads-mutants-on-instruction](../../../docs/adr/DEV-review-reads-mutants-on-instruction.md));
+  ([DEV-mutants-sensor-runs-on-instruction](../../../docs/adr/DEV-mutants-sensor-runs-on-instruction.md));
 - the report of `nuc sense plain-rules` on the
   change's commits, run by itself: `nuc gate` passes a long sentence outside a proposed
   project ADR, and its report stands among a long output;
