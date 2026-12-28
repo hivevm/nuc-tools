@@ -33,38 +33,55 @@ We will have `nuc branch handoff <draft>` write the hand-off commit from a draft
 its Measures line filled by `nuc`. `nuc branch ready` refuses `tokens -` where the branch's
 transcripts can be read.
 
-1. **The gate's record.** Each run of `nuc gate` without `--only`, `--changed`, or `--ci` that
-   passes writes the tree it ran on and its seconds, rounded as its report rounds them. It writes
-   them to the file `nuc/gate-last` under the working tree's git directory, replacing what stood
-   there. A run that fails, or one with those options, writes nothing. One function of the shell
-   writes the file, and the list of writers names it.
+1. **The gate's record.** A run of `nuc gate` records itself where it passes and runs without
+   `--only`, `--changed`, and `--ci`. It must find the working tree clean before and after, with
+   no tracked change and no untracked file git does not ignore.
+   - The record is the tree of `HEAD` and the run's seconds, as its report rounds them. It replaces
+     the file `nuc/gate-last` under the working tree's own git directory, the one
+     `git rev-parse --absolute-git-dir` names.
+   - Any other run writes nothing, and so does a run inside a check of another gate, one that
+     finds `NUC_GATE_LOCK_HOLDER` set.
+   - One function of the shell writes the file, and the list of writers names it.
 2. **The draft.** The draft is a file the session names. It holds the message of the hand-off
-   without trailers: the subject `docs(handoff): …`, the sections the form names, and one line
-   `- Measures: review rounds <n> | repeats <n>`. `branch/handoff:draft` refuses a draft that cannot
-   be read, and one without that Measures line or with more than one. It refuses one that carries a
-   line `Reviewed-tree:`, `Reviewed-base:`, or `Lane:` of its own too.
+   without the trailers `nuc` writes: the subject `docs(handoff): …`, the sections, and one line
+   `- Measures: review rounds <n> | repeats <n>`. It may end in one trailer `Lane:` that a review
+   raised. `branch/handoff:draft` refuses a draft that cannot be read, and one without that
+   Measures line or with more than one. It refuses one that carries a trailer `Reviewed-tree:` or
+   `Reviewed-base:` too.
 3. **The Measures line.** `handoff` writes the line in the form NUC-main-only-via-pr §8 gives:
    - `checks <n> s` from the gate's record. Where no record stands, or its tree is not the head's,
      `handoff` refuses with `branch/handoff:checks` and names `nuc gate`.
    - the rounds and the repeats from the draft.
    - `tokens <n> + <n> cached` as `nuc measure --branch <branch>` counts them for the current
      branch. Where the transcripts hold no request of the branch, `tokens -`.
-4. **The trailers.** `handoff` writes `Reviewed-tree:` with the head's tree and `Reviewed-base:`
-   with the merge base of the head and the target `ready` judges. Where `ready` reads a lane from
-   the tree, it writes `Lane:` with the lowest lane the change's paths call for.
-5. **Before the commit.** `handoff` judges the message it would write as `ready` judges a hand-off.
-   The sections, the lane, the form of the Measures line, and its rounds and repeats are among what
-   it judges. It judges no budget line. Where `ready` would refuse, `handoff` exits 2 with `ready`'s
-   key and its message, and writes nothing. Where none refuses, it writes one empty commit on the
-   head with that message, prints its identifier, and exits 0.
-6. **The refusal of `tokens -`.** `nuc branch ready` refuses a Measures line that ends in `tokens -`
-   with `branch/ready:tokens` where the transcripts hold a request of the current branch. Where
-   they hold none, or the directory does not exist, it accepts the line as before.
-7. **The transcripts.** `handoff` and `ready` read them as `nuc measure` reads them, read-only. They
-   read its default directory or the one `--transcripts <dir>` names. They read it through the same
-   two functions of the shell and the same adapter. A transcript that `nuc measure` would refuse,
-   they refuse with exit 2 and `nuc measure`'s message. They print no figure of a transcript but the
-   tokens of the Measures line.
+4. **The trailers.** `handoff` writes `Reviewed-tree:` with the head's tree, and `Reviewed-base:`
+   with `git merge-base HEAD origin/main`, the base `ready` judges at. A branch bound for a `feat/`
+   branch is judged against `origin/main` too. Where `ready` reads the lanes, as
+   API-ready-judges-base-and-main decides, `handoff` writes `Lane:`. It writes the draft's lane
+   where the draft names one, else the lane the paths call for as `ready` computes it.
+5. **Before the commit.** `handoff` judges the message it would write as `ready` judges the
+   message of a hand-off, and nothing else of the branch:
+   - one Measures line in the form, with fewer repeats than rounds or none;
+   - the sections, where `ready` reads them;
+   - the lane, where `ready` reads it, a lane of the draft below the one the paths call for among
+     what it refuses;
+   - `tokens -`, as clause 6 decides.
+
+   It judges no budget line, and neither the fixups, the merges, nor the paths of a rebase. Where
+   `ready` would refuse, `handoff` exits 2 with `ready`'s key and its message, and writes nothing.
+   Where none refuses, it writes one empty commit on the head with that message, prints its
+   identifier, and exits 0.
+6. **The refusal of `tokens -`.** `nuc branch ready` reads the transcripts only where the Measures
+   line ends in `tokens -`. It refuses that line with `branch/ready:tokens` where they hold a
+   request of the current branch. It accepts the line as before where they cannot be read: no
+   directory, no default directory, or a transcript `nuc measure` would refuse.
+7. **The transcripts.** `handoff` and `ready` read them as `nuc measure` reads them, read-only.
+   - They read its default directory or the one `--transcripts <dir>` names. They read it through
+     the same two functions of the shell and the same adapter.
+   - The cores of `nuc branch` ask for the tokens through their `Repo`, as
+     ARCH-branch-cores-act-through-shell decides.
+   - Where `handoff` cannot read them, it exits 2 with `nuc measure`'s message.
+   - Neither prints a figure of a transcript but the tokens of the Measures line.
 8. **What stays.** `ready` judges a hand-off written by hand as before, but for `tokens -` where
    clause 6 refuses it. `handoff` pushes nothing, amends nothing, and runs no hook.
 
@@ -104,6 +121,8 @@ The exact wording of the refusals' messages, as long as each names what to do ne
 - Positive: a refusal of `ready` is met before the commit, so no amend follows.
 - Negative: a session must run the full gate on the head before the hand-off, which it does today.
 - Negative: two more commands read outside the repository, through `nuc measure`'s functions.
+  API-reads-outside-measure-alone leaves such reads to other ADRs, but its sentence of one place
+  alone now misleads; the next normalization folds this ADR's reads in.
 - Follow-ups: the template's `review` skill naming the command.
 
 ## Enforcement
@@ -112,15 +131,20 @@ The exact wording of the refusals' messages, as long as each names what to do ne
 `Verifies: API-branch-handoff-fills-measures`. Its tests read a transcript directory of their own,
 as `tests/measure.rs` sets one up. They check:
 
-- that a passing `nuc gate` writes its record, and a failing run or one with `--only` does not;
+- that a passing `nuc gate` on a clean tree writes its record;
+- that a failing run, one with `--only`, and one on a tree with a change write none;
 - that `handoff` on a draft and a recorded head writes one empty commit with both trailers and the
-  Measures line `checks <n> s | review rounds <n> | repeats <n> | tokens <n> + <n> cached`, which
-  `ready` accepts;
-- that a draft without a section, without its Measures line, or with a trailer exits 2 and writes
-  no commit;
+  Measures line `checks <n> s | review rounds <n> | repeats <n> | tokens <n> + <n> cached`;
+- that `ready` accepts that commit;
+- that a draft without a section, without its Measures line, or with a trailer `Reviewed-tree:`
+  exits 2 and writes no commit;
 - that a head without a record exits 2 with `branch/handoff:checks`;
+- that a draft's lane below the one the paths call for exits 2 with `ready`'s key. The fixture's
+  base holds the template's ADRs of the sections and the lanes accepted.
+- that `ready` accepts `tokens -` where a transcript cannot be parsed;
 - that `ready` refuses `tokens -` with `branch/ready:tokens` where the directory holds a request of
   the branch, and accepts it where it holds none.
 
 `tests/functional_core.rs` names the writer of the record. Its list of the functions that read
-outside the repository names no new function.
+outside the repository names no new function. `nuc explain branch/ready` and
+`nuc explain branch/handoff` name the new keys, as every key is named.

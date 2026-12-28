@@ -19,6 +19,10 @@ shows its first line and how many more it has. A failed check shows all it print
 `All checks passed.`, or `FAILED:` and the failed labels. The hooks, the CI jobs, and the
 template's skills read this output, so its default and `--verbose` stay.
 
+API-gate-runs-lists-per-release §2 names the gate's options, and other ADRs add to them, as
+API-pre-push-names-uncommitted-paths adds `--only`. This ADR adds one the same way, with one more
+usage error to the list of its clause 4, and the usage line of `nuc gate` names it.
+
 The maintainer decided on 2026-12-28 that the short form is an option of `nuc gate` alone. The
 sensor lines the gate prints follow it, and `nuc sense <name>` is unchanged: a sensor's report is
 the bash's, byte for byte (API-sensors-ported-or-own).
@@ -33,16 +37,18 @@ of the report, and nothing of a check that passed.
    2, as every other usage error of the gate.
 2. **A failed check.** A check that failed shows what it shows by default: all it printed under
    `==> <label>`. A sensor whose run failed shows the same.
-3. **A check that skipped something.** A check that was skipped shows its default line. A check
-   that passed shows its default line only where one of its lines says it skipped something. Then
-   it shows those lines as the default does.
+3. **A check that skipped something.** A check that did not fail shows its default lines where it
+   skipped something. That is where the run skipped it, as an entry of a list all of whose rules
+   `nuc.toml` leaves off. It is also where one of the lines it printed, its last among them,
+   contains `skip` once ASCII letters are lowered.
 4. **Everything else.** A check that passed and skipped nothing shows nothing. A sensor that did not
    fail shows nothing.
 5. **The end.** The end of the report stands as the default prints it. That is the slowest check
    with the seconds of the run, then `All checks passed.` or `FAILED:` with the failed labels. A
    green run without a skipped check prints the end alone.
 6. **What stays.** The checks that run, their order, the job control, the lock, and the exit codes
-   are those of the same run without `--findings`. Only the lines printed differ. The default and
+   are those of the same run without `--findings`. Only the lines on the standard error differ. The
+   findings of the checks run in-process stand on the standard output as before. The default and
    `--verbose` print as before, byte for byte.
 
 **Out of scope:**
@@ -93,6 +99,7 @@ check:
 - that a run with a failed check, a skipped check, a check that passed, and a sensor exits 1;
 - that it prints the failed check in full, the skipped check's line, and the end, and nothing of
   the other two;
+- that a check that passed with a line holding `Skipped` shows its default lines;
 - that `--findings` with `--verbose` exits 2, and with `--only` runs the checks `--only` names;
 - that the default and `--verbose` print as before.
 
