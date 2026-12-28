@@ -305,9 +305,9 @@ fn found(root: &Path, path: &str) -> Found {
     }
 }
 
-/// The deletions dropped where an own script sources the file, read from the scripts of the tree
-/// as the plan leaves it, in one batch before the first write
-/// (API-upgrade-keeps-sourced-libraries).
+/// The deletions dropped where an own script sources the file, read from the files
+/// `upgrade::sourced_inputs` names, in one batch before the first write; none is read where there
+/// is none (API-upgrade-keeps-sourced-libraries).
 fn keep_sourced(
     root: &Path,
     plan: &mut Plan,
@@ -315,10 +315,10 @@ fn keep_sourced(
     now: &Tree,
     new: config::Version,
 ) -> Result<(), String> {
-    let scripts: BTreeMap<String, String> = upgrade::kept_files(plan, head)
-        .into_iter()
-        .filter(|(path, _)| path.ends_with(".sh") && !now.contains_key(path))
-        .collect();
+    let scripts = upgrade::sourced_inputs(plan, head, now);
+    if scripts.is_empty() {
+        return Ok(());
+    }
     let objects: BTreeSet<&str> = scripts.values().map(String::as_str).collect();
     let blobs = read_blobs(root, &objects)?;
     let texts: BTreeMap<String, &[u8]> = scripts

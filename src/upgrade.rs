@@ -434,50 +434,88 @@ pub fn plan(
     plan
 }
 
+/// Whether the file at `path` is an own script against the new release `new`: its path ends in
+/// `.sh`, and the new release has no file there (API-upgrade-keeps-sourced-libraries).
+fn own_script(path: &str, new: &Tree) -> bool {
+    path.ends_with(".sh") && !new.contains_key(path)
+}
+
+/// The files `keep_sourced` may read, each by path with its object: the own scripts of the tree as
+/// the plan leaves it, and each own script the plan deletes outside the base, which a line that
+/// sources it may keep (API-upgrade-keeps-sourced-libraries).
+pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, String> {
+    let mut files = kept_files(plan, head);
+    for (path, change) in &plan.changes {
+        if *change == Change::Delete
+            && !is_base(path)
+            && let Some(entry) = head.get(path).filter(|entry| entry.kind.regular())
+        {
+            files.insert(path.clone(), entry.object.clone());
+        }
+    }
+    files.retain(|path, _| own_script(path, new));
+    files
+}
+
 /// The deletions the plan drops where an own script sources the file, each line that sources it a
 /// judgment `sourced` at its `file:line` (API-upgrade-keeps-sourced-libraries). `scripts` are the
-/// files of the tree as the plan leaves it, by path with their bytes; an own script among them is
-/// one whose path ends in `.sh` and that the new release, `new` at `release`, has no file at.
+/// files `sourced_inputs` names, by path with their bytes. A file kept so is in the tree as the
+/// plan leaves it, so its own lines are read in turn, until no deletion is dropped. A script the
+/// plan judges for an earlier reason carries that reason alone, and its lines still keep a file.
 pub fn keep_sourced<T: AsRef<[u8]>>(
     plan: &mut Plan,
     scripts: &BTreeMap<String, T>,
     new: &Tree,
     release: Version,
 ) {
-    let deleted: BTreeSet<String> = plan
-        .changes
+    let judged: BTreeSet<String> = plan
+        .judgments
         .iter()
-        .filter(|(path, change)| **change == Change::Delete && !is_base(path))
-        .map(|(path, _)| path.clone())
+        .filter(|finding| finding.rule == FILE.id)
+        .map(|finding| finding.file.clone())
         .collect();
-    let mut kept = BTreeSet::new();
-    for (path, text) in scripts {
-        if !path.ends_with(".sh") || new.contains_key(path) {
-            continue;
-        }
-        for (n, line) in bash::awk_lines(text.as_ref()).into_iter().enumerate() {
-            let Some(target) = sourced_path(path, line) else {
-                continue;
-            };
-            if !deleted.contains(&target) {
+    let mut read = BTreeSet::new();
+    loop {
+        let deleted: BTreeSet<String> = plan
+            .changes
+            .iter()
+            .filter(|(path, change)| **change == Change::Delete && !is_base(path))
+            .map(|(path, _)| path.clone())
+            .collect();
+        let mut kept = BTreeSet::new();
+        for (path, text) in scripts {
+            if !own_script(path, new) || deleted.contains(path) || !read.insert(path.clone()) {
                 continue;
             }
-            plan.judgments.push(Finding {
-                rule: FILE.id,
-                reason: SOURCED,
-                file: path.clone(),
-                line: Some(n + 1),
-                message: format!(
-                    "sources {target}, which {} deletes; nuc upgrade keeps it: keep it as the \
-                     project's own, or change the script",
-                    tag(release)
-                ),
-            });
-            kept.insert(target);
+            for (n, line) in bash::awk_lines(text.as_ref()).into_iter().enumerate() {
+                let Some(target) = sourced_path(path, line) else {
+                    continue;
+                };
+                if !deleted.contains(&target) {
+                    continue;
+                }
+                if !judged.contains(path) {
+                    plan.judgments.push(Finding {
+                        rule: FILE.id,
+                        reason: SOURCED,
+                        file: path.clone(),
+                        line: Some(n + 1),
+                        message: format!(
+                            "sources {target}, which {} deletes; nuc upgrade keeps it: keep it as \
+                             the project's own, or change the script",
+                            tag(release)
+                        ),
+                    });
+                }
+                kept.insert(target);
+            }
         }
-    }
-    for path in kept {
-        plan.changes.remove(&path);
+        if kept.is_empty() {
+            return;
+        }
+        for path in kept {
+            plan.changes.remove(&path);
+        }
     }
 }
 
@@ -485,7 +523,7 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
 /// `source` or `.`, and its next word a path from the root, a path behind
 /// `"$(dirname "${BASH_SOURCE[0]}")/"` from the script's directory, or a path behind `"$ROOT/"` or
 /// `"${ROOT}/"` from the root, quotes dropped and `.` and `..` folded. None for a word of any other
-/// form.
+/// form, a quote left open among them.
 fn sourced_path(script: &str, line: &[u8]) -> Option<String> {
     let line = std::str::from_utf8(line).ok()?.trim_start();
     let rest = line
@@ -495,34 +533,43 @@ fn sourced_path(script: &str, line: &[u8]) -> Option<String> {
         return None;
     }
     let rest = rest.trim_start();
-    let (word, quoted) = match rest.strip_prefix('"') {
-        Some(inner) => (inner, true),
-        None => (rest, false),
+    let ends_word = |after: &str| {
+        after.is_empty()
+            || after.starts_with(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|'))
     };
-    let (base, tail) = if let Some(tail) = word.strip_prefix("$(dirname \"${BASH_SOURCE[0]}\")/") {
-        (script.rsplit_once('/').map_or("", |(dir, _)| dir), tail)
-    } else if let Some(tail) = word
-        .strip_prefix("$ROOT/")
-        .or_else(|| word.strip_prefix("${ROOT}/"))
-    {
-        ("", tail)
+    let (base, path) = if let Some(inner) = rest.strip_prefix('\'') {
+        let end = inner.find('\'')?;
+        ends_word(&inner[end + 1..]).then_some(("", &inner[..end]))?
     } else {
-        ("", word)
+        let (word, quoted) = match rest.strip_prefix('"') {
+            Some(inner) => (inner, true),
+            None => (rest, false),
+        };
+        let (base, tail) =
+            if let Some(tail) = word.strip_prefix("$(dirname \"${BASH_SOURCE[0]}\")/") {
+                (script.rsplit_once('/').map_or("", |(dir, _)| dir), tail)
+            } else if let Some(tail) = word
+                .strip_prefix("$ROOT/")
+                .or_else(|| word.strip_prefix("${ROOT}/"))
+            {
+                ("", tail)
+            } else {
+                ("", word)
+            };
+        let (end, after) = if quoted {
+            let end = tail.find('"')?;
+            (end, &tail[end + 1..])
+        } else {
+            let end = tail
+                .find(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|'))
+                .unwrap_or(tail.len());
+            (end, &tail[end..])
+        };
+        if !ends_word(after) {
+            return None;
+        }
+        (base, &tail[..end])
     };
-    let end = if quoted {
-        tail.find('"')?
-    } else {
-        tail.find(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|'))
-            .unwrap_or(tail.len())
-    };
-    let (path, after) = tail.split_at(end);
-    let path = path.trim_matches('\'');
-    if quoted
-        && after.len() > 1
-        && !after[1..].starts_with(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|'))
-    {
-        return None;
-    }
     if path.is_empty()
         || path.starts_with('/')
         || path.contains(['$', '`', '\\', '"', '\'', '*', '?', '['])
@@ -1931,6 +1978,82 @@ mod tests {
         keep_sourced(&mut plan, &scripts, &new, Version(0, 17, 0));
         assert!(plan.judgments.is_empty());
         assert_eq!(plan.changes.len(), 1);
+    }
+
+    #[test]
+    fn a_word_glued_to_its_quote_or_with_an_open_quote_sources_nothing() {
+        let at = |line: &str| sourced_path("own.sh", line.as_bytes());
+        for other in [
+            "source \".agents/lib/bash.sh\".bak",
+            "source \".agents/lib/\"bash.sh",
+            "source '.agents/lib/bash.sh'.bak",
+            "source 'lib/a.sh",
+            "source \"lib/a.sh",
+        ] {
+            assert_eq!(at(other), None, "{other}");
+        }
+        assert_eq!(at("source 'lib/a b.sh'"), Some("lib/a b.sh".to_owned()));
+        assert_eq!(at("source \"lib/a b.sh\" x"), Some("lib/a b.sh".to_owned()));
+    }
+
+    #[test]
+    fn a_kept_file_that_sources_another_keeps_it_too() {
+        let mut plan = Plan {
+            changes: ["lib/selftest.sh", "lib/bash.sh", "lib/gone.sh"]
+                .iter()
+                .map(|path| ((*path).to_owned(), Change::Delete))
+                .collect(),
+            judgments: Vec::new(),
+        };
+        let new = tree(&[]);
+        let scripts: BTreeMap<String, &[u8]> = [
+            ("scripts/test-own.sh", &b"source lib/selftest.sh\n"[..]),
+            (
+                "lib/selftest.sh",
+                b"x\nsource \"$(dirname \"${BASH_SOURCE[0]}\")/bash.sh\"\n",
+            ),
+            ("lib/bash.sh", b"true\n"),
+            ("lib/gone.sh", b"source lib/bash.sh\n"),
+        ]
+        .into_iter()
+        .map(|(path, text)| (path.to_owned(), text))
+        .collect();
+        keep_sourced(&mut plan, &scripts, &new, Version(0, 17, 0));
+        // Both libraries stay; a deleted script that no kept one sources is still deleted, and
+        // its own lines source nothing.
+        assert_eq!(plan.changes.keys().collect::<Vec<_>>(), ["lib/gone.sh"]);
+        let at: Vec<(String, Option<usize>)> = plan
+            .judgments
+            .iter()
+            .map(|f| (f.file.clone(), f.line))
+            .collect();
+        assert_eq!(
+            at,
+            [
+                ("scripts/test-own.sh".to_owned(), Some(1)),
+                ("lib/selftest.sh".to_owned(), Some(2)),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_script_judged_for_an_earlier_reason_carries_no_sourced_line() {
+        let mut plan = Plan {
+            changes: [("lib/a.sh".to_owned(), Change::Delete)].into(),
+            judgments: vec![judgment("scripts/own.sh", KEPT, String::new())],
+        };
+        let scripts: BTreeMap<String, &[u8]> =
+            [("scripts/own.sh".to_owned(), &b"source lib/a.sh\n"[..])].into();
+        keep_sourced(&mut plan, &scripts, &tree(&[]), Version(0, 17, 0));
+        // The file is still kept; the path carries only its first reason.
+        assert!(plan.changes.is_empty());
+        assert_eq!(
+            plan.judgments
+                .iter()
+                .map(|f| (f.file.as_str(), f.reason))
+                .collect::<Vec<_>>(),
+            [("scripts/own.sh", KEPT)]
+        );
     }
 
     #[test]

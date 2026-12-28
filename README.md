@@ -456,7 +456,8 @@ risky = [".github/", "src/core/**"]
   notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
   file the release does not have, sources by `source` or `.` stays, and each line that sources it
   is listed as `upgrade/file:sourced`; the line names the file from the root, behind
-  `"$(dirname "${BASH_SOURCE[0]}")/"`, or behind `"$ROOT/"`.
+  `"$(dirname "${BASH_SOURCE[0]}")/"`, or behind `"$ROOT/"` or `"${ROOT}/"`. A `.sh` file it
+  keeps so is read in turn.
   Settle each, read the notes of the release
   as the summary on the standard error names them, run the checks, and commit. It exits 0 with no
   finding, 1 with one, and 2 where it refuses, having written nothing; each refusal ends in a key
