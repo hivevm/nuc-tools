@@ -14,8 +14,8 @@ issues of the milestone close with the link of the release, #265, #266, and #267
 - [ ] Given `.githooks/`, when `hooks/pin` and `hooks/toml` run, then they report nothing.
 - [ ] Given the release, when the ticket closes, then #236, #265, #266, and #267 are closed with
       its link.
-- [ ] Given the hand-off of this ticket, when it is written, then the command wrote it, and its
-      Measures line carries tokens.
+- [ ] Given the hand-off of this ticket, when `nuc branch ready` runs, then it accepts it, and its
+      Measures line reads `tokens <n> + <n> cached`.
 
 ## Read first
 
@@ -33,7 +33,7 @@ issues of the milestone close with the link of the release, #265, #266, and #267
 - docs/plan/nuc-0-16-1/20-measure-counts-the-branch-alone.md
 - docs/plan/session-costs/02-a-findings-only-gate.md
 - docs/plan/session-costs/03-a-compact-binding-adrs.md
-- docs/plan/session-costs/04-the-hand-off-by-a-command.md
+- docs/plan/session-costs/05-the-hand-off-by-a-command.md
 
 ## Mode
 

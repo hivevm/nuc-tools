@@ -11,10 +11,12 @@ byte.
 
 - [ ] Given a change of two paths that two ADRs name, and ADRs whose *Applies to* is prose, when the
       compact form runs, then it prints the sections of the two and one line per prose ADR.
-- [ ] Given a named prose ADR, when the session asks for it, then its sections are printed.
+- [ ] Given two named prose ADRs, when `--compact --adr <ID> --adr <ID>` runs, then the sections
+      of both are printed.
 - [ ] Given the default, when the parity cases run, then the report is the bash's, byte for byte.
-- [ ] Given this repository and two changed paths, when the compact form runs, then it prints at
-      most a quarter of the default's lines (650 today).
+- [ ] Given a fixture with ten prose ADRs and a change that two ADRs name, when the compact form
+      runs, then it prints at most a quarter of the default's lines; on this repository, as a
+      demo, two paths give at most a quarter of today's 650.
 
 ## Read first
 

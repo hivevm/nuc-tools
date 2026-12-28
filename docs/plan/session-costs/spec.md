@@ -26,8 +26,8 @@ of 0.16.2 by this repository, then writes its hand-off with the new command.
 - A session reads a compact report of the binding ADRs: the sections only of the ADRs whose
   *Applies to* names a path of the change, the prose ADRs one line each, and the sections of a
   named ADR on request.
-- A reviewer and a session read a findings-only form of `nuc gate` and of the sensors: findings,
-  skipped checks, and the one summary line.
+- A reviewer and a session read a findings-only form of `nuc gate`: findings, skipped checks, and
+  the one summary line. The sensor lines the gate prints follow it; `nuc sense` is unchanged.
 - A maintainer writes the hand-off with one command from a draft. The command fills the trailers
   and the Measures line, checks what `ready` would refuse before the commit exists, and refuses
   `tokens -` where `nuc measure` can read the harness.
@@ -69,15 +69,23 @@ of 0.16.2 by this repository, then writes its hand-off with the new command.
 
 ## Implementation decisions
 
-- The forms and the command are decided by ADRs before any code (ticket 01). Each changes the
-  command line of `nuc` (API-command-line-explains-clauses) and two touch a ported sensor or
-  subcommand.
+- The maintainer decided on 2026-12-28, and ticket 01 writes each as an ADR before any code:
+  - #267: `nuc gate --findings` prints the findings, the skipped checks, and the summary line; the
+    sensor lines the gate prints follow it; `nuc sense` is unchanged.
+  - #265: `nuc sense binding-adrs --compact` prints the sections only of the ADRs whose *Applies
+    to* names a path, the prose ADRs one line each; a repeatable `--adr <ID>` prints a named ADR's
+    sections. The default stays the bash's, byte for byte.
+  - #266: `nuc branch handoff <draft>` writes the hand-off commit; it checks no budget line, which
+    the gate's `budget/size` holds. `nuc branch ready` refuses `tokens -` only where `nuc measure`
+    can read the harness's transcripts of the branch.
+- Each changes the command line of `nuc` (API-command-line-explains-clauses), and two touch a
+  ported sensor or subcommand.
 - The compact form and the findings-only form are options; whether either becomes a default is
   the template's to decide once its skills name them, and is out of this milestone.
 - The hand-off command reads the draft, the reviewed commit, the target, `nuc measure`, and the
   seconds of the gate's last run, which the gate records for it.
-- `ready` refusing `tokens -` changes a port of the template's script, so its ADR names the case:
-  only where `nuc measure` can read the harness's transcripts of the branch.
+- How `--findings` combines with `--verbose`, `--ci`, and `--only`, and where the gate records
+  the seconds of its last run, the ADRs decide.
 
 ## Testing decisions
 
@@ -92,6 +100,8 @@ of 0.16.2 by this repository, then writes its hand-off with the new command.
   template points them at the new forms once they are released.
 - Changing a default output of a ported sensor or of `ready`.
 - A hand-off that names the one it replaces (#266, last paragraph): a later milestone.
+- A budget-line check in `nuc branch handoff`: none, as decided on 2026-12-28.
+- A findings-only form of `nuc sense <name>`.
 
 ## ADR impact
 

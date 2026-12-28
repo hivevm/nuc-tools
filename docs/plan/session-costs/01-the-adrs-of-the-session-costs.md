@@ -2,22 +2,24 @@
 
 ## What to build
 
-Part of the release of nuc 0.16.2, as the maintainer decided on 2026-12-28. The decisions the
-three forms need before any code, each proposed through the `propose-adr` skill
-after the maintainer's answers, reviewed once by a fresh session, and accepted by the maintainer:
+Part of the release of nuc 0.16.2. The maintainer's decisions of 2026-12-28, each written as an ADR
+through the `propose-adr` skill, reviewed once by a fresh session, and accepted by the maintainer:
 
-- the compact form of `nuc sense binding-adrs` (#265): its option, what it prints for the ADRs
-  that name a path and for the prose ADRs, and how a session asks for one ADR's sections;
-- the findings-only form of `nuc gate` and of the sensors (#267): its option, which lines it keeps,
-  and which sensors take it;
-- the hand-off written by a command (#266): its subcommand, what it reads and writes, what it
-  refuses, the gate recording the seconds of its last run, and `ready` refusing `tokens -` where
-  `nuc measure` can read the harness, which changes a port of the template's script.
+- #265: `nuc sense binding-adrs --compact` prints the sections only of the ADRs whose *Applies to*
+  names a path of the change, and the prose ADRs one line each; a repeatable `--adr <ID>` prints a
+  named ADR's sections. The default stays the bash's, byte for byte.
+- #267: `nuc gate --findings` prints the findings, the skipped checks, and the summary line; the
+  sensor lines the gate prints follow it; `nuc sense` is unchanged. The ADR decides how it combines
+  with `--verbose`, `--ci`, and `--only`.
+- #266: `nuc branch handoff <draft>` writes the hand-off commit from a draft, with its trailers and
+  its Measures line, and refuses before the commit what `ready` would refuse; it checks no budget
+  line. The gate records the seconds of its last run, where the ADR decides. `nuc branch ready`
+  refuses `tokens -` only where `nuc measure` can read the harness's transcripts of the branch.
 
 ## Acceptance criteria
 
-- [ ] Given the three findings, when the maintainer has answered the questions of each, then each
-      decision is a `proposed` ADR with its Enforcement naming the tests.
+- [ ] Given the maintainer's decisions of 2026-12-28, when this ticket runs, then each decision is a
+      `proposed` ADR whose Enforcement names its tests.
 - [ ] Given the proposed ADRs, when a fresh session has reviewed them and the maintainer accepts
       them, then each is `accepted`, and a superseded one is flipped in the same change.
 
@@ -30,7 +32,7 @@ after the maintainer's answers, reviewed once by a fresh session, and accepted b
 
 ## Blocked by
 
-- None (can start immediately once the plan is on main)
+- None (can start immediately)
 
 ## Mode
 
