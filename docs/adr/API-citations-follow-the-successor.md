@@ -1,6 +1,6 @@
 # API-citations-follow-the-successor: Where a tree holds the file of a `NUC-` successor that keeps the clause numbers, the findings of `nuc` cite it and `nuc explain` answers for it
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-own-citations-follow-the-successor
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the table of successors in `src/explain.rs`, the citations in the findings and refusals of the rules `nuc check` and `nuc gate` run, `nuc explain <ADR> [§n]` for a successor, and their tests

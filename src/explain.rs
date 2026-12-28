@@ -103,7 +103,7 @@ pub fn all() -> Vec<Decider> {
 
 /// The successors of a `NUC-` ADR the messages of `nuc` cite, each keeping its clause numbers up
 /// to the last it shares: the old ADR, the successor, and that clause. The successor is spelt in
-/// two parts, as the record of this repository lacks it (API-citations-follow-the-successor).
+/// two parts, as the record of this repository lacks it (API-own-citations-follow-the-successor).
 pub const SUCCESSORS: &[(&str, &str, u32)] = &[(
     "NUC-hooks-run-nuc",
     concat!("NUC-", "hooks-and-index-run-nuc"),
@@ -215,7 +215,7 @@ mod tests {
 
     /// A message cites the successor where its file is in the tree, and the old ADR elsewhere; a
     /// longer identifier that starts with the old one stays.
-    /// Verifies: API-citations-follow-the-successor
+    /// Verifies: API-own-citations-follow-the-successor
     #[test]
     fn a_message_cites_the_successor_where_its_file_is_present() {
         assert_eq!(
@@ -252,7 +252,7 @@ mod tests {
 
     /// `nuc explain` reads a successor as its old ADR for the clauses they share, and finds nothing
     /// for a clause beyond them.
-    /// Verifies: API-citations-follow-the-successor
+    /// Verifies: API-own-citations-follow-the-successor
     #[test]
     fn explain_reads_a_successor_as_its_old_adr_for_the_shared_clauses() {
         let (old, new, last) = SUCCESSORS[0];

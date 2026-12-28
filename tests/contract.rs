@@ -12424,7 +12424,7 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
 /// A finding cites the successor of `NUC-hooks-run-nuc` where the tree's `docs/adr/` holds its
 /// file, and the old ADR where it does not; `nuc explain` of the successor answers as the old ADR
 /// for the clauses they share and exits 2 beyond them.
-/// Verifies: API-citations-follow-the-successor
+/// Verifies: API-own-citations-follow-the-successor
 #[test]
 fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
     let (old, new, last) = nuc::explain::SUCCESSORS[0];

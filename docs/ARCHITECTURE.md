@@ -224,7 +224,7 @@ golden path and the test pattern an agent copies from are named here.
   holds the file of a successor `explain::SUCCESSORS` lists, the shell's `cited` moves the
   citations of the old ADR in the rules' findings to it, and `nuc explain` answers for the
   successor as for the old ADR
-  ([API-citations-follow-the-successor](adr/API-citations-follow-the-successor.md)).
+  ([API-own-citations-follow-the-successor](adr/API-own-citations-follow-the-successor.md)).
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
   the lines of API-command-line-explains-clauses, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
