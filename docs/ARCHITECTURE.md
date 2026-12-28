@@ -734,7 +734,10 @@ push. The push carries the branch alone: unlike the script's, no tag `push.follo
 add. The remote's own hooks and configuration are the remote's, also for a remote on the same
 machine, and run as they run for the script's push.
 
-A release starts when a human pushes a tag `vX.Y.Z` that names the version of `Cargo.toml`.
+A release starts when a human pushes a tag `vX.Y.Z` that names the version of `Cargo.toml`. Its
+major and minor are those of the floor, the first entry of `KNOWN` in `src/placement.rs`; a release
+that keeps the floor is a patch, and `tests/releases.rs` holds the two numbers
+([OPS-nuc-minor-names-its-floor](adr/OPS-nuc-minor-names-its-floor.md)).
 `release.yml` builds the four targets, writes `SHA256SUMS`, attests each binary and verifies the
 attestations, and creates the release as a draft. It writes the release commit on top of the tag,
 which carries the checksums and the version for the Action, tags it `pinned/vX.Y.Z`, moves the

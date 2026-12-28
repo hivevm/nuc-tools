@@ -409,7 +409,8 @@ The reviews of ticket 08 and of the lane at the merge base led to three more:
 - API-ready-judges-base-and-main, which supersedes API-ready-judges-at-the-base: each check of
   `ready` reads the record and the table at `origin/main` too, before the rebase.
 
-Two more wait for the human after the hand-off of tickets 06 to 08:
+Two more, accepted on 2026-12-28 after the hand-off of tickets 06 to 08, land with their first
+tests:
 
 - API-upgrade-keeps-sourced-libraries, which supersedes API-upgrade-reads-no-pinned-hook:
   `nuc upgrade` keeps a file an own script sources and lists each line that sources it (#254);
@@ -427,4 +428,5 @@ drafts their restatement as a commit of its own, which the human lands or drops.
 The binding ADRs also include API-sensors-ported-to-the-list,
 API-rules-read-list-without-scripts (now API-rules-read-the-carried-list),
 API-toml-names-no-gate-workflows, NUC-hooks-run-nuc, NUC-releases-are-semver-tags,
-OPS-nuc-version-by-change, SEC-gates-run-a-released-nuc, and TEST-copies-keep-foreign-identifiers.
+OPS-nuc-version-by-change (now OPS-nuc-minor-names-its-floor), SEC-gates-run-a-released-nuc, and
+TEST-copies-keep-foreign-identifiers.

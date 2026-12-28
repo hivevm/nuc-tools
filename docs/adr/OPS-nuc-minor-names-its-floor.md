@@ -1,6 +1,6 @@
 # OPS-nuc-minor-names-its-floor: The minor of a release of `nuc` is the minor of the earliest template release it decides, and every release that keeps that floor is a patch
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the version in `Cargo.toml` and `Cargo.lock` that a release of `nuc` moves, the release tag `vX.Y.Z` it names, the pull request that prepares a release, and the first entry of the list of the releases `nuc` knows in `src/placement.rs`, as it sets the minor

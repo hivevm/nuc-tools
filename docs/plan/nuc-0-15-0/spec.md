@@ -228,6 +228,6 @@ v0.16.0 and clause 6 of NUC-hooks-run-nuc at v0.16.0.
 The binding ADRs also include API-sensors-ported-to-the-list,
 API-rules-read-list-without-scripts (now API-rules-read-the-carried-list),
 API-toml-rules-and-hooks, NUC-hooks-run-nuc, NUC-releases-are-semver-tags,
-OPS-nuc-version-by-change,
+OPS-nuc-version-by-change (now OPS-nuc-minor-names-its-floor),
 TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash), and
 TEST-copies-keep-foreign-identifiers.
