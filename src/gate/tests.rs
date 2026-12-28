@@ -274,8 +274,9 @@ fn a_sensor_shows_its_first_line_and_how_many_more_it_has() {
 /// shows its default lines, whether it was skipped as an entry or printed a line that holds `skip`
 /// in any case, last or not; a check that passed and skipped nothing, and a sensor that did not
 /// fail, even one that printed `skip`, show nothing; the end stands as by default, and a green run
-/// without a skipped check prints it alone; the slowest check is named though it shows nothing.
-/// Verifies: API-gate-prints-findings-alone
+/// without a skipped check prints it alone; the slowest check is named though it shows nothing. A
+/// sensor whose first line reports findings shows all it printed, and one reporting 0 nothing.
+/// Verifies: API-gate-findings-shows-sensor-findings
 #[test]
 fn the_findings_form_shows_the_failed_and_skipped_checks_and_the_end() {
     let ran = |label: &str, verdict: Verdict, sensor: bool| Ran {
@@ -299,6 +300,21 @@ fn the_findings_form_shows_the_failed_and_skipped_checks_and_the_end() {
         ran("Last", passed("first\nSkipped: z\n"), false),
         ran("Red", Verdict::Failed(b"why\n".to_vec()), false),
         ran("Sense", passed("head\nskipped w\n"), true),
+        ran(
+            "Found",
+            passed("S (a..b): 10 finding(s) for the reviewer \u{2014} x:\n  - y\n"),
+            true,
+        ),
+        ran(
+            "Zero",
+            passed("S: 0 finding(s) for the reviewer\n  - z\n"),
+            true,
+        ),
+        ran(
+            "Held",
+            Verdict::Skipped(b"S: 1 finding(s) for the reviewer\n  - h\n".to_vec()),
+            true,
+        ),
         ran("Sore", Verdict::Failed(b"bad\n".to_vec()), true),
     ];
     let (text, failed) = report(&runs, 3, Form::Findings);
@@ -309,10 +325,12 @@ fn the_findings_form_shows_the_failed_and_skipped_checks_and_the_end() {
          ok: Mid (1 s) \u{2014} last\n    SKIP y\n\
          ok: Last (1 s) \u{2014} Skipped: z\n\
          \n==> Red (1 s)\nwhy\n\
+         \n==> Found (1 s)\nS (a..b): 10 finding(s) for the reviewer \u{2014} x:\n  - y\n\
+         \n==> Held (1 s)\nS: 1 finding(s) for the reviewer\n  - h\n\
          \n==> Sore (1 s)\nbad\n\
          \nSlowest: Quiet, 1 s; the run took 3 s.\nFAILED:\n  - Red\n  - Sore\n"
     );
-    let green = [runs[1].clone(), runs[5].clone()];
+    let green = [runs[1].clone(), runs[5].clone(), runs[7].clone()];
     let (text, failed) = report(&green, 1, Form::Findings);
     assert!(!failed);
     assert_eq!(
