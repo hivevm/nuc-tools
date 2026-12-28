@@ -5,7 +5,8 @@
 //! clause that binds its path: §6 of the ADR on the checks for a script of a skill or of the
 //! adapter, and API-shell-mode-holds-adapter-scripts §2 of nuc-tools for a project's own script
 //! (API-floor-at-v0-16-0 §11).
-//! It is the one rule of `check-shell.sh` that `nuc` ports; the others run the project's scripts
+//! It is one of the three rules of `check-shell.sh` that `nuc` ports, beside `shell/sed-in-place`
+//! and `shell/grep-q-pipefail`; the others run the project's scripts
 //! (ARCH-rules-ported-or-declared).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};

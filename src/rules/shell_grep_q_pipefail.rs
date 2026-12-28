@@ -34,7 +34,7 @@ pub fn quiet_pipe(line: &str) -> bool {
         let Some(rest) = rest.strip_prefix("grep") else {
             return false;
         };
-        words(rest).into_iter().any(|(word, _)| {
+        words(rest).into_iter().any(|word| {
             word.starts_with("--quiet")
                 || word.starts_with("--silent")
                 || word.strip_prefix('-').is_some_and(|tail| {

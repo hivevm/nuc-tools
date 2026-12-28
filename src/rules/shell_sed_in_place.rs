@@ -42,23 +42,21 @@ pub(super) fn lines(text: &[u8]) -> impl Iterator<Item = (usize, String)> + '_ {
         .filter(|(_, line)| !line.trim_start().starts_with('#'))
 }
 
-/// The option words after a command at `rest`: the words separated by blanks, each with whether a
-/// blank or the line's end follows it, up to the first that is no option of letters.
-pub(super) fn words(rest: &str) -> Vec<(&str, bool)> {
+/// The words after a command at `rest`, separated by blanks, a carriage return among them as the
+/// bash's `[[:space:]]` reads it, up to and with the first that is no option of letters.
+pub(super) fn words(rest: &str) -> Vec<&str> {
+    const BLANKS: [char; 3] = [' ', '\t', '\r'];
     let mut found = Vec::new();
     let mut at = rest;
     loop {
-        let trimmed = at.trim_start_matches([' ', '\t']);
-        if trimmed.len() == at.len() {
+        let trimmed = at.trim_start_matches(BLANKS);
+        if trimmed.len() == at.len() || trimmed.is_empty() {
             return found;
         }
-        let end = trimmed.find([' ', '\t']).unwrap_or(trimmed.len());
+        let end = trimmed.find(BLANKS).unwrap_or(trimmed.len());
         let word = &trimmed[..end];
-        found.push((word, true));
+        found.push(word);
         at = &trimmed[end..];
-        if word.is_empty() {
-            return found;
-        }
         let letters = word
             .strip_prefix('-')
             .is_some_and(|tail| !tail.is_empty() && tail.chars().all(|c| c.is_ascii_alphabetic()));
@@ -74,7 +72,7 @@ pub fn in_place(line: &str) -> bool {
         let before = line[..at].chars().next_back();
         let starts = before.is_none_or(|c| matches!(c, ';' | '&' | '|' | '(' | '`' | ' ' | '\t'));
         starts
-            && words(&line[at + 3..]).into_iter().any(|(word, _)| {
+            && words(&line[at + 3..]).into_iter().any(|word| {
                 word.starts_with("--in-place")
                     || word.strip_prefix('-').is_some_and(|tail| {
                         tail.ends_with('i') && tail.chars().all(|c| c.is_ascii_alphabetic())
@@ -87,8 +85,7 @@ pub fn in_place(line: &str) -> bool {
 fn check(inputs: &Inputs) -> Outcome {
     let mut found = Vec::new();
     for (file, text) in inputs.text_files.iter().filter(|(file, _)| script(file)) {
-        for (n, line) in lines(text).filter(|(_, line)| in_place(line)) {
-            let _ = line;
+        for (n, _) in lines(text).filter(|(_, line)| in_place(line)) {
             found.push(Finding {
                 rule: RULE_ID,
                 reason: "flag",
@@ -123,6 +120,7 @@ mod tests {
             "`sed -i s f`",
             "sed --in-place s f",
             "sed -i",
+            "sed -i\r",
             "echo \"a sed -i s f\"",
         ] {
             assert!(in_place(line), "{line}");
@@ -185,7 +183,7 @@ mod tests {
         assert_eq!(
             found(
                 super::super::shell_grep_q_pipefail::RULE.check,
-                &[("a.sh", "x | grep -q a\n")]
+                &[("a.sh", "#!/usr/bin/env bash\nx | grep -q a\n")]
             ),
             Vec::<String>::new()
         );
