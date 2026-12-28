@@ -107,14 +107,6 @@ label = "gh host login self-test"
 run = ["bash", "scripts/test-gh-host-login.sh"]
 
 [[check]]
-label = "Dashboard self-test"
-run = ["bash", "scripts/test-check-dashboards.sh"]
-
-[[check]]
-label = "Dashboard"
-run = ["bash", "scripts/check-dashboards.sh"]
-
-[[check]]
 label = "Compose self-test"
 run = ["bash", "scripts/test-check-compose.sh"]
 

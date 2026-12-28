@@ -560,8 +560,7 @@ golden path and the test pattern an agent copies from are named here.
   the binary. Two libraries of the template stay at v0.14.5 under `scripts/lib/`, `check.sh` and
   `git.sh`, since the own scripts source them; the template's others come from `.agents/lib/`.
   Besides `scripts/check-build.sh`, these checks are this project's own:
-  `scripts/check-compose.sh`, the development stacks under `.devcontainer/`, and
-  `scripts/check-dashboards.sh`, their Grafana dashboards;
+  `scripts/check-compose.sh`, the development stacks under `.devcontainer/`;
   `scripts/check-git-settings.sh`, the four git settings of the Dev Container in one command;
   `scripts/check-deps.sh`, cargo-deny and cargo-audit; the table `Own ShellCheck`, ShellCheck
   on every shell script, hook, and shim of the repository by its `files`; the table
