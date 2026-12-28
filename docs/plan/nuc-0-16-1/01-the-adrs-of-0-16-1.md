@@ -11,10 +11,10 @@ round of questions with the human, and have the batch read in one fresh review:
   to that commit. It answers the two clauses it moves: that the release tag is interface that
   changes only with a major, and that `vX.Y.Z` names the source commit the attestation names; it
   says what the attestation names from 0.16.1 on, and how a verifier gets from the tag to it;
-- a successor of API-shims-cite-checks-adr: only with a dirty working tree, the pre-push hook runs
-  the gate on the tree of the pushed head in a temporary worktree inside the repository's git
-  directory, and keeps the result by that tree; a clean tree runs as today (#255, option 1). It
-  decides whether the shim or `nuc` makes the worktree, and what the refusal says;
+- a successor of API-shims-cite-checks-adr: with a dirty working tree, the pre-push hook refuses
+  the push where its checks would run, names the uncommitted paths, and says to commit, stash, or
+  push from a clean worktree; a clean tree runs as today (#255, option 2, chosen on 2026-12-28
+  after a review of option 1);
 - the command that writes a blob list from the tree, the blob list of the base in the template, and
   the fix `docs/base-blobs` prints (#256). It decides the command's name and whether it supersedes
   API-command-line-and-claim-exits;
@@ -34,11 +34,11 @@ round of questions with the human, and have the batch read in one fresh review:
   bash for each line of the runner it does not run in-process, yet no tree from the floor on carries
   the runner, and `src/shell/gate.rs` starts only the programs of declared checks. The successor
   ports `shell/sed-in-place` and `shell/grep-q-pipefail`, and says that `shell/root` and
-  `shell/bash-floor` are not ported, since no release ships the library they ask for, and what a
+  `shell/bash-floor` are not ported, since no release ships the check that held them, and what a
   project does for them. This was ticket 04 of the revision of 2026-12-28.
 
 Each new rule of 0.16.1 runs as `comments/width` does: from an entry of the list `nuc` carries,
-shown as skipped while `nuc.toml` leaves its rules off (API-rule-comments-width-leaves-vendored §8,
+and does not run while `nuc.toml` leaves it off (API-rule-comments-width-leaves-vendored §8,
 API-rules-read-the-carried-list §3). The ADRs of the rules decide which entry, new or existing, each
 joins.
 

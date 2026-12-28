@@ -4,20 +4,25 @@
 
 Milestone 0.16.1. As the accepted successor of API-upgrade-keeps-sourced-libraries decides:
 
-- `nuc upgrade` writes `.githooks/nuc.blobs` with the hooks it writes, from the row of the pin table
-  for their release, and lists it only where the project changed a hook. The backlog entry
-  `upgrade-writes-hooks-without-their-pin.md` goes;
-- it drops a declared check whose run names only files the release deletes, removes a deleted path
-  from a run that names others too, and lists what it cannot decide (#236, its comment).
+- `nuc upgrade` writes `.githooks/nuc.blobs` with the hooks it writes, by the writer of `nuc blobs`
+  from the new release's list, and lists it only where the project changed a hook. The backlog
+  entry `upgrade-writes-hooks-without-their-pin.md` goes;
+- where a check's program, by its basename and past `env`, is an interpreter such as `bash` and its
+  run names a deleted file, it lists the table for the hand and leaves it. Where the program itself
+  is deleted, it drops the whole table and lists it. Otherwise a deleted file is dropped from the
+  run. It lists what it cannot edit (#236, its comment).
 
 ## Acceptance criteria
 
 - [ ] Given a project on v0.16.0 with the template's hooks, when it takes up v0.17.0, then
       `.githooks/nuc.blobs` names the release of the hooks written, and `hooks/pin` passes.
-- [ ] Given a project whose `nuc.toml` declares a check that runs only a file the release deletes,
-      when it takes up the release, then the table is gone, and a run that names a deleted path
-      beside others no longer names it.
-- [ ] Given a check `nuc upgrade` cannot decide, when it runs, then it lists the table by its key.
+- [ ] Given a project whose `nuc.toml` declares `run = ["bash", "x.sh", "docs/a.md"]`, or
+      `["env", "/usr/bin/bash", "x.sh"]`, and the release deletes `x.sh`, when it takes up the
+      release, then the table stays as it was and is listed with `upgrade/file:check`.
+- [ ] Given a run `["shellcheck", "-x", "a.sh", "b.sh"]` and the release deletes `a.sh`, when it
+      takes up the release, then the run names `b.sh` alone.
+- [ ] Given a check `nuc upgrade` cannot edit, when it runs, then it lists the table with
+      `upgrade/file:check`.
 - [ ] Given the work in the pull request of the milestone, when the ticket closes, then #236, on its
       comment about declared checks of deleted files, carries a status comment that names the pull
       request.

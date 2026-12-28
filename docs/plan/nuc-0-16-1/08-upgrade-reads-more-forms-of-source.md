@@ -3,10 +3,10 @@
 ## What to build
 
 Milestone 0.16.1. As the accepted successor of API-upgrade-keeps-sourced-libraries decides, `nuc
-upgrade` keeps a library an own script sources after `&&`, `||`, `;`, `then`, or `do`, and across a
-line continuation, in each form the ADR names. A test pins each form the ADR leaves, and the heredoc
-and the string form as the ADR decides them. The reader, `sourced_path` and its neighbours in
-`src/upgrade.rs`, may move beside `src/bash.rs`, as the ADR decides.
+upgrade` keeps a library an own script sources after `&&`, `||`, `;`, `then`, `do`, `else`, or `{`,
+and across a line continuation, in each form the ADR names. A test pins each form the ADR leaves,
+and the heredoc and the string form as the ADR decides them. The reader, `sourced_path` and its
+neighbours in `src/upgrade.rs`, may move beside `src/bash.rs`, as the ADR decides.
 
 ## Acceptance criteria
 

@@ -7,11 +7,11 @@ decides, rules hold the `#` comments and docstrings of Python, the `//` and `/* 
 proto, and every line of `.github/workflows/*.yml` to the width. A line that cannot break passes as
 today, and columns are characters.
 
-They run as `comments/width` does: from an entry of the list `nuc` carries, shown as skipped while
-`nuc.toml` leaves their rules off, so a patch turns no green project red. Which entry, new or
-existing, the ADR decides. This ticket does not turn them on in this repository: the gate runs the
-released `nuc` 0.16.0, which refuses a rule it does not know, so ticket 11 turns them on after the
-pin of 0.16.1.
+They run as `comments/width` does: from an entry of the list `nuc` carries, and a rule does not run
+while `nuc.toml` leaves it off, so a patch turns no green project red. The entry is shown as skipped
+only where `nuc.toml` leaves all its rules off. The ADR names the entry. This ticket does not turn
+them on in this repository: the gate runs the released `nuc` 0.16.0, which refuses a rule it does
+not know, so ticket 11 turns them on after the pin of 0.16.1.
 
 ## Acceptance criteria
 
@@ -20,10 +20,13 @@ pin of 0.16.1.
 - [ ] Given a `.proto` file with a wide `//` comment, when the rule is on, then it fails.
 - [ ] Given a workflow with a wide line that is no comment, when the rule is on, then it fails, and
       a URL alone on its line passes.
+- [ ] Given a workflow with a wide `uses: owner/action@<sha> # vX.Y.Z` line, when `workflows/width`
+      is on, then it passes, and a wide line of a short value and a comment of several words fails.
 - [ ] Given a `nuc.toml` that turns on `comments/width` but not these rules, when `nuc check` runs,
       then its verdicts are those of 0.16.0.
 - [ ] Given a `nuc.toml` that does not name them, when `nuc check` and `nuc gate` run, then neither
-      runs, the gate shows their entry as skipped, and `github/check-lists` reports nothing.
+      runs, the gate shows `Comment line width` as skipped where `comments/width` is off too, and
+      `github/check-lists` reports nothing.
 - [ ] Given the work in the pull request of the milestone, when the ticket closes, then #251 carries
       a status comment that names the pull request.
 
