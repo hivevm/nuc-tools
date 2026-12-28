@@ -409,6 +409,13 @@ The reviews of ticket 08 and of the lane at the merge base led to three more:
 - API-ready-judges-base-and-main, which supersedes API-ready-judges-at-the-base: each check of
   `ready` reads the record and the table at `origin/main` too, before the rebase.
 
+Two more wait for the human after the hand-off of tickets 06 to 08:
+
+- API-upgrade-keeps-sourced-libraries, which supersedes API-upgrade-reads-no-pinned-hook:
+  `nuc upgrade` keeps a file an own script sources and lists each line that sources it (#254);
+- OPS-nuc-minor-names-its-floor, which supersedes OPS-nuc-version-by-change: the minor of a release
+  of `nuc` is the minor of its floor, and a release that keeps the floor is a patch.
+
 API-remap-keeps-the-script-contract, now API-remap-names-its-differences, the two ADRs of
 `nuc branch ready`, and API-branch-commands-check-the-handoff, now API-command-line-and-claim-exits,
 cited clauses of API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, as
