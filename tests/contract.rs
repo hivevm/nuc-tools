@@ -12474,7 +12474,9 @@ fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
 fn a_finding_quotes_the_old_citation_the_tree_holds() {
     let (old, new, _) = nuc::explain::SUCCESSORS[0];
     let release = support::SHIMS_RELEASE;
-    let config = format!("minimum = \"{release}\"\nrules = [\"docs/adr-refs\"]\n");
+    let config = format!(
+        "minimum = \"{release}\"\nrules = [\"docs/adr-refs\", \"traceability/citations\"]\n"
+    );
     let fixture = Fixture::project("quotes-old-citation", &config, README);
     fixture
         .write(
@@ -12488,6 +12490,10 @@ fn a_finding_quotes_the_old_citation_the_tree_holds() {
         .write(
             "docs/notes.md",
             &format!("# Notes\n\nThe hooks run nuc ({old}).\n"),
+        )
+        .write(
+            "tests/hooks.rs",
+            &format!("/// Verifies: {old}\n#[test]\nfn hooks() {{}}\n"),
         );
     let output = fixture.nuc(&["check"]);
     assert_eq!(
@@ -12499,6 +12505,11 @@ fn a_finding_quotes_the_old_citation_the_tree_holds() {
     );
     assert!(
         stdout(&output).contains(&format!("cites '{old}', which is superseded by {new}")),
+        "{}",
+        stdout(&output)
+    );
+    assert!(
+        stdout(&output).contains(&format!("cites '{old}', which is superseded or rejected")),
         "{}",
         stdout(&output)
     );
