@@ -1,4 +1,4 @@
-//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-writes-pin-drops-checks). It reads
+//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-merges-rules-and-setup). It reads
 //! `nuc.toml` as `nuc check` does where the project has one, the release the README names, the two
 //! template tags under `refs/template/`, and the trees of both and of `HEAD`; the core decides the
 //! plan; the shell refuses before the first write what the plan or the working tree does not
@@ -28,7 +28,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&start)?;
     let repo = Repo::new(root)?;
-    // A project without nuc.toml has no minimum to judge (API-upgrade-writes-pin-drops-checks).
+    // A project without nuc.toml has no minimum to judge (API-upgrade-merges-rules-and-setup).
     if let Some(text) = repo
         .read(&repo.root.join("nuc.toml"))
         .map_err(config::unreadable)?
@@ -64,10 +64,18 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         read_tree(&root, "HEAD")?,
     );
     let mut plan = upgrade::plan(&was, &now, &head, (old, new), carries_mode(&root)?);
+    let merged = merge_toml(&root, &mut plan, [&was, &now, &head], (old, new))?;
     keep_sourced(&root, &mut plan, &head, &now, new)?;
     settle(&root, &mut plan, &head)?;
     let hooks_pin = hooks_pin(&root, &mut plan, &head, &now)?;
-    let (blobs, mut judgments) = read_and_cite(&root, &plan, &head, [&was, &now], new)?;
+    let (blobs, mut judgments) = read_and_cite(
+        &root,
+        &plan,
+        &head,
+        [&was, &now],
+        new,
+        merged.as_ref().map(|m| m.text.as_bytes()),
+    )?;
     let pin = |tree: &Tree| {
         pin_list(tree)
             .and_then(|entry| blobs.get(&entry.object))
@@ -75,10 +83,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     };
     upgrade::pinned_hooks_judged(&mut plan, [pin(&was), pin(&now)]);
     judgments.extend(upgrade::skipped(old, new));
-    let toml = toml_left(&plan, &head, &blobs);
-    let toml = checks::declared(&mut plan, toml, |text| {
-        config::read(text, super::running()).is_ok()
-    });
+    let toml = toml_written(&mut plan, merged.as_ref(), &head, &blobs);
     let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
     let mut spliced: Vec<(&str, &[u8])> = Vec::new();
     if let Some(readme) = readme.as_deref() {
@@ -116,6 +121,64 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     })
 }
 
+/// `nuc.toml` decided by its parts where the old release, the new one, and `HEAD` each hold it as
+/// a regular file in the form the merge reads (API-upgrade-merges-rules-and-setup): the path rule's
+/// change and judgments on it are dropped from the plan, and its judgments added. None, and the
+/// plan as it was, where one of them does not.
+fn merge_toml(
+    root: &Path,
+    plan: &mut Plan,
+    trees: [&Tree; 3],
+    (old, new): (config::Version, config::Version),
+) -> Result<Option<upgrade::toml::Merged>, String> {
+    let entries: Vec<&Entry> = trees
+        .iter()
+        .filter_map(|tree| tree.get(checks::TOML))
+        .filter(|entry| entry.kind.regular())
+        .collect();
+    let [was, now, have] = entries.as_slice() else {
+        return Ok(None);
+    };
+    let objects = BTreeSet::from([
+        was.object.as_str(),
+        now.object.as_str(),
+        have.object.as_str(),
+    ]);
+    let blobs = read_blobs(root, &objects)?;
+    let text = |entry: &Entry| {
+        blobs
+            .get(&entry.object)
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+    };
+    let (Some(was), Some(now), Some(have)) = (text(was), text(now), text(have)) else {
+        return Ok(None);
+    };
+    // A file this nuc does not read is decided as every other path.
+    let reads = |text: &str| config::read(text, super::running()).is_ok();
+    if ![was, now, have].into_iter().all(reads) {
+        return Ok(None);
+    }
+    let set_up = !trees[2].contains_key(upgrade::TEMPLATE_SETUP);
+    let tags = (upgrade::tag(old), upgrade::tag(new));
+    let Some(merged) = upgrade::toml::merge(was, now, have, set_up, (&tags.0, &tags.1)) else {
+        // The file is decided as every other path; a judgment on it says why its rules and its
+        // minimum were not merged.
+        for judgment in plan
+            .judgments
+            .iter_mut()
+            .filter(|j| j.rule == upgrade::FILE.id && j.file == checks::TOML)
+        {
+            judgment.message.push_str(upgrade::toml::NOT_MERGED);
+        }
+        return Ok(None);
+    };
+    plan.changes.remove(checks::TOML);
+    plan.judgments
+        .retain(|j| !(j.rule == upgrade::FILE.id && j.file == checks::TOML));
+    plan.judgments.extend(merged.judgments.iter().cloned());
+    Ok(Some(merged))
+}
+
 /// The hooks' list the plan writes, decided once the plan is settled, so that a hook settled into a
 /// judgment leaves it, and settled in turn where the plan now writes it: the bytes to write where
 /// they differ from the new release's list and the settled plan still writes it. The new
@@ -146,6 +209,30 @@ fn settle(root: &Path, plan: &mut Plan, head: &Tree) -> Result<(), String> {
     upgrade::refuse_paths(plan, head).map_err(|r| r.to_string())?;
     let work = work_tree(root, plan)?;
     upgrade::settle(plan, head, &work).map_err(|r| r.to_string())
+}
+
+/// The bytes of `nuc.toml` to write: the merged file, or the one the plan leaves, with the checks
+/// that name a file the plan deletes edited; the merged file is written where its bytes differ
+/// from HEAD's, edited or not.
+fn toml_written(
+    plan: &mut Plan,
+    merged: Option<&upgrade::toml::Merged>,
+    head: &Tree,
+    blobs: &Blobs,
+) -> Option<Vec<u8>> {
+    let toml = match merged {
+        Some(merged) => Some(merged.text.as_bytes()),
+        None => toml_left(plan, head, blobs),
+    };
+    let edited = checks::declared(plan, toml, |text| {
+        config::read(text, super::running()).is_ok()
+    });
+    edited.or_else(|| {
+        let merged = merged?;
+        let have = head.get(checks::TOML).and_then(|e| blobs.get(&e.object));
+        (have.map(Vec::as_slice) != Some(merged.text.as_bytes()))
+            .then(|| merged.text.clone().into_bytes())
+    })
 }
 
 /// The bytes of `nuc.toml` as the plan leaves it: the new release's where the plan writes it, the
@@ -360,7 +447,7 @@ fn found(root: &Path, path: &str) -> Found {
 
 /// The deletions dropped where an own script sources the file, read from the files
 /// `upgrade::sourced_inputs` names, in one batch before the first write; none is read where there
-/// is none (API-upgrade-writes-pin-drops-checks).
+/// is none (API-upgrade-merges-rules-and-setup).
 fn keep_sourced(
     root: &Path,
     plan: &mut Plan,
@@ -397,6 +484,7 @@ fn read_and_cite(
     head: &Tree,
     [was, now]: [&Tree; 2],
     new: config::Version,
+    merged: Option<&[u8]>,
 ) -> Result<(Blobs, Vec<Finding>), String> {
     let kept = upgrade::kept_files(plan, head);
     let mut objects: BTreeSet<&str> = kept.values().map(String::as_str).collect();
@@ -411,15 +499,19 @@ fn read_and_cite(
     }));
     let blobs = read_blobs(root, &objects)?;
     // A hook the new release's list pins is read for no citation, as one the list the plan
-    // leaves pins is not (API-upgrade-writes-pin-drops-checks).
+    // leaves pins is not (API-upgrade-merges-rules-and-setup).
     let pinned_now = pin_list(now)
         .map(|entry| crate::pin::pinned_files(&blobs[&entry.object]))
         .unwrap_or_default();
-    let texts: BTreeMap<String, &[u8]> = kept
+    let mut texts: BTreeMap<String, &[u8]> = kept
         .iter()
         .filter(|(path, _)| !pinned_now.contains(*path))
         .map(|(path, object)| (path.clone(), blobs[object].as_slice()))
         .collect();
+    // `nuc.toml` decided by its parts is read as the merge writes it.
+    if let Some(merged) = merged {
+        texts.insert(checks::TOML.to_owned(), merged);
+    }
     let judgments = upgrade::citations(&texts, &upgrade::base_identifiers(now), new);
     Ok((blobs, judgments))
 }

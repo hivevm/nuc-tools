@@ -19,6 +19,7 @@ pub const RULE: Rule = Rule {
               and option words -<letters> among which is --quiet, --silent, or one of letters \
               with a q, as -q, -Fq, and -qE. The rule is off until the rules of nuc.toml name it \
               (ARCH-rules-ported-or-declared §3).",
+    decides: &["ARCH-rules-ported-or-declared §3"],
     reads: &[Input::TextFiles],
     since: EARLIEST,
     check,

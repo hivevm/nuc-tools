@@ -11,9 +11,13 @@ use crate::finding::Finding;
 /// alone; `nuc check` knows its ID, so that one `nuc.toml` lists both, and runs it never.
 pub struct HookRule {
     pub id: &'static str,
-    /// The reasons of the findings it refuses with, as a rule's (API-command-line-and-claim-exits).
+    /// The reasons of the findings it refuses with, as a rule's
+    /// (API-command-line-explains-clauses).
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
+    /// The clauses it decides, each `<ADR> §n`, or an ADR as a whole: what `nuc explain <ADR>
+    /// [§n]` lists it under (API-command-line-explains-clauses §10).
+    pub decides: &'static [&'static str],
     /// Whether it ports a bash hook: such a rule is on where the repository has no `nuc.toml`, and
     /// one added later ships off (API-toml-rules-and-hooks §5).
     pub ports_bash: bool,
@@ -26,6 +30,7 @@ pub const COMMIT_ON_MAIN: HookRule = HookRule {
     explain: "a commit lands on a branch, never on main, and changes reach main through a pull \
               request (NUC-main-only-via-pr §1, §4); the pre-commit hook refuses a commit while \
               the checkout is on main",
+    decides: &["NUC-main-only-via-pr §1", "NUC-main-only-via-pr §4"],
     ports_bash: true,
 };
 
@@ -37,6 +42,7 @@ pub const MERGE_CHECKS: HookRule = HookRule {
               the pre-commit hook has nuc gate --changed run the checks of the list nuc carries \
               and those nuc.toml declares on the commit that concludes it, and refuses it while \
               the checks are red",
+    decides: &[],
     ports_bash: true,
 };
 
@@ -47,6 +53,7 @@ pub const MERGE_ON_MAIN: HookRule = HookRule {
     explain: "changes reach main through a pull request, and the local main only takes up the \
               remote's by a fast-forward (NUC-main-only-via-pr §1, §4); the pre-merge-commit \
               hook refuses a merge while the checkout is on main",
+    decides: &["NUC-main-only-via-pr §1", "NUC-main-only-via-pr §4"],
     ports_bash: true,
 };
 
@@ -58,6 +65,7 @@ pub const COMMIT_DOCS: HookRule = HookRule {
               \"Documentation consistency\" run the documentation check of the list nuc carries \
               on every commit off main that concludes no merge, and refuses it while the documentation check is \
               red; it reads the working tree.",
+    decides: &[],
     ports_bash: true,
 };
 
@@ -68,6 +76,7 @@ pub const CONCLUDED_MERGE_ON_FEAT: HookRule = HookRule {
     explain: "a feat/ branch carries no merge commit: a branch reaches it rebased onto it and by a \
               fast-forward (NUC-main-only-via-pr §5), so the pre-commit hook refuses the commit \
               that concludes a merge that stopped on one.",
+    decides: &["NUC-main-only-via-pr §5"],
     ports_bash: true,
 };
 
@@ -78,6 +87,7 @@ pub const MERGE_ON_FEAT: HookRule = HookRule {
     explain: "a feat/ branch carries no merge commit: a branch reaches it rebased onto it and by a \
               fast-forward (NUC-main-only-via-pr §5), so the pre-merge-commit hook refuses a \
               merge while the checkout is on one.",
+    decides: &["NUC-main-only-via-pr §5"],
     ports_bash: true,
 };
 
@@ -89,6 +99,7 @@ pub const MERGE_DOCS: HookRule = HookRule {
               the documentation check decides in about a second, so the pre-merge-commit hook has \
               nuc gate --only \"Documentation consistency\" run it on the merged tree and \
               refuses the merge while it is red",
+    decides: &[],
     ports_bash: true,
 };
 
@@ -98,6 +109,7 @@ pub const PUSH_TO_MAIN: HookRule = HookRule {
     reasons: &["main"],
     explain: "changes reach main through a pull request, not a push (NUC-main-only-via-pr §4); \
               the pre-push hook refuses any push to the remote's main, its deletion included",
+    decides: &["NUC-main-only-via-pr §4"],
     ports_bash: true,
 };
 
@@ -116,6 +128,7 @@ pub const PUSH_CHECKS: HookRule = HookRule {
          uncommitted paths, which the checks would judge in place of what the push sends, and \
          names them (API-pre-push-names-uncommitted-paths)"
     ),
+    decides: &["NUC-checks-run-by-nuc §3"],
     ports_bash: true,
 };
 
@@ -127,6 +140,7 @@ pub const MAIN_MOVES: HookRule = HookRule {
               remote's (NUC-main-only-via-pr §4); the reference-transaction hook refuses any \
               update of main to a commit origin/main lacks, as a fast-forward to a local branch, \
               a cherry-pick, a reset, or git branch -f would make it",
+    decides: &["NUC-main-only-via-pr §4"],
     ports_bash: true,
 };
 
@@ -140,6 +154,7 @@ pub const PUSH_FIXUPS: HookRule = HookRule {
               feat/, that carries a commit whose subject starts with 'fixup! ', 'squash! ', or \
               'amend! ', among the commits origin/main lacks, else main, else all; it ships off, \
               and refuses only where nuc.toml lists it",
+    decides: &["NUC-main-only-via-pr §4"],
     ports_bash: false,
 };
 

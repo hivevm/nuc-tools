@@ -99,7 +99,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     }
     // By default the last line is the split, the part of the Measures line to paste; `--split`
     // keeps the output it printed before, the split and then the sum
-    // (API-command-line-and-claim-exits).
+    // (API-command-line-explains-clauses).
     out.push_str(&measure::split(measures.total));
     if options.split {
         out.push('\n');

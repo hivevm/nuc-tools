@@ -24,6 +24,7 @@ pub const RULE: Rule = Rule {
               link. A table check-<name>-<more>.txt is not check-<name>'s where a longer-named \
               check owns it, as check-<name>-<more>.sh owns check-<name>-<more>.txt and \
               check-<name>-<more>-*.txt.",
+    decides: &[],
     reads: &[Input::CheckTables],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

@@ -55,7 +55,7 @@ The project then drops its own checks for the same things. This repository does 
     The parity harness and the copied tables pin it.
 - **A `[[check]]` table** holds exactly the two keys `label` and `run`, under the ADR of the
   command line that the successor ticket 01 proposed supersedes. The keys `files`, `sensor`, and
-  `alone` stand in API-command-line-remap-and-lanes, now API-command-line-and-claim-exits. Any
+  `alone` stand in API-command-line-and-claim-exits (now API-command-line-explains-clauses). Any
   other key refuses `nuc.toml` as unreadable, and that refusal pins it. `nuc gate` starts the
   declared checks side by side and shows each as a check.
 - **`nuc upgrade` across the cut** writes `# Moved by nuc upgrade` above each table it moves. It
@@ -125,7 +125,7 @@ and the release notes of 0.14.0 name them with their ADRs
 - **`tests-kept`.** It reports `#[ignore = "<reason>"]` and an `ignore` inside `cfg_attr`, beside
   the bare form.
 - **The keys of a `[[check]]` table.** The three keys are optional, and each stands in
-  API-command-line-and-claim-exits:
+  API-command-line-and-claim-exits (now API-command-line-explains-clauses):
   - `files` is an array of strings, read as git pathspecs, magic such as `:!` included. `nuc gate`
     lists the files with git, tracked and untracked, ignored files left out. It appends them to
     `run` in git's order, with no shell. An empty expansion runs the check without them.
@@ -189,7 +189,7 @@ Ticket 01 proposed these, and the human accepted them on 2026-12-26:
   (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks);
 - the successor of the ADR of the command line before it, which adds `files`, `sensor`, and
   `alone` to the `[[check]]` table and carries every other clause word for word. In 0.16.0
-  API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, superseded it;
+  API-command-line-and-claim-exits (now API-command-line-explains-clauses), superseded it;
 - the first ADR of `comments/width`
   (now API-comment-width-rules-per-kind), for
   `comments/width`;
@@ -205,16 +205,18 @@ last ticket, once `nuc` holds the scripts. The two fixes of `nuc upgrade` stay w
 the upgrade across the cut, which names the raise of `minimum` as a follow-up. Its successors are
 the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
 the ADR that read no pinned hook
-(now API-upgrade-writes-pin-drops-checks). Ticket 01 confirmed
+(now API-upgrade-writes-pin-drops-checks (now API-upgrade-merges-rules-and-setup)). Ticket 01
+confirmed
 that they need no ADR.
 
-The binding ADRs also include API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
+The binding ADRs also include
+API-gate-runs-the-carried-list (now API-gate-runs-lists-per-release),
 API-rules-read-list-without-scripts (now API-rules-read-the-carried-list),
 API-toml-names-no-gate-workflows,
 the ADR of the upgrade across the cut
 (then the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
 the ADR that read no pinned hook
-(now API-upgrade-writes-pin-drops-checks)), the ADR of the
+(now API-upgrade-writes-pin-drops-checks (now API-upgrade-merges-rules-and-setup))), the ADR of the
 toolchain checks
 (now OPS-toolchain-checks-held-without-parity), the ADR of declared checks
 (now SEC-gate-runs-checks-on-files, then SEC-gate-jobs-split-declared-checks), and

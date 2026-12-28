@@ -359,7 +359,7 @@ fn without_git_on_the_path_it_refuses_and_names_how_to_install_it() {
 fn a_panic_is_an_internal_error_that_names_its_cause_and_never_passes() {
     let fixture = Fixture::project("panic", CONFIG, README);
     let output = fixture.nuc_with(&[("NUC_TEST_PANIC", "1")], &["check"]);
-    // API-command-line-and-claim-exits: a panic exits 101, non-zero as the refusals are.
+    // API-command-line-explains-clauses: a panic exits 101, non-zero as the refusals are.
     assert_eq!(code(&output), Some(101), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
     let err = stderr(&output);
@@ -867,6 +867,39 @@ fn boundary_reports_each_form_of_a_call_at_the_line_the_bash_names() {
              for GitHub (NUC-"
         ),
         "{first}"
+    );
+}
+
+/// A Unicode white space character beside `gh` hides no call: `gh<U+2003>api` and `<U+2003>gh
+/// api` are calls, a line behind such a space whose first character is `#` is a comment, and a
+/// byte of no UTF-8 is read as before; `nuc explain` says what a blank is.
+/// Verifies: API-boundary-core-reads-unicode-blanks
+#[test]
+fn boundary_reads_a_unicode_space_as_a_blank() {
+    let fixture = boundary_fixture("boundary-unicode-blanks");
+    fixture.write(
+        "scripts/check-x.sh",
+        "gh\u{2003}api x\n\u{2003}gh api x\n\u{2003}# gh api x\ngit log\u{a0}# gh\nx=1\n",
+    );
+    let lib = fixture.root().join("scripts/lib");
+    std::fs::create_dir_all(&lib).expect("the directory");
+    std::fs::write(lib.join("x.sh"), b"\xffx=gh\ngh\xa0api\n").expect("the file");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        boundary_keys(&output),
+        [
+            "scripts/check-x.sh:1 cli",
+            "scripts/check-x.sh:2 cli",
+            "scripts/lib/x.sh:1 cli"
+        ]
+    );
+    let output = fixture.nuc(&["explain", "boundary/core"]);
+    assert_eq!(code(&output), Some(0));
+    assert!(
+        stdout(&output).contains("A blank is any Unicode white space character."),
+        "{}",
+        stdout(&output)
     );
 }
 
@@ -2705,7 +2738,7 @@ fn gate_job(fixture: &Fixture) {
 /// A tree of `unreleased` without the runner is held to the newest list `nuc` carries, as
 /// `nuc gate` runs it: the check lists report no runner `absent`, and a gate job that runs
 /// `nuc gate --ci` passes. With a runner, the tree is refused at the floor.
-/// Verifies: API-rules-read-the-carried-list, API-gate-runs-the-carried-list
+/// Verifies: API-rules-read-the-carried-list, API-gate-runs-lists-per-release
 /// Verifies: API-floor-at-v0-16-0
 #[test]
 fn an_unreleased_tree_without_the_runner_is_checked_by_the_list_the_gate_runs() {

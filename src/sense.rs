@@ -1,13 +1,14 @@
-//! The sensors `nuc sense` ports from the template (API-sensors-ported-to-the-list): each a
+//! The sensors `nuc sense` ports from the template (API-sensors-ported-or-own): each a
 //! function of the values the shell gathered, or of the answers to a trait only the shell
 //! implements where its bash reads by each answer, which returns its report, the bytes the bash
 //! sensor of the tree's release writes on the standard output, or a refusal. A sensor reads no file
-//! and runs no process; the shell reads, prints, and exits (API-command-line-and-claim-exits).
+//! and runs no process; the shell reads, prints, and exits (API-command-line-explains-clauses).
 
 pub mod action_refs;
 pub mod backlog;
 pub mod binding_adrs;
 pub mod change;
+pub mod citations;
 pub mod plain_rules;
 pub mod plan_frontier;
 pub mod release_notes;
@@ -25,26 +26,30 @@ use crate::placement::{self, Placed};
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on
 /// (API-floor-at-v0-16-0 §1), or a later one where the bash before it needs more than
-/// git (API-sensors-ported-to-the-list); the releases after the first from which it reports as
+/// git (API-sensors-ported-or-own); the releases after the first from which it reports as
 /// their bash does and the one before did not, which `tests/releases.tsv` names; and the reasons
 /// of its refusals, each the
 /// end of a key `sense/<name>:<reason>`. Its `explain` is what `nuc explain <name>` writes: what
 /// the sensor reads and what it reports, and what its `--require` fails on where it takes the
-/// option (API-command-line-and-claim-exits).
+/// option (API-command-line-explains-clauses).
 pub struct Sensor {
     pub name: &'static str,
     pub explain: &'static str,
+    /// The clauses it decides, each `<ADR> §n`, or an ADR as a whole: what `nuc explain <ADR>
+    /// [§n]` lists it under (API-command-line-explains-clauses §10).
+    pub decides: &'static [&'static str],
     pub since: Version,
     pub changes: &'static [Version],
     pub reasons: &'static [&'static str],
 }
 
 /// Every sensor `nuc sense` knows. The template's sensors that need a process other than git, or
-/// the network, are none of them (API-sensors-ported-to-the-list).
+/// the network, are none of them (API-sensors-ported-or-own).
 pub const ALL: &[Sensor] = &[
     action_refs::SENSOR,
     backlog::SENSOR,
     binding_adrs::SENSOR,
+    citations::SENSOR,
     plain_rules::SENSOR,
     plan_frontier::SENSOR,
     release_notes::SENSOR,
@@ -54,6 +59,11 @@ pub const ALL: &[Sensor] = &[
     tests_kept::SENSOR,
     work_measures::SENSOR,
 ];
+
+/// The sensors of `nuc`'s own, which no template release ships: they run no bash, have no parity
+/// row, report from the floor on, and have no key `[sense/<name>:release]`
+/// (API-sensors-ported-or-own).
+pub const OWN: &[&str] = &[citations::SENSOR.name];
 
 /// The key of a name `nuc sense` does not know.
 pub const UNKNOWN: &str = "sense/unknown:name";
@@ -102,7 +112,7 @@ pub fn floor(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<(), Refus
 /// The release a sensor reports as, where `placement::acted_as` places the tree, `runner` where
 /// `scripts/check-all.sh` is a file in it; refused below the floor, a tree with the runner
 /// included (API-floor-at-v0-16-0 §1), and below the sensor's first release
-/// (API-sensors-ported-to-the-list).
+/// (API-sensors-ported-or-own).
 pub fn release(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<Version, Refusal> {
     floor(sensor, placed, runner)?;
     let since = sensor.since;
@@ -120,7 +130,7 @@ pub fn release(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<Version
 /// The positional arguments a sensor reads, at most `most` of those left once it read its own
 /// options, or none where `nuc sense` refuses them: one rule for every sensor that takes a base and
 /// a head refuses an argument that reads as an option, wherever it stands, and an argument past
-/// `most`, as the bash refuses them (API-sensors-ported-to-the-list).
+/// `most`, as the bash refuses them (API-sensors-ported-or-own).
 pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a str]> {
     if rest.iter().any(|arg| arg.starts_with('-')) || rest.len() > most {
         return None;
@@ -133,7 +143,7 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
 /// `plain-rules`, the own options of `binding-adrs` and `review-binding`, the positional arguments
 /// for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none for the rest,
 /// `rule-load` among them.
-/// `nuc gate` runs a sensor in-process only where it does (API-gate-runs-the-carried-list §1);
+/// `nuc gate` runs a sensor in-process only where it does (API-gate-runs-lists-per-release §1);
 /// `--root`, which the bash takes, is no such argument.
 pub fn takes(name: &str, args: &[&str]) -> bool {
     match name {
@@ -150,9 +160,8 @@ pub fn takes(name: &str, args: &[&str]) -> bool {
         "review-binding" => review_binding::parse(args).is_some(),
         "tests-kept" => positional(args, 2).is_some(),
         "release-notes" => release_notes::parse(args).is_some(),
-        "backlog" | "plan-frontier" | "revision-due" | "rule-load" | "work-measures" => {
-            args.is_empty()
-        }
+        "backlog" | "citations" | "plan-frontier" | "revision-due" | "rule-load"
+        | "work-measures" => args.is_empty(),
         _ => false,
     }
 }
@@ -281,7 +290,13 @@ mod tests {
     fn every_reason_is_one_word_and_names_are_unique() {
         for sensor in ALL {
             assert_eq!(ALL.iter().filter(|s| s.name == sensor.name).count(), 1);
-            assert!(sensor.reasons.contains(&RELEASE), "{}", sensor.name);
+            let own = OWN.contains(&sensor.name);
+            assert_eq!(sensor.reasons.contains(&RELEASE), !own, "{}", sensor.name);
+            assert!(
+                !own || sensor.since == crate::rules::EARLIEST,
+                "{}",
+                sensor.name
+            );
             assert!(sensor.reasons.contains(&ENVIRONMENT), "{}", sensor.name);
             for reason in sensor.reasons {
                 assert!(reason.bytes().all(|b| b.is_ascii_lowercase()), "{reason}");
@@ -319,6 +334,8 @@ mod tests {
             ("tests-kept", &["a", "b", "c"], false),
             ("backlog", &[], true),
             ("backlog", &["x"], false),
+            ("citations", &[], true),
+            ("citations", &["--require"], false),
             ("work-measures", &[], true),
             ("work-measures", &["x"], false),
             ("rule-load", &[], true),

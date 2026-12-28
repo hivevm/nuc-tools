@@ -26,6 +26,7 @@ pub const SENSOR: Sensor = Sensor {
               `--require`, it fails on a soft modal verb or an avoided word in a project \
               ADR, and on a long sentence in a project ADR that is proposed at the change, \
               at its base, or at a commit of it.",
+    decides: &[],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[
@@ -79,7 +80,7 @@ pub enum At<'a> {
 /// What the sensor asks the shell of a project ADR the change touches whose
 /// text at the change has it not proposed. The bash reads it at the base and then at each commit
 /// of the range that touches it, and stops at the first that has it proposed, so no value read up
-/// front tells the shell what to read (API-sensors-ported-to-the-list). Only the shell
+/// front tells the shell what to read (API-sensors-ported-or-own). Only the shell
 /// implements it.
 pub trait History {
     /// The commits `git rev-list <base>..<head> -- <path>` lists, in its order.

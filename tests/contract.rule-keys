@@ -1,11 +1,11 @@
 # Every key nuc has printed, '<rule ID>:<reason>', read by tests/contract.rs
-# (API-command-line-and-claim-exits), every key a shim writes (API-pre-push-names-uncommitted-paths), and
+# (API-command-line-explains-clauses), every key a shim writes (API-pre-push-names-uncommitted-paths), and
 # every key a refusal of nuc.toml ends in (API-toml-refusals-keyed). A key stays once listed: a
 # reader or a test branches on it in place of a message's wording, so no reason is renamed,
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
-# (API-sensors-ported-to-the-list),
+# (API-sensors-ported-or-own),
 # and every key of `nuc upgrade`, its judgments and its refusals
-# (API-upgrade-writes-pin-drops-checks), and the key of the floor of `nuc check`, `nuc gate`, and
+# (API-upgrade-merges-rules-and-setup), and the key of the floor of `nuc check`, `nuc gate`, and
 # every `nuc hook` (API-floor-at-v0-16-0). Of `nuc branch`, the keys of the refusals of the
 # hand-off's sections and of its lane (API-ready-judges-base-and-main). The keys of the refusals of
 # `nuc blobs` (API-nuc-blobs-writes-lists).
@@ -22,6 +22,13 @@ budget/list:absent
 budget/list:gone
 budget/list:malformed
 budget/list:missing
+budget/run:floor
+budget/run:missing
+budget/run:release
+budget/run:template
+budget/run:unreadable
+budget/run:unwritable
+budget/run:usage
 budget/size:over
 budget/size:under
 check/run:floor
@@ -239,6 +246,10 @@ sense/binding-adrs:name
 sense/binding-adrs:ref
 sense/binding-adrs:release
 sense/binding-adrs:submodule
+sense/citations:environment
+sense/citations:file
+sense/citations:floor
+sense/citations:markers
 sense/plain-rules:driver
 sense/plain-rules:environment
 sense/plain-rules:file
@@ -337,6 +348,7 @@ upgrade/file:deleted
 upgrade/file:kept
 upgrade/file:link
 upgrade/file:mode
+upgrade/file:setup
 upgrade/file:sourced
 upgrade/file:template
 upgrade/notes:skipped

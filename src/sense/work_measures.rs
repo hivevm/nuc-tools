@@ -2,7 +2,7 @@
 //! the branch, the whole hours from its first commit to its merge, and the rounds of review of the
 //! Measures line of its hand-off commit, the repeats beside them, and its tokens, as the template's
 //! `scripts/sensor-work-measures.sh` reports them, reading git alone
-//! (API-sensors-ported-to-the-list). The core asks git through [`History`], since the hand-off
+//! (API-sensors-ported-or-own). The core asks git through [`History`], since the hand-off
 //! commit of each merge is found commit by commit ([`change::merged_handoff`]).
 
 use super::change::{self, Merges};
@@ -16,6 +16,7 @@ pub const SENSOR: Sensor = Sensor {
                   Measures line of each merge's hand-off commit. It reports for each the branch, \
                   the whole hours from its first commit to its merge, the rounds of review, the \
                   repeats, and the tokens.",
+    decides: &[],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &["git", super::ENVIRONMENT, super::RELEASE, super::FLOOR],
@@ -31,7 +32,7 @@ pub const LAST: usize = 10;
 pub const MAINS: [&str; 2] = ["origin/main", "main"];
 
 /// What the sensor asks git beyond the branch of a merge, which only the shell answers
-/// (API-sensors-ported-to-the-list).
+/// (API-sensors-ported-or-own).
 pub trait History: Merges {
     /// Whether `git rev-parse -q --verify <rev>^{commit}` exits 0.
     fn is_commit(&mut self, rev: &str) -> Result<bool, Refusal>;

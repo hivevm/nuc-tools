@@ -1,6 +1,6 @@
 //! `nuc upgrade <tag>`: the take-up of a template release, decided from three trees, the old
 //! release's, the new release's, and the project's `HEAD`, as a plan the shell writes into the
-//! working tree once no refusal stands (API-upgrade-writes-pin-drops-checks). Every function here
+//! working tree once no refusal stands (API-upgrade-merges-rules-and-setup). Every function here
 //! is pure; the shell reads the trees and the README, and carries out the plan.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -14,6 +14,7 @@ use crate::rules::{Carried, docs_base_blobs, docs_template_release};
 
 pub mod checks;
 pub mod sourced;
+pub mod toml;
 
 /// A rule of `nuc upgrade`: the ID and reasons of the judgments it lists, and what `nuc explain`
 /// gives for it. `nuc.toml` turns none of them on or off.
@@ -22,11 +23,17 @@ pub struct Rule {
     pub id: &'static str,
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
+    /// The clauses it decides, each `<ADR> §n`, or an ADR as a whole: what `nuc explain <ADR>
+    /// [§n]` lists it under (API-command-line-explains-clauses §10).
+    pub decides: &'static [&'static str],
 }
 
 /// A path of the template's own work, under `docs/plan/` or `docs/backlog/`, that the release
 /// adds, changes, or deletes; `nuc upgrade` never writes or deletes it.
 pub const TEMPLATE: &str = "template";
+
+/// A setup part that the release adds or changes, in a project without `TEMPLATE-SETUP.md`.
+pub const SETUP: &str = "setup";
 
 /// A path the plan would write or delete that a tree holds otherwise than as a file.
 pub const LINK: &str = "link";
@@ -58,18 +65,23 @@ pub const CHECK: &str = "check";
 pub const FILE: Rule = Rule {
     id: "upgrade/file",
     reasons: &[
-        TEMPLATE, ADDED, BOTH, DELETED, KEPT, SOURCED, CHECK, LINK, MODE,
+        TEMPLATE, SETUP, ADDED, BOTH, DELETED, KEPT, SOURCED, CHECK, LINK, MODE,
     ],
     explain: "nuc upgrade takes up a path of a template release only where the project left it as \
               its release had it, and writes regular files only; it never writes or deletes a \
               path of the template's own plan or backlog, under docs/plan/ or docs/backlog/, and \
-              lists each such path the release adds, changes, or deletes; it keeps a file the \
-              release deletes that an own script sources, and lists each line that sources it; it \
+              lists each such path the release adds, changes, or deletes; in a project without \
+              TEMPLATE-SETUP.md it never writes or deletes a setup part, and lists each the \
+              release adds or changes; it merges the rules of nuc.toml three ways, keeping the \
+              project's own rules and leaving out those it turned off, and its minimum as one \
+              value; it keeps a file the release deletes that an own script sources, and lists \
+              each line that sources it; it \
               writes the hooks' blob list with the hooks it writes; it drops from nuc.toml a \
               check whose program the release deletes and each deleted argument of another, and \
               lists a check it drops or cannot edit so; it lists each other path for the \
               maintainer to take up by hand, and leaves its bytes as they are \
-              (API-upgrade-writes-pin-drops-checks).",
+              (API-upgrade-merges-rules-and-setup).",
+    decides: &[],
 };
 
 /// A citation of a `NUC-` ADR the new release lacks.
@@ -81,9 +93,10 @@ pub const CITATION: Rule = Rule {
     reasons: &[REMOVED],
     explain: "a line of the project names a NUC- ADR the new release no longer has; nuc upgrade \
               moves no citation, and the maintainer moves it by the map in the release's notes \
-              (API-upgrade-writes-pin-drops-checks). A file the hooks' blob list pins, of the new \
+              (API-upgrade-merges-rules-and-setup). A file the hooks' blob list pins, of the new \
               release or as the plan leaves it, docs/adr/template.md, and a superseded or \
               rejected ADR hold none, as docs/adr-refs reads none of them.",
+    decides: &[],
 };
 
 /// A take-up past a release whose notes were not read.
@@ -94,20 +107,22 @@ pub const NOTES: Rule = Rule {
     id: "upgrade/notes",
     reasons: &[SKIPPED],
     explain: "the take-up skips releases between the two, whose notes may ask for more than files; \
-              the maintainer reads each (API-upgrade-writes-pin-drops-checks).",
+              the maintainer reads each (API-upgrade-merges-rules-and-setup).",
+    decides: &[],
 };
 
 /// The lines of the project's runner across the cut, the release without
 /// `scripts/check-all.sh`, which `nuc` 0.14.0 lists and this `nuc` never reports: it takes up no
-/// release before v0.15.0 (API-upgrade-writes-pin-drops-checks). Its keys stay, as a key stays once
+/// release before v0.15.0 (API-upgrade-merges-rules-and-setup). Its keys stay, as a key stays once
 /// listed.
 pub const RUNNER_RULE: Rule = Rule {
     id: "upgrade/runner",
     reasons: &["dropped", "unmoved"],
     explain: "This nuc takes up no release before v0.15.0, so it reports nothing under this \
-              rule (API-upgrade-writes-pin-drops-checks). nuc 0.14.0 takes a project across the \
+              rule (API-upgrade-merges-rules-and-setup). nuc 0.14.0 takes a project across the \
               cut, the release without scripts/check-all.sh, and lists the run lines of its \
               runner it cannot move into nuc.toml.",
+    decides: &[],
 };
 
 /// Every rule of `nuc upgrade`.
@@ -123,7 +138,7 @@ pub const RUN_REASONS: &[&str] = &[
 ];
 
 /// The earliest release a take-up starts from, the earliest `nuc` decides
-/// (API-upgrade-writes-pin-drops-checks): a project before it takes up v0.15.0 with `nuc` 0.14.0
+/// (API-upgrade-merges-rules-and-setup): a project before it takes up v0.15.0 with `nuc` 0.14.0
 /// first.
 pub const EARLIEST: Version = crate::rules::EARLIEST;
 
@@ -305,7 +320,7 @@ pub fn is_base(path: &str) -> bool {
 }
 
 /// Whether the path is the template's own work, its plan or its backlog, which a take-up never
-/// writes or deletes (API-upgrade-writes-pin-drops-checks).
+/// writes or deletes (API-upgrade-merges-rules-and-setup).
 fn is_template_work(path: &str) -> bool {
     path.starts_with("docs/plan/") || path.starts_with("docs/backlog/")
 }
@@ -330,6 +345,43 @@ fn template_work(
         format!(
             "{to} {what} it, the template's own plan or backlog, which nuc upgrade never writes \
              or deletes; take it up by hand if the project wants it: {how}"
+        ),
+    )
+}
+
+/// The file whose presence in the project's `HEAD` makes it take up the setup parts as every
+/// other path (API-upgrade-merges-rules-and-setup).
+pub const TEMPLATE_SETUP: &str = "TEMPLATE-SETUP.md";
+
+/// Whether the path is a setup part: `TEMPLATE-SETUP.md`, the setup skill, the setup scripts, and
+/// the issue form of a template finding (API-upgrade-merges-rules-and-setup). The setup tables of
+/// `nuc.toml` are parts too, which `upgrade::toml` decides.
+pub fn is_setup_part(path: &str) -> bool {
+    path == TEMPLATE_SETUP
+        || path.starts_with(".agents/skills/setup-project/")
+        || path == ".claude/skills/setup-project"
+        || path.starts_with(".claude/skills/setup-project/")
+        || path == ".github/scripts/setup.sh"
+        || path == ".github/scripts/test-setup.sh"
+        || path == ".github/ISSUE_TEMPLATE/template-finding.md"
+}
+
+/// The judgment `setup` on a setup part that the release `to` adds or changes, in a project
+/// without `TEMPLATE-SETUP.md`.
+fn setup_part(path: &str, was: Option<&Entry>, (from, to): (&str, &str)) -> Finding {
+    let (what, how) = match was {
+        None => ("adds", format!("git show refs/template/{to}:{path}")),
+        Some(_) => (
+            "changes",
+            format!("git diff refs/template/{from} refs/template/{to} -- {path}"),
+        ),
+    };
+    judgment(
+        path,
+        SETUP,
+        format!(
+            "{to} {what} it, a setup part, which nuc upgrade never writes or deletes in a project \
+             without {TEMPLATE_SETUP}; take it up by hand if the project wants it: {how}"
         ),
     )
 }
@@ -365,12 +417,21 @@ pub fn plan(
     let mut plan = Plan::default();
     let (from, to) = (tag(releases.0), tag(releases.1));
     let paths: BTreeSet<&String> = old.keys().chain(new.keys()).chain(head.keys()).collect();
+    let set_up = !head.contains_key(TEMPLATE_SETUP);
     for path in paths {
         let (was, now, have) = (old.get(path), new.get(path), head.get(path));
         if is_template_work(path) {
             if now != was {
                 plan.judgments
                     .push(template_work(path, was, now, (&from, &to)));
+            }
+            continue;
+        }
+        // A setup part of a project set up already is never written or deleted; one the release
+        // adds or changes is listed, one it deletes is not (API-upgrade-merges-rules-and-setup).
+        if set_up && is_setup_part(path) {
+            if now.is_some() && now != was {
+                plan.judgments.push(setup_part(path, was, (&from, &to)));
             }
             continue;
         }
@@ -447,14 +508,14 @@ pub fn plan(
 }
 
 /// Whether the file at `path` is an own script against the new release `new`: its path ends in
-/// `.sh`, and the new release has no file there (API-upgrade-writes-pin-drops-checks).
+/// `.sh`, and the new release has no file there (API-upgrade-merges-rules-and-setup).
 fn own_script(path: &str, new: &Tree) -> bool {
     path.ends_with(".sh") && !new.contains_key(path)
 }
 
 /// The files `keep_sourced` may read, each by path with its object: the own scripts of the tree as
 /// the plan leaves it, and each own script the plan deletes outside the base, which a line that
-/// sources it may keep (API-upgrade-writes-pin-drops-checks).
+/// sources it may keep (API-upgrade-merges-rules-and-setup).
 pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, String> {
     let mut files = kept_files(plan, head);
     for (path, change) in &plan.changes {
@@ -470,7 +531,7 @@ pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, 
 }
 
 /// The deletions the plan drops where an own script sources the file, each line that sources it a
-/// judgment `sourced` at its `file:line` (API-upgrade-writes-pin-drops-checks). `scripts` are the
+/// judgment `sourced` at its `file:line` (API-upgrade-merges-rules-and-setup). `scripts` are the
 /// files `sourced_inputs` names, by path with their bytes. A file kept so is in the tree as the
 /// plan leaves it, so its own lines are read in turn, until no script is left to read. Each line
 /// that sources a file the plan deleted is listed, kept by an earlier pass or not. A script the
@@ -685,7 +746,7 @@ pub fn citations<T: AsRef<[u8]>>(
 }
 
 /// The hooks' blob list, `.githooks/nuc.blobs`, written where the plan writes a hook the new
-/// release's list names (API-upgrade-writes-pin-drops-checks): by the writer of `nuc blobs`, from
+/// release's list names (API-upgrade-merges-rules-and-setup): by the writer of `nuc blobs`, from
 /// the new release's list, each hook line with the blob of that hook as the plan leaves it. It
 /// holds where each hook that list names takes or has the new release's entry, whatever the
 /// project's list holds, which is then no judgment; the bytes are given where they differ from the
@@ -1135,7 +1196,7 @@ mod tests {
     /// the new release's, its judgment dropped and the bytes given where its blobs are stale; it is
     /// left where a hook stays a judgment, where the list is a link, and where the project's list
     /// is already the one to write.
-    /// Verifies: API-upgrade-writes-pin-drops-checks
+    /// Verifies: API-upgrade-merges-rules-and-setup
     #[test]
     fn the_hooks_list_is_written_only_where_each_hook_it_names_is_the_releases() {
         let file = |object: &str| Entry {
@@ -1248,7 +1309,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-writes-pin-drops-checks
+    /// Verifies: API-upgrade-merges-rules-and-setup
     #[test]
     fn a_release_before_v0_16_0_is_refused() {
         let readme = "- **Template release:** v0.15.2\n";

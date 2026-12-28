@@ -31,6 +31,7 @@ pub const SENSOR: Sensor = Sensor {
                   the head, the commits that change the tree after the reviewed one, the merges \
                   between the base and the head, and each commit that changes the text of an ADR \
                   together with another path.",
+    decides: &[],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[
@@ -54,7 +55,7 @@ pub struct Args<'a> {
 }
 
 /// The arguments as the bash reads them, the base and the head; none where `nuc sense` refuses
-/// them: `--root` wherever it stands (API-sensors-ported-to-the-list), and what
+/// them: `--root` wherever it stands (API-sensors-ported-or-own), and what
 /// [`super::positional`] refuses, one rule for every sensor that takes a base and a head, among
 /// them `--hand-off`, which the bash refuses as an argument it does not read.
 pub fn parse<'a>(args: &[&'a str]) -> Option<Args<'a>> {

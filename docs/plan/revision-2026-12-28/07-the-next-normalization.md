@@ -12,10 +12,11 @@ next normalization, each named in a hand-off or found by this revision:
   *Alternatives* cite SEC-action-shas-checked-by-nuc (now SEC-action-shas-declared-in-toml).
 - **TEST-copies-keep-foreign-identifiers** names the template's deleted bash ADR in a code span as
   its example of a copied identifier (b4d02ad4, *Review*).
-- **API-command-line-and-claim-exits** cites the ADR of the sections and lanes at the merge base as
+- **API-command-line-and-claim-exits (now API-command-line-explains-clauses)** cites the ADR of the
+  sections and lanes at the merge base as
   deciding, which API-ready-judges-base-and-main superseded, and
   **API-hooks-pin-matches-sha1-blobs** cites the ADR of the upgrade from v0.16.0, which
-  API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks) superseded in turn
+  API-upgrade-writes-pin-drops-checks (now API-upgrade-merges-rules-and-setup) superseded in turn
   (b8412544, *Doubts*).
 - The "word for word" sentences of **API-ready-judges-base-and-main** and
   **API-rule-comments-width-leaves-vendored (now API-comment-width-rules-per-kind)** undercount the

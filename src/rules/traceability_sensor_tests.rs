@@ -27,6 +27,7 @@ pub const RULE: Rule = Rule {
          scripts/host/<host>/sensor-<name>.sh, has its self-test test-sensor-<name>.sh in the \
          same directory."
     ),
+    decides: &[],
     reads: &[Input::Sensors, Input::Markers],
     since: EARLIEST,
     check: |inputs| match traceability::unspaced(&inputs.markers) {

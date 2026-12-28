@@ -33,6 +33,10 @@ pub const RULE: Rule = Rule {
          API-shell-mode-holds-adapter-scripts §2 of nuc-tools, since no clause of the template's \
          binds it."
     ),
+    decides: &[
+        "NUC-checks-run-by-nuc §6",
+        "API-shell-mode-holds-adapter-scripts §2",
+    ],
     reads: &[Input::IndexModes],
     since: EARLIEST,
     check,

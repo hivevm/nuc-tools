@@ -9,6 +9,7 @@ pub mod budget;
 pub mod check_lists;
 pub mod config;
 pub mod devcontainer;
+pub mod explain;
 pub mod finding;
 pub mod format;
 pub mod gate;

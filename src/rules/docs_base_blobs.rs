@@ -16,6 +16,7 @@ pub const RULE: Rule = Rule {
               project restores the file of its release and narrows a rule by an ADR of its own. \
               A fork names the release it forked on the Template release line, 'vX.Y.Z, forked', \
               and needs no list.",
+    decides: &[],
     reads: &[Input::Base, Input::Readme],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

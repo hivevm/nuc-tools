@@ -10,7 +10,7 @@
 //! names an earlier one.
 //!
 //! A row `sense/<name>` is a sensor's, held the same way to the releases its report changes at.
-//! Verifies: API-sensors-ported-to-the-list
+//! Verifies: API-sensors-ported-or-own
 //!
 //! The unit tests of a rule and a sensor set only a release their code reads: one at which the
 //! row says the check changed and no reason covers it, the template release just before it, which
@@ -311,7 +311,12 @@ fn sensor_disagreements(table: &str, sensors: &[sense::Sensor]) -> Vec<String> {
     for sensor in sensors {
         let id = format!("sense/{}", sensor.name);
         let n = rows.iter().filter(|row| row.rule == id).count();
-        if n != 1 {
+        // A sensor of nuc's own has no bash, and so no row (API-sensors-ported-or-own).
+        if sense::OWN.contains(&sensor.name) {
+            if n != 0 {
+                found.push(format!("{id}: {n} rows of a sensor of nuc's own, not none"));
+            }
+        } else if n != 1 {
             found.push(format!("{id}: {n} rows, not one"));
         }
     }
@@ -377,11 +382,33 @@ fn every_sensor_reports_by_the_releases_its_report_changed_at() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
+// Verifies: API-sensors-ported-or-own
+#[test]
+fn a_sensor_of_nucs_own_has_no_row() {
+    assert!(sense::OWN.contains(&"citations"));
+    for name in sense::OWN {
+        assert!(sense::find(name).is_some(), "{name}");
+        let id = format!("sense/{name}");
+        assert!(rows(TABLE).iter().all(|row| row.rule != id), "{id}");
+    }
+    let own = [sense::Sensor {
+        name: "citations",
+        explain: "",
+        decides: &[],
+        since: rules::EARLIEST,
+        changes: &[],
+        reasons: &[],
+    }];
+    let found = sensor_disagreements("sense/citations\ts\t-\t-\n", &own).join("\n");
+    assert!(found.contains("rows of a sensor of nuc's own"), "{found}");
+}
+
 #[test]
 fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     let later = [sense::Sensor {
         name: "later",
         explain: "",
+        decides: &[],
         since: rules::EARLIEST,
         changes: &[Version(0, 15, 0)],
         reasons: &[],
@@ -401,6 +428,7 @@ fn a_sensor_row_at_odds_with_the_sensor_is_named() {
     let early = [sense::Sensor {
         name: "early",
         explain: "",
+        decides: &[],
         since: rules::EARLIEST,
         changes: &[Version(0, 14, 1), Version(0, 14, 2)],
         reasons: &[],
@@ -424,6 +452,7 @@ fn two_rules() -> ([rules::Rule; 2], [Version; 1]) {
         id: "docs/x",
         reasons: &[],
         explain: "",
+        decides: &[],
         reads: &[Input::Readme],
         since: Version(0, 6, 0),
         check: |_| rules::Outcome::default(),
@@ -2088,11 +2117,11 @@ fn blob_releases(list: &str) -> std::collections::BTreeSet<Version> {
 /// `placement::KNOWN` is the one list of the template releases `nuc` knows, and every other list
 /// is held to it: the lists `nuc` carries name only those releases, the earliest among them, since
 /// a list may leave out a release that changes no ported script
-/// (API-gate-runs-the-carried-list §1);
+/// (API-gate-runs-lists-per-release §1);
 /// `nuc` carries no blob of a template script (API-floor-at-v0-16-0 §7); the copies of the
 /// fixture tables are of the last runner of v0.15.0, before the earliest; and `rules::RELEASES`,
 /// the releases a check changed at, is among them from the first on.
-/// Verifies: API-floor-at-v0-16-0, API-toml-rules-and-hooks, API-gate-runs-the-carried-list
+/// Verifies: API-floor-at-v0-16-0, API-toml-rules-and-hooks, API-gate-runs-lists-per-release
 #[test]
 fn every_list_of_the_releases_nuc_knows_is_held_to_one() {
     use nuc::gate::lists::LISTS;
@@ -2133,10 +2162,41 @@ fn every_list_of_the_releases_nuc_knows_is_held_to_one() {
     );
 }
 
+/// The lists `nuc` carries for v0.16.0 and v0.17.0 hold the same labels in the same order, and the
+/// rules of their entries differ by `docs/check-lists` alone, which the list of v0.17.0 leaves
+/// out; the rule stays a known rule ID.
+/// Verifies: API-gate-runs-lists-per-release
+#[test]
+fn the_lists_of_v0_16_0_and_v0_17_0_differ_by_docs_check_lists_alone() {
+    use nuc::gate::{Port, lists::LISTS};
+    use std::collections::BTreeSet;
+
+    let of = |release: Version| {
+        let list = LISTS.iter().find(|list| list.release == release);
+        let entries = list.expect("a list nuc carries").entries;
+        let labels: Vec<&str> = entries.iter().map(|entry| entry.label).collect();
+        let rules: BTreeSet<&str> = entries
+            .iter()
+            .flat_map(|entry| match entry.port {
+                Port::Rules(rules) => rules.to_vec(),
+                _ => Vec::new(),
+            })
+            .collect();
+        (labels, rules)
+    };
+    let (old_labels, old_rules) = of(Version(0, 16, 0));
+    let (new_labels, new_rules) = of(Version(0, 17, 0));
+    assert_eq!(old_labels, new_labels);
+    let dropped: Vec<&str> = old_rules.difference(&new_rules).copied().collect();
+    assert_eq!(dropped, [rules::docs_check_lists::RULE_ID]);
+    assert!(new_rules.is_subset(&old_rules));
+    assert!(rules::ALL.iter().any(|rule| rule.id == dropped[0]));
+}
+
 /// A tree of a release newer than any `nuc` knows is compared at the newest by the one function
 /// every command asks, at the latest known at or before it otherwise, and nowhere before the
 /// first.
-/// Verifies: API-floor-at-v0-16-0, API-gate-runs-the-carried-list
+/// Verifies: API-floor-at-v0-16-0, API-gate-runs-lists-per-release
 #[test]
 fn the_compared_release_is_the_latest_known_at_or_before_the_tree_s() {
     use nuc::placement::{KNOWN, compared, newest};

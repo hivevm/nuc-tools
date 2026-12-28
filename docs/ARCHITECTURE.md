@@ -37,8 +37,9 @@ runs as a hook, or CI. What crosses its boundary:
   its lock alone, in the common git directory, or where `NUC_GATE_LOCK` names. `nuc upgrade` writes
   and deletes files of the working tree, and nothing else: no index, no ref, no commit. `nuc remap`
   rewrites files of the working tree that git lists, and nothing else, and prints what its script
-  prints, with its exit codes. `nuc blobs` writes the one blob list it names, and nothing else. `nuc
-  branch` prints on the standard output what the script it ports prints there, and changes the refs,
+  prints, with its exit codes. `nuc blobs` writes the one blob list it names, and
+  `nuc budget --lower` the list of counts, `docs/budget.txt`, and nothing else. `nuc branch` prints
+  on the standard output what the script it ports prints there, and changes the refs,
   `HEAD`, the index, and the working tree as that script does; its fetch writes the remote-tracking
   refs. Only `nuc branch claim` with a remote pushes: a commit of its own that creates the ticket's
   branch there and nothing else.
@@ -209,9 +210,12 @@ golden path and the test pattern an agent copies from are named here.
   The rules of `upgrade::ALL`, which no `nuc.toml` names, `nuc explain` finds in `src/upgrade.rs`,
   the finding `history/fixups` of `nuc gate --ci` in `src/gate.rs`, the subcommand
   `branch/ready` in `src/branch/ready.rs`, and a sensor's name in `sense::ALL`, each sensor with
-  the text of what it reads and reports, where `config` knows none.
+  the text of what it reads and reports, where `config` knows none. Each of them names in
+  `decides` the ADRs and clauses it decides; `src/explain.rs` gathers them all, so that `nuc
+  explain <ADR> [§n]` lists the rules with their keys and the sensors whose `decides` names it
+  ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)).
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
-  the lines of API-command-line-and-claim-exits, one JSON document, or one SARIF 2.1.0 log, without
+  the lines of API-command-line-explains-clauses, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
   ([API-output-formats-carry-reason](adr/API-output-formats-carry-reason.md)).
 - **Hooks** — `src/hook.rs` decides what each git hook of the template decides, from the git state
@@ -277,7 +281,11 @@ golden path and the test pattern an agent copies from are named here.
   the GitHub adapter's `scripts/host/github/sensor-action-refs.sh` among them as action-refs,
   each a module beside it, as `src/sense/revision_due.rs`: a function to the report the bash sensor
   of the tree's release writes on the standard output, byte for byte, or a refusal keyed
-  `sense/<name>:<reason>`. Six of them take only the values the shell gathered: binding-adrs
+  `sense/<name>:<reason>`. Beside them stands citations, a sensor of `nuc`'s own that
+  `sense::OWN` names: no bash, no parity row, and from the floor on; `sense::citations::report`
+  takes the markers, the record, and the base as values, and reads them as traceability/coverage
+  does ([API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md)). Six of the ported take
+  only the values the shell gathered: binding-adrs
   takes the file and the diff of each path `binding_adrs::checked_paths` names, and the file of
   each ADR `binding_adrs::superseded` names, which the shell reads before the report; rule-load
   takes the text of `AGENTS.md`, the report of the port of binding-adrs, and the skills.
@@ -295,7 +303,7 @@ golden path and the test pattern an agent copies from are named here.
   alone; its output read where git exits 0, none on any other exit; its output read whatever git
   exits with, refused where git failed after it wrote; and `merge-base` read as none where it
   exits 1 without output, refused on any other failure. The *Core* of
-  [API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md) allows that
+  [API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md) allows that
   where gathering up front would read more than the bash and no value of the core can tell the shell
   what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
@@ -334,11 +342,11 @@ golden path and the test pattern an agent copies from are named here.
   floor on ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)). For rule-load,
   `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
   runs no script of the tree and compares no blob. It exits 2 where the port refuses
-  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)). The
+  ([API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md)). The
   template's sensors that need a process other than git or the network are none of them
-  ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
+  ([API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-writes-pin-drops-checks](adr/API-upgrade-writes-pin-drops-checks.md)): from the
+  ([API-upgrade-merges-rules-and-setup](adr/API-upgrade-merges-rules-and-setup.md)): from the
   README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of
   both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
   judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
@@ -350,13 +358,16 @@ golden path and the test pattern an agent copies from are named here.
   line of an own script sources the file, each line a judgment, its commands split by
   `src/upgrade/sourced.rs`; the hooks' blob list written by the core of `nuc blobs` where the plan
   writes the hooks it names; the checks of `nuc.toml` that name a file the plan deletes, edited or
-  judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does; each line
+  judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does;
+  `nuc.toml` decided by its parts in `src/upgrade/toml.rs`, its `rules` merged three ways, its
+  `minimum` as one value, and its setup tables left out of a project without `TEMPLATE-SETUP.md`,
+  as the setup parts `plan` leaves out and lists; each line
   of a file outside the base that names a `NUC-` ADR the new release lacks, read as the rule
   `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-writes-pin-drops-checks](adr/API-upgrade-writes-pin-drops-checks.md)); the rule
+  ([API-upgrade-merges-rules-and-setup](adr/API-upgrade-merges-rules-and-setup.md)); the rule
   `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
@@ -369,7 +380,13 @@ golden path and the test pattern an agent copies from are named here.
   ([API-nuc-blobs-writes-lists](adr/API-nuc-blobs-writes-lists.md)). `shell::blobs` finds the
   root, reads the list and the files it names through the tree, has git hash them as
   `docs/base-blobs` and `hooks/pin` do, refusing one under a filter, and writes the one file in
-  `write`.
+  `write`, which `shell::budget` shares.
+- **Budget** — `src/budget.rs` reads the list of counts and the items of the rule text for the
+  rules `budget/list` and `budget/size`, and `budget::lower` turns them into the new bytes of
+  `docs/budget.txt` with no effect ([API-budget-lowers-cuts](adr/API-budget-lowers-cuts.md)).
+  `shell::budget` refuses the tree where `nuc check` does and without `TEMPLATE-SETUP.md`, reads
+  the list and its items through the tree, prints the rises as the two rules give them, and writes
+  the list through no symbolic link.
 - **Remap** — `src/remap.rs` ports `.agents/skills/normalize/remap.sh` of template release v0.17.0
   with its contract
   ([API-remap-names-its-differences](adr/API-remap-names-its-differences.md)): it reads
@@ -382,7 +399,7 @@ golden path and the test pattern an agent copies from are named here.
   script does. `nuc gate` never runs it.
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
-  ([API-command-line-and-claim-exits](adr/API-command-line-and-claim-exits.md)).
+  ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)).
   Each core asks and acts through a trait of its own, as `drop::Repo`: it calls the questions and
   the steps in the order its script takes them, and returns the lines of the standard output and
   how the run ends, done, refused as the script refuses, or not decided with a key
@@ -418,7 +435,7 @@ golden path and the test pattern an agent copies from are named here.
   committer git does not know and a signer the clone names where the push is to be signed. Its push
   goes to the one URL the checks resolved, or is refused.
 - **Gate** — `src/gate.rs` decides `nuc gate`
-  ([API-gate-runs-the-carried-list](adr/API-gate-runs-the-carried-list.md)): its plan and its
+  ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)): its plan and its
   report, its
   unit tests in `src/gate/tests.rs`. Which list a run takes is `lists::source` of
   `src/gate/lists.rs`, once `placement::refused` kept the tree: the list of the release the README
@@ -426,11 +443,12 @@ golden path and the test pattern an agent copies from are named here.
   whose README names no release `nuc` can place is not decided. An entry of a list is a label and a
   port of the table `PORTED`, `List::plan` plans each in-process, and an entry of rules names those
   `nuc.toml` leaves off, or is skipped where it leaves all of them off. `lists::LISTS`, what the
-  binary carries, holds the list of v0.16.0, the earliest release `nuc` decides, which v0.17.0 is
-  read as, and which is the list of v0.15.0, the first release without `scripts/`; its unit tests
-  in `src/gate/lists/tests.rs` hold it to the last runner, the template's at the commit of the
-  copies, kept as `tests/runners/check-all.v0-15-0`
-  ([API-gate-runs-the-carried-list](adr/API-gate-runs-the-carried-list.md)). The lists are a
+  binary carries, holds the list of v0.16.0, the earliest release `nuc` decides, which is the list
+  of v0.15.0, the first release without `scripts/`, and the list of v0.17.0, built from it as a
+  constant without `docs/check-lists` in the entry `Documentation consistency`; its unit tests in
+  `src/gate/lists/tests.rs` hold the first to the last runner, the template's at the commit of the
+  copies, kept as `tests/runners/check-all.v0-15-0`, and the second to the first but for that rule
+  ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)). The lists are a
   constant of the core, and no variable or option hands the gate one, since a caller could then
   choose what the gate runs. The table `PORTED` maps each check to its rules: the documentation,
   traceability, Dev Container, hooks pin, budget, and boundary checks and the GitHub adapter's
@@ -438,7 +456,7 @@ golden path and the test pattern an agent copies from are named here.
   fixups check to `gate::fixups`, on the commits of a pull request into `main` that
   `git::subjects` lists, as it does for `hook/push-fixups`, each fixup a finding `history/fixups`
   that no `nuc.toml` lists, and to a pass that runs no process without one
-  ([API-gate-runs-the-carried-list](adr/API-gate-runs-the-carried-list.md)), the table naming no
+  ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)), the table naming no
   release by
   a literal. The report of a run on the standard error is worded as the last runner worded it.
   `shell::gate` reads `nuc.toml` through the `Tree` and runs the checks of the plan side by side,

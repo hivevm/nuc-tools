@@ -56,6 +56,7 @@ pub const RULE: Rule = Rule {
               three variables in double quotes, as \"$BASE\", where neither the step nor its job \
               has an if: or a continue-on-error:, nor the job a needs:. nuc gate fails a check \
               without a step. A tree without .github/ reports nothing.",
+    decides: &[],
     reads: &[Input::Toml, Input::CheckLists],
     since: EARLIEST,
     check,

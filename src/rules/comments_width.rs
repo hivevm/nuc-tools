@@ -25,6 +25,7 @@ pub const RULE: Rule = Rule {
               Columns are characters. A line that cannot break, such as a link alone after its \
               marker, the '# Inputs:' line of a self-test, and a comment after code pass. The \
               rule is off until the rules of nuc.toml name it.",
+    decides: &[],
     reads: &[Input::TextFiles, Input::Generated, Input::Vendored],
     since: EARLIEST,
     check: outcome,
@@ -209,6 +210,7 @@ pub const PYTHON: Rule = Rule {
               rb, through the line that closes it. Columns are characters. A line that cannot \
               break, such as a link alone after its marker or quotes, passes. The rule is off \
               until the rules of nuc.toml name it (API-comment-width-rules-per-kind §9).",
+    decides: &["API-comment-width-rules-per-kind §9"],
     reads: &[Input::TextFiles, Input::Generated, Input::Vendored],
     since: EARLIEST,
     check: python,
@@ -226,6 +228,7 @@ pub const PROTO: Rule = Rule {
               break, such as a link alone after its marker, and a comment after code pass. The \
               rule is off until the rules of nuc.toml name it \
               (API-comment-width-rules-per-kind §10).",
+    decides: &["API-comment-width-rules-per-kind §10"],
     reads: &[Input::TextFiles, Input::Generated, Input::Vendored],
     since: EARLIEST,
     check: proto_rule,
@@ -245,6 +248,7 @@ pub const WORKFLOWS: Rule = Rule {
               is on too, a comment line is its finding alone. The rule is off until the rules of \
               nuc.toml name it (API-comment-width-rules-per-kind §11).",
     // `nuc.toml` says whether `comments/width` is on, whose finding a comment line is alone.
+    decides: &["API-comment-width-rules-per-kind §11"],
     reads: &[
         Input::TextFiles,
         Input::Generated,

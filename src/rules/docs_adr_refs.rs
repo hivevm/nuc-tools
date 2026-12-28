@@ -32,6 +32,7 @@ pub const RULE: Rule = Rule {
               hook. Each identifier \
               fails at most once a line. A proposed ADR fails a sentence that cites \
               another ADR and holds 'proposed' or 'accepted'.",
+    decides: &[],
     reads: &[
         Input::Adr,
         Input::TextFiles,

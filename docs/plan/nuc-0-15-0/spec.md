@@ -59,7 +59,8 @@ the cut, or the parity trees of those releases.
 - **`nuc upgrade`.** It takes a tree across the cut, v0.14.x to v0.15.0, by
   the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
   the ADR that read no pinned hook
-  (now API-upgrade-writes-pin-drops-checks), and from v0.15.0
+  (now API-upgrade-merges-rules-and-setup), and from
+ v0.15.0
   to a later release by the paths the release changes. It writes each path the release adds,
   `docs/plan/` and `docs/backlog/` included. Its tests and the replay of this repository's take-up
   pin it.
@@ -188,7 +189,7 @@ check with its ADR.
 - A port of the shell lint beyond ShellCheck (#218).
 - The removal of the rule IDs `docs/check-lists` and `docs/check-tables`.
 - Relabelling the gate entries `github: check-github.sh` and `github: sensor-action-refs.sh`, which
-  API-gate-runs-runner-lists §13 (now API-gate-runs-the-carried-list §1) fixes; nuc 0.16.0 takes it
+  API-gate-runs-the-carried-list §1 (now API-gate-runs-lists-per-release) fixes; nuc 0.16.0 takes it
   up with a narrowing of that clause.
 - Any work in the template repository, and in brood and scout.
 
@@ -204,12 +205,12 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
     before v0.15.0. Candidates:
     the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
     the ADR that read no pinned hook
-    (now API-upgrade-writes-pin-drops-checks),
+    (now API-upgrade-merges-rules-and-setup),
     API-hook-fixups-v0-14-2, the floor ADR of nuc 0.14.0 (now API-floor-at-v0-16-0),
     TEST-parity-runs-as-declared-check (now TEST-copied-tables-record-the-bash), and the parts of
     DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies),
     ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared),
-    API-gate-runs-runner-lists (now API-gate-runs-the-carried-list), and the first shims' ADR
+    API-gate-runs-the-carried-list (now API-gate-runs-lists-per-release), and the first shims' ADR
     (now API-pre-push-names-uncommitted-paths) that read the bash of a
     release. The ticket names the final set and the clause table.
 - **Under DEV-checks-change-here-after-bash §2 (now DEV-checks-change-here-against-copies):** one
@@ -230,7 +231,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 The texts, the other lines of the shims, and their tests need no ADR: they follow the map of
 v0.16.0 and clause 6 of NUC-hooks-run-nuc at v0.16.0.
 
-The binding ADRs also include API-sensors-ported-to-the-list,
+The binding ADRs also include API-sensors-ported-to-the-list (now API-sensors-ported-or-own),
 API-rules-read-list-without-scripts (now API-rules-read-the-carried-list),
 API-toml-rules-and-hooks, NUC-hooks-run-nuc, NUC-releases-are-semver-tags,
 OPS-nuc-version-by-change (now OPS-nuc-minor-names-its-floor),

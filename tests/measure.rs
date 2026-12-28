@@ -198,6 +198,86 @@ fn a_session_that_moved_branches_counts_each_request_on_its_own_branch() {
     assert_no_canary(&output);
 }
 
+/// Issue #236: `nuc measure` counts a request by the branch its own line names, not by the time of
+/// the branch's first commit. A session on `main`, then on `feat/x` before and after its first
+/// commit, then on `main` again: run on `feat/x`, or with `--branch feat/x` on a detached HEAD, it
+/// counts every line on `feat/x`, those before the first commit too, and none on `main`; run on
+/// `main`, the current branch, the lines on `main`. A pin of the behaviour before #236.
+/// Verifies: API-reads-outside-measure-alone
+#[test]
+fn a_branch_counts_its_own_lines_before_its_first_commit_and_none_of_main() {
+    let fixture = repo_on("measure-first", "feat/x");
+    fixture.write("x.txt", "x\n");
+    fixture.git(&["add", "-A"]);
+    fixture.git(&[
+        "commit",
+        "-q",
+        "--date",
+        "2026-11-16T12:00:00Z",
+        "-m",
+        "The branch's first commit",
+    ]);
+    transcripts_of_a_switch(&fixture);
+}
+
+/// A line of a request on `branch` at `time`, `HH:MM` on 2026-11-16, its counts as given.
+fn at(id: &str, branch: &str, time: &str, counts: [u64; 4]) -> String {
+    request(id, branch, counts).replacen(
+        "{\"type\"",
+        &format!("{{\"timestamp\":\"2026-11-16T{time}:00.000Z\",\"type\""),
+        1,
+    )
+}
+
+/// The transcripts and the runs of the test above, apart to keep each function short.
+fn transcripts_of_a_switch(fixture: &Fixture) {
+    let transcripts = Transcripts::new("measure-first");
+    transcripts.write(
+        "s1.jsonl",
+        &[
+            prompt(),
+            at("r1", "main", "10:00", [1, 0, 0, 0]),
+            at("r2", "feat/x", "11:00", [10, 0, 0, 0]),
+            at("r2", "feat/x", "11:01", [10, 0, 0, 20]),
+            // A request whose lines stream across the first commit counts by its first line.
+            at("r3", "feat/x", "11:59", [100, 0, 0, 0]),
+            at("r3", "feat/x", "12:01", [100, 0, 0, 200]),
+            at("r4", "feat/x", "13:00", [1000, 0, 0, 0]),
+            at("r5", "main", "14:00", [0, 0, 0, 2]),
+        ],
+    );
+    let output = measure(fixture, &transcripts);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "tokens 1330 + 0 cached\n",
+        "the lines on feat/x, before its first commit too, and none on main"
+    );
+    fixture.git(&["switch", "-q", "--detach"]);
+    let output = fixture.nuc(&[
+        "measure",
+        "--transcripts",
+        transcripts.path(),
+        "--branch",
+        "feat/x",
+    ]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "tokens 1330 + 0 cached\n",
+        "--branch from a detached HEAD selects the same lines"
+    );
+    fixture.git(&["switch", "-q", "main"]);
+    let output = measure(fixture, &transcripts);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "tokens 3 + 0 cached\n",
+        "on main, the current branch counts its own lines alone"
+    );
+    assert_no_canary(&output);
+}
+
 /// Issue #147: a `--branch` that selects no request is named on the standard error, and the
 /// branches that select one are measured; the current branch is not named, since measuring other
 /// branches from one without sessions is the use the README gives.
@@ -305,7 +385,7 @@ fn only_a_branch_that_selects_nothing_on_a_detached_head_stops() {
 
 /// Without options the whole output is the one line to paste into the hand-off's Measures line,
 /// the fresh tokens and the cache reads apart (#236, point 8).
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn by_default_the_line_to_paste_splits_the_cache_reads() {
     let fixture = repo_on("measure-form", "b");

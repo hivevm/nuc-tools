@@ -34,6 +34,7 @@ pub const RULE: Rule = Rule {
               nothing. Up to the runner, scripts/check-all.sh ran every script under scripts/, \
               and the rule held the runner to them. It stays known by its ID, so that each \
               nuc.toml that names it still reads.",
+    decides: &[],
     reads: &[],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

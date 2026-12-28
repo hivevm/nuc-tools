@@ -187,11 +187,14 @@ for every release.
 
 Bound by, among others: OPS-feature-in-hivevm-features (now OPS-release-tag-on-pinned-commit),
 API-shims-cite-checks-adr (now API-pre-push-names-uncommitted-paths), NUC-hooks-run-nuc,
-NUC-base-is-fixed, API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks),
+NUC-base-is-fixed,
+API-upgrade-writes-pin-drops-checks (now API-upgrade-merges-rules-and-setup),
 API-rule-comments-width-leaves-vendored (now API-comment-width-rules-per-kind),
 ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared),
-API-command-line-and-claim-exits, API-budget-counts-adrs-in-force, API-rules-read-the-carried-list,
-API-gate-runs-the-carried-list, API-sensors-ported-to-the-list, API-floor-at-v0-16-0,
+API-command-line-and-claim-exits (now API-command-line-explains-clauses),
+API-budget-counts-adrs-in-force, API-rules-read-the-carried-list,
+API-gate-runs-the-carried-list (now API-gate-runs-lists-per-release),
+API-sensors-ported-to-the-list (now API-sensors-ported-or-own), API-floor-at-v0-16-0,
 API-reads-outside-measure-alone, and OPS-nuc-minor-names-its-floor.
 
 Proposed before the code, in ticket 01 for 0.16.1:
@@ -201,7 +204,8 @@ Proposed before the code, in ticket 01 for 0.16.1:
 - a successor of API-shims-cite-checks-adr (now API-pre-push-names-uncommitted-paths), on the
   refusal of a dirty tree in the pre-push hook (#255);
 - the command that writes a blob list, and the fix of `docs/base-blobs` (#256);
-- a successor of API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks): the
+- a successor of
+  API-upgrade-writes-pin-drops-checks (now API-upgrade-merges-rules-and-setup): the
   hooks' pin, the declared checks of deleted files, and the forms of `source` it reads;
 - a successor of API-rule-comments-width-leaves-vendored (now API-comment-width-rules-per-kind), on
   Python, proto, and workflows (#251);
@@ -214,13 +218,16 @@ The ADRs of the new rules name the entry of the carried list each runs from.
 Proposed in ticket 12 for 0.16.2:
 
 - a new ADR of the command `nuc budget --lower`, under the command-line contract of
-  API-command-line-and-claim-exits;
-- a successor of API-sensors-ported-to-the-list, whose set of sensors is closed to those ported
+  API-command-line-and-claim-exits (now API-command-line-explains-clauses);
+- a successor of API-sensors-ported-to-the-list (now API-sensors-ported-or-own), whose set of
+  sensors is closed to those ported
   from the template, for the citations sensor; its report keeps
-  API-command-line-and-claim-exits §5;
-- a successor of API-command-line-and-claim-exits, whose clause 10 takes one name, for
+  API-command-line-and-claim-exits §5 (now API-command-line-explains-clauses);
+- a successor of API-command-line-and-claim-exits (now API-command-line-explains-clauses), whose
+  clause 10 takes one name, for
   `nuc explain <ADR> [§n]` and the clauses in each rule's metadata;
-- a successor of API-gate-runs-the-carried-list, which owns the list for each template release,
+- a successor of API-gate-runs-the-carried-list (now API-gate-runs-lists-per-release), which owns
+  the list for each template release,
   for the list of v0.17.0 without `docs/check-lists`;
 - a successor of the ADR on `nuc upgrade` accepted in ticket 01, for the `rules` list and the
   setup parts;

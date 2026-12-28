@@ -1,5 +1,6 @@
 //! The unit tests of the lists `nuc` carries: the list of v0.16.0, held to the last runner of
-//! v0.15.0, the template's at the commit its copies are of, and the decisions of a run on it.
+//! v0.15.0, the template's at the commit its copies are of, the list of v0.17.0, held to that of
+//! v0.16.0, and the decisions of a run on them.
 
 use super::*;
 use crate::gate::{self, PORTED};
@@ -127,7 +128,7 @@ fn ported(script: &str) -> Option<Port> {
 /// with the port of its script and the words of its line, and each check of the runner the list
 /// lacks is one of [`LEFT_OUT`] or a self-test. The two entries of the GitHub adapter take the
 /// labels of what they run, as [`RELABELLED`] gives them, and no label names a script.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     let entries = entries();
@@ -190,7 +191,7 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
 }
 
 /// The labels the last runner gave the checks of the GitHub adapter, and the labels the list
-/// gives them, by what they run (API-gate-runs-the-carried-list §7).
+/// gives them, by what they run (API-gate-runs-lists-per-release §7).
 const RELABELLED: [(&str, &str); 2] = [
     ("github: check-github.sh", "github: adapter check"),
     (
@@ -211,7 +212,7 @@ fn relabelled(label: &str) -> String {
 /// Every entry runs in-process. Without a pull request, and with one into no branch, no entry gets
 /// a range; with one, each sensor gets the words of its line after its own arguments, and the
 /// fixups check all three, which it judges into `main` alone. `nuc sense` takes each.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn every_entry_is_planned_in_process_with_the_range_its_line_names() {
     let on = every_rule(&entries());
@@ -285,7 +286,7 @@ fn every_entry_is_planned_in_process_with_the_range_its_line_names() {
 /// An entry runs the rules `nuc.toml` turns on and names the others; with none on it is skipped,
 /// for that. Where `nuc.toml` cannot be read, every entry of rules runs whole, so that it fails on
 /// the file.
-/// Verifies: API-gate-runs-the-carried-list, Q-1
+/// Verifies: API-gate-runs-lists-per-release, Q-1
 #[test]
 fn an_entry_names_the_rules_nuc_toml_leaves_off() {
     let mut on = every_rule(&entries());
@@ -398,7 +399,7 @@ fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
 /// before it, and for `unreleased` the newest; a README that names no release, a tag `nuc` cannot
 /// place, or none at all is not decided, and so is a release before every list. The rules, the
 /// sensors, and `nuc upgrade` hold a tree to the same list by `held_in`.
-/// Verifies: API-gate-runs-the-carried-list, API-rules-read-the-carried-list, Q-1
+/// Verifies: API-gate-runs-lists-per-release, API-rules-read-the-carried-list, Q-1
 /// Verifies: API-floor-at-v0-16-0
 #[test]
 fn the_release_decides_which_list_a_run_takes() {
@@ -439,27 +440,76 @@ fn the_release_decides_which_list_a_run_takes() {
         );
         assert_eq!(held_in(&lists, &placed), None, "{placed:?}");
     }
-    // The binary carries the list of v0.16.0: a tree of that release, of v0.17.0, one past both,
-    // and `unreleased` take it.
-    let carried = LISTS.iter().find(|list| list.release == RELEASE).copied();
-    let carried = carried.expect("the list of v0.16.0");
-    let patch = Version(RELEASE.0, RELEASE.1, RELEASE.2 + 1);
-    for placed in [
-        Placed::At(RELEASE),
-        Placed::At(patch),
-        Placed::At(Version(0, 17, 0)),
-        Placed::At(after(RELEASE)),
-        Placed::Unreleased,
+    // The binary carries the lists of v0.16.0 and v0.17.0: a tree of v0.16.0 and of its patch
+    // takes the first; one of v0.17.0, its patch, one past both, and `unreleased` the second.
+    let carried = |release| LISTS.iter().find(|list| list.release == release).copied();
+    let sixteen = carried(RELEASE).expect("the list of v0.16.0");
+    let seventeen = carried(SEVENTEEN).expect("the list of v0.17.0");
+    let patch = |release: Version| Version(release.0, release.1, release.2 + 1);
+    for (placed, want) in [
+        (Placed::At(RELEASE), sixteen),
+        (Placed::At(patch(RELEASE)), sixteen),
+        (Placed::At(SEVENTEEN), seventeen),
+        (Placed::At(patch(SEVENTEEN)), seventeen),
+        (Placed::At(after(RELEASE)), seventeen),
+        (Placed::Unreleased, seventeen),
     ] {
-        assert_eq!(source(LISTS, &placed), Ok(carried), "{placed:?}");
-        assert_eq!(held_to(&placed), Some(carried), "{placed:?}");
+        assert_eq!(source(LISTS, &placed), Ok(want), "{placed:?}");
+        assert_eq!(held_to(&placed), Some(want), "{placed:?}");
     }
-    assert_eq!(list_for(patch), Some(carried));
+    assert_eq!(list_for(patch(RELEASE)), Some(sixteen));
+}
+
+/// The release of the second list `nuc` carries, the first after the floor.
+const SEVENTEEN: Version = Version(0, 17, 0);
+
+/// The list of v0.17.0 is the list of v0.16.0 but for `docs/check-lists`: the same entries in the
+/// same order, each with its label, its port, and its arguments, the entry `Documentation
+/// consistency` without that rule and with every other of its rules; and it holds every rule that
+/// reports at its release in one entry, but that one.
+/// Verifies: API-gate-runs-lists-per-release
+#[test]
+fn the_list_of_v0_17_0_is_that_of_v0_16_0_without_docs_check_lists() {
+    let dropped = rules::docs_check_lists::RULE_ID;
+    let of = |release| {
+        let list = LISTS.iter().find(|list| list.release == release);
+        list.expect("a list nuc carries").entries
+    };
+    let (sixteen, seventeen) = (of(RELEASE), of(SEVENTEEN));
+    assert_eq!(sixteen.len(), seventeen.len());
+    let mut changed = Vec::new();
+    for (old, new) in sixteen.iter().zip(seventeen) {
+        assert_eq!(old.label, new.label);
+        assert_eq!(
+            (old.args, old.range),
+            (new.args, new.range),
+            "{}",
+            new.label
+        );
+        if old.port == new.port {
+            continue;
+        }
+        let (Port::Rules(old_rules), Port::Rules(new_rules)) = (old.port, new.port) else {
+            panic!("{}: a port that is no entry of rules changed", new.label);
+        };
+        let kept: Vec<&str> = old_rules
+            .iter()
+            .copied()
+            .filter(|id| *id != dropped)
+            .collect();
+        assert_eq!(new_rules, kept.as_slice(), "{}", new.label);
+        assert_eq!(old_rules.len(), kept.len() + 1, "{}", new.label);
+        changed.push(new.label);
+    }
+    assert_eq!(changed, ["Documentation consistency"]);
+    let mut without = every_rule(sixteen);
+    without.retain(|id| id != dropped);
+    assert_eq!(every_rule(seventeen), without);
 }
 
 /// `--only` finds an entry by its label, and a declared check that carries the label of one is not
 /// decided.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
     let entries = entries();
@@ -520,22 +570,23 @@ fn with_nuc_toml_each_hook_answers_its_check() {
     }
 }
 
-/// Each list `nuc` carries names the first `nuc` that carries it, which `nuc upgrade` raises a
-/// `minimum` to, and a release past a list is held to that list's.
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Each list `nuc` carries names the first `nuc` that carries it, and a release past a list is
+/// held to that list's. The list of v0.17.0 comes with 0.16.2; a tree of v0.17.0 needs no
+/// `minimum` for it, since an older `nuc` runs it by the list of v0.16.0, which stays green
+/// whether `nuc.toml` names `docs/check-lists` or not.
+/// Verifies: API-gate-runs-lists-per-release, API-upgrade-merges-rules-and-setup
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {
-        let since = carried_since(list.release).expect("a list nuc carries");
-        assert!(since <= crate::config::Version(0, 14, 0), "{since}");
+        assert!(carried_since(list.release).is_some(), "{}", list.release);
     }
-    assert_eq!(
-        carried_since(crate::config::Version(0, 16, 0)),
-        Some(crate::config::Version(0, 12, 0))
-    );
-    assert_eq!(
-        carried_since(crate::config::Version(0, 16, 3)),
-        Some(crate::config::Version(0, 12, 0))
-    );
-    assert_eq!(carried_since(crate::config::Version(0, 15, 5)), None);
+    for (release, since) in [
+        (RELEASE, Some(Version(0, 12, 0))),
+        (Version(0, 16, 3), Some(Version(0, 12, 0))),
+        (SEVENTEEN, Some(Version(0, 16, 2))),
+        (Version(0, 18, 0), Some(Version(0, 16, 2))),
+        (Version(0, 15, 5), None),
+    ] {
+        assert_eq!(carried_since(release), since, "{release}");
+    }
 }

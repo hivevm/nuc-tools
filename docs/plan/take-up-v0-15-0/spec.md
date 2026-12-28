@@ -119,5 +119,5 @@ and moves the rest by hand.
   them on 2026-12-25; the commit that accepts them carries their map. OPS-crates-pass-deny-and-audit
   needs none, since the script it names is the project's own and stays.
 - The ADRs that decide what nuc does in a derived project, such as
-  API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
+  API-gate-runs-the-carried-list (now API-gate-runs-lists-per-release),
   name the runner of such a project and stay.

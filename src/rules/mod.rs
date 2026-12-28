@@ -223,14 +223,17 @@ pub enum Input {
 pub struct Rule {
     pub id: &'static str,
     /// The reasons its findings carry, each with the ID the key `<id>:<reason>` of a line
-    /// (API-command-line-and-claim-exits); a finding with another is refused.
+    /// (API-command-line-explains-clauses); a finding with another is refused.
     pub reasons: &'static [&'static str],
     pub explain: &'static str,
+    /// The clauses it decides, each `<ADR> §n`, or an ADR as a whole: what `nuc explain <ADR>
+    /// [§n]` lists it under (API-command-line-explains-clauses §10).
+    pub decides: &'static [&'static str],
     /// The inputs the check reads; the shell reads only those a rule turned on needs.
     pub reads: &'static [Input],
     /// The template release the rule reports from: [`EARLIEST`], or the later release whose bash
     /// script first has its check. Its check reports nothing on a tree before it, and `nuc gate`
-    /// names it for a script of that release on (API-gate-runs-the-carried-list §1).
+    /// names it for a script of that release on (API-gate-runs-lists-per-release §1).
     pub since: Version,
     pub check: fn(&Inputs) -> Outcome,
 }
@@ -250,7 +253,7 @@ impl Outcome {
     /// out: its own refusal; a finding it reports under another rule's ID, which every format
     /// would name wrongly and the SARIF could not place in its list of rules
     /// (API-output-formats-carry-reason); or a finding with a reason it does not declare, whose key
-    /// no list holds (API-command-line-and-claim-exits). Each ends the run not decided (Q-1).
+    /// no list holds (API-command-line-explains-clauses). Each ends the run not decided (Q-1).
     pub fn refusal_of(&self, id: &str, reasons: &[&str]) -> Option<String> {
         if let Some(refusal) = &self.refusal {
             return Some(refusal.clone());

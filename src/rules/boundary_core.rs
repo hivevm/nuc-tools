@@ -10,11 +10,11 @@
 //! gaps included: a pattern in a string that matches a call is one, and a ` #` in a string cuts
 //! the line there.
 //!
-//! The template's CI runs the bash under `C.UTF-8`, where it reads otherwise: glibc's
-//! `[[:space:]]` matches a Unicode space such as U+2003, so `gh<U+2003>api` is a call there and
-//! none here, and grep leaves out a matched line with a byte of no UTF-8. Deciding as `LC_ALL=C`
-//! followed the parity corpus, which is gone; docs/backlog/ records the gap.
-
+//! A blank is every Unicode white space character, as `char::is_whitespace` decides it, so that
+//! no such space hides a call (API-boundary-core-reads-unicode-blanks): each one outside ASCII is
+//! read as the byte of a space before the line is read. A byte of no UTF-8 is read as the bash
+//! read it, as no blank and no letter; a letter, a digit, and `_` of a name stay ASCII.
+use std::borrow::Cow;
 use std::sync::OnceLock;
 
 use regex::bytes::Regex;
@@ -29,7 +29,8 @@ pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["cli", "adapter"],
     explain: "No code line of a core script calls gh, the host's CLI, or names the adapter's \
-              directory .github/. The core scripts are each file of .githooks/, each script *.sh \
+              directory .github/. A blank is any Unicode white space character. The core scripts \
+              are each file of .githooks/, each script *.sh \
               under .agents/skills/, and a project's own scripts/*.sh and files of scripts/lib/, \
               the self-tests test-*.sh left out. A call is gh as a command at the start of a line \
               or after ';', '&', '|', '(', '$(', or a backtick, past the words and assignments \
@@ -37,6 +38,7 @@ pub const RULE: Rule = Rule {
               a variable. A comment line and a trailing comment are not read, and quotes are read \
               as code. A line that must call the host or read its files belongs in the adapter's \
               directory, .github/ for GitHub, its scripts under .github/scripts/.",
+    decides: &[],
     reads: &[Input::CoreScripts],
     since: EARLIEST,
     check,
@@ -82,10 +84,32 @@ fn code(line: &[u8]) -> Option<&[u8]> {
     }
 }
 
+/// The line with each Unicode white space character outside ASCII read as the byte of a space,
+/// the only blank the patterns know besides the other five of POSIX; a byte of no UTF-8 is kept.
+fn blanks_as_spaces(line: &[u8]) -> Cow<'_, [u8]> {
+    if line.is_ascii() {
+        return Cow::Borrowed(line);
+    }
+    let mut read = Vec::with_capacity(line.len());
+    for chunk in line.utf8_chunks() {
+        for c in chunk.valid().chars() {
+            if !c.is_ascii() && c.is_whitespace() {
+                read.push(b' ');
+            } else {
+                let mut buf = [0; 4];
+                read.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+            }
+        }
+        read.extend_from_slice(chunk.invalid());
+    }
+    Cow::Owned(read)
+}
+
 /// The reasons the bash gives a line of a core script, in its order.
 fn reasons(line: &[u8]) -> Vec<&'static str> {
     let mut reasons = Vec::new();
-    let Some(code) = code(line) else {
+    let line = blanks_as_spaces(line);
+    let Some(code) = code(&line) else {
         return reasons;
     };
     if calls().iter().any(|re| re.is_match(code)) {
@@ -168,7 +192,8 @@ mod tests {
     }
 
     /// Each line with the reasons the template's bash of v0.13.1 gives it under `LC_ALL=C`, run on
-    /// a file of these lines as `scripts/check-x.sh`.
+    /// a file of these lines as `scripts/check-x.sh`; but a Unicode white space character outside
+    /// ASCII is a blank here, where the bash read its bytes as none.
     const LINES: &[(&[u8], &[&str])] = &[
         (b"gh pr list", &["cli"]),
         (b"    gh api x", &["cli"]),
@@ -257,9 +282,9 @@ mod tests {
         ),
         (b"x=a.github/", &["adapter"]),
         (b"gh\xa0api", &[]),
-        (b"gh\xe2\x80\x83api", &[]),
-        (b"\xe2\x80\x83gh api", &[]),
-        (b"\xc2\x85gh api", &[]),
+        (b"gh\xe2\x80\x83api", &["cli"]),
+        (b"\xe2\x80\x83gh api", &["cli"]),
+        (b"\xc2\x85gh api", &["cli"]),
         (b"x;\x0bgh\x0capi", &["cli"]),
         (b"(gh api x)", &["cli"]),
         (b"!gh api x", &[]),
@@ -279,6 +304,40 @@ mod tests {
     #[test]
     fn each_line_gets_the_reasons_of_the_bash() {
         for (line, want) in LINES {
+            assert_eq!(
+                reasons(line),
+                *want,
+                "{}",
+                String::from_utf8_lossy(line).escape_debug()
+            );
+        }
+    }
+
+    /// Every Unicode white space character is a blank, in the patterns, in the skip of a comment
+    /// line, and in the cut of a trailing comment; a byte of no UTF-8 is read as before.
+    /// Verifies: API-boundary-core-reads-unicode-blanks
+    #[test]
+    fn a_unicode_space_is_a_blank_and_a_byte_of_no_utf8_is_read_as_before() {
+        let lines: &[(&[u8], &[&str])] = &[
+            ("gh\u{2003}api".as_bytes(), &["cli"]),
+            ("\u{2003}gh api".as_bytes(), &["cli"]),
+            ("gh\u{a0}api".as_bytes(), &["cli"]),
+            ("\u{85}gh api".as_bytes(), &["cli"]),
+            ("x=gh\u{2003}y".as_bytes(), &["cli"]),
+            ("A=1\u{2003}gh api".as_bytes(), &["cli"]),
+            ("x;\u{3000}gh\u{2028}api".as_bytes(), &["cli"]),
+            ("\u{2003}# gh api".as_bytes(), &[]),
+            ("git log\u{2003}# gh".as_bytes(), &[]),
+            ("cat .github/x\u{a0}# a comment".as_bytes(), &["adapter"]),
+            ("a=x\u{2003}y gh".as_bytes(), &[]),
+            ("gh\u{200b}api".as_bytes(), &[]),
+            ("a\u{e9}=gh".as_bytes(), &[]),
+            (b"\xffx=gh", &["cli"]),
+            (b"a=\xff gh", &["cli"]),
+            (b"gh\xa0api", &[]),
+            (b"gh\xe2\x80api", &[]),
+        ];
+        for (line, want) in lines {
             assert_eq!(
                 reasons(line),
                 *want,
