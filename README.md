@@ -453,7 +453,11 @@ risky = [".github/", "src/core/**"]
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
   lacks, but none in a hook the blob list of the release or of the plan pins
   ([API-upgrade-reads-no-pinned-hook](docs/adr/API-upgrade-reads-no-pinned-hook.md)), and the
-  notes of the releases a take-up skips. Settle each, read the notes of the release
+  notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
+  file the release does not have, sources by `source` or `.` stays, and each line that sources it
+  is listed as `upgrade/file:sourced`; the line names the file from the root, behind
+  `"$(dirname "${BASH_SOURCE[0]}")/"`, or behind `"$ROOT/"`.
+  Settle each, read the notes of the release
   as the summary on the standard error names them, run the checks, and commit. It exits 0 with no
   finding, 1 with one, and 2 where it refuses, having written nothing; each refusal ends in a key
   `[upgrade/run:<reason>]`: `old` for a project of a release before v0.16.0, and `floor` for one

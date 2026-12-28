@@ -330,7 +330,8 @@ golden path and the test pattern an agent copies from are named here.
   directory at a path to write, listed the same way; the guards of a path, as git's `verify_path`
   refuses it with `core.protectNTFS` and `core.protectHFS` on; the README the release line is
   spliced into, the project's or the new release's where the plan writes it, or a refusal where the
-  plan deletes it; the paths the summary counts, each once; each line of a file outside the base
+  plan deletes it; the paths the summary counts, each once; the deletions dropped where a line of
+  an own script sources the file, each line a judgment; each line of a file outside the base
   that names a `NUC-` ADR the new release lacks, read as the rule `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0
   is refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`,
@@ -694,7 +695,8 @@ tells it, an untracked file included. It reads the README's bytes and the releas
 the old release, and takes the argument as the new one. It checks that each is an annotated tag of
 its name under `refs/template/`, and, where the new release ships a `nuc.toml`, that this `nuc`
 reads it and it asks for no newer `nuc`. It lists the trees of both tags and of `HEAD` with `git
-ls-tree`, and has the core plan the take-up. Before anything is written, it refuses a path the
+ls-tree`, and has the core plan the take-up. It reads the own scripts as the plan leaves them, and
+has the core keep each file one of them sources. Before anything is written, it refuses a path the
 guards refuse, reads what the working tree holds at each path of the plan and above it, has the core
 settle the plan against that, and reads, in one `git cat-file --batch`, every blob the plan writes
 and every file outside the base as the plan leaves it, whose citations of a `NUC-` ADR the new

@@ -64,6 +64,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         read_tree(&root, "HEAD")?,
     );
     let mut plan = upgrade::plan(&was, &now, &head, (old, new), carries_mode(&root)?);
+    keep_sourced(&root, &mut plan, &head, &now, new)?;
     upgrade::refuse_paths(&plan, &head).map_err(|r| r.to_string())?;
     let work = work_tree(&root, &plan)?;
     upgrade::settle(&mut plan, &head, &work).map_err(|r| r.to_string())?;
@@ -302,6 +303,30 @@ fn found(root: &Path, path: &str) -> Found {
         Ok(meta) if meta.is_dir() => Found::Dir,
         Ok(_) => Found::Other,
     }
+}
+
+/// The deletions dropped where an own script sources the file, read from the scripts of the tree
+/// as the plan leaves it, in one batch before the first write
+/// (API-upgrade-keeps-sourced-libraries).
+fn keep_sourced(
+    root: &Path,
+    plan: &mut Plan,
+    head: &Tree,
+    now: &Tree,
+    new: config::Version,
+) -> Result<(), String> {
+    let scripts: BTreeMap<String, String> = upgrade::kept_files(plan, head)
+        .into_iter()
+        .filter(|(path, _)| path.ends_with(".sh") && !now.contains_key(path))
+        .collect();
+    let objects: BTreeSet<&str> = scripts.values().map(String::as_str).collect();
+    let blobs = read_blobs(root, &objects)?;
+    let texts: BTreeMap<String, &[u8]> = scripts
+        .iter()
+        .map(|(path, object)| (path.clone(), blobs[object].as_slice()))
+        .collect();
+    upgrade::keep_sourced(plan, &texts, now, new);
+    Ok(())
 }
 
 /// The entry of the hooks' blob list in the tree, where it is a regular file.

@@ -66,7 +66,9 @@ The rest of what #236 asks comes with `nuc` 0.16.0 too, in tickets 06 to 08:
 - `nuc explain` says, for each sensor `nuc sense` ports, what it reads and what it reports;
 - `nuc branch` refuses the release first, and `hooks/pin` fails a pin whose lines do not belong
   together;
-- `comments/width` leaves out a file `.gitattributes` marks `linguist-vendored` (#250).
+- `comments/width` leaves out a file `.gitattributes` marks `linguist-vendored` (#250);
+- `nuc upgrade` keeps a file the release deletes that an own script sources, and lists each line
+  that sources it (#254).
 
 A tree of v0.15.x is refused, with the advice to take up v0.16.0 with `nuc` 0.15.0 first. `nuc`
 0.16.0 carries no branch for
@@ -196,12 +198,14 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
   API-rule-comments-width-leaves-vendored decide the two changes without a ticket. The human
   accepts the four before that work starts on feat/nuc-0-16-0, and each flips with the first test
   that cites it.
-- **Two changes without a ticket.** Each fits one session, so it needs no ticket file:
+- **Three changes without a ticket.** Each fits one session, so it needs no ticket file:
   - the record and the lane read at the merge base, and an empty string in `[lanes]` refused,
     after ticket 08. It implements API-ready-judges-at-the-base, now API-ready-judges-base-and-main,
     and clause 12 of API-command-line-and-claim-exits. Done, with the reading at `origin/main` too;
-  - `comments/width` leaves out a file marked `linguist-vendored` (#250), last. It implements
+  - `comments/width` leaves out a file marked `linguist-vendored` (#250). It implements
     API-rule-comments-width-leaves-vendored. Done.
+  - `nuc upgrade` keeps a file an own script sources (#254), last. It implements
+    API-upgrade-keeps-sourced-libraries. Done.
 - **The contract of the command line in 0.16.0.**
   API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, superseded the ADR of
   the command line in the first batch. It carried every clause word for word, and added
@@ -309,8 +313,8 @@ changed check with its ADR, the new exit code of `nuc branch claim` among them.
 - The upgrade gaps:
   - `nuc upgrade` writing the hooks' pin with the hooks it writes;
   - dropping a declared check whose files a release deletes;
-  - the backlog's upgrade items: the merge of the `rules` list, host scripts and `not_gates`, the
-    setup parts, and libraries an own script sources.
+  - the backlog's upgrade items: the merge of the `rules` list, host scripts and `not_gates`, and
+    the setup parts; libraries an own script sources came back with #254.
 - A port of the shell lint beyond ShellCheck (#218).
 - Points 1 to 4 of #236: the bookkeeping of `budget/size`, what `traceability/coverage` counts, rule
   IDs in ADR prose, and dropping `docs/check-lists` from a later list.

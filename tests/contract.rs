@@ -4625,6 +4625,121 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     );
 }
 
+/// A file the plan would delete that an own script sources stays, in each of the three forms a
+/// word resolves in, and each line that sources it is a judgment. A word of another form sources
+/// nothing, nor does a file without `.sh` or a script the new release has, and a file the new
+/// release keeps is no judgment.
+/// Verifies: API-upgrade-keeps-sourced-libraries, G-4
+#[test]
+fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
+    use support::upgrade::{UPGRADE_TOML, fetch_release, template};
+    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let sources_gone = "#!/usr/bin/env bash\nsource .agents/lib/gone.sh\n";
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[
+                ("README.md", Some(readme)),
+                ("AGENTS.md", Some("# Agents\n")),
+                (".agents/lib/bash.sh", Some("bash\n")),
+                (".agents/lib/root.sh", Some("root\n")),
+                (".agents/lib/selftest.sh", Some("selftest\n")),
+                (".agents/lib/gone.sh", Some("gone\n")),
+                (".agents/lib/kept.sh", Some("kept\n")),
+                ("scripts/lib/check.sh", Some("check\n")),
+                ("scripts/template.sh", Some(sources_gone)),
+            ],
+        ),
+        (
+            "v0.17.0",
+            &[
+                (".agents/lib/bash.sh", None),
+                (".agents/lib/root.sh", None),
+                (".agents/lib/selftest.sh", None),
+                (".agents/lib/gone.sh", None),
+                ("scripts/lib/check.sh", None),
+            ],
+        ),
+    ]);
+    let project = Fixture::project(
+        "upgrade-sourced",
+        UPGRADE_TOML,
+        "# Project\n\n- **Template release:** v0.16.0\n",
+    );
+    project
+        .write("AGENTS.md", "# Agents\n")
+        .write(".agents/lib/bash.sh", "bash\n")
+        .write(".agents/lib/root.sh", "root\n")
+        .write(".agents/lib/selftest.sh", "selftest\n")
+        .write(".agents/lib/gone.sh", "gone\n")
+        .write(".agents/lib/kept.sh", "kept\n")
+        .write("scripts/lib/check.sh", "check\n")
+        .write("scripts/template.sh", sources_gone)
+        .write(
+            "tests/test-own.sh",
+            "#!/usr/bin/env bash\nsource \"$(dirname \"${BASH_SOURCE[0]}\")/../.agents/lib/selftest.sh\"\n",
+        )
+        .write(
+            "scripts/own-root.sh",
+            "#!/usr/bin/env bash\nsource \"$ROOT/.agents/lib/root.sh\"\n. \"${ROOT}/scripts/lib/check.sh\"\n",
+        )
+        .write(
+            "scripts/own-plain.sh",
+            "#!/usr/bin/env bash\nsource .agents/lib/bash.sh\nsource .agents/lib/kept.sh\n",
+        )
+        .write("scripts/odd.sh", "#!/usr/bin/env bash\nsource \"$LIB/gone.sh\"\n")
+        .write("notes.txt", "source .agents/lib/gone.sh\n")
+        .commit("Take up v0.16.0");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, &template, "v0.16.0");
+    fetch_release(&project, &template, "v0.17.0");
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let listed = stdout(&output);
+    let keys: Vec<&str> = listed
+        .lines()
+        .map(|line| {
+            let (at, rest) = line.split_once(": upgrade/file: ").expect("upgrade/file");
+            assert!(rest.ends_with(" [upgrade/file:sourced]"), "{line}");
+            at
+        })
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "scripts/own-plain.sh:2",
+            "scripts/own-root.sh:2",
+            "scripts/own-root.sh:3",
+            "tests/test-own.sh:2",
+        ],
+        "{}",
+        stdout(&output)
+    );
+    assert!(
+        stdout(&output).contains(
+            "scripts/own-root.sh:3: upgrade/file: sources scripts/lib/check.sh, which v0.17.0 \
+             deletes; nuc upgrade keeps it"
+        ),
+        "{}",
+        stdout(&output)
+    );
+    for kept in [
+        ".agents/lib/bash.sh",
+        ".agents/lib/root.sh",
+        ".agents/lib/selftest.sh",
+        ".agents/lib/kept.sh",
+        "scripts/lib/check.sh",
+    ] {
+        assert!(project.root().join(kept).is_file(), "{kept} is gone");
+    }
+    assert!(!project.root().join(".agents/lib/gone.sh").exists());
+    assert!(
+        stderr(&output).contains("1 written, 1 deleted, 3 listed"),
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// Verifies: API-upgrade-reads-no-pinned-hook
 #[test]
 fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
