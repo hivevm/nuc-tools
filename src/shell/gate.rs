@@ -75,7 +75,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         // does.
         let workflow = match &declared {
             Ok(checks) if !checks.is_empty() || !held.is_empty() => {
-                tree.read_bytes(&root.join(gate::WORKFLOW))
+                tree.read_bytes(&root.join(crate::check_lists::CHECKS))
             }
             _ => Ok(None),
         };
@@ -332,9 +332,8 @@ struct Toml {
     declared: Result<Vec<config::Declared>, String>,
 }
 
-/// What a check of the plan runs as while it runs: a process, a script as bash or a declared
-/// check, or a check in-process on a thread of its own, which returns its findings and its
-/// verdict.
+/// What a check of the plan runs as while it runs: the process of a declared check's program, or a
+/// check in-process on a thread of its own, which returns its findings and its verdict.
 enum Job {
     Process(Started),
     InProcess(JoinHandle<(Vec<u8>, Verdict)>),

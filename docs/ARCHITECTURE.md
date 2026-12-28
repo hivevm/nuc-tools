@@ -128,12 +128,14 @@ golden path and the test pattern an agent copies from are named here.
   side of what the documentation rules `docs/check-lists`, `docs/template-identity`, and
   `docs/opens-no-issue` read, and share each reading with its documentation rule beside them, so
   that no rule module calls another: the check lists, the readers of a workflow's lines, and the
-  required checks in `src/check_lists.rs`, while each rule decides only which findings. Its walk of
-  a workflow's jobs, `check_lists::walk`, and `check_lists::run_line` are called by no rule, only by
-  their own tests. `github/check-lists` walks a workflow once more in its own
-  `read_from_v0_15_0`, over the readers `src/check_lists.rs` makes public. It takes the workflows
-  that are no gate from `not_gates` of `nuc.toml`, which `src/config.rs` reads, and checks each
-  entry by `check_lists::not_gate`
+  required checks in `src/check_lists.rs`, while each rule decides only which findings. Whether a
+  step runs the list by `nuc gate --ci`, and with which labels, `check_lists::gate_run` alone
+  decides from the value of its `run:`, for `checks/declared`, `github/check-lists`, and
+  `nuc gate`; `check_lists::CHECKS` names the workflow. `checks/declared` reads `checks.yml` by
+  its columns in `checks_declared::read`. `github/check-lists` walks each workflow by its lines
+  in its own `read_from_v0_15_0`, over the readers `src/check_lists.rs` makes public. It takes the
+  workflows that are no gate from `not_gates` of `nuc.toml`, which `src/config.rs` reads, and
+  checks each entry by `check_lists::not_gate`
   ([API-toml-names-no-gate-workflows](adr/API-toml-names-no-gate-workflows.md)). It holds each
   script such a workflow runs to a `run` of a `[[check]]` table, or to an entry of the list by the
   scripts `gate::PORTED` maps to its port

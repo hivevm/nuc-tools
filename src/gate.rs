@@ -413,9 +413,6 @@ pub fn only(
     }
 }
 
-/// The workflow each declared check stands in as a step (SEC-gate-jobs-split-declared-checks §8).
-pub const WORKFLOW: &str = ".github/workflows/checks.yml";
-
 /// The label of the check that fails in place of the checks of a `nuc.toml` that cannot be read.
 pub const UNREAD: &str = "The checks nuc.toml declares";
 

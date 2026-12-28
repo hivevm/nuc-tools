@@ -991,7 +991,7 @@ impl Tree {
             }
         };
         let mut lists = crate::check_lists::CheckLists {
-            checks: file(".github/workflows/checks.yml")?,
+            checks: file(crate::check_lists::CHECKS)?,
             check_all: file("scripts/check-all.sh")?,
             without_adapter: !self.has_adapter(),
             ..crate::check_lists::CheckLists::default()

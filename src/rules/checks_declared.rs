@@ -34,7 +34,7 @@
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::bash::sed_lines;
-use crate::check_lists;
+use crate::check_lists::{self, CHECKS};
 use crate::config::{Declared, is_plain};
 use crate::finding::Finding;
 
@@ -60,8 +60,6 @@ pub const RULE: Rule = Rule {
     since: EARLIEST,
     check,
 };
-
-const CHECKS: &str = ".github/workflows/checks.yml";
 
 fn check(inputs: &Inputs) -> Outcome {
     // A tree without `.github/` has no CI file to hold a check to
@@ -238,6 +236,23 @@ impl Step {
     /// a plain scalar with no line below it that goes on, a quoted string, or a block scalar of
     /// one line (SEC-gate-jobs-split-declared-checks §8).
     pub fn run(&self) -> Option<String> {
+        let (value, below) = self.last_run()?;
+        let below: Vec<&[u8]> = below.iter().map(String::as_bytes).collect();
+        let value = check_lists::run_value(value.as_bytes(), &below)?;
+        String::from_utf8(value).ok()
+    }
+
+    /// The labels of `--only` of its last `run:`, none where it runs every declared check, and
+    /// `None` where it is no gate step, as [`check_lists::gate_run`] decides.
+    pub fn gate(&self) -> Option<Vec<String>> {
+        let (value, below) = self.last_run()?;
+        let below: Vec<&[u8]> = below.iter().map(String::as_bytes).collect();
+        check_lists::gate_run(value.as_bytes(), &below)
+    }
+
+    /// The value after the colon of its last `run:` and the lines below it, where none of them has
+    /// a line below it in turn.
+    fn last_run(&self) -> Option<(&str, Vec<String>)> {
         let run = self.keys.iter().rfind(|key| key.is("run"))?;
         let below: Vec<String> = run
             .below
@@ -248,9 +263,7 @@ impl Step {
         if below.len() != run.below.len() {
             return None;
         }
-        let below: Vec<&[u8]> = below.iter().map(String::as_bytes).collect();
-        let value = check_lists::run_value(run.value.as_deref()?.as_bytes(), &below)?;
-        String::from_utf8(value).ok()
+        Some((run.value.as_deref()?, below))
     }
 
     /// The words of [`Self::run`], split at spaces.
@@ -526,8 +539,9 @@ fn step_runs(steps: &[(&Job, &Step)]) -> Vec<Vec<String>> {
 /// every check, each key of the step, its job, and the workflow has a plain name: YAML reads
 /// `"if":` and `if :` as `if:`, and this reading does not.
 fn gate_steps(workflow: &Workflow, steps: &[(&Job, &Step)]) -> Vec<Vec<String>> {
-    let holds =
-        |keys: &[Key]| keys.iter().all(Key::is_plain) && !has(keys, &["if", "continue-on-error"]);
+    let holds = |keys: &[Key]| {
+        keys.iter().all(Key::is_plain) && !has(keys, &check_lists::UNDECIDING_STEP_KEYS)
+    };
     let top = |key: &Key| {
         // YAML 1.1 reads a bare `on` as a boolean, so it is often quoted; `---` opens the document.
         key.is_plain() || key.is("\"on\"") || key.is("'on'") || key.name == "---"
@@ -537,11 +551,12 @@ fn gate_steps(workflow: &Workflow, steps: &[(&Job, &Step)]) -> Vec<Vec<String>> 
     }
     steps
         .iter()
-        .filter(|(job, step)| holds(&job.keys) && !has(&job.keys, &["needs"]) && holds(&step.keys))
-        .filter_map(|(_, step)| {
-            step.run()
-                .and_then(|run| check_lists::gate_ci_command(run.as_bytes()))
+        .filter(|(job, step)| {
+            holds(&job.keys)
+                && !has(&job.keys, &check_lists::UNDECIDING_JOB_KEYS)
+                && holds(&step.keys)
         })
+        .filter_map(|(_, step)| step.gate())
         .collect()
 }
 
