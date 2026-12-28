@@ -127,7 +127,7 @@ fn ported(script: &str) -> Option<Port> {
 /// with the port of its script and the words of its line, and each check of the runner the list
 /// lacks is one of [`LEFT_OUT`] or a self-test. The two entries of the GitHub adapter take the
 /// labels of what they run, as [`RELABELLED`] gives them, and no label names a script.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     let entries = entries();
@@ -190,7 +190,7 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
 }
 
 /// The labels the last runner gave the checks of the GitHub adapter, and the labels the list
-/// gives them, by what they run (API-gate-runs-the-carried-list §7).
+/// gives them, by what they run (API-gate-runs-lists-per-release §7).
 const RELABELLED: [(&str, &str); 2] = [
     ("github: check-github.sh", "github: adapter check"),
     (
@@ -211,7 +211,7 @@ fn relabelled(label: &str) -> String {
 /// Every entry runs in-process. Without a pull request, and with one into no branch, no entry gets
 /// a range; with one, each sensor gets the words of its line after its own arguments, and the
 /// fixups check all three, which it judges into `main` alone. `nuc sense` takes each.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn every_entry_is_planned_in_process_with_the_range_its_line_names() {
     let on = every_rule(&entries());
@@ -285,7 +285,7 @@ fn every_entry_is_planned_in_process_with_the_range_its_line_names() {
 /// An entry runs the rules `nuc.toml` turns on and names the others; with none on it is skipped,
 /// for that. Where `nuc.toml` cannot be read, every entry of rules runs whole, so that it fails on
 /// the file.
-/// Verifies: API-gate-runs-the-carried-list, Q-1
+/// Verifies: API-gate-runs-lists-per-release, Q-1
 #[test]
 fn an_entry_names_the_rules_nuc_toml_leaves_off() {
     let mut on = every_rule(&entries());
@@ -398,7 +398,7 @@ fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
 /// before it, and for `unreleased` the newest; a README that names no release, a tag `nuc` cannot
 /// place, or none at all is not decided, and so is a release before every list. The rules, the
 /// sensors, and `nuc upgrade` hold a tree to the same list by `held_in`.
-/// Verifies: API-gate-runs-the-carried-list, API-rules-read-the-carried-list, Q-1
+/// Verifies: API-gate-runs-lists-per-release, API-rules-read-the-carried-list, Q-1
 /// Verifies: API-floor-at-v0-16-0
 #[test]
 fn the_release_decides_which_list_a_run_takes() {
@@ -459,7 +459,7 @@ fn the_release_decides_which_list_a_run_takes() {
 
 /// `--only` finds an entry by its label, and a declared check that carries the label of one is not
 /// decided.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
     let entries = entries();
@@ -522,7 +522,7 @@ fn with_nuc_toml_each_hook_answers_its_check() {
 
 /// Each list `nuc` carries names the first `nuc` that carries it, which `nuc upgrade` raises a
 /// `minimum` to, and a release past a list is held to that list's.
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {

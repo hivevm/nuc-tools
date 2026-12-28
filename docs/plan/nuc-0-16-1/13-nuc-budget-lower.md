@@ -20,7 +20,8 @@ text.
 
 - Touches: `src/budget.rs`, `src/rules/budget_size.rs`, `src/shell/mod.rs`, `src/main.rs`,
   `tests/contract.rs`
-- ADRs: the ADR of the command from ticket 12, API-command-line-and-claim-exits,
+- ADRs: the ADR of the command from ticket 12,
+  API-command-line-and-claim-exits (now API-command-line-explains-clauses),
   API-budget-counts-adrs-in-force, NUC-rule-text-is-budgeted
 
 ## Blocked by

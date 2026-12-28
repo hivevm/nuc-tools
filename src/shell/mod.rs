@@ -36,13 +36,13 @@ const FOUND: u8 = 1;
 /// Exit code of a run that could not decide, whatever the cause: it never passes (Q-1).
 const UNDECIDED: u8 = 2;
 /// Exit code of `nuc hook`, beside a lost claim: the hook passed so far, and its shim runs the
-/// check now (API-command-line-and-claim-exits).
+/// check now (API-command-line-explains-clauses).
 const RUN_CHECK: u8 = 3;
 /// Exit code of `nuc branch claim` alone: another session claimed the ticket first
-/// (API-command-line-and-claim-exits §7, §8).
+/// (API-command-line-explains-clauses §7, §8).
 const LOST: u8 = 3;
 /// Exit code of `nuc hook pre-commit` alone: the hook passed so far, and its shim runs the
-/// documentation check now (API-command-line-and-claim-exits).
+/// documentation check now (API-command-line-explains-clauses).
 const RUN_DOCS: u8 = 4;
 
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
@@ -52,7 +52,7 @@ const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif]
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
-/// and ends the process with exit 101, never a pass (API-command-line-and-claim-exits, Q-1).
+/// and ends the process with exit 101, never a pass (API-command-line-explains-clauses, Q-1).
 pub fn main() -> ExitCode {
     panic::set_hook(Box::new(|info| {
         let at = info
@@ -726,7 +726,7 @@ fn read_history(root: &Path) -> Result<rules::docs_adr_identifiers::History, Str
 }
 
 /// `nuc explain <id>`: the reason of the rule, or what the sensor `nuc sense` ports under that name
-/// reads and reports (G-6, API-command-line-and-claim-exits).
+/// reads and reports (G-6, API-command-line-explains-clauses).
 fn explain(id: &str) -> Result<u8, String> {
     let (id, reason) = config::explanation(id)
         .or_else(|| crate::upgrade::find(id).map(|rule| (rule.id, rule.explain)))

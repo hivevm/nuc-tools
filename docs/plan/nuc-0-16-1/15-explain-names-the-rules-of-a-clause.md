@@ -2,7 +2,8 @@
 
 ## What to build
 
-Milestone 0.16.2, #236 point 3. As the accepted successor of API-command-line-and-claim-exits
+Milestone 0.16.2, #236 point 3. As the accepted successor of
+API-command-line-and-claim-exits (now API-command-line-explains-clauses)
 decides, each rule's metadata names the clauses it decides, and `nuc explain <ADR>` and `nuc explain
 <ADR> §n` list the rules, their keys, and the sensors that decide it. A test holds that each clause
 a rule names exists in the ADR the tree carries.
@@ -20,7 +21,8 @@ a rule names exists in the ADR the tree carries.
 
 - Touches: `src/rules/mod.rs`, `src/hook.rs`, `src/shell/mod.rs`, `tests/contract.rs`,
   `tests/contract.rule-keys`
-- ADRs: the successor of API-command-line-and-claim-exits from ticket 12, NUC-rule-text-is-budgeted
+- ADRs: the successor of API-command-line-and-claim-exits (now API-command-line-explains-clauses)
+  from ticket 12, NUC-rule-text-is-budgeted
 
 ## Blocked by
 

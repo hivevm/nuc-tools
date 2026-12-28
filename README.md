@@ -147,7 +147,7 @@ fails `[github/check-lists:nonworkflow]`. A `nuc` before 0.13.0 refuses the key.
 
 After `minimum`, `rules`, and `not_gates`, `nuc.toml` may declare checks of the project's own for
 `nuc gate`, each a `[[check]]` table with a `label` and a `run`, the program and its arguments
-([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)):
+([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)):
 
 ```toml
 minimum = "0.3.0"
@@ -238,7 +238,7 @@ Its keys `routine` and `risky` are each an array of git pathspecs, as for `files
 key reads as no paths. A second table, another key, a key set twice, or a value of another type is
 refused, naming the table and the key, and so is an empty string among its paths. A file with the
 table names `minimum` 0.16.0 or later
-([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)). `nuc branch
+([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)). `nuc branch
 ready` reads the table, and the status of the template's ADR of the lanes, at the merge base of the
 branch with `origin/main` and at `origin/main`, and takes the higher lane of the two tables. So a
 branch cannot lower its own lane, nor escape a table `main` took up after it forked. A `nuc.toml`
@@ -269,11 +269,11 @@ risky = [".github/", "src/core/**"]
   refusals of a hand-off by `nuc branch ready`: its five sections and its lane. `nuc explain <name>`
   for a sensor `nuc sense` ports, such as `plain-rules`, says what it reads and what it reports,
   and what its `--require` fails on where it takes the option
-  ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)).
+  ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)).
 - `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target> <base>
   <head>`, runs the list `nuc` carries for the template release the README names, the checks of the
   last runner in their order under its labels
-  ([API-gate-runs-the-carried-list](docs/adr/API-gate-runs-the-carried-list.md),
+  ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md),
   [API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). It runs each in-process: the
   documentation, traceability, Dev Container, hooks pin, budget, boundary, GitHub adapter, script
   modes, and comment width checks as their rules of `nuc check`, the sensors as `nuc sense` with
@@ -293,9 +293,9 @@ risky = [".github/", "src/core/**"]
   ([API-pre-push-names-uncommitted-paths](docs/adr/API-pre-push-names-uncommitted-paths.md)). The
   shims run the documentation check so. With `--ci <target> <base> <head>` it runs the list for a
   pull request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
-  ([API-gate-runs-the-carried-list](docs/adr/API-gate-runs-the-carried-list.md)): each sensor whose
-  entry takes a range gets the base, the base and the head, or all three, as the last runner passed
-  them. Where `<target>` is `main`, the fixups check fails on each commit of the range whose
+  ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md)): each sensor
+  whose entry takes a range gets the base, the base and the head, or all three, as the last runner
+  passed them. Where `<target>` is `main`, the fixups check fails on each commit of the range whose
   subject starts with `fixup! `, `squash! `, or `amend! `, by a finding `[history/fixups:fixup]` at
   the commit, and where `<base>` or `<head>` names no commit; without a pull request into `main` it
   passes. `nuc explain history/fixups` gives its reason; it is no rule of `nuc check`, so
@@ -336,13 +336,13 @@ risky = [".github/", "src/core/**"]
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-ported-to-the-list](docs/adr/API-sensors-ported-to-the-list.md)):
+  ([API-sensors-ported-or-own](docs/adr/API-sensors-ported-or-own.md)):
   `action-refs`,
   `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`, `review-binding`,
   `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the words a session
   starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
   the template's
-  ([API-sensors-ported-to-the-list](docs/adr/API-sensors-ported-to-the-list.md)). It
+  ([API-sensors-ported-or-own](docs/adr/API-sensors-ported-or-own.md)). It
   exits 2 where it cannot decide, and on a tree below the floor, each refusal ending in
   a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
@@ -374,7 +374,7 @@ risky = [".github/", "src/core/**"]
   parts, and the tools and sizes of the largest outputs, an MCP tool as `mcp`, with no session,
   subagent, branch, or path; the human completes it and decides whether to send it. `--split`
   keeps the output of nuc 0.15.0: the split before the last line, and as the last line their sum,
-  `tokens <n>` ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)).
+  `tokens <n>` ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)).
   It reads Claude Code's transcripts of this working tree, in the directory under
   `CLAUDE_CONFIG_DIR` or `~/.claude` that Claude Code names for the working tree's path, or
   `CLAUDE_CODE_PROJECT_DIR_NAME` under a set `CLAUDE_CONFIG_DIR`, or those in `<dir>`; a session
@@ -389,7 +389,7 @@ risky = [".github/", "src/core/**"]
 - `nuc branch drop|ready [--repo <path>]` and `nuc branch claim <ticket> [<remote>] [--repo
   <path>]` port the template's git workflow scripts of the tree's release and change the
   repository as they do
-  ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)).
+  ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)).
   `ready` ports `scripts/ready-for-main.sh`: it fetches `origin`, refuses a branch that carries a
   fixup or a merge commit `origin/main` lacks, and one whose head is no hand-off commit with a
   Measures line in form, rebases the branch onto `origin/main` on git's merge backend, and names
@@ -419,7 +419,7 @@ risky = [".github/", "src/core/**"]
   `[config/toml:<reason>]`, and a standard output that cannot be written carry no `branch/` key.
   Outside a git working tree, `claim` exits 1 as its script does, its first line opening with
   `claim:`
-  ([API-command-line-and-claim-exits](docs/adr/API-command-line-and-claim-exits.md)). A repository
+  ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)). A repository
   keeps the bash scripts where `nuc branch` refuses
   ([SEC-git-transport-on-users-route](docs/adr/SEC-git-transport-on-users-route.md),
   [SEC-branch-merges-through-either-driver](docs/adr/SEC-branch-merges-through-either-driver.md)):
@@ -442,7 +442,7 @@ risky = [".github/", "src/core/**"]
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-writes-pin-drops-checks](docs/adr/API-upgrade-writes-pin-drops-checks.md)). On a
+  ([API-upgrade-merges-rules-and-setup](docs/adr/API-upgrade-merges-rules-and-setup.md)). On a
   branch of its own, with a clean working tree, fetch the release the README's `Template release`
   line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -454,7 +454,7 @@ risky = [".github/", "src/core/**"]
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
   lacks, but none in a hook the blob list of the release or of the plan pins
-  ([API-upgrade-writes-pin-drops-checks](docs/adr/API-upgrade-writes-pin-drops-checks.md)), and the
+  ([API-upgrade-merges-rules-and-setup](docs/adr/API-upgrade-merges-rules-and-setup.md)), and the
   notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
   file the release does not have, sources by `source` or `.` stays, and each line that sources it
   is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`, `||`, or `;`,

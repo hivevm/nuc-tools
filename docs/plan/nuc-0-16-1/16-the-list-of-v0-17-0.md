@@ -2,7 +2,8 @@
 
 ## What to build
 
-Milestone 0.16.2, #236 point 4. As the accepted successor of API-gate-runs-the-carried-list decides,
+Milestone 0.16.2, #236 point 4. As the accepted successor of
+API-gate-runs-the-carried-list (now API-gate-runs-lists-per-release) decides,
 the list `nuc` carries for template v0.17.0 and later drops `docs/check-lists`. A tree on v0.17.0
 whose `nuc.toml` still names the rule stays green (Q-6), and one that no longer names it is green
 too. The list of v0.16.0 keeps it.
@@ -21,7 +22,8 @@ too. The list of v0.16.0 keeps it.
 ## Read first
 
 - Touches: `src/gate/lists.rs`, `src/gate.rs`, `tests/releases.rs`, `tests/releases.tsv`
-- ADRs: the successor of API-gate-runs-the-carried-list from ticket 12,
+- ADRs: the successor of API-gate-runs-the-carried-list (now API-gate-runs-lists-per-release) from
+  ticket 12,
   API-rules-read-the-carried-list, DEV-checks-change-here-against-copies
 
 ## Blocked by

@@ -1,5 +1,5 @@
 //! `nuc hook` and the reference shims, through git.
-//! Verifies: API-command-line-and-claim-exits API-pre-push-names-uncommitted-paths
+//! Verifies: API-command-line-explains-clauses API-pre-push-names-uncommitted-paths
 //! Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
@@ -3890,7 +3890,7 @@ fn a_recorded_tree_is_pushed_without_its_checks() {
 /// runs the check through `--only`, the push runs the list, which holds no self-test. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a check run as bash would fail.
-/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list, G-11, Q-4
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-lists-per-release, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");

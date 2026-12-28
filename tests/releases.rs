@@ -10,7 +10,7 @@
 //! names an earlier one.
 //!
 //! A row `sense/<name>` is a sensor's, held the same way to the releases its report changes at.
-//! Verifies: API-sensors-ported-to-the-list
+//! Verifies: API-sensors-ported-or-own
 //!
 //! The unit tests of a rule and a sensor set only a release their code reads: one at which the
 //! row says the check changed and no reason covers it, the template release just before it, which
@@ -2088,11 +2088,11 @@ fn blob_releases(list: &str) -> std::collections::BTreeSet<Version> {
 /// `placement::KNOWN` is the one list of the template releases `nuc` knows, and every other list
 /// is held to it: the lists `nuc` carries name only those releases, the earliest among them, since
 /// a list may leave out a release that changes no ported script
-/// (API-gate-runs-the-carried-list §1);
+/// (API-gate-runs-lists-per-release §1);
 /// `nuc` carries no blob of a template script (API-floor-at-v0-16-0 §7); the copies of the
 /// fixture tables are of the last runner of v0.15.0, before the earliest; and `rules::RELEASES`,
 /// the releases a check changed at, is among them from the first on.
-/// Verifies: API-floor-at-v0-16-0, API-toml-rules-and-hooks, API-gate-runs-the-carried-list
+/// Verifies: API-floor-at-v0-16-0, API-toml-rules-and-hooks, API-gate-runs-lists-per-release
 #[test]
 fn every_list_of_the_releases_nuc_knows_is_held_to_one() {
     use nuc::gate::lists::LISTS;
@@ -2136,7 +2136,7 @@ fn every_list_of_the_releases_nuc_knows_is_held_to_one() {
 /// A tree of a release newer than any `nuc` knows is compared at the newest by the one function
 /// every command asks, at the latest known at or before it otherwise, and nowhere before the
 /// first.
-/// Verifies: API-floor-at-v0-16-0, API-gate-runs-the-carried-list
+/// Verifies: API-floor-at-v0-16-0, API-gate-runs-lists-per-release
 #[test]
 fn the_compared_release_is_the_latest_known_at_or_before_the_tree_s() {
     use nuc::placement::{KNOWN, compared, newest};

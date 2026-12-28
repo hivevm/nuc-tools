@@ -359,7 +359,7 @@ fn without_git_on_the_path_it_refuses_and_names_how_to_install_it() {
 fn a_panic_is_an_internal_error_that_names_its_cause_and_never_passes() {
     let fixture = Fixture::project("panic", CONFIG, README);
     let output = fixture.nuc_with(&[("NUC_TEST_PANIC", "1")], &["check"]);
-    // API-command-line-and-claim-exits: a panic exits 101, non-zero as the refusals are.
+    // API-command-line-explains-clauses: a panic exits 101, non-zero as the refusals are.
     assert_eq!(code(&output), Some(101), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
     let err = stderr(&output);
@@ -2705,7 +2705,7 @@ fn gate_job(fixture: &Fixture) {
 /// A tree of `unreleased` without the runner is held to the newest list `nuc` carries, as
 /// `nuc gate` runs it: the check lists report no runner `absent`, and a gate job that runs
 /// `nuc gate --ci` passes. With a runner, the tree is refused at the floor.
-/// Verifies: API-rules-read-the-carried-list, API-gate-runs-the-carried-list
+/// Verifies: API-rules-read-the-carried-list, API-gate-runs-lists-per-release
 /// Verifies: API-floor-at-v0-16-0
 #[test]
 fn an_unreleased_tree_without_the_runner_is_checked_by_the_list_the_gate_runs() {

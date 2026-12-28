@@ -24,7 +24,8 @@ pins what it counts, the README says that a run on `main` counts the sessions on
 ## Read first
 
 - Touches: `tests/measure.rs`, `README.md`
-- ADRs: API-reads-outside-measure-alone, API-command-line-and-claim-exits
+- ADRs: API-reads-outside-measure-alone,
+  API-command-line-and-claim-exits (now API-command-line-explains-clauses)
 - The seam: `tests/measure.rs`
 
 ## Blocked by

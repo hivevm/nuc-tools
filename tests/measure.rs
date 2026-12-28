@@ -305,7 +305,7 @@ fn only_a_branch_that_selects_nothing_on_a_detached_head_stops() {
 
 /// Without options the whole output is the one line to paste into the hand-off's Measures line,
 /// the fresh tokens and the cache reads apart (#236, point 8).
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn by_default_the_line_to_paste_splits_the_cache_reads() {
     let fixture = repo_on("measure-form", "b");

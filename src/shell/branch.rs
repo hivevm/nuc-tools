@@ -1,5 +1,5 @@
 //! `nuc branch <name>`: the port of one of the template's git workflow scripts, as the script of
-//! the tree's release changes the repository (API-command-line-and-claim-exits). The shell
+//! the tree's release changes the repository (API-command-line-explains-clauses). The shell
 //! reads the subcommand's name, then the README's release line and the floor, and only then
 //! `nuc.toml` as `nuc check` does (clause 8). It answers the questions of the subcommand's core
 //! and takes its steps through git, and then prints the lines the core returns, the refusal on the
@@ -20,7 +20,7 @@ use super::{FOUND, LOST, PASSED, UNDECIDED, git};
 
 /// `nuc branch <name> [<argument>...] [--repo <path>]`: the subcommand on the repository that
 /// contains `path`, or the directory `nuc` runs in. The name and the tree's release are judged
-/// before `nuc.toml` (API-command-line-and-claim-exits §8). Only `claim` takes arguments, its
+/// before `nuc.toml` (API-command-line-explains-clauses §8). Only `claim` takes arguments, its
 /// script's ticket and remote. The script's `--root` is refused, as is every other argument.
 pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let mut repo = None;
@@ -57,7 +57,7 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         return Err(super::usage());
     };
     // The name, the README, and the floor before `nuc.toml`: a tree the floor refuses is refused so
-    // whatever its `nuc.toml` holds (API-command-line-and-claim-exits §8).
+    // whatever its `nuc.toml` holds (API-command-line-explains-clauses §8).
     let placed = super::placed(&tree.root)?;
     // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
     let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();

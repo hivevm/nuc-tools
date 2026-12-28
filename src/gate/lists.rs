@@ -1,6 +1,6 @@
 //! The lists of checks `nuc` carries, one for each template release whose checks changed from
 //! v0.15.0 on, the first that ships no `scripts/check-all.sh`, and which list a run takes
-//! (API-gate-runs-the-carried-list §1, API-floor-at-v0-16-0 §2). An entry runs in-process,
+//! (API-gate-runs-lists-per-release §1, API-floor-at-v0-16-0 §2). An entry runs in-process,
 //! without a script, a blob, or bash. The lists are a parameter of each function here; the binary
 //! hands over [`LISTS`] alone, and no option or variable names another, since a caller could then
 //! choose what the gate runs.
@@ -10,7 +10,7 @@ use crate::config::{self, Version};
 use crate::placement::Placed;
 
 /// A range word of an entry, by what it passes for a pull request, as the range arrays of the
-/// last runner passed it (API-gate-runs-the-carried-list §6).
+/// last runner passed it (API-gate-runs-lists-per-release §6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Word {
     /// `range_base`: the base.
@@ -22,7 +22,7 @@ pub enum Word {
 }
 
 /// The range of a pull request, as CI hands it over with `--ci`: the branch it goes into and the
-/// commits of its base and its head (API-gate-runs-the-carried-list §6).
+/// commits of its base and its head (API-gate-runs-lists-per-release §6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Range<'a> {
     pub target: &'a str,
@@ -32,7 +32,7 @@ pub struct Range<'a> {
 
 impl Range<'_> {
     /// Whether it is the range of a pull request: one with an empty target, as on a push, is none,
-    /// and each check runs without a range (API-gate-runs-the-carried-list §6).
+    /// and each check runs without a range (API-gate-runs-lists-per-release §6).
     pub fn is_pull_request(&self) -> bool {
         !self.target.is_empty()
     }
@@ -126,10 +126,10 @@ const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
 /// for v0.15.0, the first that ships no `scripts/`: the checks of the last runner, the one of the
 /// template's `main` at the commit of the copies, ebf7c7a7, each under that runner's label and in
 /// its order, `shell/mode` with the two other rules of the shell lint in an entry of its own
-/// (API-gate-runs-the-carried-list §1, ARCH-rules-ported-or-declared §11), and `comments/width`
+/// (API-gate-runs-lists-per-release §1, ARCH-rules-ported-or-declared §11), and `comments/width`
 /// with the other rules of the width, which port no check of the runner, in one of its own
 /// (API-comment-width-rules-per-kind §8). The two entries of the GitHub adapter are
-/// labelled by what they run (API-gate-runs-the-carried-list §7).
+/// labelled by what they run (API-gate-runs-lists-per-release §7).
 const V0_16_0: &[Entry] = &[
     entry("Documentation consistency", "scripts/check-docs.sh"),
     entry("Budget check", "scripts/check-budget.sh"),
@@ -202,7 +202,7 @@ fn read_as(lists: &[List<'_>], release: Version) -> Option<Version> {
 
 /// The list of `lists` a tree as `placed` is held to: for a release the README names, the list of
 /// the latest release at or before it; for `unreleased`, the newest; none otherwise. `nuc gate`,
-/// the rules, and the sensors each read a tree by it (API-gate-runs-the-carried-list §1,
+/// the rules, and the sensors each read a tree by it (API-gate-runs-lists-per-release §1,
 /// API-rules-read-the-carried-list §1, API-floor-at-v0-16-0 §2, §3).
 pub fn held_in<'a>(lists: &[List<'a>], placed: &Placed) -> Option<List<'a>> {
     let at = match placed {
@@ -226,7 +226,7 @@ pub fn list_for(release: Version) -> Option<List<'static>> {
 /// The list a run takes, for the tree as `placed`, which the floor kept
 /// (API-floor-at-v0-16-0 §1): the list of the release the README names, read as the latest of
 /// `lists` at or before it, or for `unreleased` the newest. A tree whose README names no release,
-/// a tag `nuc` cannot place, or none at all is not decided (API-gate-runs-the-carried-list §1).
+/// a tag `nuc` cannot place, or none at all is not decided (API-gate-runs-lists-per-release §1).
 pub fn source<'a>(lists: &[List<'a>], placed: &Placed) -> Result<List<'a>, String> {
     if let Some(list) = held_in(lists, placed) {
         return Ok(list);
@@ -257,7 +257,7 @@ impl List<'_> {
     /// be read, `turned_on` is none, and the entry runs whole and fails on the file. The `range`
     /// of a pull request fills the words of the sensors and the fixups check, as the runner's
     /// arrays do; one with an empty target is no pull request
-    /// (API-gate-runs-the-carried-list §1, §14).
+    /// (API-gate-runs-lists-per-release §1, §14).
     pub fn plan(&self, turned_on: Option<&[String]>, range: Option<&Range<'_>>) -> Vec<Check> {
         let range = range.filter(|range| range.is_pull_request());
         self.entries

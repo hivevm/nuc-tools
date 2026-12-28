@@ -2,7 +2,7 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are those the bash sensors printed on twins of the fixtures.
-//! Verifies: API-command-line-and-claim-exits, API-sensors-ported-to-the-list, G-9
+//! Verifies: API-command-line-explains-clauses, API-sensors-ported-or-own, G-9
 
 mod support;
 
@@ -288,8 +288,8 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 }
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
-/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-lists-per-release
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
     let fixture = Fixture::project("contract-usage-gate", CONFIG, README);
@@ -398,7 +398,7 @@ fn every_rule_keeps_its_id_and_is_explained() {
 /// Each sensor `nuc sense` ports answers `nuc explain` under the name `nuc sense` takes: what it
 /// reads and what it reports, and what `--require` fails on where the sensor takes the option. A
 /// name that is neither a rule nor a sensor is refused as before.
-/// Verifies: API-command-line-and-claim-exits, G-6
+/// Verifies: API-command-line-explains-clauses, G-6
 #[test]
 fn every_sensor_is_explained_under_the_name_nuc_sense_takes() {
     let fixture = Fixture::new("contract-explain-sensors");
@@ -528,9 +528,9 @@ fn run_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// Verifies: API-command-line-and-claim-exits, API-pre-push-names-uncommitted-paths, G-6
-/// Verifies: API-toml-refusals-keyed, API-sensors-ported-to-the-list
-/// Verifies: API-upgrade-writes-pin-drops-checks, API-floor-at-v0-16-0
+/// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
+/// Verifies: API-toml-refusals-keyed, API-sensors-ported-or-own
+/// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     assert!(
@@ -774,7 +774,7 @@ fn test_texts() -> Vec<String> {
         .collect()
 }
 
-/// Verifies: API-command-line-and-claim-exits, NUC-decisions-cite-tests
+/// Verifies: API-command-line-explains-clauses, NUC-decisions-cite-tests
 #[test]
 fn every_key_is_shown_by_a_test_or_listed_with_its_reason() {
     let root = support::sources::root();
@@ -801,7 +801,7 @@ fn every_key_is_shown_by_a_test_or_listed_with_its_reason() {
     assert!(findings.is_empty(), "{}", findings.join("\n"));
 }
 
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn a_key_no_test_or_table_shows_is_named_and_one_a_table_shows_is_not() {
     let keys = ["a/b:shown", "a/b:tabled", "a/b:untested", "c/d:one"];
@@ -831,7 +831,7 @@ fn a_key_no_test_or_table_shows_is_named_and_one_a_table_shows_is_not() {
     );
 }
 
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn a_key_named_only_in_a_comment_is_not_shown() {
     let text = "/// Shows [a/b:doc].\n    // a/b:line\nlet _ = keys; // a/b:trailing\n\
@@ -848,7 +848,7 @@ fn a_key_named_only_in_a_comment_is_not_shown() {
     }
 }
 
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn a_listed_key_without_a_reason_or_shown_after_all_fails() {
     let keys = ["a/b:shown", "a/b:gone"];
@@ -1007,7 +1007,7 @@ fn rule_load_refused(result: Result<String, String>, key: &str) -> String {
 /// drops of a proposed successor and the prose of an ADR in force among it; the skills follow,
 /// largest first, a hidden one, one without `SKILL.md`, and one whose `SKILL.md` is a directory
 /// left out.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[test]
 fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s() {
     let fixture = rule_load_fixture("rule-load-report");
@@ -1050,7 +1050,7 @@ fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s
     );
 }
 
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[test]
 fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     let fixture = rule_load_fixture("rule-load-bare");
@@ -1066,7 +1066,7 @@ fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
 /// On a tree of v0.16.0 or later, or of `unreleased`, the sensor compares no blob and runs no
 /// script of the tree: it reports with `nuc`'s port, whether the binding ADRs sensor is another
 /// file or none. A tree with the runner is refused at the floor, and runs nothing either.
-/// Verifies: API-sensors-ported-to-the-list, API-floor-at-v0-16-0, Q-7
+/// Verifies: API-sensors-ported-or-own, API-floor-at-v0-16-0, Q-7
 #[test]
 fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
     let fixture = rule_load_fixture("rule-load-list");
@@ -1105,7 +1105,7 @@ fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
 
 /// The bash reports 56 words on both trees, its binding ADRs sensor 53; `nuc`'s port refuses each,
 /// and the sensor exits 2 with its own key, the port's in its message.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[test]
 fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
     for (name, file, text, key) in [
@@ -1136,7 +1136,7 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
 }
 
 /// The bash's awk prints `a` of a skill named `a b`.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[test]
 fn rule_load_refuses_a_skill_whose_name_awk_splits() {
     let fixture = rule_load_fixture("rule-load-skill-name");
@@ -1146,7 +1146,7 @@ fn rule_load_refuses_a_skill_whose_name_awk_splits() {
 
 /// What the bash reads through a link outside the repository, or as 0 words since it cannot read
 /// it, is not decided.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[cfg(unix)]
 #[test]
 fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
@@ -1191,7 +1191,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
 
 /// A skill's name that is no UTF-8 is not decided. On Linux alone, whose file systems take such a
 /// name, where APFS refuses it.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[cfg(target_os = "linux")]
 #[test]
 fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
@@ -1220,7 +1220,7 @@ fn sensor_refused(fixture: &Fixture, key: &str, args: &[&str]) -> String {
 
 /// A base that resolves to no commit is not decided by a sensor that reads a change, where the
 /// bash exits 2.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[test]
 fn a_base_that_resolves_to_no_commit_is_not_decided() {
     let fixture = project("sense-ref", RELEASE_LINE, LINE);
@@ -1241,7 +1241,7 @@ fn a_base_that_resolves_to_no_commit_is_not_decided() {
 /// A file a sensor reads that holds a NUL byte, which the bash's awk and grep do not read as they
 /// read the other bytes, is not decided: the overview of `revision-due`, a ticket of
 /// `plan-frontier`, and a file of rules of `plain-rules` that the working tree adds.
-/// Verifies: API-sensors-ported-to-the-list, Q-1
+/// Verifies: API-sensors-ported-or-own, Q-1
 #[test]
 fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
     let fixture = project("sense-nul-overview", RELEASE_LINE, "\0");
@@ -1257,7 +1257,7 @@ fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
 
 /// The directory of the workflows that resolves outside the repository is not listed, and
 /// `action-refs` is not decided.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[cfg(unix)]
 #[test]
 fn action_refs_refuses_workflows_outside_the_repository() {
@@ -1273,7 +1273,7 @@ fn action_refs_refuses_workflows_outside_the_repository() {
 /// A name git gives that is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// the sensor would read by it: a branch `backlog` reads the entries of, and a file of rules. On
 /// Linux alone, whose file systems take such a name.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[cfg(target_os = "linux")]
 #[test]
 fn a_path_git_names_that_is_no_utf_8_is_not_decided() {
@@ -1500,7 +1500,7 @@ tokens 120 + 3400 cached
 /// as the bash of v0.15.0, the repeats and the tokens of each merge, and alike where the README
 /// says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the same
 /// under two time zones, since git gives the times in seconds since the epoch.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[test]
 fn work_measures_reports_the_merges_as_the_bash() {
     for release in ["v0.16.0", "unreleased"] {
@@ -1522,7 +1522,7 @@ fn work_measures_reports_the_merges_as_the_bash() {
 /// hand-off commit of its branch, else from the merge message, and says where neither has it; the
 /// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
 /// `--since` a name that is no tag exits 2.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
     let fixture = merges_fixture("sense-notes", "v0.16.0");
@@ -1571,7 +1571,7 @@ fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
 /// A tag whose name is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// release-notes would read the merges since it: exit 2 with `[sense/release-notes:name]`, where
 /// the bash reports.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[cfg(unix)]
 #[test]
 fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
@@ -1614,7 +1614,7 @@ fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
 /// The hand-off commit of review-binding is no merge: a merge with a
 /// `Reviewed-tree:` trailer between the base and the head binds nothing, as the bash's
 /// `git rev-list --no-merges` leaves it out.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[test]
 fn review_binding_reads_no_merge_as_the_hand_off_commit() {
     let fixture = Fixture::project("sense-rb-merge", CONFIG, RELEASE_LINE);
@@ -1647,7 +1647,7 @@ fn review_binding_reads_no_merge_as_the_hand_off_commit() {
 
 /// Without main, `nuc sense work-measures` reads no merge, and without a tag `v*` that `HEAD`
 /// holds, `nuc sense release-notes` reads none, as their bash says.
-/// Verifies: API-sensors-ported-to-the-list
+/// Verifies: API-sensors-ported-or-own
 #[test]
 fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
     let fixture = merges_fixture("sense-nothing", "v0.16.0");
@@ -3934,7 +3934,7 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     );
 }
 
-/// The eleven sensors API-sensors-ported-to-the-list ports
+/// The eleven sensors API-sensors-ported-or-own ports
 /// are known to `nuc sense`: none is refused as unknown, and the two it leaves to the bash are
 /// refused as unknown by
 /// `the_sensors_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
@@ -4497,7 +4497,7 @@ fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given() {
 
 /// `--hand-off <file>` is an argument the sensor does not read, and `nuc sense` exits 2 before it
 /// tests the file, as the bash does.
-/// Verifies: API-sensors-ported-to-the-list, Q-12
+/// Verifies: API-sensors-ported-or-own, Q-12
 #[test]
 fn review_binding_refuses_a_hand_off_file() {
     let fixture = review_project("sense-review-commit-file");
@@ -4530,7 +4530,7 @@ fn read(fixture: &Fixture, path: &str) -> String {
     std::fs::read_to_string(fixture.root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks, G-4
+/// Verifies: API-upgrade-merges-rules-and-setup, G-4
 #[test]
 fn upgrade_replaces_the_base_and_moves_the_release_line() {
     let template = two_releases();
@@ -4580,7 +4580,7 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks, G-4
+/// Verifies: API-upgrade-merges-rules-and-setup, G-4
 #[test]
 fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4641,7 +4641,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 /// read in turn, and a file only it sources stays too. A word of another form sources
 /// nothing, nor does a file without `.sh` or a script the new release has, and a file the new
 /// release keeps is no judgment.
-/// Verifies: API-upgrade-writes-pin-drops-checks, G-4
+/// Verifies: API-upgrade-merges-rules-and-setup, G-4
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     let project = support::upgrade::sourced_project();
@@ -4694,7 +4694,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     );
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4727,7 +4727,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     }
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4757,7 +4757,7 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_the_mode_of_the_new_release() {
@@ -4785,7 +4785,7 @@ fn upgrade_writes_the_mode_of_the_new_release() {
     );
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     let template = two_releases();
@@ -4811,7 +4811,7 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.17.0\n");
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
     use support::upgrade::template;
@@ -4970,7 +4970,7 @@ fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
 /// A write of the plan that fails once the run has written refuses it, `write`, and names what
 /// it wrote before: here a directory the user may not write to, which `scripts/check-docs.sh`
 /// of the new release stands in.
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
@@ -5001,7 +5001,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
     );
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks, G-5
+/// Verifies: API-upgrade-merges-rules-and-setup, G-5
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
@@ -5053,7 +5053,7 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
 /// the reason `old`, exit 2, and `nuc` 0.14.0 named as the release that takes it up to v0.16.0,
 /// whatever release it asks for; so is a project of v0.16.0 or of `unreleased` with the runner,
 /// with the reason `floor`. Nothing is written.
-/// Verifies: API-upgrade-writes-pin-drops-checks, API-floor-at-v0-16-0
+/// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
 #[test]
 fn upgrade_refuses_a_project_below_the_floor() {
     let template = two_releases();
@@ -5110,7 +5110,7 @@ fn upgrade_refuses_a_project_below_the_floor() {
     }
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks, G-5
+/// Verifies: API-upgrade-merges-rules-and-setup, G-5
 #[test]
 fn upgrade_judges_nuc_toml_before_anything_else() {
     let template = two_releases();
@@ -5194,7 +5194,7 @@ fn recut() -> (Fixture, Fixture) {
     (template, project)
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     let (gone, kept) = recut_ids();
@@ -5290,7 +5290,7 @@ fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
 /// A hook the new release's blob list pins is another repository's, which `docs/adr-refs` does
 /// not read, so its citation of a removed ADR is none; a script of the project's with the same
 /// line is one.
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
     let (gone, _) = recut_ids();
@@ -5314,7 +5314,7 @@ fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
 
 /// A file marked `linguist-generated` is still read for `upgrade/citation`, since `docs/adr-refs`
 /// reads it for an identifier that matches no ADR, which a removed ADR becomes.
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_lists_a_citation_in_a_file_marked_generated() {
     let (gone, _) = recut_ids();
@@ -5338,7 +5338,7 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
 /// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
 /// pins is read for no citation, though the list as the plan leaves it does not pin it.
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let (gone, _) = recut_ids();
@@ -5445,7 +5445,7 @@ fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fi
 /// hooks' blob list is written by the writer of `nuc blobs` from the new release's list, each hook
 /// line with the blob of the hook written, though that list's blobs are stale, so that it names the
 /// release of the hooks and `hooks/pin` passes; it is no judgment.
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
     let release = support::SHIMS_RELEASE;
@@ -5470,7 +5470,7 @@ fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
 
 /// Where the working tree settles a hook the list names into a judgment, the list is not written by
 /// its hooks; where it settles the list itself into one, its own file stays as it was.
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_writes_no_hooks_list_over_a_hook_or_a_list_the_working_tree_keeps() {
     let hook = ".githooks/reference-transaction";
@@ -5553,8 +5553,8 @@ fn checks_project(name: &str, checks: &str) -> Fixture {
 /// A check an interpreter runs on a deleted file is left as it was and listed at its `[[check]]`
 /// line, past `env` too; one whose program the release deletes is dropped whole with its comment
 /// and listed on `nuc.toml`; one that names a deleted file otherwise loses it from its run; and one
-/// `nuc upgrade` cannot edit is listed (API-upgrade-writes-pin-drops-checks).
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// `nuc upgrade` cannot edit is listed (API-upgrade-merges-rules-and-setup).
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
     let checks = "\n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"x.sh\", \"docs/a.md\"]\n\
@@ -5611,7 +5611,7 @@ fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
 /// Each form of `source` the ADR reads keeps the library the release deletes and lists the line
 /// that holds the word, past a separator, a keyword, a continuation, in a heredoc, in a string,
 /// and after a separator in a comment; each form it leaves sources nothing, and the library goes.
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
     use support::upgrade::template;
@@ -5700,7 +5700,7 @@ fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
     }
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks
+/// Verifies: API-upgrade-merges-rules-and-setup
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
     let (_template, project) = recut();
@@ -5721,7 +5721,7 @@ fn upgrade_lists_a_take_up_that_skips_a_release() {
     );
 }
 
-/// Verifies: API-upgrade-writes-pin-drops-checks, G-6
+/// Verifies: API-upgrade-merges-rules-and-setup, G-6
 #[test]
 fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
     let fixture = Fixture::project("upgrade-explain", UPGRADE_TOML, README);
@@ -5765,7 +5765,7 @@ fn branch_canary(merged: &support::branch::Merged) -> (String, std::path::PathBu
 
 /// `nuc branch drop` fetches the local bare remote over `file`, takes up `origin/main` by a
 /// fast-forward, deletes the merged branch, and names the deletion of the remote's.
-/// Verifies: API-command-line-and-claim-exits SEC-git-transport-on-users-route
+/// Verifies: API-command-line-explains-clauses SEC-git-transport-on-users-route
 #[test]
 fn branch_drop_takes_up_main_and_deletes_the_merged_branch() {
     let merged = support::branch::Merged::new("branch-drop", support::branch::RELEASE);
@@ -5779,7 +5779,7 @@ fn branch_drop_takes_up_main_and_deletes_the_merged_branch() {
 }
 
 /// `--repo` names the repository; the script's `--root` and any other argument exit 2.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_drop_takes_repo_and_refuses_root() {
     let merged = support::branch::Merged::new("branch-root", support::branch::RELEASE);
@@ -5804,7 +5804,7 @@ fn branch_drop_takes_repo_and_refuses_root() {
 
 /// A hook in the repository's hooks directory that a switch, a merge, or a ref's change would run
 /// is not run.
-/// Verifies: API-command-line-and-claim-exits G-10
+/// Verifies: API-command-line-explains-clauses G-10
 #[cfg(unix)]
 #[test]
 fn branch_drop_runs_no_hook() {
@@ -5834,7 +5834,7 @@ fn branch_drop_runs_no_hook() {
 /// after the fetch and before the switch, and one on a tracked path before any step; `HEAD` and
 /// the working tree stay as they were, and the filter's driver does not run. The fast-forward
 /// writes a path the switch removed, the branch's own, by the attributes `origin/main` brings.
-/// Verifies: G-10 API-command-line-and-claim-exits §8 API-command-line-and-claim-exits §11
+/// Verifies: G-10 API-command-line-explains-clauses §8 API-command-line-explains-clauses §11
 #[test]
 fn branch_drop_refuses_an_active_filter_before_it_writes() {
     for (case, path) in [
@@ -5997,9 +5997,9 @@ fn floor_refused(output: &std::process::Output, why: &str, key: &str, case: &str
 /// the reason `floor`, and write nothing on the standard output. `nuc check`, `nuc gate`, and
 /// `nuc sense` ask the floor before `nuc.toml`: a tree whose `nuc.toml` is missing, or names a
 /// `nuc` newer than this one, gets the same refusal. So does each subcommand of `nuc branch`, one
-/// whose `nuc.toml` cannot be read included (API-command-line-and-claim-exits §8). The hooks have
+/// whose `nuc.toml` cannot be read included (API-command-line-explains-clauses §8). The hooks have
 /// their test in `tests/hooks.rs`, `nuc upgrade` one of its own below.
-/// Verifies: API-floor-at-v0-16-0, Q-1, API-command-line-and-claim-exits §8
+/// Verifies: API-floor-at-v0-16-0, Q-1, API-command-line-explains-clauses §8
 #[test]
 fn every_command_refuses_a_tree_below_the_floor() {
     for (release, runner, why) in BELOW_FLOOR {
@@ -6227,7 +6227,7 @@ fn branch_drop_names_a_transport_key_with_a_space_in_full() {
 }
 
 /// A submodule checked out is refused before any step: a status would ask its own git.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_drop_refuses_a_submodule_checked_out() {
     let merged = support::branch::Merged::new("branch-submodule", support::branch::RELEASE);
@@ -6278,7 +6278,7 @@ fn branch_drop_fetches_from_the_first_of_two_urls() {
 
 /// A filter driver that only smudges runs as the switch writes a file, so `nuc branch drop`
 /// refuses it as it refuses one that cleans.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_drop_refuses_a_filter_that_only_smudges() {
     let merged = support::branch::Merged::new("branch-smudge", support::branch::RELEASE);
@@ -6332,7 +6332,7 @@ fn a_filter_that_only_smudges_is_quieted_for_a_step_and_left_to_a_status_and_a_h
 /// A filter driver that only smudges runs as git writes a file, never as the status hashes one. A
 /// branch that contains `origin/main` already has `nuc branch ready` write nothing, so a tracked
 /// path under such a driver passes, as it passes the script.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_ready_passes_a_filter_that_only_smudges_where_it_writes_nothing() {
     let checkout = Fixture::project(
@@ -6529,7 +6529,7 @@ fn remote_branch(origin: &str, branch: &str) -> Option<String> {
 
 /// `nuc branch claim` creates the ticket's branch at `main` and prints it; with a remote, it pushes
 /// a commit of its own on top of the remote's `main` first, which the local branch then points at.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim");
@@ -6572,7 +6572,7 @@ fn branch_claim_claims_a_ticket_locally_and_on_a_remote() {
 
 /// Two clones claim the same ticket on one remote: one claims it, the other exits 3, where the
 /// script exits 2, and the remote holds the one branch the first pushed.
-/// Verifies: API-command-line-and-claim-exits §7 G-10 API-command-line-and-claim-exits §8
+/// Verifies: API-command-line-explains-clauses §7 G-10 API-command-line-explains-clauses §8
 #[test]
 fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
     let (first, remote, origin) = claim_fixture("branch-claim-race");
@@ -6617,7 +6617,7 @@ fn branch_claim_lets_one_of_two_clones_claim_a_ticket() {
 /// `nuc branch claim` keeps exit 2 for each refusal of its own: no committer, with the key
 /// `[branch/claim:identity]`, no `nuc.toml`, with `[config/toml:missing]`, and a usage error, with
 /// no key. Only a lost claim exits 3.
-/// Verifies: API-command-line-and-claim-exits §7, API-command-line-and-claim-exits §8
+/// Verifies: API-command-line-explains-clauses §7, API-command-line-explains-clauses §8
 #[test]
 fn branch_claim_exits_2_on_its_own_refusals() {
     let (checkout, _remote, _origin) = claim_fixture("branch-claim-refusals");
@@ -6654,7 +6654,7 @@ fn branch_claim_exits_2_on_its_own_refusals() {
 /// with a line that opens with `nuc:` and no `branch/` key, but a claim outside a git working
 /// tree, which exits 1 with its script's line.
 /// `branch_drop_refuses_an_active_filter_before_it_writes` holds a refusal with a key.
-/// Verifies: API-command-line-and-claim-exits §8
+/// Verifies: API-command-line-explains-clauses §8
 #[test]
 fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
     let (checkout, _remote, _origin) = claim_fixture("branch-no-key");
@@ -6721,7 +6721,7 @@ fn branch_ends_without_a_key_where_the_script_refuses_or_a_claim_is_lost() {
 
 /// The claim's push runs no pre-push hook, neither the one of the hooks directory nor one the
 /// configuration defines, as the script's `--no-verify` skips it.
-/// Verifies: API-command-line-and-claim-exits G-10
+/// Verifies: API-command-line-explains-clauses G-10
 #[cfg(unix)]
 #[test]
 fn branch_claim_runs_no_pre_push_hook() {
@@ -6821,7 +6821,7 @@ fn branch_claim_passes_a_signer_nothing_asks_for() {
 
 /// The script reads an empty remote as none, and no argument past the remote; so does `nuc branch
 /// claim`.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_claim_reads_its_arguments_as_the_script_does() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-arguments");
@@ -7002,7 +7002,7 @@ fn branch_claim_refuses_a_push_a_global_rewrite_redirects() {
 }
 
 /// The claim pushes the ticket's branch and nothing else: no tag `push.followTags` would add.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_claim_pushes_the_branch_alone() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-follow-tags");
@@ -7042,7 +7042,7 @@ fn branch_claim_fetches_no_bundle() {
 
 /// The claim script takes a URL in place of a remote's name, and so does `nuc branch claim`: it
 /// fetches the remote's `main` from it and pushes the claim there.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_claim_claims_on_a_remote_named_by_its_url() {
     let (checkout, _remote, origin) = claim_fixture("branch-claim-url");
@@ -7202,7 +7202,7 @@ fn ready_canary(diverged: &support::branch::Diverged) -> (String, std::path::Pat
 /// `nuc branch ready` rebases the branch onto `origin/main` and names the push. The ADR index both
 /// sides added a row to merges through `nuc`'s own driver: the driver's file under `.githooks/`,
 /// which the configuration names, writes a canary and is not run.
-/// Verifies: API-command-line-and-claim-exits SEC-branch-merges-through-either-driver
+/// Verifies: API-command-line-explains-clauses SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_rebases_and_merges_the_index_through_nuc() {
     let diverged = support::branch::Diverged::new("branch-ready", support::branch::RELEASE, false);
@@ -7309,7 +7309,7 @@ fn branch_ready_refuses_another_merge_driver() {
 }
 
 /// A rebase that conflicts stops as the script's does: exit 1, the rebase in progress.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
     let diverged =
@@ -7336,7 +7336,7 @@ fn branch_ready_stops_on_a_conflict_with_the_rebase_in_progress() {
 }
 
 /// A hook a rebase would run is not run.
-/// Verifies: API-command-line-and-claim-exits G-10
+/// Verifies: API-command-line-explains-clauses G-10
 #[cfg(unix)]
 #[test]
 fn branch_ready_runs_no_hook() {
@@ -7367,7 +7367,7 @@ fn branch_ready_runs_no_hook() {
 
 /// An active filter on a path the rebase writes, a signer of the repository's own configuration,
 /// and a release before the floor are each refused before the rebase.
-/// Verifies: API-command-line-and-claim-exits SEC-branch-merges-through-either-driver
+/// Verifies: API-command-line-explains-clauses SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
     for case in ["filter", "sign", "release"] {
@@ -7420,7 +7420,7 @@ fn branch_ready_refuses_a_filter_a_signer_and_an_earlier_release() {
 /// A hook the configuration defines, `hook.<name>.command` on the events a switch, a merge, a
 /// rebase, or a ref's change would run it on, which git runs whatever `core.hooksPath` says, is
 /// not run by `nuc branch drop` or `nuc branch ready`.
-/// Verifies: API-command-line-and-claim-exits G-10
+/// Verifies: API-command-line-explains-clauses G-10
 #[test]
 fn branch_commands_run_no_hook_the_configuration_defines() {
     let events = [
@@ -7743,7 +7743,7 @@ fn branch_ready_runs_no_filter_on_a_path_of_a_conflict() {
 /// An active filter on a path only the rebase writes is refused before it: one whose attribute
 /// only `origin/main` brings, also where its driver only smudges, and one a commit of the branch
 /// adds and a later one deletes.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
     for case in ["brought", "smudged", "between"] {
@@ -7802,7 +7802,7 @@ fn branch_ready_refuses_a_filter_on_a_path_only_the_rebase_writes() {
 
 /// Without a committer git knows under the environment `nuc` passes, the rebase is refused before
 /// it starts, rather than stopping in its middle.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 /// Verifies: SEC-branch-merges-through-either-driver
 #[test]
 fn branch_ready_refuses_without_a_committer() {
@@ -7832,7 +7832,7 @@ fn branch_ready_refuses_without_a_committer() {
 /// The last line names the host's step that marks the pull request ready, as the readiness script
 /// words it, on v0.16.0 and on a tree that says `unreleased`. Each line is the one the template's
 /// `scripts/ready-for-main.sh` of the last runner prints on the same fixture.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_ready_names_the_host_s_step() {
     for release in ["v0.16.0", "unreleased"] {
@@ -7874,7 +7874,7 @@ fn hand_off(checkout: &Fixture) {
 /// On a tree that says `unreleased`, a branch whose head is no hand-off commit is
 /// refused and stays where it was; with the hand-off, the rebase keeps it at the head even where
 /// the clone sets `rebase.backend=apply`, whose rebase stops at an empty commit.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_ready_from_v0_14_4_asks_for_the_hand_off_and_keeps_it_on_any_backend() {
     let readme = "# Fixture\n\n- **Template release:** unreleased\n";
@@ -7953,7 +7953,7 @@ fn hand_off_with(checkout: &Fixture, headings: &[&str]) {
 /// ready` passes a hand-off with the five in their order and a sixth after Review, and refuses one
 /// without a section, with two swapped, or with Review twice: exit 2, nothing on the standard
 /// output, a line that opens with `nuc:`, names the heading, and ends in the key, `HEAD` unmoved.
-/// Verifies: API-ready-judges-base-and-main API-command-line-and-claim-exits
+/// Verifies: API-ready-judges-base-and-main API-command-line-explains-clauses
 #[test]
 fn branch_ready_refuses_a_hand_off_without_its_five_sections_in_order() {
     let five = [
@@ -8222,7 +8222,7 @@ fn assert_lane_refused(checkout: &Fixture, case: &str, words: &[&str]) {
 /// path passes with `Lane: risky` and is refused with routine or normal; so are a rename out of a
 /// risky path and its deletion with routine, a rename from a normal path into a routine one with
 /// routine, and a path outside the routine ones with routine.
-/// Verifies: API-ready-judges-base-and-main API-command-line-and-claim-exits
+/// Verifies: API-ready-judges-base-and-main API-command-line-explains-clauses
 #[test]
 fn branch_ready_refuses_a_lane_below_its_paths() {
     let accepted = Some("🟢 accepted");
@@ -8301,7 +8301,7 @@ fn branch_ready_refuses_a_lane_below_its_paths() {
 /// A hand-off without the trailer `Lane:`, with two, or with a value that names no lane is
 /// refused where the ADR of the lanes is accepted, and passes where the merge base holds it
 /// proposed or not at all.
-/// Verifies: API-ready-judges-base-and-main API-command-line-and-claim-exits
+/// Verifies: API-ready-judges-base-and-main API-command-line-explains-clauses
 #[test]
 fn branch_ready_asks_for_one_lane_where_the_adr_is_accepted() {
     let docs = |c: &Fixture| {
@@ -8387,7 +8387,7 @@ fn branch_ready_reads_the_adr_and_the_table_of_the_lanes_at_the_merge_base() {
 /// with normal by the empty table of the base; where the `nuc.toml` there cannot be read, as for
 /// an empty string among its paths, the lane is refused naming the merge base, though the
 /// branch's own file reads.
-/// Verifies: API-ready-judges-base-and-main API-command-line-and-claim-exits
+/// Verifies: API-ready-judges-base-and-main API-command-line-explains-clauses
 #[test]
 fn branch_ready_takes_the_table_of_the_merge_base() {
     let plain = format!("minimum = \"{}\"\nrules = []\n", nuc::config::LANES_SINCE);
@@ -8634,7 +8634,7 @@ fn branch_ready_is_explained_with_its_lane() {
 
 /// A `nuc.toml` with `[lanes]` reads for `nuc check`; a malformed one is refused as unreadable,
 /// naming the table and the key, and exits 2.
-/// Verifies: API-command-line-and-claim-exits API-toml-refusals-keyed
+/// Verifies: API-command-line-explains-clauses API-toml-refusals-keyed
 #[test]
 fn check_reads_lanes_and_refuses_a_malformed_one() {
     let fixture = Fixture::project("check-lanes", &laned_toml(), support::branch::RELEASE);
@@ -8711,7 +8711,7 @@ fn branch_ready_from_v0_14_4_refuses_a_hand_off_with_a_diff_and_runs_no_diff_dri
 /// A branch whose head is the empty hand-off commit keeps it at its head through the
 /// rebase onto a moved `origin/main`, as the readiness script's `git rebase` keeps a commit that
 /// starts empty: its message and its trailers stay, and it changes no path.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_ready_keeps_the_empty_hand_off_commit_at_the_head() {
     let diverged = support::branch::Diverged::new("branch-ready-hand-off", RELEASE_LINE, false);
@@ -8753,7 +8753,7 @@ fn branch_ready_keeps_the_empty_hand_off_commit_at_the_head() {
 
 /// Each copy under `tests/passes/` is the blob its line of `tests/passes.blobs` names, and each
 /// line has its copy, so that a copy edited by hand fails here.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn each_copy_of_a_table_of_a_pass_is_the_blob_its_line_names() {
     let root = support::sources::root();
@@ -8850,7 +8850,7 @@ fn gate(fixture: &Fixture, bash: bool, args: &[&str]) -> std::process::Output {
 /// `nuc gate` runs the list `nuc` carries: the documentation check in-process, where `nuc.toml`
 /// turns on every `docs/` rule; each check's line and the summary on the standard error, nothing
 /// on the standard output of a green tree, the checks in the order of the list.
-/// Verifies: API-gate-runs-the-carried-list, API-floor-at-v0-16-0
+/// Verifies: API-gate-runs-lists-per-release, API-floor-at-v0-16-0
 #[test]
 fn gate_runs_the_documentation_check_in_process() {
     let fixture = gate_fixture("gate-green", "");
@@ -8875,7 +8875,7 @@ fn gate_runs_the_documentation_check_in_process() {
 
 /// A check of the list whose rules `nuc.toml` leaves off is skipped and named so, and the gate
 /// stays green: a check the project has not turned on turns no green tree red.
-/// Verifies: API-gate-runs-the-carried-list, Q-6
+/// Verifies: API-gate-runs-lists-per-release, Q-6
 #[test]
 fn gate_skips_a_check_of_the_list_whose_rules_are_all_left_off() {
     let fixture = gate_fixture("gate-off", "");
@@ -8894,7 +8894,7 @@ fn gate_skips_a_check_of_the_list_whose_rules_are_all_left_off() {
 
 /// A finding of an in-process check stands on the standard output in the line form of `nuc
 /// check`, and the check stands under the failed ones on the standard error.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_prints_the_findings_of_a_failed_check_and_names_it_as_failed() {
     let fixture = gate_fixture("gate-broken", "");
@@ -8922,7 +8922,7 @@ fn gate_prints_the_findings_of_a_failed_check_and_names_it_as_failed() {
 }
 
 /// `--verbose` shows all each check printed; an unknown argument exits 2 with the usage.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
     let fixture = gate_fixture("gate-verbose", "");
@@ -8952,7 +8952,7 @@ fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
 /// Where `nuc.toml` is missing, cannot be read, or asks for a newer `nuc`, each check of rules runs
 /// in-process and fails on the file, and none is skipped: the fate of an entry of a list `nuc`
 /// carries, planned the same way.
-/// Verifies: API-gate-runs-the-carried-list, Q-1
+/// Verifies: API-gate-runs-lists-per-release, Q-1
 #[test]
 fn gate_fails_each_check_in_process_on_a_nuc_toml_it_cannot_read() {
     let fixture = gate_fixture("gate-toml-unread", "");
@@ -9009,7 +9009,7 @@ const GATE_STEP: &str =
 /// check` names no release in its findings, so the equality with the tree at the newest decides
 /// for it. The sensor rule-load has a test of its
 /// own, on a tree of its own.
-/// Verifies: API-floor-at-v0-16-0, API-gate-runs-the-carried-list
+/// Verifies: API-floor-at-v0-16-0, API-gate-runs-lists-per-release
 /// Verifies: API-pre-push-names-uncommitted-paths
 #[test]
 fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
@@ -9065,7 +9065,7 @@ fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
 
 /// A `nuc.toml` naming a rule no `nuc` knows fails each check and sensor of the list with the
 /// refusal of `nuc.toml`, and the run exits 1.
-/// Verifies: API-gate-runs-the-carried-list, API-toml-refusals-keyed
+/// Verifies: API-gate-runs-lists-per-release, API-toml-refusals-keyed
 #[test]
 fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
     let mut rules = docs_rules();
@@ -9094,7 +9094,7 @@ fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
 /// exactly the arguments `nuc sense` takes: for each sensor and each shape of arguments,
 /// `nuc sense` exits 2 where `takes` refuses them, and otherwise decides. `--repo`, which
 /// `nuc sense` takes for every command and no runner's line passes, is left out.
-/// Verifies: API-gate-runs-the-carried-list, API-sensors-ported-to-the-list
+/// Verifies: API-gate-runs-lists-per-release, API-sensors-ported-or-own
 #[test]
 fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
     let fixture = project("sense-takes", README, LINE);
@@ -9227,7 +9227,7 @@ fn bash_lines(fixture: &Fixture, lines: &[(&str, &str, &str)]) {
 /// a passing one, the last line that is not blank follows, its carriage return kept. That is the
 /// line the runner's `grep -v` and `tail` pick in the C locale. Its command substitution strips
 /// line feeds alone.
-/// Verifies: API-gate-runs-the-carried-list, Q-10
+/// Verifies: API-gate-runs-lists-per-release, Q-10
 #[test]
 fn gate_passes_on_what_a_script_prints_unchanged_bytes_that_are_no_utf8_among_them() {
     let fixture = bash_tree(
@@ -9436,7 +9436,7 @@ fn until(
 /// them in the order of the list: a first check that waits for the second to have run sees it
 /// with 4 at once, and not with 1, which runs them one after another; the output is the same,
 /// in the order of the list, though the first ends last with 4.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_shows_its_checks_in_the_order_of_the_list_whatever_the_job_count() {
     let fixture = bash_tree(
@@ -9503,7 +9503,7 @@ fn gate_ended(
 /// standard error while the last check waits for a file, and once the test writes it, the whole
 /// output and the exit code are those of a run that printed it all at the end. Which of the two
 /// is the slowest depends on the clock, so either may be named.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_shows_a_failed_check_while_a_later_one_still_runs() {
     let fixture = bash_tree(
@@ -9542,7 +9542,7 @@ fn gate_shows_a_failed_check_while_a_later_one_still_runs() {
 /// run in its place one after another, so that the run has taken the end of the second in by the
 /// time the fourth starts. Nothing of the second stands on the standard error before the test
 /// writes the file, and then each line stands in the order of the list.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_shows_no_check_before_one_above_it_has_ended() {
     let fixture = bash_tree(
@@ -9584,7 +9584,7 @@ fn gate_shows_no_check_before_one_above_it_has_ended() {
 
 /// A job count of 0, or one that is no number, is not decided: `nuc gate` exits 2 before it
 /// runs a check or takes the lock. The runner's `CHECK_ALL_JOBS` is none of its variables.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_does_not_decide_a_job_count_that_is_no_number_from_one_up() {
     let fixture = bash_tree(
@@ -9614,7 +9614,7 @@ fn gate_does_not_decide_a_job_count_that_is_no_number_from_one_up() {
 /// whose run ended without releasing it, here one `NUC_GATE_LOCK` names, is taken over, and the
 /// run says so: a `pid` file beside a lock no process holds. `nuc` asks the platform's lock, not
 /// whether that process lives, so any number stands for the run that ended.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
     let fixture = bash_tree(
@@ -9679,7 +9679,7 @@ fn gate_waits_for_the_run_that_holds_the_lock_and_takes_over_one_that_ended() {
 
 /// A run started beneath the holder, with `NUC_GATE_LOCK_HOLDER` inherited, takes no lock: it
 /// neither waits for the held lock nor touches it, and its checks see the holder it inherited.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_beneath_the_holder_takes_no_lock() {
     let fixture = bash_tree(
@@ -9722,7 +9722,7 @@ fn gate_beneath_the_holder_takes_no_lock() {
 /// run, and passes. The check writes its process id first, under a temporary name it then moves, so
 /// the test kills `nuc` while it runs, not by the clock, and reads a whole id. Linux and macOS: the
 /// check's `mv` and `sleep` come from `/bin`.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[cfg(unix)]
 #[test]
 fn gate_killed_mid_run_leaves_a_lock_the_next_run_takes_over() {
@@ -9770,7 +9770,7 @@ fn gate_killed_mid_run_leaves_a_lock_the_next_run_takes_over() {
 /// awaits the rest of its output for a moment, not until that process ends, and the check passes
 /// with what it printed. The process sleeps 20 s, and the run must end well before. Linux and
 /// macOS: the `sleep` comes from `/bin`.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[cfg(unix)]
 #[test]
 fn gate_does_not_wait_for_a_process_a_script_left_holding_its_output() {
@@ -9793,7 +9793,7 @@ fn gate_does_not_wait_for_a_process_a_script_left_holding_its_output() {
 
 /// An empty `NUC_GATE_LOCK` names no place: the run takes the lock in the common git directory, as
 /// the runner's `${CHECK_ALL_LOCK:-}` falls back on an empty value.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
     let fixture = bash_tree("gate-lock-empty", &[("Stub", "stub", "exit 0\n")]);
@@ -9809,7 +9809,7 @@ fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
 /// Without `NUC_GATE_LOCK`, a run of `nuc gate` writes no file outside the repository and its git
 /// directory: its lock lies in the common git directory, and the home and the temporary directory
 /// it gets stay empty (Q-8). The usage line names `NUC_GATE_LOCK` as the user's own choice.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list, Q-8
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release, Q-8
 #[test]
 fn gate_writes_nothing_outside_the_repository_without_a_lock_named() {
     let fixture = bash_tree("gate-q8", &[("Stub", "stub", "exit 0\n")]);
@@ -9948,7 +9948,7 @@ fn gate_with_programs(
 /// A declared argument with a space, `$HOME`, `;`, or `*` makes `nuc.toml` unreadable: `nuc gate`
 /// refuses it naming the check and the character, and exits 2 before anything runs, the runner's
 /// script and the declared program alike.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-claim-exits, Q-1
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-explains-clauses, Q-1
 #[test]
 fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs() {
     for (arg, named) in [
@@ -9981,7 +9981,7 @@ fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs
 /// runs it, so a gate that started a shell by that name would trip; that no shell runs between is
 /// decided by the structural test `the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves`
 /// in `tests/functional_core.rs`, since every plain argument reads alike through `sh -c`.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release
 #[cfg(unix)]
 #[test]
 fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
@@ -10014,7 +10014,7 @@ fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
 /// is kept. A pathspec
 /// that matches nothing runs the check with `run` alone. A table of `label` and `run` alone runs as
 /// before (a pin).
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-claim-exits, Q-7
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-explains-clauses, Q-7
 #[cfg(unix)]
 #[test]
 fn gate_appends_the_files_git_lists_to_a_declared_check_each_as_one_argument() {
@@ -10124,7 +10124,7 @@ fn keyed_tree(name: &str, tables: &str) -> Fixture {
 /// A declared check with `sensor = true` is shown as the runner shows a sensor, its first line and
 /// how many follow, and its exit decides as any other check's does: exit 1 fails the gate. A
 /// table of `label` and `run` alone is shown as a check (a pin).
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[cfg(unix)]
 #[test]
 fn gate_shows_a_declared_sensor_as_a_sensor_and_its_exit_decides() {
@@ -10153,7 +10153,7 @@ fn gate_shows_a_declared_sensor_as_a_sensor_and_its_exit_decides() {
 /// A declared check with `alone = true` starts once every other check has ended, and nothing runs
 /// beside it; two such checks run one after the other, in the order of the file, after the rest.
 /// The others still run side by side.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[cfg(unix)]
 #[test]
 fn gate_runs_a_declared_check_alone_after_every_other_has_ended() {
@@ -10209,7 +10209,7 @@ fn gate_runs_a_declared_check_alone_after_every_other_has_ended() {
 
 /// `alone` or `sensor` of another value than `true` or `false` makes `nuc.toml` unreadable for
 /// every command, and exits 2 before anything runs.
-/// Verifies: API-command-line-and-claim-exits, API-toml-refusals-keyed, Q-1
+/// Verifies: API-command-line-explains-clauses, API-toml-refusals-keyed, Q-1
 #[test]
 fn a_sensor_or_alone_of_another_value_is_refused_before_anything_runs() {
     for (key, cause) in [
@@ -10235,7 +10235,7 @@ fn a_sensor_or_alone_of_another_value_is_refused_before_anything_runs() {
 
 /// A `files` that is a string, or an empty array, makes `nuc.toml` unreadable for every command,
 /// naming the check and the cause, and exits 2 before anything runs.
-/// Verifies: API-command-line-and-claim-exits, API-toml-refusals-keyed, Q-1
+/// Verifies: API-command-line-explains-clauses, API-toml-refusals-keyed, Q-1
 #[test]
 fn a_files_of_another_type_or_an_empty_one_is_refused_before_anything_runs() {
     for (files, cause) in [
@@ -10333,7 +10333,7 @@ fn gate_spawns_a_declared_program_from_an_absolute_entry_of_the_path_alone() {
 
 /// A declared program that names a path, a script of the repository or one in the current
 /// directory, makes `nuc.toml` unreadable, and `nuc gate` exits 2 before anything runs.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-claim-exits
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-explains-clauses
 #[test]
 fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
     for program in ["scripts/x.sh", "./tool", "C:tool.exe"] {
@@ -10359,7 +10359,7 @@ fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
 /// A declared check that fails fails the run: `nuc gate` exits 1 and names its label among the
 /// failed, with what it printed; one whose program no absolute entry of the `PATH` holds fails
 /// as a check that cannot run.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list, Q-1
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release, Q-1
 #[test]
 fn gate_fails_a_declared_check_that_fails_and_names_its_label() {
     let tables = format!(
@@ -10388,7 +10388,7 @@ fn gate_fails_a_declared_check_that_fails_and_names_its_label() {
 
 /// A declared check whose label is that of an entry of the list `nuc` carries is not decided: `nuc
 /// gate` exits 2 before any check runs.
-/// Verifies: API-command-line-and-claim-exits
+/// Verifies: API-command-line-explains-clauses
 #[test]
 fn gate_does_not_decide_a_declared_label_of_the_list() {
     let fixture = declared_tree("gate-declared-clash", &table("Budget check", &["record"]));
@@ -10425,7 +10425,7 @@ fn only_tree(name: &str) -> Fixture {
 /// `nuc gate --only <label>` runs exactly the check of its label, a line of the runner's list or a
 /// check `nuc.toml` declares: it shows that one check, the slowest, and the summary, exits as that
 /// check does, and takes the lock as a full run does, with the option before or after another.
-/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-lists-per-release
 #[test]
 fn gate_only_runs_exactly_the_check_of_its_label() {
     let fixture = only_tree("gate-only");
@@ -10487,7 +10487,7 @@ fn gate_only_runs_exactly_the_check_of_its_label() {
 /// the lock is taken, and names the label. So do `--only` without a label, given twice, or as
 /// `--only=<label>`, with the usage, and a `nuc.toml` that cannot be read, which hides the labels
 /// it declares. Two checks cannot carry one label: `nuc.toml` refuses a second.
-/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list, Q-1
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-lists-per-release, Q-1
 #[test]
 fn gate_only_does_not_decide_a_label_no_check_carries() {
     let fixture = bash_tree(
@@ -10540,7 +10540,7 @@ fn gate_only_does_not_decide_a_label_no_check_carries() {
 /// `nuc hook`, `nuc sense`, `nuc upgrade`, and `nuc gate`, each exiting 2 with the key
 /// `[config/toml:unreadable]`; the key unknown to this `nuc` names a newer one. Under a `minimum`
 /// above the running `nuc`, the same file is refused as too old.
-/// Verifies: API-command-line-and-claim-exits, API-toml-refusals-keyed, Q-1
+/// Verifies: API-command-line-explains-clauses, API-toml-refusals-keyed, Q-1
 #[test]
 fn every_command_refuses_a_check_table_no_nuc_reads() {
     let tables = [
@@ -10614,7 +10614,7 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
 /// of one line; a `run` whose words hold a quote, a backslash, or a `$` matches no declared
 /// check, and neither does one over more lines, one of a step with its own `shell:` or
 /// `working-directory:`, nor a workflow other than `checks.yml`.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-and-claim-exits
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-explains-clauses
 #[test]
 fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() {
     let toml = declaring(
@@ -10737,7 +10737,7 @@ fn no_command_but_gate_runs_a_declared_check() {
 /// A `nuc.toml` that `nuc gate` cannot read, here one that asks for a newer `nuc`, hides the checks
 /// it declares: one check under their name fails in their place with the refusal, and the run
 /// exits 1, the list `nuc` carries run as before, and none of the declared checks (Q-1).
-/// Verifies: API-gate-runs-the-carried-list, API-command-line-and-claim-exits, Q-1
+/// Verifies: API-gate-runs-lists-per-release, API-command-line-explains-clauses, Q-1
 #[test]
 fn gate_fails_the_declared_checks_of_a_nuc_toml_it_cannot_read() {
     let fixture = declared_tree("gate-declared-unread", "");
@@ -10862,7 +10862,7 @@ fn a_defaults_of_bash_alone_leaves_the_gate_step_standing() {
 /// One step `nuc gate --ci` of `checks.yml` runs every declared check: `nuc check` reports none of
 /// the two, and `nuc gate` runs both. With an `if:` on the step, or as `nuc gate` alone, it counts
 /// for neither, and none runs.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release
 #[cfg(unix)]
 #[test]
 fn one_step_of_nuc_gate_ci_counts_for_every_declared_check() {
@@ -10940,7 +10940,7 @@ fn ranged_tree(name: &str) -> Fixture {
 /// `nuc gate --ci` hands a sensor of the list the base of the range: the tests-kept
 /// sensor reports a test file deleted since `<base>` as `nuc sense tests-kept <base>` does, where a
 /// run without a range reports none. No bash is on the `PATH`.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_ci_hands_a_sensor_in_process_the_base() {
     let fixture = ranged_tree("gate-ci-tests-kept");
@@ -10973,7 +10973,7 @@ fn gate_ci_hands_a_sensor_in_process_the_base() {
 }
 
 /// A required sensor that fails on the range alone fails `nuc gate --ci`, and passes without it.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_ci_fails_a_required_sensor_that_fails_on_the_range_alone() {
     let fixture = ranged_tree("gate-ci-required");
@@ -11010,7 +11010,7 @@ fn commit_bytes(fixture: &Fixture, message: &[u8]) {
 /// the bash does, and names each fixup by a finding on the standard output, the short hash of its
 /// commit the location. No bash is on the `PATH`. An empty target and one that is not `main`, which
 /// the table holds as well, pass.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_ci_judges_the_fixups_of_the_template_s_cases_in_process() {
     let mut run_ = 0;
@@ -11074,7 +11074,7 @@ fn gate_ci_judges_the_fixups_of_the_template_s_cases_in_process() {
 
 /// Each prefix with its blank at the start of a subject is one finding, and a subject that names
 /// one otherwise is none. The same range passes into any branch but `main`.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_ci_finds_each_prefix_with_its_blank_at_the_start_alone() {
     let fixture = fixups_tree("gate-ci-fixups-prefixes");
@@ -11106,7 +11106,7 @@ fn gate_ci_finds_each_prefix_with_its_blank_at_the_start_alone() {
 
 /// A base or a head that names no commit, a blob among them, fails the check with the target
 /// `main`, and the check names it; into another branch it passes.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_ci_fails_the_fixups_check_on_a_ref_that_names_no_commit() {
     let fixture = fixups_tree("gate-ci-fixups-refs");
@@ -11138,7 +11138,7 @@ fn gate_ci_fails_the_fixups_check_on_a_ref_that_names_no_commit() {
 /// change no verdict: `nuc gate --ci` exits as the template's script does on the same range. But
 /// where the encoding leaves an incomplete UTF-8 sequence before the line feed, bash in a UTF-8
 /// locale loses the commit, and `nuc` still finds it, as bash does in the C locale.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_ci_judges_a_subject_in_any_encoding_as_the_bash_does() {
     for (n, (message, found)) in [
@@ -11171,7 +11171,7 @@ fn gate_ci_judges_a_subject_in_any_encoding_as_the_bash_does() {
 
 /// `nuc explain history/fixups` gives its reason, while a `nuc.toml` that lists it names an unknown
 /// rule, since it is no rule of `nuc check`.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn history_fixups_is_explained_and_is_no_rule_of_nuc_toml() {
     let fixture = Fixture::project(
@@ -11194,7 +11194,7 @@ fn history_fixups_is_explained_and_is_no_rule_of_nuc_toml() {
 /// `--ci` without its three values, given twice, or beside `--changed`, in either order, is not
 /// decided: the usage stands on the standard error, and nothing runs. `--only` beside it is
 /// decided ([`gate_ci_only_runs_its_subset_and_names_what_it_leaves`]).
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn gate_does_not_decide_ci_without_its_values_twice_or_beside_changed() {
     let fixture = list_tree("gate-ci-refused", "v0.16.0", &[]);
@@ -11222,7 +11222,7 @@ fn gate_does_not_decide_ci_without_its_values_twice_or_beside_changed() {
 /// `nuc gate --ci` with `--only`, once or more, in either order with `--ci`, runs exactly the
 /// checks of its labels and names on the standard error the checks it leaves to other jobs. A
 /// label given twice is not decided, and so is `--only` given twice without `--ci`.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list
+/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release
 #[test]
 fn gate_ci_only_runs_its_subset_and_names_what_it_leaves() {
     let fixture = only_tree("gate-ci-only");
@@ -11314,7 +11314,7 @@ fn gate_ci_only_holds_every_declared_check_to_some_job() {
 
 /// The copy of the last runner under `tests/runners/`, restored, is the blob
 /// `support::gate::LAST_RUNNER` names, and it is the only copy there.
-/// Verifies: API-gate-runs-the-carried-list
+/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn each_copy_of_a_template_runner_file_is_the_blob_of_its_release() {
     let dir = support::sources::root().join("tests/runners");

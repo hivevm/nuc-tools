@@ -1,4 +1,4 @@
-//! `nuc gate` (API-gate-runs-the-carried-list): refuses a tree below the floor
+//! `nuc gate` (API-gate-runs-lists-per-release): refuses a tree below the floor
 //! (API-floor-at-v0-16-0 §1), reads the list `nuc` carries for the release the tree carries
 //! and `nuc.toml`, has the core plan the run, holds the lock, runs the checks of the plan side by
 //! side, as many at once as `NUC_GATE_JOBS` says, in-process as `nuc check` rules or a `nuc sense`
@@ -7,7 +7,7 @@
 //! list, each check's as soon as it and every check before it have ended, and exits 0, 1, or 2. It
 //! installs no signal handler: Ctrl-C reaches its processes through the foreground process group,
 //! and the operating system releases the lock however the run ends
-//! (API-gate-runs-the-carried-list §3).
+//! (API-gate-runs-lists-per-release §3).
 //! It is the one module of `nuc` that spawns a process other than git: the program of each check
 //! `nuc.toml` declares, found on an absolute entry of the `PATH`, with its arguments, never through
 //! a shell (SEC-gate-jobs-split-declared-checks).
@@ -140,7 +140,7 @@ struct Planned {
 }
 
 /// The plan of the list `nuc` carries for the release the tree carries, as `lists::source`
-/// decides, once the floor kept the tree (API-gate-runs-the-carried-list §1,
+/// decides, once the floor kept the tree (API-gate-runs-lists-per-release §1,
 /// API-floor-at-v0-16-0 §1).
 fn planned(tree: &Tree, only: &[&str], ci: Option<&Range<'_>>) -> Result<Planned, String> {
     let placed = placed(tree);
@@ -255,7 +255,7 @@ struct Options<'a> {
 /// its label as the next argument, once or, beside `--ci`, more often, `--ci` once with its three
 /// values as the next arguments, whatever they are, and not beside `--changed`; anything else is
 /// not decided, with the usage. `--changed` selects no check; the shims still pass it, and it is
-/// read only to refuse it beside `--ci` (API-gate-runs-the-carried-list §2,
+/// read only to refuse it beside `--ci` (API-gate-runs-lists-per-release §2,
 /// SEC-gate-jobs-split-declared-checks §10).
 fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
     let mut changed = false;
@@ -299,7 +299,7 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
 /// one, none is turned on and none declared. Where it cannot be read, none is turned on, which each
 /// check in-process fails on, and why stands for the checks it declares, which fail in their
 /// place; a rule ID this `nuc` does not know leaves them declared. A refused `[[check]]` table is
-/// not decided, as every command refuses it (API-command-line-and-claim-exits).
+/// not decided, as every command refuses it (API-command-line-explains-clauses).
 fn toml(tree: &Tree) -> Result<Toml, String> {
     let unread = |why: String| Toml {
         turned_on: None,
@@ -355,7 +355,7 @@ impl Jobs<'_> {
     /// that has exited takes no place while the run awaits the rest of its output.
     /// A declared check with `alone` starts only once every other check has ended, and nothing
     /// starts beside it: such checks run one after the other, in the order of the plan, after the
-    /// rest (API-command-line-and-claim-exits §9).
+    /// rest (API-command-line-explains-clauses §9).
     fn run(&self, plan: Vec<gate::Check>, max: usize, mut on_end: impl FnMut(usize, Vec<u8>, Ran)) {
         let (alone, beside): (Vec<_>, Vec<_>) = plan
             .into_iter()
@@ -538,7 +538,7 @@ fn sensed(root: &Path, name: &str, args: &[String]) -> Verdict {
 
 /// The findings and the verdict of the fixups check on the commits of a pull request into `main`,
 /// those `head` reaches and `base` does not; or why it cannot judge them, as where either names no
-/// commit (API-gate-runs-the-carried-list §6).
+/// commit (API-gate-runs-lists-per-release §6).
 fn fixups(root: &Path, base: &str, head: &str) -> Result<(Vec<u8>, Verdict), String> {
     let commit = |name: &str| {
         let peeled = format!("{name}^{{commit}}");
@@ -958,7 +958,7 @@ mod tests {
     /// rules runs, to fail on the file, and is not skipped; `--ci` reaches the fixups entry;
     /// `--only` leaves the one check it names, of the list or declared; and a declared check with
     /// the label of an entry is not decided.
-    /// Verifies: API-gate-runs-the-carried-list, Q-1
+    /// Verifies: API-gate-runs-lists-per-release, Q-1
     #[test]
     fn a_carried_list_is_planned_under_what_nuc_toml_says() {
         let entry = |label, port| lists::Entry {
@@ -1042,7 +1042,7 @@ mod tests {
     /// every declared check it leaves out is held to the workflow and `github/check-lists` runs
     /// where `nuc.toml` turns it on; the checks left to other jobs are named. Without `--ci`, one
     /// `--only` alone is decided, and a label given twice is not.
-    /// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-the-carried-list
+    /// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release
     #[test]
     fn beside_ci_only_selects_each_label_and_holds_every_declared_check() {
         assert!(read_options(&["--only", "a", "--only", "b"]).is_err());
@@ -1111,7 +1111,7 @@ mod tests {
     /// An entry all of whose rules are off is skipped without a time, for that; one with a rule on
     /// runs and names the others beside its verdict, here in a directory without a `nuc.toml`,
     /// which fails it.
-    /// Verifies: API-gate-runs-the-carried-list
+    /// Verifies: API-gate-runs-lists-per-release
     #[test]
     fn an_entry_is_skipped_without_its_rules_and_names_those_left_off() {
         let root = PathBuf::from("src");
@@ -1157,7 +1157,7 @@ mod tests {
     }
 
     /// A pass ends as it starts, without a process, as passed with its line and a time
-    /// (API-gate-runs-the-carried-list §1).
+    /// (API-gate-runs-lists-per-release §1).
     #[test]
     fn a_pass_ends_at_once_as_passed_with_its_line() {
         // The pass reads nothing, so any directory stands for the root.

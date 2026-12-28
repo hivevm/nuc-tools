@@ -2,7 +2,8 @@
 
 ## What to build
 
-Milestone 0.16.2, #236 point 2. As the accepted successor of API-sensors-ported-to-the-list decides,
+Milestone 0.16.2, #236 point 2. As the accepted successor of
+API-sensors-ported-to-the-list (now API-sensors-ported-or-own) decides,
 a sensor of `nuc sense` lists, for each accepted ADR, the files whose `Verifies:` markers cite it,
 so a reviewer sees which decision rests on a single file. `nuc explain` knows it. It reports and
 fails nothing, and writes its report on the standard output alone.
@@ -19,8 +20,9 @@ fails nothing, and writes its report on the standard output alone.
 ## Read first
 
 - Touches: `src/sense.rs`, `src/sense/`, `src/traceability.rs`, `tests/contract.rs`
-- ADRs: the successor of API-sensors-ported-to-the-list from ticket 12,
-  API-command-line-and-claim-exits, NUC-decisions-cite-tests
+- ADRs: the successor of API-sensors-ported-to-the-list (now API-sensors-ported-or-own) from ticket
+  12,
+  API-command-line-and-claim-exits (now API-command-line-explains-clauses), NUC-decisions-cite-tests
 - The golden path: the sensor `tests-kept`
 
 ## Blocked by
