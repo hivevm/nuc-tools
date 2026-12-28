@@ -20,8 +20,10 @@ runs as a hook, or CI. What crosses its boundary:
 - **In:** the command line; the files of the working tree, each resolved inside it; what git answers
   about the tree, git run as a process; for `nuc hook`, the arguments and the standard input git
   hands a hook, the `GIT_DIR` it sets, the run `NUC_HOOK_RUN` the `pre-push` shim names, and the
-  three sides git hands the merge driver; for `nuc measure`, the transcripts of a harness in its
-  directory outside the repository; for `nuc upgrade`, the template's release tags a maintainer
+  three sides git hands the merge driver; for `nuc measure`, `nuc branch ready`, and
+  `nuc branch handoff`, the transcripts of a harness in its directory outside the repository; for
+  `nuc branch handoff`, its draft inside the working tree and the gate's record in the git
+  directory; for `nuc upgrade`, the template's release tags a maintainer
   fetched into `refs/template/`; for `nuc remap`, its map, read from the working directory, inside
   the repository or outside it; for `nuc branch`, the refs and objects its fetch brings from the
   remote `origin`, or from the remote the claim names; and for `nuc gate`, the range `--ci` hands
@@ -34,15 +36,18 @@ runs as a hook, or CI. What crosses its boundary:
   `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green trees
   in the git directory, and the merge driver writes the merged index over ours, after git merged the
   prose in a scratch directory it makes fresh in the git directory and removes. `nuc gate` writes
-  its lock alone, in the common git directory, or where `NUC_GATE_LOCK` names. `nuc upgrade` writes
+  its lock, in the common git directory, or where `NUC_GATE_LOCK` names, and the record of a run
+  that passed on a clean tree, `nuc/gate-last` in the worktree's own git directory, and nothing
+  else. `nuc upgrade` writes
   and deletes files of the working tree, and nothing else: no index, no ref, no commit. `nuc remap`
   rewrites files of the working tree that git lists, and nothing else, and prints what its script
   prints, with its exit codes. `nuc blobs` writes the one blob list it names, and
   `nuc budget --lower` the list of counts, `docs/budget.txt`, and nothing else. `nuc branch` prints
   on the standard output what the script it ports prints there, and changes the refs,
   `HEAD`, the index, and the working tree as that script does; its fetch writes the remote-tracking
-  refs. Only `nuc branch claim` with a remote pushes: a commit of its own that creates the ticket's
-  branch there and nothing else.
+  refs. `nuc branch handoff` ports no script: it writes one empty commit on `HEAD` and moves the
+  branch to it, and nothing else. Only `nuc branch claim` with a remote pushes: a commit of its
+  own that creates the ticket's branch there and nothing else.
 - **Beside it:** the copies of the template's fixture tables under `tests/tables/`, the record of
   the bash of the last runner of v0.15.0, which the rules are held to; the reference shims, which
   have `nuc gate` run the project's checks where `nuc hook` answers that they run; the release
@@ -287,7 +292,9 @@ golden path and the test pattern an agent copies from are named here.
   does ([API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md)). Six of the ported take
   only the values the shell gathered: binding-adrs
   takes the file and the diff of each path `binding_adrs::checked_paths` names, and the file of
-  each ADR `binding_adrs::superseded` names, which the shell reads before the report; rule-load
+  each ADR `binding_adrs::superseded` names, which the shell reads before the report, and for its
+  own `--adr` the files of the ADRs named
+  ([API-binding-adrs-prints-compact](adr/API-binding-adrs-prints-compact.md)); rule-load
   takes the text of `AGENTS.md`, the report of the port of binding-adrs, and the skills.
   review-binding asks git through a trait, below, since each of its questions depends on the
   answer before, and so does plain-rules through `plain_rules::History` for the history of a
@@ -433,7 +440,15 @@ golden path and the test pattern an agent copies from are named here.
   branch/ready` gives both. What the branch does to those files changes neither check.
   `nuc branch claim` writes the one commit `nuc` writes for a remote, and refuses before it a
   committer git does not know and a signer the clone names where the push is to be signed. Its push
-  goes to the one URL the checks resolved, or is refused.
+  goes to the one URL the checks resolved, or is refused. `ready` also refuses a Measures line
+  ending in `tokens -` where `shell::measure::branch_tokens`, `nuc measure`'s own reads, finds
+  requests of the branch. `nuc branch handoff`, in `src/branch/handoff.rs`, ports no script: its
+  `handoff::Repo` extends `ready::Repo`, and it writes the hand-off from a draft after it judged
+  the message with `ready`'s own functions. It takes the seconds from the record `nuc gate` writes
+  of a run that passed on a clean tree, `nuc/gate-last` in the worktree's git directory, and the
+  tokens from `branch_tokens`. It writes the commit by `commit-tree` and moves the branch by
+  `update-ref`, so no hook runs
+  ([API-branch-handoff-fills-measures](adr/API-branch-handoff-fills-measures.md)).
 - **Gate** — `src/gate.rs` decides `nuc gate`
   ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)): its plan and its
   report, its
@@ -458,7 +473,10 @@ golden path and the test pattern an agent copies from are named here.
   that no `nuc.toml` lists, and to a pass that runs no process without one
   ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)), the table naming no
   release by
-  a literal. The report of a run on the standard error is worded as the last runner worded it.
+  a literal. The report of a run on the standard error is worded as the last runner worded it;
+  under `--findings`, `gate::Report` leaves out a check that passed and skipped nothing, and a
+  sensor that did not fail
+  ([API-gate-prints-findings-alone](adr/API-gate-prints-findings-alone.md)).
   `shell::gate` reads `nuc.toml` through the `Tree` and runs the checks of the plan side by side,
   as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a thread each, through
   the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc sense`, or as the

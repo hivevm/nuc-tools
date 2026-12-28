@@ -3,11 +3,14 @@
 //! template's `scripts/sensor-binding-adrs.sh` reports them, and the paths a
 //! proposed ADR drops from the *Applies to* of an ADR it supersedes. The shell
 //! resolves the change, lists its paths, and reads the ADRs as the change has them; the sensor
-//! reads them as the bash's grep, awk, sed, and `[[ ]]` do, under `LC_ALL=C`.
+//! reads them as the bash's grep, awk, sed, and `[[ ]]` do, under `LC_ALL=C`. `--compact` and
+//! `--adr <ID>` are `nuc`'s own, which no bash parity holds (API-binding-adrs-prints-compact).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use regex::bytes::Regex;
+
+mod compact;
 
 use super::{Refusal, Sensor};
 use crate::adr;
@@ -52,10 +55,20 @@ pub const LABEL: &str = "Binding ADRs sensor";
 /// The directory of the record.
 pub const DIR: &str = "docs/adr";
 
-/// What the arguments ask for, as the bash reads them.
+/// The form of the report: the bash's default, its `--sections`, or `nuc`'s own `--compact`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    Default,
+    Sections,
+    Compact,
+}
+
+/// What the arguments ask for, as the bash reads them, and `nuc`'s own options.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Args<'a> {
-    pub sections: bool,
+    pub form: Form,
+    /// The ADRs named with `--adr`, in the order named; none but where `--adr` stands alone.
+    pub adrs: Vec<&'a str>,
     /// The paths named with `--path`, a leading `./` cut; none where the change is a range.
     pub named: Vec<&'a str>,
     pub base: Option<&'a str>,
@@ -65,10 +78,13 @@ pub struct Args<'a> {
 /// The arguments as the bash reads them, or `None` where `nuc sense` refuses them: `--root`
 /// wherever it stands, `--path` without a path, and what [`super::positional`] refuses, one rule
 /// for every sensor that takes a base and a head. Beside `--path` the sensor reads no base or
-/// head, and refuses one.
+/// head, and refuses one. `--compact` with `--sections` is refused, and so is `--adr` beside any
+/// other argument but `--adr` (API-binding-adrs-prints-compact §1, §6).
 pub fn parse<'a>(args: &[&'a str]) -> Option<Args<'a>> {
+    let (mut sections, mut compact) = (false, false);
     let mut parsed = Args {
-        sections: false,
+        form: Form::Default,
+        adrs: Vec::new(),
         named: Vec::new(),
         base: None,
         head: None,
@@ -82,9 +98,18 @@ pub fn parse<'a>(args: &[&'a str]) -> Option<Args<'a>> {
     loop {
         match rest {
             ["--sections", tail @ ..] => {
-                parsed.sections = true;
+                sections = true;
                 rest = tail;
             }
+            ["--compact", tail @ ..] => {
+                compact = true;
+                rest = tail;
+            }
+            ["--adr", id, tail @ ..] if !id.is_empty() && !id.starts_with('-') => {
+                parsed.adrs.push(id);
+                rest = tail;
+            }
+            ["--adr", ..] => return None,
             ["--path", path, tail @ ..] if !path.is_empty() => {
                 parsed.named.push(path.strip_prefix("./").unwrap_or(path));
                 rest = tail;
@@ -92,6 +117,16 @@ pub fn parse<'a>(args: &[&'a str]) -> Option<Args<'a>> {
             ["--path", ..] => return None,
             _ => break,
         }
+    }
+    parsed.form = match (sections, compact) {
+        (true, true) => return None,
+        (true, false) => Form::Sections,
+        (false, true) => Form::Compact,
+        (false, false) => Form::Default,
+    };
+    let alone = !sections && !compact && parsed.named.is_empty() && rest.is_empty();
+    if !parsed.adrs.is_empty() && !alone {
+        return None;
     }
     let most = if parsed.named.is_empty() { 2 } else { 0 };
     let positional = super::positional(rest, most)?;
@@ -336,14 +371,14 @@ pub fn checked_paths(listing: &Listing, record: &Record) -> Vec<Vec<u8>> {
 /// The report, as the bash writes it on the standard output. `diffs` holds the file and the diff
 /// of each path [`checked_paths`] names, which the shell read for it.
 pub fn report(
-    sections: bool,
+    form: Form,
     listing: &Listing,
     record: &Record,
     diffs: &Diffs,
 ) -> Result<Vec<u8>, Refusal> {
     let end = |out: &mut Vec<u8>, files: &[&Adr]| -> Result<(), Refusal> {
         drops(out, record)?;
-        finish(out, sections, record, files);
+        finish(out, form, record, files);
         Ok(())
     };
     let mut out = Vec::new();
@@ -368,7 +403,7 @@ pub fn report(
         return Ok(out);
     }
     let (found, files) = bind(&record.adrs, paths, named, diffs)?;
-    let (hint, hint_list) = if sections {
+    let (hint, hint_list) = if form != Form::Default {
         (
             "The ADRs whose Applies to is prose follow below.",
             "the ADRs whose Applies to is prose, below:",
@@ -468,12 +503,15 @@ fn bind<'r>(
 }
 
 /// What `finish` prints for `--sections`: the prose of the ADRs in force not listed, and of each
-/// ADR listed its header and the sections `ADR_RULE_SECTIONS` names.
-fn finish(out: &mut Vec<u8>, sections: bool, record: &Record, files: &[&Adr]) {
-    if !sections {
+/// ADR listed its header and the sections `ADR_RULE_SECTIONS` names. `--compact` prints the title
+/// of an ADR of prose, each ADR listed as [`compact::print`] has it, and a last line that names
+/// `--adr` (API-binding-adrs-prints-compact §2-§5).
+fn finish(out: &mut Vec<u8>, form: Form, record: &Record, files: &[&Adr]) {
+    if form == Form::Default {
         return;
     }
-    let (rows, prose) = prose_rows(record, files);
+    let compact = form == Form::Compact;
+    let (rows, prose) = prose_rows(record, files, compact);
     out.push(b'\n');
     if rows == 0 {
         out.extend(
@@ -497,13 +535,31 @@ fn finish(out: &mut Vec<u8>, sections: bool, record: &Record, files: &[&Adr]) {
         }
     }
     for adr in files {
-        print_sections(out, adr);
+        if compact {
+            compact::print(out, adr);
+        } else {
+            print_sections(out, adr);
+        }
+    }
+    if compact {
+        out.extend(compact::LAST);
     }
 }
 
+/// What `--adr` prints of the ADRs named, in the order named: of each what `--sections` prints of
+/// an ADR listed (API-binding-adrs-prints-compact §6).
+pub fn named_sections(adrs: &[Adr]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for adr in adrs {
+        print_sections(&mut out, adr);
+    }
+    out
+}
+
 /// How many ADRs in force `finish` counts, and the prose of each it prints, read from the ADRs'
-/// files; an ADR listed left out. Prose is what [`has_prose`] finds.
-fn prose_rows(record: &Record, files: &[&Adr]) -> (usize, Vec<Vec<u8>>) {
+/// files; an ADR listed left out. Prose is what [`has_prose`] finds; `compact`, the row is the
+/// ADR's title.
+fn prose_rows(record: &Record, files: &[&Adr], compact: bool) -> (usize, Vec<Vec<u8>>) {
     let mut rows = 0;
     let mut prose: Vec<Vec<u8>> = Vec::new();
     let mut listed = b" ".to_vec();
@@ -525,7 +581,9 @@ fn prose_rows(record: &Record, files: &[&Adr]) -> (usize, Vec<Vec<u8>>) {
             continue;
         }
         let applies = adr::applies_value(text.field_line(b"Applies to").unwrap_or_default());
-        if has_prose(applies) {
+        if has_prose(applies) && compact {
+            prose.push(compact::prose_row(adr));
+        } else if has_prose(applies) {
             let mut row = adr::identifier(&adr.path);
             row.extend(b": ");
             row.extend(applies);

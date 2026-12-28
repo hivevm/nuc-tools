@@ -7,9 +7,9 @@ use crate::sense;
 
 /// The report of `runs` as a run that printed it at the end wrote it on the standard error, and
 /// whether a check failed.
-fn report(runs: &[Ran], took: u64, verbose: bool) -> (Vec<u8>, bool) {
+fn report(runs: &[Ran], took: u64, form: Form) -> (Vec<u8>, bool) {
     let labels = runs.iter().map(|run| run.label.clone()).collect();
-    let mut report = Report::new(labels, verbose);
+    let mut report = Report::new(labels, form);
     let mut out = Vec::new();
     for (n, run) in runs.iter().enumerate() {
         for (_, line) in report.ended(n, Vec::new(), run.clone()) {
@@ -35,7 +35,7 @@ fn a_check_that_never_ended_fails_the_run() {
         sensor: false,
     };
     let labels = ["A", "B", "C"].map(str::to_owned).to_vec();
-    let mut report = Report::new(labels, false);
+    let mut report = Report::new(labels, Form::Default);
     assert_eq!(report.ended(0, Vec::new(), passed("A")).len(), 1);
     assert!(
         report
@@ -79,17 +79,17 @@ fn the_report_shows_each_check_once_every_check_before_it_has_ended() {
         check("D", 1, Verdict::Failed(b"d\n".to_vec())),
     ];
     let findings = |n: usize| format!("finding {n}\n").into_bytes();
-    for verbose in [false, true] {
+    for form in [Form::Default, Form::Verbose, Form::Findings] {
         for order in [[0, 1, 2, 3], [3, 1, 0, 2], [2, 3, 1, 0], [1, 0, 3, 2]] {
             let labels = runs.iter().map(|run| run.label.clone()).collect();
-            let mut printing = Report::new(labels, verbose);
+            let mut printing = Report::new(labels, form);
             let (mut out, mut err) = (Vec::new(), Vec::new());
             let mut shown = 0;
             for (i, &n) in order.iter().enumerate() {
                 let due = printing.ended(n, findings(n), runs[n].clone());
                 for (found, line_) in due {
                     assert_eq!(found, findings(shown), "{order:?}");
-                    assert_eq!(line_, line(&runs[shown], verbose), "{order:?}");
+                    assert_eq!(line_, in_form(&runs[shown], form), "{order:?}");
                     out.extend(found);
                     err.extend(line_);
                     shown += 1;
@@ -103,7 +103,7 @@ fn the_report_shows_each_check_once_every_check_before_it_has_ended() {
             err.extend(end);
             assert!(failed);
             assert_eq!(out, (0..runs.len()).flat_map(findings).collect::<Vec<u8>>());
-            assert_eq!(err, report(&runs, 7, verbose).0, "{order:?}");
+            assert_eq!(err, report(&runs, 7, form).0, "{order:?}");
         }
     }
 }
@@ -211,7 +211,7 @@ fn the_report_words_each_check_as_the_runner_does() {
             sensor: false,
         },
     ];
-    let (text, failed) = report(&runs, 3, false);
+    let (text, failed) = report(&runs, 3, Form::Default);
     let text = String::from_utf8(text).expect("UTF-8");
     assert!(failed);
     assert_eq!(
@@ -220,7 +220,7 @@ fn the_report_words_each_check_as_the_runner_does() {
          ok: A (2 s) — last\n\n==> B (1 s)\nwhy\n\
          Slowest: A, 2 s; the run took 3 s.\nFAILED:\n  - B\n"
     );
-    let (text, failed) = report(&runs[..2], 2, true);
+    let (text, failed) = report(&runs[..2], 2, Form::Verbose);
     let text = String::from_utf8(text).expect("UTF-8");
     assert!(!failed);
     assert!(
@@ -247,7 +247,7 @@ fn a_sensor_shows_its_first_line_and_how_many_more_it_has() {
         sensor("head\n"),
         sensor(""),
     ];
-    let (text, _) = report(&runs, 0, false);
+    let (text, _) = report(&runs, 0, Form::Default);
     let text = String::from_utf8(text).expect("UTF-8");
     assert_eq!(
         text,
@@ -262,11 +262,62 @@ fn a_sensor_shows_its_first_line_and_how_many_more_it_has() {
         verdict: Verdict::Passed(b"skipped x\nSKIP y\nlast\n".to_vec()),
         sensor: false,
     };
-    let (text, _) = report(&[check], 0, false);
+    let (text, _) = report(&[check], 0, Form::Default);
     let text = String::from_utf8(text).expect("UTF-8");
     assert!(
         text.starts_with("ok: C (0 s) — last\n    skipped x\n    SKIP y\n\n"),
         "{text}"
+    );
+}
+
+/// With `--findings`, a check that failed shows all it printed, a check that skipped something
+/// shows its default lines, whether it was skipped as an entry or printed a line that holds `skip`
+/// in any case, last or not; a check that passed and skipped nothing, and a sensor that did not
+/// fail, even one that printed `skip`, show nothing; the end stands as by default, and a green run
+/// without a skipped check prints it alone; the slowest check is named though it shows nothing.
+/// Verifies: API-gate-prints-findings-alone
+#[test]
+fn the_findings_form_shows_the_failed_and_skipped_checks_and_the_end() {
+    let ran = |label: &str, verdict: Verdict, sensor: bool| Ran {
+        label: label.to_owned(),
+        seconds: Some(1),
+        verdict,
+        sensor,
+    };
+    let passed = |printed: &str| Verdict::Passed(printed.as_bytes().to_vec());
+    let runs = [
+        Ran {
+            seconds: None,
+            ..ran(
+                "Off",
+                Verdict::Skipped(b"skipped \xe2\x80\x94 x\n".to_vec()),
+                false,
+            )
+        },
+        ran("Quiet", passed("all good\n"), false),
+        ran("Mid", passed("SKIP y\nlast\n"), false),
+        ran("Last", passed("first\nSkipped: z\n"), false),
+        ran("Red", Verdict::Failed(b"why\n".to_vec()), false),
+        ran("Sense", passed("head\nskipped w\n"), true),
+        ran("Sore", Verdict::Failed(b"bad\n".to_vec()), true),
+    ];
+    let (text, failed) = report(&runs, 3, Form::Findings);
+    assert!(failed);
+    assert_eq!(
+        String::from_utf8(text).expect("UTF-8"),
+        "ok: Off \u{2014} skipped \u{2014} x\n\
+         ok: Mid (1 s) \u{2014} last\n    SKIP y\n\
+         ok: Last (1 s) \u{2014} Skipped: z\n\
+         \n==> Red (1 s)\nwhy\n\
+         \n==> Sore (1 s)\nbad\n\
+         \nSlowest: Quiet, 1 s; the run took 3 s.\nFAILED:\n  - Red\n  - Sore\n"
+    );
+    let green = [runs[1].clone(), runs[5].clone()];
+    let (text, failed) = report(&green, 1, Form::Findings);
+    assert!(!failed);
+    assert_eq!(
+        String::from_utf8(text).expect("UTF-8"),
+        "\nSlowest: Quiet, 1 s; the run took 1 s.\nAll checks passed.\n"
     );
 }
 
@@ -475,5 +526,29 @@ fn the_table_without_a_rule_it_named_fails() {
             })
             .collect();
         assert_eq!(unnamed(&rows, &table), [dropped]);
+    }
+}
+
+/// Verifies: API-branch-handoff-fills-measures
+/// The record names the tree and the seconds on one line, and reads back; anything else is no
+/// record (§1).
+#[test]
+fn a_record_names_the_tree_and_the_seconds() {
+    let line = record("4b825dc642cb6eb9a060e54bf8d69288fbee4904", 42);
+    assert_eq!(line, "4b825dc642cb6eb9a060e54bf8d69288fbee4904 42\n");
+    assert_eq!(
+        recorded(line.as_bytes()),
+        Some(("4b825dc642cb6eb9a060e54bf8d69288fbee4904".to_owned(), 42))
+    );
+    for broken in [
+        "",
+        "abc 1",
+        "abc 1\nmore\n",
+        "XYZ 1\n",
+        "abc x\n",
+        " 1\n",
+        "abc \n",
+    ] {
+        assert_eq!(recorded(broken.as_bytes()), None, "{broken:?}");
     }
 }

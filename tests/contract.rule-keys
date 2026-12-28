@@ -16,8 +16,12 @@ blobs/run:unreadable
 blobs/run:usage
 boundary/core:adapter
 boundary/core:cli
+branch/handoff:checks
+branch/handoff:draft
+branch/handoff:transcripts
 branch/ready:lane
 branch/ready:sections
+branch/ready:tokens
 budget/list:absent
 budget/list:gone
 budget/list:malformed

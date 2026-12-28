@@ -21,10 +21,21 @@ pub const FIXUPS_DECIDES: &[&str] = &["NUC-main-only-via-pr §4"];
 pub const FIXUPS_REASONS: &[&str] = &["fixup"];
 
 /// The clauses `nuc branch ready` decides with its refusals of the hand-off.
-pub const READY_DECIDES: &[&str] = &["NUC-main-only-via-pr §8"];
+pub const READY_DECIDES: &[&str] = &[
+    "NUC-main-only-via-pr §8",
+    "API-branch-handoff-fills-measures §6",
+];
 
-/// Every rule of `nuc check`, `nuc hook`, and `nuc upgrade`, the fixups check, `branch/ready`, and
-/// every sensor, in that order.
+/// The clauses `nuc branch handoff` decides with its refusals.
+pub const HANDOFF_DECIDES: &[&str] = &[
+    "API-branch-handoff-fills-measures §2",
+    "API-branch-handoff-fills-measures §3",
+    "API-branch-handoff-fills-measures §5",
+    "API-branch-handoff-fills-measures §7",
+];
+
+/// Every rule of `nuc check`, `nuc hook`, and `nuc upgrade`, the fixups check, `branch/ready`,
+/// `branch/handoff`, and every sensor, in that order.
 pub fn all() -> Vec<Decider> {
     let mut all: Vec<Decider> = rules::ALL
         .iter()
@@ -59,9 +70,24 @@ pub fn all() -> Vec<Decider> {
     });
     all.push(Decider {
         id: branch::ready::ID,
-        reasons: &[branch::ready::SECTIONS, branch::ready::LANE],
+        reasons: &[
+            branch::ready::SECTIONS,
+            branch::ready::LANE,
+            branch::ready::TOKENS,
+        ],
         explain: branch::ready::EXPLAIN,
         decides: READY_DECIDES,
+        sensor: false,
+    });
+    all.push(Decider {
+        id: branch::handoff::ID,
+        reasons: &[
+            branch::handoff::DRAFT,
+            branch::handoff::CHECKS,
+            branch::handoff::TRANSCRIPTS,
+        ],
+        explain: branch::handoff::EXPLAIN,
+        decides: HANDOFF_DECIDES,
         sensor: false,
     });
     all.extend(sense::ALL.iter().map(|s| Decider {

@@ -45,6 +45,8 @@ struct Fake {
     base_unreadable: Option<&'static str>,
     /// What `origin/main` holds where it is not what the merge base holds, none where it is.
     main: Option<Record>,
+    /// Whether the harness's transcripts hold a request of the branch.
+    tokens: bool,
     steps: Vec<String>,
 }
 
@@ -122,6 +124,7 @@ impl Default for Fake {
             },
             base_unreadable: None,
             main: None,
+            tokens: false,
             steps: Vec::new(),
         }
     }
@@ -208,6 +211,10 @@ impl Repo for Fake {
     }
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal> {
         Ok(self.message.clone().into_bytes())
+    }
+    fn has_tokens(&mut self) -> Result<bool, Refusal> {
+        self.steps.push("tokens".to_owned());
+        Ok(self.tokens)
     }
     fn sections_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
         Ok(self
@@ -1143,5 +1150,50 @@ fn an_unreadable_table_at_origin_main_refuses_the_lane() {
         message,
         "the nuc.toml at origin/main <origin/main> cannot be read, so its table [lanes] names no \
          lane for the paths of the branch: nuc.toml:4: unreadable — the empty string"
+    );
+}
+
+/// Verifies: API-branch-handoff-fills-measures
+/// A hand-off ending in `tokens -` is refused with the reason `tokens` where the transcripts hold
+/// requests of the branch, and nothing moves; where they hold none it is ready as before, and a
+/// hand-off with its tokens never asks for them (§6).
+#[test]
+fn tokens_dash_is_refused_where_the_branch_has_transcripts() {
+    let dash = "- Measures: checks 12 s | review rounds 2 | repeats 0 | tokens -";
+    let mut fake = Fake {
+        message: hand_off(dash),
+        table: config::Lanes::default(),
+        tokens: true,
+        ..Fake::default()
+    };
+    let outcome = run(&mut fake);
+    let End::NotDecided(refusal) = outcome.end else {
+        panic!("{:?}", outcome.end);
+    };
+    assert_eq!(refusal.reason, TOKENS);
+    assert!(refusal.message.contains("tokens -"), "{}", refusal.message);
+    assert!(
+        !fake.steps.iter().any(|step| step.starts_with("rebase")),
+        "{:?}",
+        fake.steps
+    );
+
+    let mut fake = Fake {
+        message: hand_off(dash),
+        table: config::Lanes::default(),
+        ..Fake::default()
+    };
+    assert_eq!(run(&mut fake).end, End::Done);
+
+    let mut fake = Fake {
+        table: config::Lanes::default(),
+        tokens: true,
+        ..Fake::default()
+    };
+    assert_eq!(run(&mut fake).end, End::Done);
+    assert!(
+        !fake.steps.iter().any(|step| step == "tokens"),
+        "{:?}",
+        fake.steps
     );
 }

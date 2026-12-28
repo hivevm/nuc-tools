@@ -29,6 +29,11 @@ pub const SECTIONS: &str = "sections";
 /// the paths of the branch call for (API-ready-judges-base-and-main).
 pub const LANE: &str = "lane";
 
+/// The reason the subcommand refuses with where the hand-off's Measures line ends in `tokens -`
+/// and the harness's transcripts hold a request of the branch (API-branch-handoff-fills-measures
+/// §6).
+pub const TOKENS: &str = "tokens";
+
 /// The ID `nuc explain` names the subcommand by.
 pub const ID: &str = "branch/ready";
 
@@ -42,7 +47,9 @@ pub const EXPLAIN: &str = "a branch goes to its pull request into main rebased o
      (API-ready-judges-base-and-main). Where either holds the template's ADR of the lanes accepted, \
      the hand-off names one trailer Lane: routine, normal, or risky, no lower than [lanes] of the \
      nuc.toml at either calls for by the paths of the branch; else the reason is lane \
-     (API-ready-judges-base-and-main).";
+     (API-ready-judges-base-and-main). A Measures line that ends in tokens - is refused with the \
+     reason tokens where the harness's transcripts, as nuc measure reads them, hold a request of \
+     the branch, and accepted where they cannot be read (API-branch-handoff-fills-measures §6).";
 
 /// The subcommand.
 pub const COMMAND: Command = Command {
@@ -56,6 +63,7 @@ pub const COMMAND: Command = Command {
         DRIVER,
         SECTIONS,
         LANE,
+        TOKENS,
         IDENTITY,
         SIGN,
         super::TRANSPORT,
@@ -127,6 +135,9 @@ pub trait Repo {
     fn empty_head(&mut self) -> Result<bool, Refusal>;
     /// The message of the head commit, `git log -1 --format=%B HEAD`.
     fn head_message(&mut self) -> Result<Vec<u8>, Refusal>;
+    /// Whether the harness's transcripts, as `nuc measure` reads them, hold a request of the
+    /// current branch; false where they cannot be read (API-branch-handoff-fills-measures §6).
+    fn has_tokens(&mut self) -> Result<bool, Refusal>;
     /// The text of the template's ADR on the hand-off's sections at the commit `base`, the
     /// blob of [`SECTIONS_ADR`] there, none where it has no such file
     /// (API-ready-judges-base-and-main §1, §A1).
@@ -259,10 +270,12 @@ fn steps(repo: &mut impl Repo, lines: &mut Vec<String>) -> Result<End, Refusal> 
         base: &base,
         main: main.as_deref(),
     };
-    if let Some(message) = unsectioned(repo, &records)? {
+    let message = repo.head_message()?;
+    if let Some(message) = unsectioned(repo, &records, &message)? {
         return Err(refusal(SECTIONS, message));
     }
-    if let Some(message) = unlaned(repo, &records)? {
+    let named = repo.lanes()?;
+    if let Some(message) = unlaned(repo, &records, &named)? {
         return Err(refusal(LANE, message));
     }
 
@@ -404,6 +417,21 @@ fn unhanded(repo: &mut impl Repo) -> Result<Option<End>, Refusal> {
             String::from_utf8_lossy(rounds)
         ));
     }
+    // nuc's own refusal, after the script's (API-branch-handoff-fills-measures §6).
+    if line
+        .strip_suffix(b"\r")
+        .unwrap_or(line)
+        .ends_with(b"| tokens -")
+        && repo.has_tokens()?
+    {
+        return Err(refusal(
+            TOKENS,
+            "the hand-off's Measures line ends in 'tokens -', but the harness's transcripts hold \
+             requests of the branch; write the tokens nuc measure counts, or let nuc branch \
+             handoff write them (API-branch-handoff-fills-measures §6)"
+                .to_owned(),
+        ));
+    }
     Ok(None)
 }
 
@@ -417,9 +445,9 @@ const SECTION_NAMES: [&str; 5] = ["Summary", "Related", "Tests", "Doubts", "Revi
 /// The commits the checks of the hand-off read the record and the table at: the merge base of
 /// `HEAD` with `origin/main`, and `origin/main` where it is another commit
 /// (API-ready-judges-base-and-main §1, §2).
-struct Records<'a> {
-    base: &'a str,
-    main: Option<&'a str>,
+pub struct Records<'a> {
+    pub base: &'a str,
+    pub main: Option<&'a str>,
 }
 
 impl Records<'_> {
@@ -436,7 +464,11 @@ impl Records<'_> {
 /// Why the hand-off at the head breaks its five sections, where the merge base or `origin/main`
 /// holds the template's ADR on them with a `Status:` line that names it accepted; none where it
 /// keeps them or the ADR is in force at neither (API-ready-judges-base-and-main §A1, §A2).
-fn unsectioned(repo: &mut impl Repo, records: &Records) -> Result<Option<String>, Refusal> {
+pub fn unsectioned(
+    repo: &mut impl Repo,
+    records: &Records,
+    message: &[u8],
+) -> Result<Option<String>, Refusal> {
     let mut on = false;
     for (commit, _) in records.each() {
         on = on || accepted(repo.sections_adr(commit)?);
@@ -444,8 +476,7 @@ fn unsectioned(repo: &mut impl Repo, records: &Records) -> Result<Option<String>
     if !on {
         return Ok(None);
     }
-    let message = repo.head_message()?;
-    let problems = section_problems(&headings(&message));
+    let problems = section_problems(&headings(message));
     if problems.is_empty() {
         return Ok(None);
     }
@@ -474,7 +505,7 @@ pub const LANES_ADR: &str = concat!("docs/adr/", "NUC", "-changes-take-three-lan
 const LANES_ID: &str = concat!("NUC", "-changes-take-three-lanes");
 
 /// The lanes, from the lowest to the highest (API-ready-judges-base-and-main §B5).
-const LANES: [&str; 3] = ["routine", "normal", "risky"];
+pub const LANES: [&str; 3] = ["routine", "normal", "risky"];
 
 /// The line of the README a change of which alone is routine, as `nuc` reads the release from it.
 const RELEASE_LINE: &[u8] = b"- **Template release:** ";
@@ -483,7 +514,11 @@ const RELEASE_LINE: &[u8] = b"- **Template release:** ";
 /// ADR of the lanes accepted: it names none, two, or no lane of the three, or one below the higher
 /// lane its paths call for by the tables `[lanes]` there, or such a table cannot be read; none
 /// where it meets it or the ADR is in force at neither (API-ready-judges-base-and-main §B1–§B7).
-fn unlaned(repo: &mut impl Repo, records: &Records) -> Result<Option<String>, Refusal> {
+pub fn unlaned(
+    repo: &mut impl Repo,
+    records: &Records,
+    named: &[String],
+) -> Result<Option<String>, Refusal> {
     let mut on = false;
     for (commit, _) in records.each() {
         on = on || accepted(repo.lanes_adr(commit)?);
@@ -495,7 +530,7 @@ fn unlaned(repo: &mut impl Repo, records: &Records) -> Result<Option<String>, Re
         "name one lane, routine, normal, or risky, in a trailer Lane: of the hand-off ({LANES_ID} \
          §1)"
     );
-    let named = match repo.lanes()?.as_slice() {
+    let named = match named {
         [one] => one.clone(),
         values => {
             return Ok(Some(format!(
@@ -509,23 +544,10 @@ fn unlaned(repo: &mut impl Repo, records: &Records) -> Result<Option<String>, Re
             "the hand-off's trailer Lane: {named} names no lane; {form}"
         )));
     };
-    // The paths are those since the merge base for both tables, and the higher lane counts.
-    let (mut called, mut path) = (0, None);
-    for (commit, named_by) in records.each() {
-        let lanes = match repo.base_lanes(commit)? {
-            Ok(lanes) => lanes,
-            Err(why) => {
-                return Ok(Some(format!(
-                    "the nuc.toml at {named_by} cannot be read, so its table [lanes] names no \
-                     lane for the paths of the branch: {why}"
-                )));
-            }
-        };
-        let (lane, by) = called_for(repo, records.base, &lanes)?;
-        if lane > called {
-            (called, path) = (lane, by);
-        }
-    }
+    let (called, path) = match lane_called(repo, records)? {
+        Ok(called) => called,
+        Err(why) => return Ok(Some(why)),
+    };
     if rank >= called {
         return Ok(None);
     }
@@ -536,6 +558,42 @@ fn unlaned(repo: &mut impl Repo, records: &Records) -> Result<Option<String>, Re
         LANES[called],
         LANES[called]
     )))
+}
+
+/// Whether the merge base or `origin/main` holds the template's ADR of the lanes accepted, so that
+/// a hand-off names its lane (API-ready-judges-base-and-main §B1).
+pub fn lanes_on(repo: &mut impl Repo, records: &Records) -> Result<bool, Refusal> {
+    let mut on = false;
+    for (commit, _) in records.each() {
+        on = on || accepted(repo.lanes_adr(commit)?);
+    }
+    Ok(on)
+}
+
+/// The lane the paths of the branch call for, the higher of what the tables `[lanes]` at the merge
+/// base and at `origin/main` call for, as its rank in [`LANES`] with a path that calls for it; or
+/// why such a table cannot be read (API-ready-judges-base-and-main §B4).
+pub fn lane_called(
+    repo: &mut impl Repo,
+    records: &Records,
+) -> Result<Result<(usize, Option<String>), String>, Refusal> {
+    let (mut called, mut path) = (0, None);
+    for (commit, named_by) in records.each() {
+        let lanes = match repo.base_lanes(commit)? {
+            Ok(lanes) => lanes,
+            Err(why) => {
+                return Ok(Err(format!(
+                    "the nuc.toml at {named_by} cannot be read, so its table [lanes] names no \
+                     lane for the paths of the branch: {why}"
+                )));
+            }
+        };
+        let (lane, by) = called_for(repo, records.base, &lanes)?;
+        if lane > called {
+            (called, path) = (lane, by);
+        }
+    }
+    Ok(Ok((called, path)))
 }
 
 /// The lane the paths of the branch since the merge base `base` call for by `lanes`, as its rank
@@ -625,7 +683,7 @@ fn section_problems(headings: &[String]) -> Vec<String> {
 
 /// The lines of the message that `grep -E '^[-*+][[:space:]]+Measures:'` prints: a list mark, one
 /// blank or more, and `Measures:`.
-fn measures_lines(message: &[u8]) -> Vec<&[u8]> {
+pub fn measures_lines(message: &[u8]) -> Vec<&[u8]> {
     crate::bash::awk_lines(message)
         .into_iter()
         .filter(|line| {

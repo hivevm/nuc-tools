@@ -530,6 +530,27 @@ fn run_keys() -> Vec<(String, String)> {
     keys
 }
 
+/// The keys of the refusals of `nuc branch ready` and `nuc branch handoff` that judge a hand-off.
+fn branch_keys() -> Vec<(String, String)> {
+    let ready = [
+        nuc::branch::ready::SECTIONS,
+        nuc::branch::ready::LANE,
+        nuc::branch::ready::TOKENS,
+    ]
+    .map(|reason| (nuc::branch::ready::COMMAND.name, reason));
+    let handoff = [
+        nuc::branch::handoff::DRAFT,
+        nuc::branch::handoff::CHECKS,
+        nuc::branch::handoff::TRANSCRIPTS,
+    ]
+    .map(|reason| (nuc::branch::handoff::COMMAND.name, reason));
+    ready
+        .into_iter()
+        .chain(handoff)
+        .map(|(name, reason)| (format!("branch/{name}"), reason.to_owned()))
+        .collect()
+}
+
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
 /// Verifies: API-toml-refusals-keyed, API-sensors-ported-or-own
 /// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
@@ -582,14 +603,7 @@ fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
         }))
         .chain(run_keys())
         .chain([(nuc::gate::FIXUPS.to_owned(), nuc::gate::FIXUP.to_owned())])
-        .chain(
-            [nuc::branch::ready::SECTIONS, nuc::branch::ready::LANE].map(|reason| {
-                (
-                    format!("branch/{}", nuc::branch::ready::COMMAND.name),
-                    reason.to_owned(),
-                )
-            }),
-        )
+        .chain(branch_keys())
         .chain(
             [
                 nuc::placement::CHECK_KEY,
@@ -3096,6 +3110,84 @@ fn binding_adrs_sections_print_prose_by_its_words() {
         rows("v0.16.0"),
         ["  - FIX-c-rule: the code under `src/`, and `README.md`"]
     );
+}
+
+/// `binding-adrs --compact` prints the ADRs that name a path of the change as their decision and
+/// the headings of their clauses, and ten ADRs of prose one line each, in at most a quarter of the
+/// lines of `--sections`; `--adr` twice prints both ADRs' sections in the order named; an unknown
+/// ID, `--compact` with `--sections`, and `--adr` beside `--path` or `--compact` exit 2.
+/// Verifies: API-binding-adrs-prints-compact
+#[test]
+fn binding_adrs_compact_prints_the_headings_and_adr_the_sections() {
+    let fixture = Fixture::project("sense-binding-adrs-compact", CONFIG, README);
+    let clauses: String = (1..=8)
+        .map(|n| format!("{n}. **Clause {n}.** It holds\n   over\n   five\n   lines\n   here.\n\n"))
+        .collect();
+    let adr = |id: &str, applies: &str| {
+        fixture.write(
+            &format!("docs/adr/{id}.md"),
+            &format!(
+                "# {id}: the title of {id}\n\n- **Status:** 🟢 accepted\n- **Date:** 2026-12-28\n\
+                 - **Applies to:** {applies}\n\n## Context\n\nWhy.\n\n## Decision\n\n\
+                 We will do `a.b` for\n{id}. Then more.\n\n{clauses}\n## Enforcement\n\n\
+                 A test.\n\n- one\n- two\n- three\n- four\n- five\n- six\n"
+            ),
+        );
+    };
+    adr("FIX-a-rule", "`src/a.rs`");
+    adr("FIX-b-rule", "`src/b.rs`");
+    for n in 0..10 {
+        adr(
+            &format!("FIX-p{n}-rule"),
+            "the whole of the work, whatever it touches",
+        );
+    }
+    fixture.commit("record");
+    let run = |args: &[&str]| fixture.nuc(&[&["sense", "binding-adrs"][..], args].concat());
+    let paths = ["--path", "src/a.rs", "--path", "src/b.rs"];
+    let sections = run(&[&["--sections"][..], &paths].concat());
+    let compact = run(&[&["--compact"][..], &paths].concat());
+    assert_eq!(code(&compact), Some(0), "{}", stderr(&compact));
+    let compact = stdout(&compact);
+    let first = stdout(&sections).lines().next().unwrap().to_owned();
+    assert!(compact.starts_with(&format!("{first}\n")), "{compact}");
+    assert!(
+        compact.contains(
+            "\n=== FIX-a-rule ===\nWe will do `a.b` for FIX-a-rule.\n  §1 Clause 1\n  §2 Clause 2\n"
+        ),
+        "{compact}"
+    );
+    assert!(compact.contains("\n=== FIX-b-rule ===\n"), "{compact}");
+    assert!(
+        compact.contains("\n  - FIX-p9-rule: the title of FIX-p9-rule\n"),
+        "{compact}"
+    );
+    assert!(compact.ends_with("--adr <ID>\n"), "{compact}");
+    let lines = compact.lines().count();
+    let full = stdout(&sections).lines().count();
+    assert!(4 * lines <= full, "{lines} of {full} lines");
+    let both = run(&["--adr", "FIX-p3-rule", "--adr", "FIX-a-rule"]);
+    assert_eq!(code(&both), Some(0), "{}", stderr(&both));
+    let both = stdout(&both);
+    let p3 = both
+        .find("=== FIX-p3-rule (docs/adr/FIX-p3-rule.md): the header")
+        .unwrap();
+    let a = both
+        .find("=== FIX-a-rule (docs/adr/FIX-a-rule.md): the header")
+        .unwrap();
+    assert!(p3 < a, "{both}");
+    assert!(both.contains("## Enforcement\n\nA test.\n"), "{both}");
+    for refused in [
+        &["--adr", "FIX-a-rule", "--adr", "FIX-zz-rule"][..],
+        &["--adr", "../README"],
+        &["--compact", "--sections", "--path", "src/a.rs"],
+        &["--adr", "FIX-a-rule", "--path", "src/a.rs"],
+        &["--adr", "FIX-a-rule", "--compact"],
+    ] {
+        let output = run(refused);
+        assert_eq!(code(&output), Some(2), "{refused:?}");
+        assert!(stdout(&output).is_empty(), "{refused:?}");
+    }
 }
 
 /// A partial clone's lazy fetch of an object it lacks starts no transport, so that no command the
@@ -8994,6 +9086,103 @@ fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
     }
 }
 
+/// `nuc gate --findings` on a green tree prints the end of the report alone where nothing is
+/// skipped, as under `--only` one check that passes, and exits 0; on a full run whose entries
+/// `nuc.toml` leaves off it shows those, each line saying it skipped, and nothing of a check that
+/// passed or a sensor, the end standing as by default. Beside `--ci` and `--only` it runs as the
+/// default does.
+/// Verifies: API-gate-prints-findings-alone
+#[test]
+fn gate_findings_prints_the_end_alone_on_a_green_tree() {
+    let fixture = gate_fixture("gate-findings-green", "");
+    let docs = "Documentation consistency";
+    let output = fixture.nuc(&["gate", "--findings", "--only", docs]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert_eq!(stdout(&output), "", "{err}");
+    assert_eq!(
+        err,
+        format!("\nSlowest: {docs}, N s; the run took N s.\nAll checks passed.\n")
+    );
+    let default = untimed(&stderr(&fixture.nuc(&["gate"])));
+    let output = fixture.nuc(&["gate", "--findings"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert_eq!(stdout(&output), "", "{err}");
+    let (shown, end) = err.split_at(err.find("\nSlowest: ").expect("the end"));
+    assert!(default.ends_with(end), "{default}\n{err}");
+    assert!(
+        shown.contains("skipped — nuc.toml leaves off budget/"),
+        "{err}"
+    );
+    for line in shown.lines() {
+        assert!(line.to_ascii_lowercase().contains("skip"), "{line}: {err}");
+        assert!(default.contains(line), "{line}: {default}");
+    }
+    assert!(
+        !shown.contains(docs) && !shown.contains("sensor: "),
+        "{err}"
+    );
+    let output = fixture.nuc(&["gate", "--findings", "--ci", "", "", "", "--only", docs]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(!err.contains("ok: ") && !err.contains("sensor: "), "{err}");
+    assert!(err.ends_with("\nAll checks passed.\n"), "{err}");
+}
+
+/// On a run with a check that fails, one that passes printing `Skipped`, one that passes quietly,
+/// the entries `nuc.toml` leaves off, and the sensors, `nuc gate --findings` exits 1 as the default
+/// does, with the same findings on the standard output; on the standard error it shows the failed
+/// check in full, the line that skipped, and the end as by default, and nothing of the quiet check
+/// or a sensor. `--findings` beside `--verbose`, in either order, or twice, exits 2 with the usage.
+/// Verifies: API-gate-prints-findings-alone
+#[test]
+fn gate_findings_shows_the_failed_and_skipped_checks_alone() {
+    let fixture = bash_tree(
+        "gate-findings-red",
+        &[
+            ("Quiet", "quiet", "echo all good\n"),
+            ("Notes", "notes", "echo first\necho 'Skipped: z'\n"),
+            ("Red", "red", "echo why\nexit 1\n"),
+        ],
+    );
+    let default = gate(&fixture, true, &[]);
+    let output = gate(&fixture, true, &["--findings"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&default), Some(1), "{}", stderr(&default));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert_eq!(stdout(&output), stdout(&default));
+    let default = untimed(&stderr(&default));
+    assert!(
+        default.contains("ok: Quiet (N s) — all good\n"),
+        "{default}"
+    );
+    assert!(default.contains("sensor: "), "{default}");
+    let end = &default[default.find("\nSlowest: ").expect("the end")..];
+    assert!(err.ends_with(end), "{default}\n{err}");
+    assert!(end.ends_with("FAILED:\n  - Red\n"), "{end}");
+    for shown in [
+        "ok: Notes (N s) — Skipped: z\n",
+        "\n==> Red (N s)\nwhy\n",
+        "— skipped — nuc.toml leaves off ",
+    ] {
+        assert!(err.contains(shown), "{shown}: {err}");
+    }
+    assert!(!err.contains("Quiet") && !err.contains("sensor: "), "{err}");
+    for args in [
+        &["--findings", "--verbose"][..],
+        &["--verbose", "--findings"],
+        &["--findings", "--findings"],
+        &["--findings", "--verbose", "--ci", "", "", ""],
+    ] {
+        let output = gate(&fixture, true, args);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{args:?}: {err}");
+        assert!(err.contains(nuc::gate::USAGE), "{args:?}: {err}");
+        assert_eq!(stdout(&output), "", "{args:?}");
+    }
+}
+
 /// Where `nuc.toml` is missing, cannot be read, or asks for a newer `nuc`, each check of rules runs
 /// in-process and fails on the file, and none is skipped: the fate of an entry of a list `nuc`
 /// carries, planned the same way.
@@ -10572,7 +10761,7 @@ fn gate_only_does_not_decide_a_label_no_check_carries() {
     ] {
         undecided(
             args,
-            "usage: nuc gate [--changed] [--verbose] [--only <label>]",
+            "usage: nuc gate [--changed] [--verbose] [--findings] [--only <label>]",
         );
     }
     fixture.write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n");
@@ -12439,4 +12628,348 @@ fn upgrade_says_why_a_nuc_toml_out_of_the_form_is_not_merged() {
         "{out}"
     );
     assert_eq!(read(&project, "nuc.toml"), own);
+}
+
+/// The measures of a hand-off end to end: the record `nuc gate` writes of a run that passed, the
+/// refusal of `tokens -` by `nuc branch ready` where the harness's transcripts hold requests of
+/// the branch, and `nuc branch handoff`, on transcripts in a directory of the test's own.
+/// Verifies: API-branch-handoff-fills-measures
+mod handoff_measures {
+
+    use std::fs;
+    use std::path::PathBuf;
+    use std::process::{self, Output};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use crate::support::gate::gate_fixture;
+    use crate::support::{Fixture, stderr};
+
+    fn code(output: &Output) -> Option<i32> {
+        output.status.code()
+    }
+
+    /// A directory of transcripts, outside every repository, removed with the test.
+    struct Transcripts {
+        dir: PathBuf,
+    }
+
+    impl Transcripts {
+        fn new(name: &str) -> Self {
+            static NEXT: AtomicUsize = AtomicUsize::new(0);
+            let n = NEXT.fetch_add(1, Ordering::Relaxed);
+            let dir = std::env::temp_dir()
+                .join("nuc-tests")
+                .join(format!("{name}-handoff-{}-{n}", process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).expect("the transcripts' directory is created");
+            Self { dir }
+        }
+
+        fn write(&self, name: &str, lines: &[String]) -> &Self {
+            fs::write(self.dir.join(name), lines.join("\n") + "\n")
+                .expect("the transcript is written");
+            self
+        }
+
+        fn path(&self) -> &str {
+            self.dir.to_str().expect("a UTF-8 path")
+        }
+    }
+
+    impl Drop for Transcripts {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    /// A line of a request on `branch`, as Claude Code writes one.
+    fn request(id: &str, branch: &str) -> String {
+        format!(
+            r#"{{"type":"assistant","requestId":"{id}","gitBranch":"{branch}","message":{{"model":"m","content":[],"usage":{{"input_tokens":10,"cache_read_input_tokens":200,"cache_creation_input_tokens":5,"output_tokens":3}}}}}}"#
+        )
+    }
+
+    /// A hand-off commit at the head whose Measures line ends in `tokens -`.
+    fn hand_off(checkout: &Fixture) {
+        let rev = |rev: &str| {
+            String::from_utf8(checkout.git(&["rev-parse", rev]).stdout)
+                .expect("UTF-8")
+                .trim()
+                .to_owned()
+        };
+        let message = format!(
+            "docs(handoff): the work\n\n## Proof\n\n- Measures: checks 12 s | review rounds 2 | \
+             repeats 1 | tokens -\n\nReviewed-tree: {}\nReviewed-base: {}",
+            rev("HEAD^{tree}"),
+            rev("HEAD~1")
+        );
+        checkout.git(&["commit", "-q", "--allow-empty", "-m", &message]);
+    }
+
+    fn ready(checkout: &Fixture, transcripts: &Transcripts) -> Output {
+        checkout.nuc(&["branch", "ready", "--transcripts", transcripts.path()])
+    }
+
+    /// `tokens -` is refused with `[branch/ready:tokens]` where the transcripts hold a request of
+    /// the branch, and nothing moves (§6).
+    #[test]
+    fn ready_refuses_tokens_dash_where_the_branch_has_transcripts() {
+        let diverged = crate::support::branch::Diverged::new(
+            "ready-tokens",
+            crate::support::branch::RELEASE,
+            false,
+        );
+        hand_off(&diverged.checkout);
+        let head = diverged.checkout.git(&["rev-parse", "HEAD"]).stdout;
+        let transcripts = Transcripts::new("ready-tokens");
+        transcripts.write("s.jsonl", &[request("r1", "feat/work")]);
+        let output = ready(&diverged.checkout, &transcripts);
+        assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+        assert!(
+            stderr(&output).ends_with(" [branch/ready:tokens]\n"),
+            "{}",
+            stderr(&output)
+        );
+        assert!(
+            stderr(&output).contains("'tokens -'"),
+            "{}",
+            stderr(&output)
+        );
+        assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
+    }
+
+    /// Where the transcripts hold no request of the branch, or one cannot be read, or the directory
+    /// is not there, `tokens -` stands as before (§6).
+    #[test]
+    fn ready_accepts_tokens_dash_where_no_transcript_of_the_branch_can_be_read() {
+        for case in ["other branch", "unreadable", "no directory"] {
+            let diverged = crate::support::branch::Diverged::new(
+                "ready-no-tokens",
+                crate::support::branch::RELEASE,
+                false,
+            );
+            hand_off(&diverged.checkout);
+            let transcripts = Transcripts::new("ready-no-tokens");
+            match case {
+                "other branch" => {
+                    transcripts.write("s.jsonl", &[request("r1", "feat/other")]);
+                }
+                "unreadable" => {
+                    transcripts.write("s.jsonl", &[request("r1", "feat/work"), "{".to_owned()]);
+                }
+                _ => fs::remove_dir_all(&transcripts.dir).expect("the directory is removed"),
+            }
+            let output = ready(&diverged.checkout, &transcripts);
+            assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+        }
+    }
+
+    /// The record of the last run under the worktree's git directory, none where there is none.
+    fn record(fixture: &Fixture) -> Option<String> {
+        fs::read_to_string(fixture.root().join(".git/nuc/gate-last")).ok()
+    }
+
+    /// A run that passes on a clean tree records the head's tree and its seconds; one with `--only`
+    /// or `--changed`, one inside another gate's check, one on a tree with a change, and one that
+    /// fails record nothing (§1).
+    #[test]
+    fn a_gate_that_passes_on_a_clean_tree_records_its_tree_and_seconds() {
+        let fixture = gate_fixture("gate-record", "");
+        let output = fixture.nuc(&["gate", "--only", "Documentation consistency"]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        assert_eq!(record(&fixture), None);
+        let output = fixture.nuc(&["gate", "--changed"]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        assert_eq!(record(&fixture), None);
+        let output = fixture.nuc_with(&[("NUC_GATE_LOCK_HOLDER", "1")], &["gate"]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        assert_eq!(record(&fixture), None);
+
+        let output = fixture.nuc(&["gate"]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        let tree = String::from_utf8(fixture.git(&["rev-parse", "HEAD^{tree}"]).stdout)
+            .expect("UTF-8")
+            .trim()
+            .to_owned();
+        let line = record(&fixture).expect("a record");
+        let (named, seconds) = line
+            .strip_suffix('\n')
+            .and_then(|line| line.split_once(' '))
+            .expect("one line of a tree and seconds");
+        assert_eq!(named, tree);
+        assert!(seconds.bytes().all(|b| b.is_ascii_digit()), "{line:?}");
+
+        fs::remove_file(fixture.root().join(".git/nuc/gate-last")).expect("the record is removed");
+        fixture.write("untracked.md", "# Untracked\n");
+        let output = fixture.nuc(&["gate"]);
+        assert_eq!(record(&fixture), None, "{}", stderr(&output));
+        fs::remove_file(fixture.root().join("untracked.md")).expect("the file is removed");
+
+        fixture.write("AGENTS.md", "# Agent Guide\n\n## 9. Principles\n");
+        fixture.commit("a broken guide");
+        let output = fixture.nuc(&["gate"]);
+        assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+        assert_eq!(record(&fixture), None);
+    }
+
+    /// A draft in the form of the hand-off, without the checks, the tokens, and the trailers.
+    const DRAFT: &str = "docs(handoff): the work\n\n## Summary\n\nThe work.\n\n## Related\n\nNone.\n\n\
+                         ## Tests\n\n- Measures: review rounds 2 | repeats 1\n\n## Doubts\n\nNone.\n\n\
+                         ## Review\n\nA fresh session.\n";
+
+    /// The head's tree recorded as a run of `nuc gate` that passed, in seven seconds.
+    fn recorded_green(checkout: &Fixture) {
+        let tree = String::from_utf8(checkout.git(&["rev-parse", "HEAD^{tree}"]).stdout)
+            .expect("UTF-8")
+            .trim()
+            .to_owned();
+        checkout.write(".git/nuc/gate-last", &format!("{tree} 7\n"));
+    }
+
+    fn handoff(checkout: &Fixture, draft: &str, transcripts: &Transcripts) -> Output {
+        checkout.write("draft.md", draft);
+        checkout.nuc(&[
+            "branch",
+            "handoff",
+            "draft.md",
+            "--transcripts",
+            transcripts.path(),
+        ])
+    }
+
+    fn head_message(checkout: &Fixture) -> String {
+        String::from_utf8(checkout.git(&["log", "-1", "--format=%B"]).stdout).expect("UTF-8")
+    }
+
+    /// The base of the branch holds the template's ADRs of the sections and of the lanes accepted.
+    fn laned(name: &str) -> crate::support::branch::Diverged {
+        let adr = |slug: &str| {
+            let id = crate::support::cat_id("NUC", slug);
+            (
+                format!("docs/adr/{id}.md"),
+                format!("# {id}: {slug}\n\n- **Status:** 🟢 accepted\n"),
+            )
+        };
+        let (sections, lanes) = (
+            adr("handoff-has-five-sections"),
+            adr("changes-take-three-lanes"),
+        );
+        crate::support::branch::Diverged::with_base(
+            name,
+            crate::support::branch::RELEASE,
+            false,
+            &[(&sections.0, &sections.1), (&lanes.0, &lanes.1)],
+        )
+    }
+
+    /// On a recorded head, the draft becomes one empty commit whose Measures line carries the
+    /// gate's seconds and the branch's tokens, with its lane and both trailers, which `ready`
+    /// accepts (§2–§5).
+    #[test]
+    fn handoff_writes_the_commit_that_ready_accepts() {
+        let diverged = laned("handoff-writes");
+        recorded_green(&diverged.checkout);
+        let tree = diverged.checkout.git(&["rev-parse", "HEAD^{tree}"]).stdout;
+        let base = diverged
+            .checkout
+            .git(&["merge-base", "HEAD", "origin/main"])
+            .stdout;
+        let transcripts = Transcripts::new("handoff-writes");
+        transcripts.write("s.jsonl", &[request("r1", "feat/work")]);
+        let output = handoff(&diverged.checkout, DRAFT, &transcripts);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        let message = head_message(&diverged.checkout);
+        assert!(
+            message.contains(
+                "\n- Measures: checks 7 s | review rounds 2 | repeats 1 | tokens 18 + 200 cached\n"
+            ),
+            "{message}"
+        );
+        let trailers = format!(
+            "\n\nLane: normal\nReviewed-tree: {}\nReviewed-base: {}\n",
+            String::from_utf8_lossy(&tree).trim(),
+            String::from_utf8_lossy(&base).trim()
+        );
+        assert!(
+            message.trim_end().ends_with(trailers.trim_end()),
+            "{message}"
+        );
+        assert_eq!(
+            diverged.checkout.git(&["rev-parse", "HEAD^{tree}"]).stdout,
+            tree
+        );
+        fs::remove_file(diverged.checkout.root().join("draft.md")).expect("the draft is removed");
+        let output = ready(&diverged.checkout, &transcripts);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    }
+
+    /// A head with no record, a draft without its Measures line, and a draft's lane below the one
+    /// the paths call for each exit 2 with their key and write no commit (§2, §3, §5).
+    #[test]
+    fn handoff_refuses_before_the_commit() {
+        let transcripts = Transcripts::new("handoff-refuses");
+        let cases = [
+            (DRAFT.to_owned(), false, " [branch/handoff:checks]\n"),
+            (
+                DRAFT.replace("- Measures: review rounds 2 | repeats 1\n", ""),
+                true,
+                " [branch/handoff:draft]\n",
+            ),
+            (
+                format!("{DRAFT}\nLane: routine\n"),
+                true,
+                " [branch/ready:lane]\n",
+            ),
+            (
+                DRAFT.replace("## Doubts\n\nNone.\n\n", ""),
+                true,
+                " [branch/ready:sections]\n",
+            ),
+            (
+                format!("{DRAFT}\nReviewed-tree: abc1234\n"),
+                true,
+                " [branch/handoff:draft]\n",
+            ),
+        ];
+        for (draft, record, key) in cases {
+            let diverged = laned("handoff-refuses");
+            if record {
+                recorded_green(&diverged.checkout);
+            }
+            let head = diverged.checkout.git(&["rev-parse", "HEAD"]).stdout;
+            let output = handoff(&diverged.checkout, &draft, &transcripts);
+            assert_eq!(code(&output), Some(2), "{key}: {}", stderr(&output));
+            assert!(stderr(&output).ends_with(key), "{}", stderr(&output));
+            assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
+        }
+    }
+
+    /// Where the transcripts hold no request of the branch, the line ends in `tokens -` (§3).
+    #[test]
+    fn handoff_writes_tokens_dash_where_the_branch_has_no_transcript() {
+        let diverged = laned("handoff-dash");
+        recorded_green(&diverged.checkout);
+        let transcripts = Transcripts::new("handoff-dash");
+        let output = handoff(&diverged.checkout, DRAFT, &transcripts);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        assert!(head_message(&diverged.checkout).contains("| repeats 1 | tokens -\n"));
+    }
+
+    /// Transcripts that cannot be read stop the hand-off with exit 2 and write no commit (§7).
+    #[test]
+    fn handoff_refuses_transcripts_it_cannot_read() {
+        let diverged = laned("handoff-unreadable");
+        recorded_green(&diverged.checkout);
+        let head = diverged.checkout.git(&["rev-parse", "HEAD"]).stdout;
+        let transcripts = Transcripts::new("handoff-unreadable");
+        transcripts.write("s.jsonl", &[request("r1", "feat/work"), "{".to_owned()]);
+        let output = handoff(&diverged.checkout, DRAFT, &transcripts);
+        assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+        assert!(
+            stderr(&output).ends_with(" [branch/handoff:transcripts]\n"),
+            "{}",
+            stderr(&output)
+        );
+        assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
+    }
 }

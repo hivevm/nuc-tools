@@ -272,9 +272,9 @@ risky = [".github/", "src/core/**"]
   `nuc explain NUC-main-only-via-pr §4`, lists the rules that decide the ADR or that clause, each
   with its keys, and the sensors; it exits 2 where none does
   ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)).
-- `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target> <base>
-  <head>`, runs the list `nuc` carries for the template release the README names, the checks of the
-  last runner in their order under its labels
+- `nuc gate [--changed] [--verbose] [--findings] [--only <label>]`, or `nuc gate [--verbose]
+  [--findings] --ci <target> <base> <head>`, runs the list `nuc` carries for the template release
+  the README names, the checks of the last runner in their order under its labels
   ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md),
   [API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). It runs each in-process: the
   documentation, traceability, Dev Container, hooks pin, budget, boundary, GitHub adapter, script
@@ -313,10 +313,16 @@ risky = [".github/", "src/core/**"]
   access; and on GitHub it does not run on `pull_request_target`. The findings stand on the
   standard output as `nuc check` writes them. Each check's line, the slowest check, and the summary
   stand on the standard error, a sensor by its first line; with `--verbose`, all each check
-  printed, byte for byte. It exits 0 when every check passes, 1 when one fails, a check whose
-  `nuc.toml` cannot be read among them, and 2 where it cannot decide: an unknown argument, `--only`
-  without a label or given twice without `--ci`, a label given twice beside it, `--ci` without its
-  three values, given twice, or beside `--changed`, a
+  printed, byte for byte. With `--findings` it shows only the checks that failed, in full, and
+  those that skipped something, by their lines, then the slowest check and the summary: a green run
+  that skips nothing prints those two lines alone. A check that passed and a sensor that did not
+  fail show nothing; the findings on the standard output, the checks run, and the exit code are
+  those of the run without it
+  ([API-gate-prints-findings-alone](docs/adr/API-gate-prints-findings-alone.md)). It exits 0
+  when every check passes, 1 when one fails, a check whose `nuc.toml` cannot be read among them,
+  and 2 where it cannot decide: an unknown argument, `--only` without a label or given twice
+  without `--ci`, `--findings` given twice or beside `--verbose`, a label given twice beside it,
+  `--ci` without its three values, given twice, or beside `--changed`, a
   tree below the floor (see below), a README that names no release `nuc` carries a list for, a
   `[[check]]` table it cannot read, a declared check with the label of an entry of the list, an
   `--only` label that no check or two checks carry, or one while `nuc.toml` cannot be read, which
@@ -344,11 +350,16 @@ risky = [".github/", "src/core/**"]
   `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the words a session
   starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
   the template's
-  ([API-sensors-ported-or-own](docs/adr/API-sensors-ported-or-own.md)). `citations` is a sensor
-  of `nuc`'s own: one line for each accepted ADR with the files whose `Verifies:` markers cite it,
-  `(1 file)` where one file alone does, and the ADRs not mechanically decidable or cited by `nuc`;
-  it fails nothing and exits 0. `nuc sense` exits 2 where it cannot decide, and on a tree below
-  the floor, each refusal ending in a key `[sense/<name>:<reason>]`.
+  ([API-sensors-ported-or-own](docs/adr/API-sensors-ported-or-own.md)). `binding-adrs` takes two
+  options of `nuc`'s own, which no bash parity holds: `--compact`, in place of `--sections`,
+  prints each ADR that names a path as its `We will` sentence and the headings of its clauses,
+  and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the header, the
+  Decision, and the Enforcement of `docs/adr/<ID>.md`
+  ([API-binding-adrs-prints-compact](docs/adr/API-binding-adrs-prints-compact.md)). `citations`
+  is a sensor of `nuc`'s own: one line for each accepted ADR with the files whose `Verifies:`
+  markers cite it, `(1 file)` where one file alone does, and the ADRs not mechanically decidable
+  or cited by `nuc`; it fails nothing and exits 0. `nuc sense` exits 2 where it cannot decide,
+  and on a tree below the floor, each refusal ending in a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding] [--split]` prints, as its last line without
   `--split`, `tokens <fresh> + <cache reads> cached`, the part of a hand-off's Measures line the
@@ -393,9 +404,9 @@ risky = [".github/", "src/core/**"]
   does not read as it expects, no request was selected, or, for `--finding`, the README cannot be
   read, with nothing on the standard output
   ([API-reads-outside-measure-alone](docs/adr/API-reads-outside-measure-alone.md)).
-- `nuc branch drop|ready [--repo <path>]` and `nuc branch claim <ticket> [<remote>] [--repo
-  <path>]` port the template's git workflow scripts of the tree's release and change the
-  repository as they do
+- `nuc branch drop [--repo <path>]`, `nuc branch ready [--transcripts <dir>] [--repo <path>]`,
+  and `nuc branch claim <ticket> [<remote>] [--repo <path>]` port the template's git workflow
+  scripts of the tree's release and change the repository as they do
   ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)).
   `ready` ports `scripts/ready-for-main.sh`: it fetches `origin`, refuses a branch that carries a
   fixup or a merge commit `origin/main` lacks, and one whose head is no hand-off commit with a
@@ -421,8 +432,11 @@ risky = [".github/", "src/core/**"]
   `environment`, `filter`, and `submodule` for `drop` and `ready`; `driver` for `ready`; and
   `identity` and `sign` for `ready` and `claim`; and `sections` and `lane` for `ready`, a hand-off
   that breaks its five sections or names no lane, or one below the lane its paths call for, each
-  where the merge base or `origin/main` holds its template ADR accepted. A usage error, a refusal
-  before the run, as outside a git working tree or of `nuc.toml` with its key
+  where the merge base or `origin/main` holds its template ADR accepted; and `tokens` for `ready`,
+  a Measures line that ends in `tokens -` where the harness's transcripts, as `nuc measure` reads
+  them from its directory or the one `--transcripts <dir>` names, hold a request of the branch
+  ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)). A usage
+  error, a refusal before the run, as outside a git working tree or of `nuc.toml` with its key
   `[config/toml:<reason>]`, and a standard output that cannot be written carry no `branch/` key.
   Outside a git working tree, `claim` exits 1 as its script does, its first line opening with
   `claim:`
@@ -448,6 +462,18 @@ risky = [".github/", "src/core/**"]
   - a git before 2.43.0, which cannot read the attributes of a step from one commit (`filter` for
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
+- `nuc branch handoff <draft> [--transcripts <dir>] [--repo <path>]` writes the hand-off commit
+  from a draft inside the working tree: the subject, the sections, and one line
+  `- Measures: review rounds <n> | repeats <n>`, and optionally a last trailer `Lane:`. It fills
+  the Measures line with the seconds of the last `nuc gate` that passed on the head's tree with
+  no change in the working tree, which the gate records in its git directory, and with the tokens
+  `nuc measure` counts for the branch, or `tokens -` where the transcripts hold none. It adds the
+  trailers `Lane:` where the lanes are read, `Reviewed-tree:`, and `Reviewed-base:` at
+  `origin/main`'s merge base. Before the commit it judges the message as `nuc branch ready` does
+  and refuses with `ready`'s key, writing nothing; its own keys are `[branch/handoff:draft]`,
+  `checks` where no run is recorded on the head's tree, and `transcripts` where they cannot be
+  read. It writes one empty commit, prints `handoff: <commit>`, runs no hook, and pushes nothing
+  ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
   ([API-upgrade-merges-rules-and-setup](docs/adr/API-upgrade-merges-rules-and-setup.md)). On a
   branch of its own, with a clean working tree, fetch the release the README's `Template release`

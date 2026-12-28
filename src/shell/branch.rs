@@ -8,11 +8,12 @@
 //! device; only the fetch reaches a remote (SEC-git-transport-on-users-route).
 
 use std::env;
+use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::branch::ready::DRIVER;
-use crate::branch::{self, End, FILTER, GIT, Refusal, TRANSPORT, claim, drop, ready};
+use crate::branch::{self, End, FILTER, GIT, Refusal, TRANSPORT, claim, drop, handoff, ready};
 use crate::config;
 
 use super::tree::Tree;
@@ -24,6 +25,7 @@ use super::{FOUND, LOST, PASSED, UNDECIDED, git};
 /// script's ticket and remote. The script's `--root` is refused, as is every other argument.
 pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let mut repo = None;
+    let mut transcripts = None;
     let mut arguments = Vec::new();
     let mut rest = options.iter();
     while let Some(&option) = rest.next() {
@@ -31,6 +33,14 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
             "--repo" if repo.is_none() => {
                 let path = rest.next().ok_or_else(super::usage)?;
                 repo = Some(PathBuf::from(path));
+            }
+            // The directory of the harness's transcripts `ready` reads, as `nuc measure` takes it
+            // (API-branch-handoff-fills-measures §7).
+            "--transcripts"
+                if transcripts.is_none()
+                    && (name == ready::COMMAND.name || name == handoff::COMMAND.name) =>
+            {
+                transcripts = Some(*rest.next().ok_or_else(super::usage)?);
             }
             _ if option.starts_with("--") => return Err(super::usage()),
             _ => arguments.push(option),
@@ -72,10 +82,22 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     let mut repo = BranchRepo {
         root: &tree.root,
         name: command.name,
+        transcripts,
     };
     let outcome = match (command.name, arguments.as_slice()) {
         (name, []) if name == drop::COMMAND.name => drop::run(&mut repo),
         (name, []) if name == ready::COMMAND.name => ready::run(&mut repo),
+        // The draft is read inside the working tree alone, by its path from where `nuc` runs
+        // (API-branch-handoff-fills-measures §2).
+        (name, [draft]) if name == handoff::COMMAND.name => {
+            let here = env::current_dir()
+                .map_err(|e| format!("the current directory is unreadable: {e}"))?;
+            match tree.read_bytes(&here.join(draft)) {
+                Ok(Some(text)) => handoff::run(&mut repo, &text),
+                Ok(None) => draft_refused(format!("{draft}: no such draft")),
+                Err(why) => draft_refused(why),
+            }
+        }
         // The script reads an empty ticket where none is named, and refuses it; an empty remote
         // as none; and it reads no argument past the remote.
         (name, arguments) if name == claim::COMMAND.name => {
@@ -89,6 +111,30 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         _ => return Err(super::usage()),
     };
     finish(command, outcome)
+}
+
+/// The outcome of a draft `nuc branch handoff` cannot read.
+fn draft_refused(message: String) -> branch::Outcome {
+    branch::Outcome {
+        lines: Vec::new(),
+        end: End::NotDecided(Refusal {
+            command: handoff::COMMAND.name,
+            reason: handoff::DRAFT,
+            message,
+        }),
+    }
+}
+
+/// The record of the last run of `nuc gate` in the working tree's own git directory, none where it
+/// is no file (API-branch-handoff-fills-measures §1).
+fn read_gate_record(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    // A test of existence, which reads nothing (Q-12).
+    if !path.is_file() {
+        return Ok(None);
+    }
+    fs::read(path)
+        .map(Some)
+        .map_err(|e| format!("{}: unreadable — {e} — not decided", path.display()))
 }
 
 /// The outcome of a subcommand's core written out: its lines on the standard output, the line of
@@ -125,6 +171,8 @@ fn finish(command: &branch::Command, outcome: branch::Outcome) -> Result<u8, Str
 struct BranchRepo<'a> {
     root: &'a Path,
     name: &'static str,
+    /// The directory of the harness's transcripts an option names, the harness's own where none.
+    transcripts: Option<&'a str>,
 }
 
 impl BranchRepo<'_> {
@@ -485,6 +533,16 @@ impl ready::Repo for BranchRepo<'_> {
             .map_err(self.refusal(GIT))?;
         Ok(out)
     }
+    fn has_tokens(&mut self) -> Result<bool, Refusal> {
+        // Transcripts that cannot be read, or no branch to select by, leave the line as it is.
+        let Some(branch) = BranchRepo::branch(self)? else {
+            return Ok(false);
+        };
+        Ok(
+            super::measure::branch_tokens(self.root, self.transcripts, &branch)
+                .is_ok_and(|tokens| tokens.is_some()),
+        )
+    }
     fn sections_adr(&mut self, base: &str) -> Result<Option<Vec<u8>>, Refusal> {
         self.blob(base, ready::SECTIONS_ADR)
     }
@@ -720,5 +778,68 @@ fn unwrapped(message: String) -> String {
     match message.strip_suffix(" — not decided") {
         Some(message) => message.to_owned(),
         None => message,
+    }
+}
+
+impl handoff::Repo for BranchRepo<'_> {
+    fn head_tree(&mut self, head: &str) -> Result<String, Refusal> {
+        self.probe(&["rev-parse", "--verify", "-q", &format!("{head}^{{tree}}")])?
+            .map(|tree| tree.trim_end().to_owned())
+            .ok_or_else(|| self.refusal(GIT)("HEAD names no tree".to_owned()))
+    }
+    fn gate_record(&mut self) -> Result<Option<(String, u64)>, Refusal> {
+        let dir =
+            git::run(self.root, &["rev-parse", "--absolute-git-dir"]).map_err(self.refusal(GIT))?;
+        let path = Path::new(dir.trim_end()).join(crate::gate::RECORD);
+        let bytes = read_gate_record(&path).map_err(self.refusal(GIT))?;
+        Ok(bytes.and_then(|bytes| crate::gate::recorded(&bytes)))
+    }
+    fn tokens(&mut self, branch: &str) -> Result<Result<Option<(u64, u64)>, String>, Refusal> {
+        Ok(
+            super::measure::branch_tokens(self.root, self.transcripts, branch).map(|usage| {
+                // Fresh and cached as `nuc measure` splits them (measure::split).
+                usage.map(|usage| {
+                    let fresh = usage
+                        .input
+                        .saturating_add(usage.cache_written)
+                        .saturating_add(usage.output);
+                    (fresh, usage.cache_read)
+                })
+            }),
+        )
+    }
+    fn identified(&mut self) -> Result<bool, Refusal> {
+        self.succeeds(&["var", "GIT_COMMITTER_IDENT"])
+    }
+    fn hand_off(&mut self, message: &str, head: &str) -> Result<Option<String>, Refusal> {
+        // The tree and the parent of the head the trailers name, and the branch moved from that
+        // head alone, so that a head moved meanwhile fails the update.
+        let tree = format!("{head}^{{tree}}");
+        let (code, out) = git::status_and_output(
+            self.root,
+            &[
+                "commit-tree",
+                "--no-gpg-sign",
+                &tree,
+                "-p",
+                head,
+                "-m",
+                message,
+            ],
+        )
+        .map_err(self.refusal(GIT))?;
+        if code != 0 {
+            return Ok(None);
+        }
+        let commit = String::from_utf8_lossy(&out).trim_end().to_owned();
+        let moved = self.step(&[
+            "update-ref",
+            "-m",
+            "nuc branch handoff",
+            "HEAD",
+            &commit,
+            head,
+        ])?;
+        Ok(moved.then_some(commit))
     }
 }

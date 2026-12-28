@@ -165,6 +165,19 @@ fn diverged(bait: &Bait) {
     bait.git(&["switch", "-q", "feat/work"]);
 }
 
+/// [`diverged`], with a draft of a hand-off beside the tree and the head's tree recorded as a run
+/// of `nuc gate` that passed: the state `nuc branch handoff` writes its commit in.
+fn drafted(bait: &Bait) {
+    diverged(bait);
+    let tree = stdout(&bait.checkout.git(&["rev-parse", "HEAD^{tree}"]));
+    bait.checkout
+        .write(
+            "draft.md",
+            "docs(handoff): feat/work\n\n- Measures: review rounds 1 | repeats 0\n",
+        )
+        .write(".git/nuc/gate-last", &format!("{} 1\n", tree.trim()));
+}
+
 /// The message of a hand-off commit in the form `nuc branch ready` reads: one Measures line and a
 /// `Reviewed-tree:` trailer.
 const HAND_OFF: &str = "docs(handoff): feat/work\n\n\
@@ -717,7 +730,8 @@ const ROWS: &[Row] = &[
     ),
     // `nuc gate` runs the list it carries in-process and the checks `nuc.toml` declares, which
     // Q-7 leaves to it; the bait's `nuc.toml` declares none, so the list reads the bait, fails on
-    // its findings, and runs none of it. `--changed` changes nothing.
+    // its findings, and runs none of it. `--changed` changes nothing, and `--findings` only the
+    // lines the report shows (API-gate-prints-findings-alone).
     row(
         &["gate"],
         on_branch,
@@ -727,6 +741,13 @@ const ROWS: &[Row] = &[
     ),
     row(
         &["gate", "--changed"],
+        on_branch,
+        &[],
+        1,
+        "\nFAILED:\n  - Documentation consistency\n",
+    ),
+    row(
+        &["gate", "--findings"],
         on_branch,
         &[],
         1,
@@ -796,6 +817,13 @@ const ROWS: &[Row] = &[
             "[branch/drop:environment]",
         )
     },
+    row(
+        &["branch", "handoff", "draft.md"],
+        drafted,
+        &[],
+        0,
+        "handoff: ",
+    ),
     row(
         &["branch", "ready"],
         diverged,
