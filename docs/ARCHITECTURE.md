@@ -358,7 +358,10 @@ golden path and the test pattern an agent copies from are named here.
   line of an own script sources the file, each line a judgment, its commands split by
   `src/upgrade/sourced.rs`; the hooks' blob list written by the core of `nuc blobs` where the plan
   writes the hooks it names; the checks of `nuc.toml` that name a file the plan deletes, edited or
-  judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does; each line
+  judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does;
+  `nuc.toml` decided by its parts in `src/upgrade/toml.rs`, its `rules` merged three ways, its
+  `minimum` as one value, and its setup tables left out of a project without `TEMPLATE-SETUP.md`,
+  as the setup parts `plan` leaves out and lists; each line
   of a file outside the base that names a `NUC-` ADR the new release lacks, read as the rule
   `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is

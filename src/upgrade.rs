@@ -14,6 +14,7 @@ use crate::rules::{Carried, docs_base_blobs, docs_template_release};
 
 pub mod checks;
 pub mod sourced;
+pub mod toml;
 
 /// A rule of `nuc upgrade`: the ID and reasons of the judgments it lists, and what `nuc explain`
 /// gives for it. `nuc.toml` turns none of them on or off.
@@ -30,6 +31,9 @@ pub struct Rule {
 /// A path of the template's own work, under `docs/plan/` or `docs/backlog/`, that the release
 /// adds, changes, or deletes; `nuc upgrade` never writes or deletes it.
 pub const TEMPLATE: &str = "template";
+
+/// A setup part that the release adds or changes, in a project without `TEMPLATE-SETUP.md`.
+pub const SETUP: &str = "setup";
 
 /// A path the plan would write or delete that a tree holds otherwise than as a file.
 pub const LINK: &str = "link";
@@ -61,12 +65,15 @@ pub const CHECK: &str = "check";
 pub const FILE: Rule = Rule {
     id: "upgrade/file",
     reasons: &[
-        TEMPLATE, ADDED, BOTH, DELETED, KEPT, SOURCED, CHECK, LINK, MODE,
+        TEMPLATE, SETUP, ADDED, BOTH, DELETED, KEPT, SOURCED, CHECK, LINK, MODE,
     ],
     explain: "nuc upgrade takes up a path of a template release only where the project left it as \
               its release had it, and writes regular files only; it never writes or deletes a \
               path of the template's own plan or backlog, under docs/plan/ or docs/backlog/, and \
-              lists each such path the release adds, changes, or deletes; it keeps a file the \
+              lists each such path the release adds, changes, or deletes; in a project without \
+              TEMPLATE-SETUP.md it never writes or deletes a setup part, and lists each the \
+              release adds or changes; it merges the rules of nuc.toml three ways, keeping the \
+              project's own and those it turned off, and its minimum as one value; it keeps a file the \
               release deletes that an own script sources, and lists each line that sources it; it \
               writes the hooks' blob list with the hooks it writes; it drops from nuc.toml a \
               check whose program the release deletes and each deleted argument of another, and \
@@ -341,6 +348,42 @@ fn template_work(
     )
 }
 
+/// The file whose presence in the project's `HEAD` makes it take up the setup parts as every
+/// other path (API-upgrade-merges-rules-and-setup).
+pub const TEMPLATE_SETUP: &str = "TEMPLATE-SETUP.md";
+
+/// Whether the path is a setup part: `TEMPLATE-SETUP.md`, the setup skill, the setup scripts, and
+/// the issue form of a template finding (API-upgrade-merges-rules-and-setup). The setup tables of
+/// `nuc.toml` are parts too, which `upgrade::toml` decides.
+pub fn is_setup_part(path: &str) -> bool {
+    path == TEMPLATE_SETUP
+        || path.starts_with(".agents/skills/setup-project/")
+        || path == ".claude/skills/setup-project"
+        || path.starts_with(".claude/skills/setup-project/")
+        || path == ".github/scripts/setup.sh"
+        || path == ".github/scripts/test-setup.sh"
+        || path == ".github/ISSUE_TEMPLATE/template-finding.md"
+}
+
+/// The judgment `setup` on a setup part that the release `to` adds or changes, in a project
+/// without `TEMPLATE-SETUP.md`.
+fn setup_part(path: &str, was: Option<&Entry>, (from, to): (&str, &str)) -> Finding {
+    let (what, how) = match was {
+        None => ("adds", format!("git show refs/template/{to}:{path}")),
+        Some(_) => (
+            "changes",
+            format!("git diff refs/template/{from} refs/template/{to} -- {path}"),
+        ),
+    };
+    judgment(
+        path,
+        SETUP,
+        format!(
+            "{to} {what} it, a setup part, which nuc upgrade never writes or deletes in a project              without {TEMPLATE_SETUP}; take it up by hand if the project wants it: {how}"
+        ),
+    )
+}
+
 /// A judgment of `upgrade/file` at the path.
 fn judgment(path: &str, reason: &'static str, message: String) -> Finding {
     Finding {
@@ -372,12 +415,21 @@ pub fn plan(
     let mut plan = Plan::default();
     let (from, to) = (tag(releases.0), tag(releases.1));
     let paths: BTreeSet<&String> = old.keys().chain(new.keys()).chain(head.keys()).collect();
+    let set_up = !head.contains_key(TEMPLATE_SETUP);
     for path in paths {
         let (was, now, have) = (old.get(path), new.get(path), head.get(path));
         if is_template_work(path) {
             if now != was {
                 plan.judgments
                     .push(template_work(path, was, now, (&from, &to)));
+            }
+            continue;
+        }
+        // A setup part of a project set up already is never written or deleted; one the release
+        // adds or changes is listed, one it deletes is not (API-upgrade-merges-rules-and-setup).
+        if set_up && is_setup_part(path) {
+            if now.is_some() && now != was {
+                plan.judgments.push(setup_part(path, was, (&from, &to)));
             }
             continue;
         }

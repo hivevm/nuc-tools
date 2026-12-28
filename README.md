@@ -457,7 +457,12 @@ risky = [".github/", "src/core/**"]
   the release has them, takes up each other file the project left as its release had it, moves
   the release line, and writes nothing else: no index, no ref, no commit. It never writes or
   deletes a path under `docs/plan/` or `docs/backlog/`, the template's own work, and lists each
-  such path the release adds, changes, or deletes as `upgrade/file:template`. Each change it cannot
+  such path the release adds, changes, or deletes as `upgrade/file:template`. In a project without
+  `TEMPLATE-SETUP.md` it writes or deletes no setup part, the setup skill, the setup scripts, the
+  issue form of a template finding, and the `Setup ` checks of `nuc.toml`, and lists each the
+  release adds or changes as `upgrade/file:setup`. It merges the `rules` of `nuc.toml` three ways:
+  the release's list without the rules the project turned off, then the project's own; `minimum`
+  is the side's that changed it, and judged where both did. Each change it cannot
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
   lacks, but none in a hook the blob list of the release or of the plan pins

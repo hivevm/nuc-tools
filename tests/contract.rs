@@ -12122,3 +12122,219 @@ fn nuc_explain_lists_the_rules_of_an_adr_and_a_clause() {
         assert_eq!(stdout(&output), "", "{args:?}");
     }
 }
+
+/// A `nuc.toml` of the merge's form: its minimum and its rules, each on a line of its own.
+fn upgrade_toml(minimum: &str, rules: &[&str]) -> String {
+    let rules: String = rules
+        .iter()
+        .map(|rule| format!("  \"{rule}\",\n"))
+        .collect();
+    format!("minimum = \"{minimum}\"\nrules = [\n{rules}]\n")
+}
+
+/// A template whose v0.17.0 drops `docs/check-lists` from its rules, adds one, raises `minimum`
+/// as `minimum_new` says, changes one setup part, adds another, and deletes a third; and a project
+/// derived from v0.16.0 without `TEMPLATE-SETUP.md`, with a rule of its own, one it turned off, and
+/// `minimum_own`.
+fn upgrade_setup_fixture(name: &str, minimum_new: &str, minimum_own: &str) -> support::Fixture {
+    use support::upgrade::template;
+    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let old = upgrade_toml(
+        "0.0.0",
+        &["docs/links", "docs/check-lists", "docs/prose-width"],
+    );
+    let new = upgrade_toml(
+        minimum_new,
+        &["docs/links", "docs/prose-width", "docs/adr-refs"],
+    );
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[
+                ("README.md", Some(readme)),
+                ("nuc.toml", Some(&old)),
+                ("TEMPLATE-SETUP.md", Some("# Set up\n")),
+                (".github/scripts/setup.sh", Some("echo v0.16.0\n")),
+                (
+                    ".github/ISSUE_TEMPLATE/template-finding.md",
+                    Some("a form\n"),
+                ),
+            ],
+        ),
+        (
+            "v0.17.0",
+            &[
+                ("nuc.toml", Some(&new)),
+                (".github/scripts/setup.sh", Some("echo v0.17.0\n")),
+                (".agents/skills/setup-project/SKILL.md", Some("# Setup\n")),
+                (".github/ISSUE_TEMPLATE/template-finding.md", None),
+            ],
+        ),
+    ]);
+    let own = upgrade_toml(
+        minimum_own,
+        &["docs/links", "shell/mode", "docs/check-lists"],
+    );
+    let project =
+        support::Fixture::project(name, &own, "# Project\n\n- **Template release:** v0.16.0\n");
+    project
+        .write(".github/ISSUE_TEMPLATE/template-finding.md", "a form\n")
+        .commit("Take up v0.16.0 and set up");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, &template, "v0.16.0");
+    fetch_release(&project, &template, "v0.17.0");
+    project
+}
+
+/// `nuc upgrade` merges the rules three ways: the release's list without the rule it drops, with
+/// the rule it adds, the project's own rule, and without the rule the project turned off. In a
+/// project without `TEMPLATE-SETUP.md` it writes and deletes no setup part, and lists each the
+/// release adds or changes as `upgrade/file:setup`; one the release deletes stays unlisted.
+/// Verifies: API-upgrade-merges-rules-and-setup
+#[test]
+fn upgrade_merges_the_rules_and_leaves_the_setup_parts_out() {
+    let project = upgrade_setup_fixture("upgrade-rules-setup", "0.15.0", "0.0.0");
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        read(&project, "nuc.toml"),
+        upgrade_toml("0.15.0", &["docs/links", "docs/adr-refs", "shell/mode"])
+    );
+    let out = stdout(&output);
+    let keys: Vec<&str> = out
+        .lines()
+        .map(|line| line.rsplit_once(" [").expect("a key").1)
+        .collect();
+    assert_eq!(
+        keys,
+        ["upgrade/file:setup]", "upgrade/file:setup]"],
+        "{out}"
+    );
+    assert!(
+        out.starts_with(".agents/skills/setup-project/SKILL.md: "),
+        "{out}"
+    );
+    assert!(out.contains("\n.github/scripts/setup.sh: "), "{out}");
+    assert!(!project.root().join(".agents/skills/setup-project").exists());
+    assert!(!project.root().join(".github/scripts/setup.sh").exists());
+    assert!(!project.root().join("TEMPLATE-SETUP.md").exists());
+    assert_eq!(
+        read(&project, ".github/ISSUE_TEMPLATE/template-finding.md"),
+        "a form\n"
+    );
+}
+
+/// `minimum` merges as one value: where only one side changed it, that side's value stands; where
+/// both changed it to different values, the project's stays and its line is judged `both`.
+/// Verifies: API-upgrade-merges-rules-and-setup
+#[test]
+fn upgrade_merges_the_minimum_as_one_value() {
+    let merged = ["docs/links", "docs/adr-refs", "shell/mode"];
+    for (name, new, own, stands, judged) in [
+        (
+            "upgrade-minimum-release",
+            "0.15.0",
+            "0.0.0",
+            "0.15.0",
+            false,
+        ),
+        (
+            "upgrade-minimum-project",
+            "0.0.0",
+            "0.16.0",
+            "0.16.0",
+            false,
+        ),
+        ("upgrade-minimum-both", "0.15.0", "0.16.0", "0.16.0", true),
+    ] {
+        let project = upgrade_setup_fixture(name, new, own);
+        let output = project.nuc(&["upgrade", "v0.17.0"]);
+        assert_eq!(
+            read(&project, "nuc.toml"),
+            upgrade_toml(stands, &merged),
+            "{name}"
+        );
+        let both = "nuc.toml:1: upgrade/file: ";
+        assert_eq!(
+            stdout(&output)
+                .lines()
+                .any(|line| line.starts_with(both) && line.ends_with("[upgrade/file:both]")),
+            judged,
+            "{name}: {}",
+            stdout(&output)
+        );
+    }
+}
+
+/// The rest of `nuc.toml` that both sides changed is judged `both`, the merged rules and minimum
+/// still written, and a comment on a kept rule's line stays. A setup table the release adds is
+/// listed as `upgrade/file:setup` in a tree without `TEMPLATE-SETUP.md`, and written with the setup
+/// parts in a tree with it.
+/// Verifies: API-upgrade-merges-rules-and-setup
+#[test]
+fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_template_setup() {
+    use support::upgrade::template;
+    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let table = "\n# The setup's self-test.\n[[check]]\nlabel = \"Setup self-test\"\nrun = \
+                 [\"bash\", \".github/scripts/test-setup.sh\"]\n";
+    let old = upgrade_toml("0.3.0", &["docs/links"]);
+    let new = format!(
+        "{}\n# The release's note.\n{table}",
+        upgrade_toml("0.3.0", &["docs/links", "docs/adr-refs"])
+    );
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[
+                ("README.md", Some(readme)),
+                ("nuc.toml", Some(&old)),
+                ("TEMPLATE-SETUP.md", Some("# Set up\n")),
+            ],
+        ),
+        (
+            "v0.17.0",
+            &[
+                ("nuc.toml", Some(&new)),
+                (".github/scripts/test-setup.sh", Some("echo test\n")),
+            ],
+        ),
+    ]);
+    let own =
+        "minimum = \"0.3.0\"\nrules = [\n  \"docs/links\", # ours\n]\n\n# The project's note.\n";
+    for set_up in [true, false] {
+        let name = format!("upgrade-rest-{set_up}");
+        let project =
+            support::Fixture::project(&name, own, "# Project\n\n- **Template release:** v0.16.0\n");
+        project.write("docs/own.md", "# Own\n");
+        if !set_up {
+            project.write("TEMPLATE-SETUP.md", "# Set up\n");
+        }
+        project.commit("Take up v0.16.0");
+        project.git(&["switch", "-q", "-c", "feat/take-up"]);
+        fetch_release(&project, &template, "v0.16.0");
+        fetch_release(&project, &template, "v0.17.0");
+        let output = project.nuc(&["upgrade", "v0.17.0"]);
+        assert_eq!(code(&output), Some(1), "{name}: {}", stderr(&output));
+        let out = stdout(&output);
+        let rules = "minimum = \"0.3.0\"\nrules = [\n  \"docs/links\", # ours\n  \
+                     \"docs/adr-refs\",\n]\n\n# The project's note.\n";
+        assert_eq!(read(&project, "nuc.toml"), rules, "{name}");
+        assert!(
+            out.lines()
+                .any(|l| l.starts_with("nuc.toml: ") && l.ends_with("[upgrade/file:both]")),
+            "{name}: {out}"
+        );
+        let listed = |path: &str| {
+            out.lines()
+                .any(|l| l.starts_with(&format!("{path}: ")) && l.ends_with("[upgrade/file:setup]"))
+        };
+        let script = ".github/scripts/test-setup.sh";
+        assert_eq!(listed(script), set_up, "{name}: {out}");
+        assert_eq!(project.root().join(script).exists(), !set_up, "{name}");
+        assert_eq!(
+            out.contains("'Setup self-test'") && listed("nuc.toml"),
+            set_up,
+            "{name}: {out}"
+        );
+    }
+}
