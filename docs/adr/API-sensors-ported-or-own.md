@@ -108,8 +108,8 @@ in-process where it refuses.
 
 ## Decision
 
-We will port each sensor of the template as `nuc sense <name>` from the release that needs only
-git, and run sensors of `nuc`'s own beside them.
+We will port each template sensor as `nuc sense <name>` from the release where it needs only git,
+beside sensors of `nuc`'s own.
 
 - **Names:** `<name>` is the part of the script's name after `sensor-` and before `.sh`, such as
   `revision-due`, wherever the script lies under `scripts/`.
@@ -137,11 +137,11 @@ git, and run sensors of `nuc`'s own beside them.
     `scripts/sensor-binding-adrs.sh` is not the template's file of the compared release, by its
     blob. The same holds for each library under `scripts/lib/` that file sources.
   - The compared release and the blobs are those of
-    [API-releases-nuc-knows §7](API-releases-nuc-knows.md).
+    [API-floor-at-v0-16-0 §7](API-floor-at-v0-16-0.md).
   - Where `nuc` carries no blob of the file at that release, or git cannot hash a file,
     `nuc sense rule-load` exits 2 the same way.
   - On a tree whose list's release is one `nuc` carries a list for
-    (API-gate-runs-runner-lists §13), `nuc sense rule-load` compares no blob. It reports with
+    (API-gate-runs-lists-per-release §1), `nuc sense rule-load` compares no blob. It reports with
     `nuc`'s port of the binding ADRs sensor, whether or not the tree has
     `scripts/sensor-binding-adrs.sh`.
 - **Arguments:** `nuc sense` must take the arguments the bash sensor takes, `--require` and
@@ -185,7 +185,7 @@ git, and run sensors of `nuc`'s own beside them.
     binding-adrs takes as values the diffs of the paths `binding_adrs::checked_paths` names and
     the files of the ADRs `binding_adrs::superseded` names, which the shell reads first.
 - **Release:** `nuc sense` reports as the sensor of the release the tree carries, as
-  [API-releases-nuc-knows §6](API-releases-nuc-knows.md) decides.
+  [API-floor-at-v0-16-0 §6](API-floor-at-v0-16-0.md) decides.
 - **Configuration:** `nuc sense` must read `nuc.toml` as `nuc check` does and refuse where
   `nuc check` refuses, so that G-5 holds for it. It must not read the `rules` key for a choice of
   its own.

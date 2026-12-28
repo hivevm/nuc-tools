@@ -8,8 +8,10 @@
 
 ## Context
 
-This ADR carries the decision of API-command-line-and-claim-exits over word for word, with one
-change: clause 10, `nuc explain`. No clause moves.
+This ADR carries the decision of API-command-line-and-claim-exits over word for word, with three
+changes: clause 10, `nuc explain`; clause 5, which holds the bash's bytes to the ported sensors
+alone; and the citations in clauses 3, 7, 8, and 12 and in *Out of scope*, which name the live
+successor of an ADR superseded since. No clause moves.
 
 `nuc explain` takes a rule ID or a sensor's name and prints its reason. A reader who holds an ADR
 and asks which rules decide it, or one clause of it, finds no answer in `nuc`. The explain texts
@@ -341,7 +343,8 @@ exit codes, as the clauses below decide.
      exception below names another code.
    - A panic exits 101, non-zero as well.
    - `nuc hook` exits 3 and 4 where
-     [API-shims-cite-one-adr](API-shims-cite-one-adr.md) says. Its `--record` exits 0 or 2.
+     [API-pre-push-names-uncommitted-paths](API-pre-push-names-uncommitted-paths.md) says.
+     Its `--record` exits 0 or 2.
    - `nuc branch claim` exits 3 where another session claimed the ticket first, as clause 8
      decides. No command but `nuc hook` exits 4, and none but `nuc hook` and `nuc branch claim`
      exits 3.
@@ -365,7 +368,7 @@ exit codes, as the clauses below decide.
    - `nuc branch ready` refuses a hand-off that lacks one of its sections, with the key
      `[branch/ready:sections]`. It refuses one that lacks its lane or names a lane below its paths,
      with the key `[branch/ready:lane]`. Both are as
-     [API-ready-judges-at-the-base](API-ready-judges-at-the-base.md) decides. These refusals are
+     [API-ready-judges-base-and-main](API-ready-judges-base-and-main.md) decides. These refusals are
      no script's. They are refusals of `nuc`'s own during the run and exit 2, as a bullet below
      decides.
    - `nuc branch claim` exits 3 where another session claimed the ticket first, and only there.
@@ -489,7 +492,7 @@ exit codes, as the clauses below decide.
     - A `nuc.toml` with the table must name in `minimum` at least the first release of `nuc` that
       reads it. Otherwise `nuc` refuses the run as unreadable.
     - Which lane a change takes by these paths, and at which commit `nuc` reads the table for it,
-      API-ready-judges-at-the-base decides.
+      API-ready-judges-base-and-main decides.
 
 **Out of scope:**
 
@@ -505,7 +508,7 @@ exit codes, as the clauses below decide.
   which [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) decides;
 - what `nuc remap` reads and rewrites, which API-remap-names-its-differences decides;
 - which sections a hand-off carries and which lane a change takes, which
-  API-ready-judges-at-the-base decides.
+  API-ready-judges-base-and-main decides.
 
 ## Latitude
 

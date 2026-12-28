@@ -15,8 +15,8 @@ From template release v0.15.0 on, no release ships the runner. On such a tree `d
 reports nothing (API-rules-read-the-carried-list §2). Yet the list of v0.16.0 holds it in the
 entry `Documentation consistency`. So the template's `nuc.toml` must list it, or that entry's line
 names it as left off. Issue #236, point 4, asks to drop the rule from the list of the first
-release after the floor, where no tree has a runner. The template then drops it from its
-`nuc.toml` in the same take-up.
+release after the floor, where no tree has a runner. The template's `nuc.toml` of v0.17.0 still
+names it; a later template release may drop it.
 
 The maintainer decided on 2026-12-28 how. The list of v0.17.0 is the list of v0.16.0 without
 `docs/check-lists`. A tree on v0.17.0 whose `nuc.toml` still names the rule stays green (Q-6). A
@@ -24,7 +24,7 @@ tree on v0.16.0 sees no change. Clause 8 is added, and clause 1 names it. The ot
 their numbers and their words. Three citations in them name an ADR that is superseded since, and
 now name its successor: API-floor-at-v0-16-0 in place of API-releases-from-v0-16-0,
 API-pre-push-names-uncommitted-paths in place of API-shims-cite-one-adr, and
-API-command-line-and-claim-exits in place of API-command-line-and-check-keys.
+API-command-line-explains-clauses in place of API-command-line-and-check-keys.
 
 The rest of this section is the context of API-gate-runs-the-carried-list, as it stood.
 
@@ -188,6 +188,9 @@ with the checks `nuc.toml` declares.
      `nuc.toml` names it or not.
    - A tree on v0.16.0 sees no change. Its list keeps the rule in the entry
      `Documentation consistency`.
+   - `nuc` carries the list of v0.17.0 from release 0.16.2 on. A tree on v0.17.0 needs no
+     `minimum` above the one its release names. An older `nuc` runs it by the list of v0.16.0.
+     That list stays green whether `nuc.toml` names the rule or not.
    - The change decides from template release v0.17.0 on. It changes an entry of a list, as
      DEV-checks-change-here-against-copies §2 asks to name. No case of the copied tables moves:
      the rule reports nothing on either release, and no label changes.

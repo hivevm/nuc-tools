@@ -43,15 +43,16 @@ words than its line records, and never raise a line.
 2. **The tree.** `nuc budget --lower` reads the README and `nuc.toml` as `nuc check` reads them,
    and refuses where `nuc check` refuses.
    - A tree the floor refuses is refused with `[budget/run:floor]` (API-floor-at-v0-16-0 §1).
-   - A tree whose README places it nowhere is refused as API-floor-at-v0-16-0 §5 decides.
+   - A tree whose README places it nowhere is refused as API-floor-at-v0-16-0 §5 decides, with
+     `[budget/run:release]`.
    - A refusal of `nuc.toml` ends in its key `[config/toml:<reason>]`.
    - The command does not ask whether `nuc.toml` turns `budget/size` on.
 3. **The template alone.** A tree without `TEMPLATE-SETUP.md` is a derived project. The command
    must refuse it with `[budget/run:template]`. The list is the template's
    (NUC-rule-text-is-budgeted §2).
 4. **The count.** The command must count each item exactly as `budget/size` counts it. It reads an
-   item as `budget/list` and `budget/size` read it, and a `NUC-` ADR in force only
-   (API-budget-counts-adrs-in-force §2).
+   item as `budget/list` and `budget/size` read it, and counts a `NUC-` ADR only while its status
+   reads neither superseded nor rejected (API-budget-counts-adrs-in-force §2).
 5. **A cut.** A line whose item counts fewer words than the line records falls to the new count.
    The command writes the count in decimal.
 6. **A gone line.** A line of an item that is gone is deleted, as a cut to 0.
@@ -89,6 +90,7 @@ words than its line records, and never raise a line.
       `[budget/run:<reason>]`:
       - `usage`: no argument, another argument, or `--lower` twice;
       - `floor`: a tree the floor refuses;
+      - `release`: a tree without a README, or whose README names no release;
       - `template`: a tree without `TEMPLATE-SETUP.md`;
       - `missing`: no `docs/budget.txt`, or one that is no file of its own, a symbolic link among
         them;
@@ -123,7 +125,8 @@ None.
 - **Run in a derived project too** — the rules hold the base there. But the list there is the
   template's, which a take-up replaces (NUC-rule-text-is-budgeted §2).
 - **Rewrite a malformed or a duplicate line** — the list would heal. But the command cannot tell
-  which of two lines the author meant, and `budget/list` names each already.
+  which of two lines the author meant, and `nuc check` still reports each malformed line and each
+  duplicate whose count is off.
 - **Rewrite a count with a leading zero in decimal** — the line would read as the author meant.
   But `budget/size` reads it as the bash's arithmetic does, and the command cannot know which count
   the author meant.
@@ -145,7 +148,7 @@ None.
 - Positive: a cut lowers its line by one command, in the commit of the cut, and no session counts
   words by hand.
 - Positive: the ratchet stays: a rise is never written, and the command names it for the hand-off.
-- Negative: `nuc` gains a second command that writes the tree, which the tests hold to Q-7 and Q-8.
+- Negative: `nuc` gains another command that writes the tree, which the tests hold to Q-7 and Q-8.
 - Negative: a session can run the command over an unseen cut. Only the review of the list's diff
   sees which text fell.
 - Follow-ups: the contract of the command line taking up `nuc budget` at the next normalization.
