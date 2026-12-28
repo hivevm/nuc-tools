@@ -29,6 +29,10 @@ next normalization, each named in a hand-off or found by this revision:
 - **SEC-branch-driver-and-identity** says in its committer bullet that the caller's variables that
   move the configuration stay out of every other call; the reads of
   SEC-repository-commands-neutralized-in-submodules pass them too (review of #276).
+- **API-pre-push-names-uncommitted-paths**, *The green tree*, answers 0 for a tree of `HEAD` the
+  record holds beside any working tree that is not clean. Where the working tree cannot be told
+  clean, SEC-repository-commands-neutralized-in-submodules has the checks run and the record
+  unread, as `nuc` does; the restatement must say which ADR wins there (f512829a, *Doubts*, 05).
 
 A normalization runs only on the human's instruction, through the skill `normalize`. This ticket
 holds the list until then; the normalization deletes it.

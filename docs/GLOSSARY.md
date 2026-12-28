@@ -18,6 +18,11 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **carried release** — The template release a tree names in the Template release line of its
   README; a rule whose bash check changed between releases checks the tree as that release does
   ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)).
+- **floor** — The earliest template release `nuc` decides, the first of `placement::KNOWN`. Every
+  command that decides a tree refuses one before it and names the `nuc` that takes it up; the minor
+  version of `nuc` names the floor's
+  ([OPS-nuc-minor-names-its-floor](adr/OPS-nuc-minor-names-its-floor.md)).
+  _Avoid:_ support floor.
 - **check** — A mechanical test of a repository's tree or history that fails a commit, a push, or
   CI on a finding.
 - **sensor** — A mechanical reading of a repository that reports what it counts and fails on
