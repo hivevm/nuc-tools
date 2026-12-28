@@ -21,7 +21,7 @@ pub const RULE: Rule = Rule {
               '# <CAT>-<slug>:'. No numbered ADR file is left from before the migration, and no \
               ADR takes the identifier of one the first-parent history deleted, since commits and \
               code cite an identifier for good: a successor takes a new slug.",
-    decides: &[],
+    decides: &["NUC-adrs-are-named-by-category"],
     reads: &[Input::Adr, Input::History],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

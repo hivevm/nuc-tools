@@ -17,7 +17,7 @@ pub const RULE: Rule = Rule {
               about itself, .github/ISSUE_TEMPLATE/template-finding.md, is gone, since a finding \
               goes to the template's repository. A placeholder that survives the setup describes \
               the template, not the project. A tree without .github/ reports nothing.",
-    decides: &[],
+    decides: &["NUC-template-learns-from-projects §6"],
     reads: &[Input::SetupFile, Input::Identity],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

@@ -20,7 +20,7 @@ pub const RULE: Rule = Rule {
               release up moves it. A change that moves the line, against the merge base with \
               origin/main or else main, fails while a NUC- ADR is proposed: a release carries only \
               accepted NUC- ADRs.",
-    decides: &[],
+    decides: &["NUC-releases-are-semver-tags §4"],
     reads: &[Input::Readme, Input::Adr, Input::ReleaseBase],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

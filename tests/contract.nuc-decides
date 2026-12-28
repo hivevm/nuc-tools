@@ -1,0 +1,3 @@
+# The pairs of a NUC- ADR and a rule it names in its Applies to, its Decision, or its Enforcement
+# whose `decides` need not name that ADR, read by tests/contract.rs, one per line:
+# <ADR> <rule ID> <reason>. None so far: each rule such an ADR names decides it.

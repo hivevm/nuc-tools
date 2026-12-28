@@ -57,7 +57,7 @@ pub const RULE: Rule = Rule {
               'not_gates' of nuc.toml, may run its own commands, each script one the gate runs. \
               Gate jobs may split the list by --only: then each check of it runs in some job. A \
               tree without .github/ reports nothing.",
-    decides: &[],
+    decides: &["NUC-checks-run-by-nuc §3", "NUC-host-is-an-adapter §4"],
     reads: &[
         Input::Contributing,
         Input::CheckLists,

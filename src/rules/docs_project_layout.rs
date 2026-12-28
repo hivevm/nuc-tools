@@ -24,7 +24,7 @@ pub const RULE: Rule = Rule {
               The block is written by hand and nothing else tells a reader that a line of it has \
               gone stale. Every tracked top-level file and directory is named, by itself or by a \
               path under it; below the top level the block is a tour, not a listing.",
-    decides: &[],
+    decides: &["NUC-documents-are-fixed §8"],
     reads: &[Input::Contributing, Input::Layout],
     since: EARLIEST,
     check,

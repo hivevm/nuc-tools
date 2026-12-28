@@ -29,7 +29,7 @@ pub const RULE: Rule = Rule {
               renumbering breaks the link instead of leaving the number pointing elsewhere. A \
               clause citation of an ADR, its identifier and the section signs after it, is no \
               section reference.",
-    decides: &[],
+    decides: &["NUC-documents-are-fixed §3", "NUC-procedures-are-skills §3"],
     reads: &[Input::Adr, Input::TextFiles, Input::Agents],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

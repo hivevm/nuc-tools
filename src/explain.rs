@@ -15,7 +15,7 @@ pub struct Decider {
 }
 
 /// The clauses `nuc gate --ci` decides with the fixups check, which its text cites.
-pub const FIXUPS_DECIDES: &[&str] = &["NUC-main-only-via-pr §4"];
+pub const FIXUPS_DECIDES: &[&str] = &["NUC-main-only-via-pr §4", "NUC-main-only-via-pr §5"];
 
 /// The reason of the key of the fixups check.
 pub const FIXUPS_REASONS: &[&str] = &["fixup"];

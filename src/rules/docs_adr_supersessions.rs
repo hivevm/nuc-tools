@@ -29,7 +29,7 @@ pub const RULE: Rule = Rule {
               old line flips only when a human accepts the new ADR, so a proposed one leaves the \
               old ones in force. No project ADR supersedes an ADR of the base, and each clause an \
               Extends or Narrows field names is a numbered clause of that ADR's Decision.",
-    decides: &[],
+    decides: &["NUC-adrs-are-named-by-category", "NUC-base-is-fixed"],
     reads: &[Input::Adr],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

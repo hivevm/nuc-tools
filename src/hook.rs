@@ -109,7 +109,7 @@ pub const PUSH_TO_MAIN: HookRule = HookRule {
     reasons: &["main"],
     explain: "changes reach main through a pull request, not a push (NUC-main-only-via-pr §4); \
               the pre-push hook refuses any push to the remote's main, its deletion included",
-    decides: &["NUC-main-only-via-pr §4"],
+    decides: &["NUC-main-only-via-pr §4", "NUC-main-only-via-pr §1"],
     ports_bash: true,
 };
 
@@ -140,7 +140,7 @@ pub const MAIN_MOVES: HookRule = HookRule {
               remote's (NUC-main-only-via-pr §4); the reference-transaction hook refuses any \
               update of main to a commit origin/main lacks, as a fast-forward to a local branch, \
               a cherry-pick, a reset, or git branch -f would make it",
-    decides: &["NUC-main-only-via-pr §4"],
+    decides: &["NUC-main-only-via-pr §4", "NUC-main-only-via-pr §1"],
     ports_bash: true,
 };
 

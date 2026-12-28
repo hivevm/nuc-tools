@@ -33,7 +33,7 @@ pub const RULE: Rule = Rule {
               listed by a SHA-256 name is not held to the release, and its 'rule' lines are \
               that release's hook/ rules, each once; a release before v0.11.0, or one this nuc \
               does not know, fails as unknown. A hook edited by hand would decide unseen.",
-    decides: &[],
+    decides: &["NUC-hooks-run-nuc §2", "NUC-hooks-run-nuc §6"],
     reads: &[Input::HookList, Input::HookBlobs],
     since: EARLIEST,
     check,

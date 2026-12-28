@@ -12273,6 +12273,86 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// The pairs of a `NUC-` ADR and a rule whose `decides` need not name it, each with its reason.
+const NUC_DECIDES: &str = include_str!("contract.nuc-decides");
+
+/// Each rule a `NUC-` ADR in force names in a code span of its Applies to, its Decision, or its
+/// Enforcement carries that ADR in its `decides`, so `nuc explain` of the ADR lists it, unless
+/// `contract.nuc-decides` names the pair with its reason (#270). A mention in another section is
+/// no claim and is not held.
+/// Verifies: API-command-line-explains-clauses
+#[test]
+fn each_rule_a_nuc_adr_names_decides_that_adr() {
+    let span = regex::Regex::new(r"`([a-z0-9-]+/[a-z0-9-]+)`").expect("pattern");
+    let excepted: Vec<(&str, &str)> = NUC_DECIDES
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|line| {
+            let mut words = line.split_whitespace();
+            let pair = (words.next().expect("an ADR"), words.next().expect("a rule"));
+            assert!(words.next().is_some(), "{line}: a pair without its reason");
+            pair
+        })
+        .collect();
+    let deciders = nuc::explain::all();
+    let dir = support::sources::root().join("docs/adr");
+    let mut adrs: Vec<_> = std::fs::read_dir(&dir)
+        .expect("docs/adr/ lists")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .into_string()
+                .expect("UTF-8")
+        })
+        .filter(|name| name.starts_with("NUC-") && name.ends_with(".md"))
+        .collect();
+    adrs.sort();
+    let (mut missing, mut held) = (Vec::new(), 0);
+    for name in &adrs {
+        let text = std::fs::read_to_string(dir.join(name)).expect("the ADR reads");
+        let id = name.trim_end_matches(".md");
+        let status = text.lines().find(|l| l.starts_with("- **Status:**"));
+        if !status.is_some_and(|l| l.contains("accepted")) {
+            continue;
+        }
+        let applies = text.lines().find(|l| l.starts_with("- **Applies to:**"));
+        let section = |heading: &str| {
+            text.split("\n## ")
+                .find(|part| part.starts_with(heading))
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let read = format!(
+            "{}\n{}\n{}",
+            applies.unwrap_or_default(),
+            section("Decision"),
+            section("Enforcement")
+        );
+        for found in span.captures_iter(&read) {
+            let rule = &found[1];
+            let Some(decider) = deciders.iter().find(|d| d.id == rule) else {
+                continue;
+            };
+            if excepted.contains(&(id, rule)) {
+                continue;
+            }
+            held += 1;
+            let names = decider
+                .decides
+                .iter()
+                .any(|entry| entry.split(" §").next() == Some(id));
+            if !names {
+                missing.push(format!("{rule}: named by {id}, which its decides lacks"));
+            }
+        }
+    }
+    missing.sort();
+    missing.dedup();
+    assert!(held > 0, "no rule named by a NUC- ADR in docs/adr/");
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
 /// `nuc explain <ADR> §n` and `nuc explain <ADR> n` list the same lines, each a rule of that
 /// clause with its keys; an ADR no entry names, and a clause no entry of it names, exit 2.
 /// Verifies: API-command-line-explains-clauses
