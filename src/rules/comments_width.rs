@@ -244,7 +244,13 @@ pub const WORKFLOWS: Rule = Rule {
               comment of one word, as 'uses: owner/action@<sha> # vX.Y.Z'. Where comments/width \
               is on too, a comment line is its finding alone. The rule is off until the rules of \
               nuc.toml name it (API-comment-width-rules-per-kind §11).",
-    reads: &[Input::TextFiles, Input::Generated, Input::Vendored],
+    // `nuc.toml` says whether `comments/width` is on, whose finding a comment line is alone.
+    reads: &[
+        Input::TextFiles,
+        Input::Generated,
+        Input::Vendored,
+        Input::Toml,
+    ],
     since: EARLIEST,
     check: workflows,
 };
@@ -302,18 +308,22 @@ fn workflows(inputs: &Inputs) -> Outcome {
 /// The comment and docstring lines of Python, each with how it is read: a `#` line, a shebang on
 /// line 1 left out, and each line of a docstring, from the line whose first characters after its
 /// indentation are three quotes, with a prefix of a string literal, through the line that closes
-/// it.
+/// it. A string in three quotes that opens elsewhere on a line, as `x = """`, is no docstring, and
+/// its lines, the one that closes it among them, are not read.
 fn python_lines(text: &[u8]) -> Vec<(usize, &[u8], Read)> {
     let mut found = Vec::new();
-    // The quotes of the docstring the lines stand in.
-    let mut open: Option<&[u8]> = None;
+    // The quotes of the string in three quotes the lines stand in, and whether it is a docstring.
+    let mut open: Option<(&[u8], bool)> = None;
     for (i, line) in text.split(|&b| b == b'\n').enumerate() {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
         let body = line.trim_ascii_start();
-        if let Some(quotes) = open {
-            found.push((i + 1, line, Read::Docstring { opens: false }));
-            if contains(body, quotes) {
-                open = None;
+        if let Some((quotes, docstring)) = open {
+            if docstring {
+                found.push((i + 1, line, Read::Docstring { opens: false }));
+            }
+            if let Some(at) = find(body, quotes) {
+                // A string in three quotes may open again after the one that closed.
+                open = opened(&body[at + 3..]).map(|quotes| (quotes, false));
             }
             continue;
         }
@@ -323,27 +333,64 @@ fn python_lines(text: &[u8]) -> Vec<(usize, &[u8], Read)> {
         }
         if let Some((quotes, after)) = docstring_opens(body) {
             found.push((i + 1, line, Read::Docstring { opens: true }));
-            if !contains(after, quotes) {
-                open = Some(quotes);
-            }
+            open = match find(after, quotes) {
+                Some(at) => opened(&after[at + 3..]).map(|quotes| (quotes, false)),
+                None => Some((quotes, true)),
+            };
+            continue;
         }
+        open = opened(body).map(|quotes| (quotes, false));
     }
     found
 }
 
+/// The quotes of a string in three quotes the text leaves open: the first three quotes outside a
+/// comment, where the same three do not follow them, read again after a pair that closes.
+fn opened(text: &[u8]) -> Option<&'static [u8]> {
+    let mut rest = text;
+    loop {
+        let at = [&b"\"\"\""[..], &b"\'\'\'"[..]]
+            .into_iter()
+            .filter_map(|quotes| find(rest, quotes).map(|at| (at, quotes)))
+            .min_by_key(|(at, _)| *at);
+        let (at, quotes) = at?;
+        // A `#` before the quotes opens a comment, as far as this reading sees.
+        if rest[..at].contains(&b'#') {
+            return None;
+        }
+        match find(&rest[at + 3..], quotes) {
+            Some(close) => rest = &rest[at + 3 + close + 3..],
+            None => return Some(quotes),
+        }
+    }
+}
+
+/// The offset of the first `needle` in `haystack`.
+fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
 /// The quotes that open a docstring at the start of `body`, and the text after them: three
-/// quotes, after a prefix of one or two of `r`, `u`, `b`, and `f` in either case.
+/// quotes, after a prefix of Python's string literals, `r`, `u`, `b`, or `f`, or two of them as
+/// `rb`, `br`, `fr`, or `rf`, in either case.
 fn docstring_opens(body: &[u8]) -> Option<(&'static [u8], &[u8])> {
-    let prefix = body
-        .iter()
-        .take(2)
-        .take_while(|b| matches!(b.to_ascii_lowercase(), b'r' | b'u' | b'b' | b'f'))
-        .count();
-    let rest = &body[prefix..];
-    [&b"\"\"\""[..], &b"\'\'\'"[..]]
+    let prefix = ["rb", "br", "fr", "rf", "r", "u", "b", "f", ""]
         .into_iter()
-        .find(|quotes| rest.starts_with(quotes))
-        .map(|quotes| (quotes, &rest[3..]))
+        .find(|prefix| {
+            body.len() >= prefix.len()
+                && body[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
+                && (body[prefix.len()..].starts_with(b"\"\"\"")
+                    || body[prefix.len()..].starts_with(b"\'\'\'"))
+        })?;
+    let rest = &body[prefix.len()..];
+    let quotes: &'static [u8] = if rest.starts_with(b"\"\"\"") {
+        b"\"\"\""
+    } else {
+        b"\'\'\'"
+    };
+    Some((quotes, &rest[3..]))
 }
 
 /// Whether a docstring line can break: its text after its indentation, and after the opening
@@ -365,12 +412,16 @@ fn docstring_breaks(line: &str, opens: bool) -> bool {
 fn workflow_breaks(line: &str) -> bool {
     let mut rest = line.trim_start();
     rest = rest.strip_prefix("- ").map_or(rest, str::trim_start);
-    if let Some(colon) = rest.find(':') {
+    // A key ends at the first colon a blank or the line's end follows; it may be quoted or hold
+    // a blank, but no comment.
+    let colon = rest
+        .match_indices(':')
+        .map(|(at, _)| at)
+        .find(|&at| rest[at + 1..].is_empty() || rest[at + 1..].starts_with(' '));
+    if let Some(colon) = colon {
         let key = &rest[..colon];
-        let after = &rest[colon + 1..];
-        let plain = !key.is_empty() && !key.contains([' ', '#', '"', '\'']);
-        if plain && (after.is_empty() || after.starts_with(' ')) {
-            rest = after.trim_start();
+        if !key.is_empty() && !key.starts_with('#') && !key.contains(" #") {
+            rest = rest[colon + 1..].trim_start();
         }
     }
     rest = rest.strip_prefix('#').map_or(rest, str::trim_start);
@@ -592,6 +643,16 @@ mod tests {
             ),
             [wide(2, 103), wide(5, 110), wide(6, 105)]
         );
+        // A string assigned over lines is no docstring, nor is the line that closes it, and the
+        // code after it is not held; a prefix no literal of Python takes opens none.
+        let code = format!(
+            "X = \"\"\"\n{long}\n\"\"\"\nresult = f({})\nbu\"\"\"{long}\"\"\"\nRb'''{long}'''\n",
+            "a, ".repeat(40)
+        );
+        assert_eq!(
+            found_by(python, &[("b.py", &code)], &[]),
+            ["b.py:6: comments/python 109 columns — wrap the comment at 100"]
+        );
         let proto =
             format!("syntax = \"proto3\";\n// {long}\n/*\n{long}\n*/\nint32 a = 1; // {long}\n");
         let wide = |n: usize, w: usize| {
@@ -612,20 +673,20 @@ mod tests {
         let pin =
             format!("      - uses: owner/a-long-action-name-to-pass-the-width@{sha} # v1.2.3\n");
         assert!(pin.trim_end().chars().count() > 100);
+        // The pin with a comment of several words, which can move to a line of its own.
+        let worded = pin
+            .trim_end()
+            .replace("# v1.2.3", "# the version v1.2.3 pinned");
         let text = format!(
             "name: {long}\non: push\n# {long}\njobs:\n  a:\n    steps:\n{pin}\
-             {}\n      - run: {url}\n      - {url}\n        # {url}\n",
-            pin.trim_end()
-                .replace("# v1.2.3", "# the version v1.2.3 pinned")
+             {worded}\n      - run: {url}\n      - {url}\n        # {url}\n      \
+             \"quoted-key\": {url}\n      key with space: {url}\n"
         );
         let file = ".github/workflows/a.yml";
         let at = |n: usize, w: usize| {
             format!("{file}:{n}: workflows/width {w} columns — wrap the line at 100")
         };
-        let short_comment = pin
-            .trim_end()
-            .replace("# v1.2.3", "# the version v1.2.3 pinned");
-        let comment_width = short_comment.chars().count();
+        let comment_width = worded.chars().count();
         assert_eq!(
             found_by(
                 workflows,

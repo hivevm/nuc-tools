@@ -3011,6 +3011,20 @@ fn the_rules_of_the_width_of_python_proto_and_workflows_hold_where_named() {
         ".github/workflows/a.yml:3: comments/width: 121 columns — wrap the comment at 100 \
          [comments/width:wide]\n"
     );
+    // With both on, and no other rule that reads nuc.toml, a comment line of a workflow is the
+    // finding of comments/width alone.
+    let config = "minimum = \"0.16.0\"\nrules = [\"comments/width\", \"workflows/width\"]\n";
+    let both = Fixture::project("width-both", config, README);
+    files(&both);
+    let output = both.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        ".github/workflows/a.yml:3: comments/width: 121 columns — wrap the comment at 100 \
+         [comments/width:wide]\n\
+         .github/workflows/a.yml:1: workflows/width: 125 columns — wrap the line at 100 \
+         [workflows/width:wide]\n"
+    );
 }
 
 /// `comments/width` reads the files git lists, but a hook the blob list of the hooks pins and a
