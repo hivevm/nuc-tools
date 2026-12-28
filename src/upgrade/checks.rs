@@ -335,7 +335,14 @@ fn decide(
 /// (API-upgrade-writes-pin-drops-checks): the bytes to write where they change, and the judgments
 /// of reason `check` added to the plan. Where `nuc.toml` carries a judgment of an earlier reason,
 /// nothing of it is edited, and that judgment's message names the checks this would edit.
-pub fn declared(plan: &mut Plan, text: Option<&[u8]>) -> Option<Vec<u8>> {
+///
+/// Where `readable`, the reading of `config`, reads the text and not the edited one, nothing is
+/// edited, and one judgment on `nuc.toml` names the checks to edit by hand.
+pub fn declared(
+    plan: &mut Plan,
+    text: Option<&[u8]>,
+    readable: impl Fn(&str) -> bool,
+) -> Option<Vec<u8>> {
     let text = std::str::from_utf8(text?).ok()?;
     let deleted: BTreeSet<&str> = plan
         .changes
@@ -368,7 +375,22 @@ pub fn declared(plan: &mut Plan, text: Option<&[u8]>) -> Option<Vec<u8>> {
         return None;
     }
     plan.judgments.extend(checks.judgments);
-    (checks.text != text).then(|| checks.text.into_bytes())
+    if checks.text == text {
+        return None;
+    }
+    if readable(text) && !readable(&checks.text) {
+        let named: Vec<String> = checks.edited.iter().map(|l| format!("'{l}'")).collect();
+        plan.judgments.push(judged(
+            None,
+            format!(
+                "the release deletes files the checks {} name, and nuc upgrade cannot edit them \
+                 so that nuc reads the file; edit them by hand",
+                named.join(", ")
+            ),
+        ));
+        return None;
+    }
+    Some(checks.text.into_bytes())
 }
 
 /// Each item of `gone` dropped from the lines of `out` with its comma: the comma before it where
@@ -552,7 +574,7 @@ mod tests {
         let mut plan = Plan::default();
         plan.changes.insert("a.sh".to_owned(), Change::Delete);
         assert_eq!(
-            declared(&mut plan, Some(text.as_bytes())).as_deref(),
+            declared(&mut plan, Some(text.as_bytes()), |_| true).as_deref(),
             Some(
                 format!("{HEAD}\n[[check]]\nlabel = \"Lint\"\nrun = [\"shellcheck\"]\n").as_bytes()
             )
@@ -564,10 +586,33 @@ mod tests {
             line: None,
             message: "both".to_owned(),
         });
-        assert_eq!(declared(&mut plan, Some(text.as_bytes())), None);
+        assert_eq!(declared(&mut plan, Some(text.as_bytes()), |_| true), None);
         assert_eq!(plan.judgments.len(), 1);
         assert!(
             plan.judgments[0].message.ends_with(": 'Lint'"),
+            "{}",
+            plan.judgments[0].message
+        );
+    }
+
+    /// Verifies: API-upgrade-writes-pin-drops-checks
+    #[test]
+    fn an_edit_nuc_would_not_read_is_left_to_the_hand() {
+        let text = "minimum = \"0.16.0\"\nrules = []\n\n[[check]]\nlabel = \"Lint\"\n\
+                    run = [\"shellcheck\"\n  , \"a.sh\"\n  , \"b.sh\"\n]\n";
+        let readable =
+            |text: &str| crate::config::read(text, crate::config::Version(0, 16, 1)).is_ok();
+        assert!(readable(text));
+        let mut plan = Plan::default();
+        plan.changes.insert("a.sh".to_owned(), Change::Delete);
+        assert_eq!(declared(&mut plan, Some(text.as_bytes()), readable), None);
+        assert_eq!(plan.judgments.len(), 1);
+        assert_eq!(
+            (plan.judgments[0].reason, plan.judgments[0].line),
+            (CHECK, None)
+        );
+        assert!(
+            plan.judgments[0].message.contains("'Lint'"),
             "{}",
             plan.judgments[0].message
         );

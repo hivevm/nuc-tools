@@ -66,8 +66,9 @@ pub const FILE: Rule = Rule {
               release deletes that an own script sources, and lists each line that sources it; it \
               writes the hooks' blob list with the hooks it writes; it drops from nuc.toml a \
               check whose program the release deletes and each deleted argument of another, and \
-              lists a check it drops or cannot edit so; it lists each other path for the maintainer to take up by hand, and leaves its bytes as \
-              they are (API-upgrade-writes-pin-drops-checks).",
+              lists a check it drops or cannot edit so; it lists each other path for the \
+              maintainer to take up by hand, and leaves its bytes as they are \
+              (API-upgrade-writes-pin-drops-checks).",
 };
 
 /// A citation of a `NUC-` ADR the new release lacks.

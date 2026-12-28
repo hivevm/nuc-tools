@@ -5368,18 +5368,17 @@ fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     assert_eq!(read(&project, ".githooks/nuc.blobs"), own_pin);
 }
 
-/// A project on v0.16.0 with the template's hooks takes up v0.17.0, whose hooks are the shims: the
-/// hooks' blob list is written by the writer of `nuc blobs` from the new release's list, each hook
-/// line with the blob of the hook written, though that list's blobs are stale, so that it names the
-/// release of the hooks and `hooks/pin` passes; it is no judgment.
-/// Verifies: API-upgrade-writes-pin-drops-checks
-#[test]
-fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
+/// v0.16.0 and v0.17.0 of a template whose v0.17.0 hooks are the shims, with a blob list whose
+/// blobs are stale, and a project derived from v0.16.0 that runs `hooks/pin`. v0.16.0 lacks the
+/// hooks of `added` and, without `old_list`, the list; the project keeps a file of its own at each
+/// path of `own`, which it ignores.
+fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fixture {
     use support::upgrade::template;
     let release = support::SHIMS_RELEASE;
     let zero = "0".repeat(40);
     let old_hooks: Vec<(String, String)> = support::SHIMS
         .iter()
+        .filter(|(hook, _)| !added.contains(hook))
         .map(|(hook, _)| {
             (
                 format!(".githooks/{hook}"),
@@ -5387,20 +5386,23 @@ fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
             )
         })
         .collect();
-    let mut old_list = "release v0.14.0\n".to_owned();
+    let mut list = "release v0.14.0\n".to_owned();
+    for (path, _) in &old_hooks {
+        let hook = path.trim_start_matches(".githooks/");
+        list.push_str(&format!("{} {hook}\n", "a".repeat(40)));
+    }
     let mut new_list = format!("# The pin\nrelease v{release}\n");
     for (hook, _) in support::SHIMS {
-        old_list.push_str(&format!("{} {hook}\n", "a".repeat(40)));
         new_list.push_str(&format!("{zero} {hook}\n"));
     }
     for rule in nuc::pin::shims(release).expect("a row").rules {
         new_list.push_str(&format!("rule {rule}\n"));
     }
     let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
-    let mut first: Vec<(&str, Option<&str>)> = vec![
-        ("README.md", Some(readme)),
-        (".githooks/nuc.blobs", Some(&old_list)),
-    ];
+    let mut first: Vec<(&str, Option<&str>)> = vec![("README.md", Some(readme))];
+    if old_list {
+        first.push((".githooks/nuc.blobs", Some(&list)));
+    }
     first.extend(
         old_hooks
             .iter()
@@ -5415,20 +5417,39 @@ fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
     let template = template(&[("v0.16.0", &first), ("v0.17.0", &second)]);
     let config = format!("minimum = \"{release}\"\nrules = [\"hooks/pin\"]\n");
     let project = Fixture::project(
-        "upgrade-hooks-pin",
+        name,
         &config,
         "# Project\n\n- **Template release:** v0.16.0\n",
     );
     for (path, text) in &old_hooks {
         project.write(path, text);
     }
+    if old_list {
+        project.write(".githooks/nuc.blobs", &list);
+    }
+    let ignored: String = own.iter().map(|path| format!("/{path}\n")).collect();
     project
-        .write(".githooks/nuc.blobs", &old_list)
+        .write(".gitignore", &ignored)
         .commit("Take up v0.16.0");
+    for path in own {
+        project.write(path, "MINE\n");
+    }
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
     for tag in ["v0.16.0", "v0.17.0"] {
         fetch_release(&project, &template, tag);
     }
+    project
+}
+
+/// A project on v0.16.0 with the template's hooks takes up v0.17.0, whose hooks are the shims: the
+/// hooks' blob list is written by the writer of `nuc blobs` from the new release's list, each hook
+/// line with the blob of the hook written, though that list's blobs are stale, so that it names the
+/// release of the hooks and `hooks/pin` passes; it is no judgment.
+/// Verifies: API-upgrade-writes-pin-drops-checks
+#[test]
+fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
+    let release = support::SHIMS_RELEASE;
+    let project = shims_take_up("upgrade-hooks-pin", &[], true, &[]);
     let output = project.nuc(&["upgrade", "v0.17.0"]);
     assert_eq!(
         code(&output),
@@ -5442,9 +5463,49 @@ fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
         written.starts_with(&format!("# The pin\nrelease v{release}\n")),
         "{written}"
     );
-    assert!(!written.contains(&zero), "{written}");
+    assert!(!written.contains(&"0".repeat(40)), "{written}");
     let output = project.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+}
+
+/// Where the working tree settles a hook the list names into a judgment, the list is not written by
+/// its hooks; where it settles the list itself into one, its own file stays as it was.
+/// Verifies: API-upgrade-writes-pin-drops-checks
+#[test]
+fn upgrade_writes_no_hooks_list_over_a_hook_or_a_list_the_working_tree_keeps() {
+    let hook = ".githooks/reference-transaction";
+    let project = shims_take_up(
+        "upgrade-hooks-pin-own-hook",
+        &["reference-transaction"],
+        true,
+        &[hook],
+    );
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(
+        out.contains(&format!("{hook}: upgrade/file:")) && out.contains("[upgrade/file:added]"),
+        "{out}"
+    );
+    assert_eq!(read(&project, hook), "MINE\n");
+    let shim = stdout(&project.git(&["hash-object", "--", ".githooks/pre-push"]));
+    assert!(
+        !read(&project, ".githooks/nuc.blobs").contains(shim.trim()),
+        "the list was written by its hooks"
+    );
+
+    let list = ".githooks/nuc.blobs";
+    let project = shims_take_up("upgrade-hooks-pin-own-list", &[], false, &[list]);
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(
+        out.lines()
+            .any(|l| l.starts_with(&format!("{list}: upgrade/file:"))
+                && l.ends_with("[upgrade/file:added]")),
+        "{out}"
+    );
+    assert_eq!(read(&project, list), "MINE\n");
 }
 
 /// The head of the `nuc.toml` of `checks_project`, at a minimum that reads `files`.
@@ -5500,19 +5561,25 @@ fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
                   \n[[check]]\nlabel = \"Env\"\nrun = [\"env\", \"/usr/bin/bash\", \"x.sh\"]\n\
                   \n[[check]]\nlabel = \"Lint\"\nrun = [\"shellcheck\", \"-x\", \"a.sh\", \"b.sh\"]\n\
                   \n# The old check.\n[[check]]\nlabel = \"Old\"\nrun = [\"env\", \"scripts/old.sh\"]\n\
-                  \n[[check]]\nlabel = \"Files\"\nrun = [\"make\"]\nfiles = [\"a.sh\"]\n";
+                  \n[[check]]\nlabel = \"Files\"\nrun = [\"make\"]\nfiles = [\"a.sh\"]\n\
+                  \n[[check]]\nlabel = \"Noted\"\nrun = [\n  \"make\",\n  \"a.sh\", # why\n]\n";
     let project = checks_project("upgrade-checks", checks);
     let output = project.nuc(&["upgrade", "v0.17.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 4, "{out}");
+    assert_eq!(lines.len(), 5, "{out}");
     assert!(
         lines[0].starts_with("nuc.toml: upgrade/file: the check 'Old' runs scripts/old.sh")
             && lines[0].ends_with("[upgrade/file:check]"),
         "{out}"
     );
-    for (line, label, at) in [(1, "Bash", 4), (2, "Env", 8), (3, "Files", 21)] {
+    for (line, label, at) in [
+        (1, "Bash", 4),
+        (2, "Env", 8),
+        (3, "Files", 21),
+        (4, "Noted", 26),
+    ] {
         assert!(
             lines[line].starts_with(&format!("nuc.toml:{at}: upgrade/file: the check '{label}'"))
                 && lines[line].ends_with("[upgrade/file:check]"),
@@ -5526,8 +5593,18 @@ fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
             "{CHECKS_TOML}\n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"x.sh\", \"docs/a.md\"]\n\
              \n[[check]]\nlabel = \"Env\"\nrun = [\"env\", \"/usr/bin/bash\", \"x.sh\"]\n\
              \n[[check]]\nlabel = \"Lint\"\nrun = [\"shellcheck\", \"-x\", \"b.sh\"]\n\
-             \n\n[[check]]\nlabel = \"Files\"\nrun = [\"make\"]\nfiles = [\"a.sh\"]\n"
+             \n\n[[check]]\nlabel = \"Files\"\nrun = [\"make\"]\nfiles = [\"a.sh\"]\n\
+             \n[[check]]\nlabel = \"Noted\"\nrun = [\n  \"make\",\n  \"a.sh\", # why\n]\n"
         )
+    );
+    // The file it leaves reads as nuc reads it.
+    let output = project.nuc(&["check"]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "{}{}",
+        stdout(&output),
+        stderr(&output)
     );
 }
 
