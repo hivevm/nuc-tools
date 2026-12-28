@@ -1,6 +1,6 @@
 # SEC-branch-driver-and-identity: A merge of `nuc branch` runs `nuc` itself as the ADR-index driver and refuses every other merge driver, and its commits take the identity of the caller's configuration
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** every step of `nuc branch` that merges the content of a path, such as the rebase of `nuc branch ready`, the merge drivers the repository's attributes and configuration name for it, the driver `nuc` passes in their place, the refusal `:driver`, and their tests; every step of `nuc branch` that writes the working tree, for where it reads its attributes; the commit and the push of `nuc branch claim`, for the push's signer and the commit's committer; the commit of `nuc branch handoff`, for its author and committer; the refusal `:identity`

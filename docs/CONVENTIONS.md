@@ -119,7 +119,7 @@ none. Few entries that hold beat many that are skimmed; which go is
   tree shows. Examples are an ignored or untracked `.gitattributes`, one in a nested repository, and
   a flag of the index. The author must have such a step read its attributes from one commit,
   through `--attr-source`, and have its checks read that commit. For `nuc branch`,
-  SEC-branch-merges-through-either-driver decides so. Rounds 3 to 6 of the review of
+  SEC-branch-driver-and-identity decides so. Rounds 3 to 6 of the review of
   `nuc branch ready` each found one more such place before the step did so.
 
   The rows must run the command in every form the port calls it, a range of commits and the
