@@ -76,7 +76,7 @@ the bash ADR (now NUC-checks-run-by-nuc) in force, and no parity harness.
 
 ## Existing behaviour
 
-- **The floor.** the floor ADR of 0.15.0 (now API-floor-at-v0-16-0) has `nuc` decide each
+- **The floor.** The floor ADR of 0.15.0 (now API-floor-at-v0-16-0) has `nuc` decide each
   release from v0.15.0 on. A tree of
   v0.15.0 is decided as the last runner of v0.15.0 decided it. Each command refuses an earlier
   tree with the reason `floor` and names `nuc` 0.14.0. The floor's contract tests and the

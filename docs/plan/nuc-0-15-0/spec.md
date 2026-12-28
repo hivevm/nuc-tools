@@ -3,7 +3,7 @@
 ## Problem
 
 Template release v0.16.0 supersedes
-the bash ADR (now NUC-checks-run-by-nuc) with `NUC-checks-run-by-nuc`. `nuc` 0.14.0
+the bash ADR with `NUC-checks-run-by-nuc`. `nuc` 0.14.0
 has the old ADR built in at several places (#229):
 
 - `traceability/sensor-tests` asks the self-test of each sensor script to cite the old ADR, and two
@@ -48,7 +48,7 @@ the cut, or the parity trees of those releases.
 
 ## Existing behaviour
 
-- **The floor.** the floor ADR of 0.15.0 (now API-floor-at-v0-16-0) has `nuc` decide each
+- **The floor.** The floor ADR of nuc 0.14.0 (now API-floor-at-v0-16-0) has `nuc` decide each
   release from v0.14.2 on. A rule
   decides a tree up to v0.14.5 as that release's bash does, and the parity harness compares it
   with that bash on the pinned trees of its corpus. A tree held to the list, v0.15.0 on, is
@@ -195,7 +195,7 @@ check with its ADR.
 Ticket 01 proposes these through `propose-adr`, and the human accepts each:
 
 - **The floor:**
-  - a successor of the floor ADR of 0.15.0 (now API-floor-at-v0-16-0), at v0.15.0, which
+  - a successor of the floor ADR of nuc 0.14.0 (now API-floor-at-v0-16-0), at v0.15.0, which
     knows v0.16.0 and refuses an earlier
     tree naming 0.14.0;
   - with it, the supersession or the narrowing of each accepted ADR that decides only the releases
@@ -203,7 +203,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
     the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
     API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries,
     API-hook-fixups-v0-14-2,
-    the floor ADR of 0.15.0 (now API-floor-at-v0-16-0),
+    the floor ADR of nuc 0.14.0 (now API-floor-at-v0-16-0),
     TEST-parity-runs-as-declared-check (now TEST-copied-tables-record-the-bash), and the parts of
     DEV-checks-change-here-after-bash (now DEV-checks-change-here-against-copies),
     ARCH-rules-git-gate-runs-bash, API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
@@ -219,7 +219,7 @@ Ticket 01 proposes these through `propose-adr`, and the human accepts each:
   (SEC-gate-runs-checks-on-files, now SEC-gate-jobs-split-declared-checks) ("the files git
   lists") or needs its successor; the ticket says which.
 - **The shims' red refusal:** the shims' ADR of 0.15.0 (now API-shims-cite-checks-adr) supersedes
-  the first shims' ADR (now API-shims-cite-checks-adr),
+  the first shims' ADR,
   whose clause on what the shim runs fixes the citation of
   clause 6 of the bash ADR (now NUC-checks-run-by-nuc). The review of
   ticket 04 found it, and ticket 04 proposes it, not ticket 01.
