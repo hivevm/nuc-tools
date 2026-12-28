@@ -695,11 +695,11 @@ tells it, an untracked file included. It reads the README's bytes and the releas
 the old release, and takes the argument as the new one. It checks that each is an annotated tag of
 its name under `refs/template/`, and, where the new release ships a `nuc.toml`, that this `nuc`
 reads it and it asks for no newer `nuc`. It lists the trees of both tags and of `HEAD` with `git
-ls-tree`, and has the core plan the take-up. It reads the own scripts as the plan leaves them, and
-those it deletes, and has the core keep each file one of them sources, a kept one read in turn.
-Before anything is written, it refuses a path the guards refuse, reads what the working tree holds
-at each path of the plan and above it, has the core
-settle the plan against that, and reads, in one `git cat-file --batch`, every blob the plan writes
+ls-tree`, and has the core plan the take-up. It reads the own scripts as the plan leaves them,
+and the own scripts it deletes, and has the core keep each file one of them sources, a kept one
+read in turn. Before anything is written, it refuses a path the guards refuse, reads what the
+working tree holds at each path of the plan and above it, has the core settle the plan against
+that, and reads, in one `git cat-file --batch`, every blob the plan writes
 and every file outside the base as the plan leaves it, whose citations of a `NUC-` ADR the new
 release lacks it lists. Then it deletes, removes the directories the deletions leave empty, writes
 each file as a new one with the blob's bytes and mode, and splices the release line into the README.

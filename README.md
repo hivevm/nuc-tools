@@ -456,10 +456,11 @@ risky = [".github/", "src/core/**"]
   notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
   file the release does not have, sources by `source` or `.` stays, and each line that sources it
   is listed as `upgrade/file:sourced`; the line names the file from the root, behind
-  `"$(dirname "${BASH_SOURCE[0]}")/"`, or behind `"$ROOT/"` or `"${ROOT}/"`. A `.sh` file it
-  keeps so is read in turn.
-  Settle each, read the notes of the release
-  as the summary on the standard error names them, run the checks, and commit. It exits 0 with no
+  `"$(dirname "${BASH_SOURCE[0]}")/"`, or behind `"$ROOT/"` or `"${ROOT}/"`. A library kept this
+  way is an own script too, so the files it sources stay as well. A script listed for another
+  reason keeps that reason alone, and its message names the files its lines keep. Settle each,
+  read the notes of the release as the summary on the standard error names them, run the checks,
+  and commit. It exits 0 with no
   finding, 1 with one, and 2 where it refuses, having written nothing; each refusal ends in a key
   `[upgrade/run:<reason>]`: `old` for a project of a release before v0.16.0, and `floor` for one
   with `scripts/check-all.sh`, each naming `nuc` 0.15.0, which takes it up to v0.16.0.
