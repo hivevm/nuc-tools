@@ -907,6 +907,21 @@ fn a_merge_on_main_is_refused_and_one_elsewhere_passes_the_documentation_check()
 
 /// The fixture set up for the shim of `hook` to run, on a branch, and the git command that runs
 /// it. A shim this does not know fails the test, so that each new shim is held to fail closed.
+/// Everything the fixture's working tree holds committed, no hook run, so that a push leaves no
+/// uncommitted path for `pre-push` to refuse (API-pre-push-names-uncommitted-paths).
+fn committed(fixture: &Fixture) {
+    fixture.git(&["add", "-A"]);
+    fixture.git(&[
+        "-c",
+        "core.hooksPath=/dev/null",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "work",
+    ]);
+}
+
 fn trigger(fixture: &Fixture, hook: &str) -> &'static [&'static str] {
     match hook {
         "pre-commit" => {
@@ -924,6 +939,7 @@ fn trigger(fixture: &Fixture, hook: &str) -> &'static [&'static str] {
         "pre-push" => {
             remote(fixture);
             fixture.git(&["switch", "-q", "-c", "feature"]);
+            committed(fixture);
             PUSH
         }
         "merge-adr-index" => {
@@ -1739,6 +1755,71 @@ fn a_tree_written_into_the_record_by_hand_skips_the_checks() {
     assert!(!both(&output).contains("check output"), "the checks ran");
 }
 
+/// A push from a working tree with an uncommitted change is refused where its checks would run,
+/// the path named and no check run; a tree the record holds passes all the same, and so does a
+/// push with `hook/push-checks` off. Past twenty paths, the rest are counted.
+/// Verifies: API-pre-push-names-uncommitted-paths
+#[test]
+fn a_dirty_tree_refuses_the_push_and_names_its_paths() {
+    let fixture = pushing(
+        "hooks-push-dirty",
+        "echo \"check output for the test\"\nexit 0",
+    );
+    fixture.write("notes.txt", "uncommitted\n");
+    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+    assert!(!output.status.success(), "a dirty tree pushed");
+    let said = both(&output);
+    assert!(
+        said.contains("[hook/push-checks:dirty]")
+            && said.contains("notes.txt")
+            && said.contains("commit or stash them, or push from a clean worktree"),
+        "{said}"
+    );
+    assert!(!said.contains("check output"), "the checks ran: {said}");
+    assert!(!fixture.root().join(".git/checks-pending-tree").exists());
+
+    // The record holds the tree of HEAD: the push passes, the working tree aside.
+    std::fs::write(
+        fixture.root().join(".git/checks-green-trees"),
+        format!("{}\n", head_tree(&fixture)),
+    )
+    .expect("the record is written");
+    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+    assert!(output.status.success(), "{}", both(&output));
+    assert!(
+        both(&output).contains("pre-push: the checks passed on this tree before; not run again."),
+        "{}",
+        both(&output)
+    );
+
+    // Twenty-two uncommitted paths: twenty named, two counted.
+    let fixture = pushing("hooks-push-dirty-many", "exit 0");
+    for n in 0..22 {
+        fixture.write(&format!("u{n:02}.txt"), "u\n");
+    }
+    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+    let said = both(&output);
+    assert!(!output.status.success(), "a dirty tree pushed");
+    assert!(
+        said.contains("u19.txt") && !said.contains("u20.txt") && said.contains("and 2 more"),
+        "{said}"
+    );
+
+    // With hook/push-checks off, nothing is refused for the working tree.
+    let fixture = pushing("hooks-push-dirty-off", "exit 1");
+    let toml = std::fs::read_to_string(fixture.root().join("nuc.toml")).expect("nuc.toml");
+    fixture.write("nuc.toml", &toml.replace("\"hook/push-checks\", ", ""));
+    fixture.commit("off");
+    fixture.write("notes.txt", "uncommitted\n");
+    let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
+    assert!(output.status.success(), "{}", both(&output));
+    assert!(
+        !both(&output).contains("push-checks:dirty"),
+        "{}",
+        both(&output)
+    );
+}
+
 /// A tree recorded green is still taken as not clean where the caller's environment names a command
 /// git's status would run that `nuc`'s git does not see, so the checks run.
 /// Verifies: SEC-repository-commands-neutralized-in-submodules
@@ -1857,8 +1938,9 @@ fn pre_push_runs_no_filter_to_tell_a_clean_tree() {
 }
 
 /// A checked-out submodule takes the tree as not clean before any git looks into it, whose own
-/// filter would run for a stat-dirty file; a staged change of the gitlink of a submodule that is
-/// not checked out runs the checks too, as the bash's status shows it.
+/// filter would run for a stat-dirty file, and its checks run with the notice; a staged change of
+/// the gitlink of a submodule that is not checked out is an uncommitted path, as the bash's status
+/// shows it, and refuses the push.
 /// Verifies: SEC-repository-commands-neutralized-in-submodules
 #[cfg(unix)]
 #[test]
@@ -1909,6 +1991,12 @@ fn pre_push_takes_a_submodule_as_git_shows_it_without_looking_into_it() {
     .expect("the record is written");
     let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
     assert!(ran_the_checks(&output), "{}", both(&output));
+    assert!(
+        both(&output).contains("pre-push: the checks judge the working tree")
+            && both(&output).contains("the submodule sm is checked out"),
+        "{}",
+        both(&output)
+    );
     assert!(!canary.exists(), "pre-push ran the submodule's filter");
 
     // A submodule not checked out, its gitlink's next commit staged.
@@ -1934,13 +2022,17 @@ fn pre_push_takes_a_submodule_as_git_shows_it_without_looking_into_it() {
         "--cacheinfo",
         &format!("160000,{second},tools/sub"),
     ]);
-    std::fs::write(
-        fixture.root().join(".git/checks-green-trees"),
-        format!("{}\n", head_tree(&fixture)),
-    )
-    .expect("the record is written");
     let output = git_hooked(&fixture, Some(&built()), &[], PUSH);
-    assert!(ran_the_checks(&output), "{}", both(&output));
+    assert!(
+        !output.status.success() && both(&output).contains("tools/sub"),
+        "{}",
+        both(&output)
+    );
+    assert!(
+        both(&output).contains("[hook/push-checks:dirty]"),
+        "{}",
+        both(&output)
+    );
 }
 
 #[test]
@@ -3216,6 +3308,7 @@ fn direct(fixture: &Fixture, hook: &str, vars: &[(&str, std::ffi::OsString)]) ->
         "pre-push" => {
             remote(fixture);
             fixture.git(&["switch", "-q", "-c", "feature"]);
+            committed(fixture);
             (
                 vec!["origin".to_owned(), "url".to_owned()],
                 push_line(fixture),

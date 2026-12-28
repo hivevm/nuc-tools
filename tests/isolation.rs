@@ -181,6 +181,14 @@ fn recorded(bait: &Bait) {
         .write(".git/checks-green-trees", &format!("{}\n", tree.trim()));
 }
 
+/// `feat/work` with all its changes committed but one untracked file, `notes-new.txt`, which no
+/// filter reads: the uncommitted path `pre-push` names.
+fn uncommitted(bait: &Bait) {
+    on_branch(bait);
+    bait.checkout.commit("the rest");
+    bait.checkout.write("notes-new.txt", "new\n");
+}
+
 /// [`claimable`], and a file `.git/remotes/a/b`, which git does not read for the name `a/b`, a
 /// path.
 fn claimable_by_path(bait: &Bait) {
@@ -440,19 +448,36 @@ const ROWS: &[Row] = &[
         1,
         "[hook/merge-on-feat:feat]",
     ),
+    // A checked-out submodule leaves the working tree undecided: the checks run, exit 3, with the
+    // notice that names it. Spared the submodule, with an untracked file beside the bait's
+    // filter, the filter stays unrun while the uncommitted path is read, and the push is refused
+    // for it, exit 1
+    // (API-pre-push-names-uncommitted-paths).
     Row {
         input: Input::Push,
+        also: &["the submodule sub is checked out"],
         ..row(
             &["hook", "pre-push", "origin", "url"],
             on_branch,
             &[],
             3,
-            "",
+            "pre-push: the checks judge the working tree",
+        )
+    },
+    Row {
+        input: Input::Push,
+        also: &["notes-new.txt"],
+        ..row(
+            &["hook", "pre-push", "origin", "url"],
+            uncommitted,
+            &["submodule"],
+            1,
+            "[hook/push-checks:dirty]",
         )
     },
     // A tree recorded green skips the checks, exit 0, unless the environment names a driver the
-    // status would run: then the hook takes the tree as not clean and its checks run, exit 3. It
-    // prints nothing that names the environment, so the pair of rows shows the side it takes.
+    // status would run: then the hook takes the tree as undecided and its checks run, exit 3, with
+    // the notice that says why.
     Row {
         input: Input::Push,
         ..row(
@@ -471,7 +496,7 @@ const ROWS: &[Row] = &[
             recorded,
             &["submodule", "attributes"],
             3,
-            "",
+            "pre-push: the checks judge the working tree",
         )
     },
     Row {

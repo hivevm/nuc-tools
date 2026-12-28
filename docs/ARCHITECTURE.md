@@ -665,14 +665,18 @@ and, where `hook/push-fixups` is on, refuses each fixup a ref bound for `main` s
 record holds and whatever release the README names. It reads
 the commits with one `git log` a ref, bounded by `origin/main`, else `main`, and does not decide
 where the sent object or the bound names no commit the repository has, or git cannot list them. It
-passes a push that only deletes, and passes a clean tree that `checks-green-trees` of the common git
-directory holds. Otherwise, where a `nuc.toml` lies in the work tree, it writes the tree of a clean
-`HEAD` to `checks-pending-tree` of the worktree's git directory, with the run its shim names in
-`NUC_HOOK_RUN`, and answers 3; its shim runs the checks and, on green,
+passes a push that only deletes, and passes a push whose tree of `HEAD` `checks-green-trees` of the
+common git directory holds, unless the working tree cannot be told clean. Otherwise, where a
+`nuc.toml` lies in the work tree and `hook/push-checks` is on, it refuses a working tree with
+uncommitted paths as `[hook/push-checks:dirty]`, naming the first 20 and counting the rest
+([API-pre-push-names-uncommitted-paths](adr/API-pre-push-names-uncommitted-paths.md)); it writes
+the tree of a clean `HEAD` to `checks-pending-tree` of the worktree's git directory, with the run
+its shim names in `NUC_HOOK_RUN`, and answers 3; its shim runs the checks and, on green,
 calls `nuc hook pre-push --record`, which moves that tree into the record and keeps the last 50,
 and records nothing where another run's push replaced it. These two files are the only state `nuc`
 keeps between runs. A tree is clean where git's status, every
-active filter neutralized, lists nothing, and none of these holds: the caller's environment names a
+active filter neutralized, lists nothing. It is not decidable, so that its checks run with a notice
+that says why and the record is not read, where one of these holds: the caller's environment names a
 driver, a submodule is checked out, asked before any git looks into it, an active filter's name
 cannot be neutralized, or a tracked path under an active filter is stat-dirty or racily clean
 ([SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).

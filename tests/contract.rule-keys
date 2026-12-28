@@ -193,6 +193,7 @@ hook/merge-checks:red
 hook/merge-docs:red
 hook/merge-on-feat:feat
 hook/merge-on-main:main
+hook/push-checks:dirty
 hook/push-checks:red
 hook/push-fixups:fixup
 hook/push-to-main:main
