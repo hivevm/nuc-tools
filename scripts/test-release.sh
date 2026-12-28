@@ -203,15 +203,19 @@ workflow="$ROOT/.github/workflows/release.yml"
 # shellcheck disable=SC2317,SC2329 # run through check
 job() { sed -n "/^  $1:\$/,/^  [a-z]*:\$/p" "$workflow"; }
 # shellcheck disable=SC2317,SC2329 # run through check
-no_pinned_tag() { ! grep -vE '^ *#' "$workflow" | grep -qE 'pinned/(v|\$)'; }
+no_pinned_tag() { ! grep -qE 'pinned/(v|\$)' <<< "$(grep -vE '^ *#' "$workflow")"; }
 # shellcheck disable=SC2317,SC2329 # run through check
-build_waits() { job build | grep -qx '    needs: version'; }
+build_waits() { grep -qx '    needs: version' <<< "$(job build)"; }
 # shellcheck disable=SC2317,SC2329 # run through check
-version_job() { job version | grep -q 'release/version.sh' && job version | grep -q 'fetch-depth: 0'; }
+version_job() {
+  grep -q 'release/version.sh' <<< "$(job version)" && grep -q 'fetch-depth: 0' <<< "$(job version)"
+}
 # shellcheck disable=SC2317,SC2329 # run through check
 no_verify_tag() { ! grep -q -- --verify-tag "$workflow"; }
 # shellcheck disable=SC2317,SC2329 # run through check
-no_pinned_include() { ! grep -rE 'include_(str|bytes)!' "$ROOT/src" | grep -q 'release/pinned'; }
+no_pinned_include() {
+  ! grep -q 'release/pinned' <<< "$(grep -rE 'include_(str|bytes)!' "$ROOT/src")"
+}
 # The tags the workflow starts on, as its 'tags:' line lists them.
 triggers="$(sed -n 's/^ *tags: *\[\(.*\)\]$/\1/p' "$workflow")"
 check "the release workflow starts on the trigger tags source/vX.Y.Z alone" \

@@ -55,7 +55,9 @@ permissions: {}
 # commit there keeps a result of its own, and the event name keeps a scheduled run out of the group
 # of the pushes.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+    github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -79,7 +81,8 @@ jobs:
           fetch-depth: 0
       - name: Install the released nuc, the gate
         run: |
-          sh release/install-nuc.sh release/gate/SHA256SUMS release/gate/VERSION "$RUNNER_TEMP/nuc-bin"
+          sh release/install-nuc.sh release/gate/SHA256SUMS release/gate/VERSION \
+            "$RUNNER_TEMP/nuc-bin"
           echo "$RUNNER_TEMP/nuc-bin" >> "$GITHUB_PATH"
       # The pinned ShellCheck goes on PATH before anything lints, the lint's self-test included.
       - name: Install the pinned ShellCheck
