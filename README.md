@@ -353,13 +353,16 @@ risky = [".github/", "src/core/**"]
   harness knows, fresh being the input, cache written, and output tokens. It counts the tokens of
   every request the harness's sessions made on the current branch and on each branch
   `--branch` adds, subagents included, each request once on the branch of its first line. A
-  `--branch` that selects no request is named on the standard error. The current branch always
-  counts: to measure other branches alone, as the tickets a `feat/` branch gathered, run it on a
-  branch without sessions, such as `main`, or on a detached HEAD. `--since` and `--until` take a
-  date `YYYY-MM-DD` or a UTC time `YYYY-MM-DDTHH:MM[:SS]Z` and keep the requests from the first
-  and before the second. `--breakdown` prints before that line each session's and subagent's
-  tokens in those four parts, the context its first request read, each tool's calls and output
-  bytes, the three costliest subagents, and the three largest tool outputs. It also prints what
+  `--branch` that selects no request is named on the standard error. A request counts by the
+  branch its own line names, so a branch counts what a session sent on it before its first commit
+  too. The current branch always counts, so a run on `main` counts the sessions on `main`: to
+  measure other branches alone, as the tickets a `feat/` branch gathered, run it on a branch
+  without sessions or on a detached HEAD. `--since` and `--until` take a date `YYYY-MM-DD` or a UTC
+  time `YYYY-MM-DDTHH:MM[:SS]Z` and keep the requests from the first and before the second;
+  `--since` at the branch's start leaves out an earlier branch of the same name. `--breakdown`
+  prints before that line each session's and subagent's tokens in those four parts, the context
+  its first request read, each tool's calls and output bytes, the three costliest subagents, and
+  the three largest tool outputs. It also prints what
   fills the context:
   - for each tool, and for the three outputs that cost most, the bytes carried: the output's bytes
     times the requests that follow it up to the next compaction. It is an estimate of the cache
