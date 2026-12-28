@@ -42,12 +42,12 @@ fn runs_an_adapter_rule(how: &How) -> bool {
     }
 }
 
-/// `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target>
-/// <base> <head> [--only <label>]...`, in the repository `nuc` runs in, as [`read_options`] reads
-/// them.
+/// `nuc gate [--changed] [--verbose] [--findings] [--only <label>]`, or `nuc gate [--verbose]
+/// [--findings] --ci <target> <base> <head> [--only <label>]...`, in the repository `nuc` runs in,
+/// as [`read_options`] reads them.
 pub(super) fn run(options: &[&str]) -> Result<u8, String> {
     let Options {
-        verbose,
+        form,
         changed,
         only,
         ci,
@@ -128,7 +128,7 @@ pub(super) fn run(options: &[&str]) -> Result<u8, String> {
         root: &root,
         processes: processes.as_ref(),
     };
-    let mut report = gate::Report::new(plan.iter().map(|c| c.label.clone()).collect(), verbose);
+    let mut report = gate::Report::new(plan.iter().map(|c| c.label.clone()).collect(), form);
     jobs.run(plan, max_jobs, |n, findings, run| {
         shown(report.ended(n, findings, run));
     });
@@ -284,9 +284,10 @@ fn shown(due: gate::Due) {
     }
 }
 
-/// The options of a run: `--verbose`, the labels of `--only`, and the three values of `--ci`.
+/// The options of a run: the form of its report, by `--verbose` or `--findings`, the labels of
+/// `--only`, and the three values of `--ci`.
 struct Options<'a> {
-    verbose: bool,
+    form: gate::Form,
     changed: bool,
     only: Vec<&'a str>,
     ci: Option<Range<'a>>,
@@ -297,10 +298,12 @@ struct Options<'a> {
 /// values as the next arguments, whatever they are, and not beside `--changed`; anything else is
 /// not decided, with the usage. `--changed` selects no check; the shims still pass it, and it is
 /// read only to refuse it beside `--ci` (API-gate-runs-lists-per-release §2,
-/// SEC-gate-jobs-split-declared-checks §10).
+/// SEC-gate-jobs-split-declared-checks §10). `--findings` is taken once, and not beside `--verbose`
+/// (API-gate-prints-findings-alone §1).
 fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
+    let (mut verbose, mut findings) = (false, false);
     let mut read = Options {
-        verbose: false,
+        form: gate::Form::Default,
         changed: false,
         only: Vec::new(),
         ci: None,
@@ -309,7 +312,8 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
     while let Some(option) = options.next() {
         match *option {
             "--changed" => read.changed = true,
-            "--verbose" => read.verbose = true,
+            "--verbose" => verbose = true,
+            "--findings" if !findings => findings = true,
             "--only" => {
                 read.only
                     .push(*options.next().ok_or_else(|| gate::USAGE.to_owned())?);
@@ -330,9 +334,17 @@ fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
             _ => return Err(gate::USAGE.to_owned()),
         }
     }
-    if (read.ci.is_some() && read.changed) || (read.ci.is_none() && read.only.len() > 1) {
+    if (read.ci.is_some() && read.changed)
+        || (read.ci.is_none() && read.only.len() > 1)
+        || (verbose && findings)
+    {
         return Err(gate::USAGE.to_owned());
     }
+    read.form = match (verbose, findings) {
+        (true, _) => gate::Form::Verbose,
+        (_, true) => gate::Form::Findings,
+        _ => gate::Form::Default,
+    };
     Ok(read)
 }
 
@@ -1077,6 +1089,41 @@ mod tests {
             off: Vec::new(),
         }));
         assert!(!runs_an_adapter_rule(&How::InProcess(vec!["docs/links"])));
+    }
+
+    /// `--findings` is taken once, beside `--changed`, `--only`, or `--ci`, and not beside
+    /// `--verbose`, in either order.
+    /// Verifies: API-gate-prints-findings-alone
+    #[test]
+    fn findings_is_taken_once_and_not_beside_verbose() {
+        let form = |args: &[&str]| read_options(args).map(|read| read.form);
+        assert_eq!(form(&[]), Ok(gate::Form::Default));
+        assert_eq!(form(&["--verbose", "--verbose"]), Ok(gate::Form::Verbose));
+        for args in [
+            &["--findings"][..],
+            &["--changed", "--findings", "--only", "a"],
+            &[
+                "--findings",
+                "--ci",
+                "",
+                "",
+                "",
+                "--only",
+                "a",
+                "--only",
+                "b",
+            ],
+        ] {
+            assert_eq!(form(args), Ok(gate::Form::Findings), "{args:?}");
+        }
+        for args in [
+            &["--findings", "--findings"][..],
+            &["--findings", "--verbose"],
+            &["--verbose", "--findings"],
+            &["--verbose", "--findings", "--ci", "", "", ""],
+        ] {
+            assert_eq!(form(args), Err(gate::USAGE.to_owned()), "{args:?}");
+        }
     }
 
     /// Beside `--ci`, `--only` may be given once or more and selects each check it names, while

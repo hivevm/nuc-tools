@@ -458,7 +458,10 @@ golden path and the test pattern an agent copies from are named here.
   that no `nuc.toml` lists, and to a pass that runs no process without one
   ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)), the table naming no
   release by
-  a literal. The report of a run on the standard error is worded as the last runner worded it.
+  a literal. The report of a run on the standard error is worded as the last runner worded it;
+  under `--findings`, `gate::Report` leaves out a check that passed and skipped nothing, and a
+  sensor that did not fail
+  ([API-gate-prints-findings-alone](adr/API-gate-prints-findings-alone.md)).
   `shell::gate` reads `nuc.toml` through the `Tree` and runs the checks of the plan side by side,
   as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a thread each, through
   the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc sense`, or as the

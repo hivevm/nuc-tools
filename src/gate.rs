@@ -13,8 +13,6 @@ use crate::rules::checks_declared;
 
 pub mod lists;
 
-/// The usage of `nuc gate`, with the variables it reads (API-gate-runs-lists-per-release §3,
-/// API-gate-runs-lists-per-release §6).
 /// The record of the last run that passed on a clean tree, under the working tree's own git
 /// directory (API-branch-handoff-fills-measures §1).
 pub const RECORD: &str = "nuc/gate-last";
@@ -36,8 +34,12 @@ pub fn recorded(text: &[u8]) -> Option<(String, u64)> {
     Some((tree.to_owned(), seconds.parse().ok()?))
 }
 
-pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--only <label>] | nuc gate \
-                         [--verbose] --ci <target> <base> <head> [--only <label>]... — --only \
+/// The usage of `nuc gate`, with the variables it reads (API-gate-runs-lists-per-release §3,
+/// API-gate-runs-lists-per-release §6).
+pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--findings] [--only <label>] \
+                         | nuc gate [--verbose] [--findings] --ci <target> <base> <head> [--only \
+                         <label>]... — --findings shows only the checks that failed or skipped \
+                         something and the end of the report, not beside --verbose; --only \
                          runs the one check whose label is <label>, byte for byte, and beside \
                          --ci each check it names, every declared check still held to CI; --ci \
                          runs the list for a pull request \
@@ -470,10 +472,19 @@ pub fn clash(list: &[impl Labelled], checks: &[Declared]) -> Result<(), String> 
 /// summary once all have. The bytes of each stream are those of a report written at the end; only
 /// the moment each line is written moves.
 pub struct Report {
-    verbose: bool,
+    form: Form,
     labels: Vec<String>,
     waiting: Vec<Option<(Vec<u8>, Ran)>>,
     shown: Vec<Ran>,
+}
+
+/// How the report shows each check: by default, whole with `--verbose`, or with `--findings` only
+/// where it failed or skipped something (API-gate-prints-findings-alone).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    Default,
+    Verbose,
+    Findings,
 }
 
 /// The findings and the line of each check due, in the order of the list.
@@ -484,11 +495,11 @@ pub type Due = Vec<(Vec<u8>, Vec<u8>)>;
 pub const NEVER_ENDED: &str = "nuc gate: the check never ended, a defect of nuc\n";
 
 impl Report {
-    /// The report of a plan whose checks carry `labels`, in its order, each shown whole where the
-    /// run is `verbose`.
-    pub fn new(labels: Vec<String>, verbose: bool) -> Self {
+    /// The report of a plan whose checks carry `labels`, in its order, each shown in the `form`
+    /// of the run.
+    pub fn new(labels: Vec<String>, form: Form) -> Self {
         Self {
-            verbose,
+            form,
             waiting: labels.iter().map(|_| None).collect(),
             labels,
             shown: Vec::new(),
@@ -504,7 +515,7 @@ impl Report {
         while let Some(slot) = self.waiting.get_mut(self.shown.len())
             && let Some((findings, run)) = slot.take()
         {
-            due.push((findings, line(&run, self.verbose)));
+            due.push((findings, in_form(&run, self.form)));
             self.shown.push(run);
         }
         due
@@ -529,6 +540,30 @@ impl Report {
         }
         let (end, failed) = summary(&self.shown, took);
         (due, end, failed)
+    }
+}
+
+/// A check's lines in the report in the `form` of the run. With `--findings`, a check that failed
+/// shows its default lines, and so does one that skipped something, as an entry all of whose rules
+/// `nuc.toml` leaves off or by a line it printed that holds `skip` once ASCII letters are lowered;
+/// a sensor that did not fail and a check that passed and skipped nothing show nothing
+/// (API-gate-prints-findings-alone §2–§4).
+fn in_form(run: &Ran, form: Form) -> Vec<u8> {
+    let skipped = |printed: &[u8]| {
+        printed
+            .split(|&b| b == b'\n')
+            .any(|line| bash::contains(&line.to_ascii_lowercase(), b"skip"))
+    };
+    let findings = match &run.verdict {
+        Verdict::Failed(_) => true,
+        Verdict::Skipped(_) => !run.sensor,
+        Verdict::Passed(printed) => !run.sensor && skipped(printed),
+    };
+    match form {
+        Form::Default => line(run, false),
+        Form::Verbose => line(run, true),
+        Form::Findings if findings => line(run, false),
+        Form::Findings => Vec::new(),
     }
 }
 

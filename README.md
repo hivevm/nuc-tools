@@ -272,9 +272,9 @@ risky = [".github/", "src/core/**"]
   `nuc explain NUC-main-only-via-pr §4`, lists the rules that decide the ADR or that clause, each
   with its keys, and the sensors; it exits 2 where none does
   ([API-command-line-explains-clauses](docs/adr/API-command-line-explains-clauses.md)).
-- `nuc gate [--changed] [--verbose] [--only <label>]`, or `nuc gate [--verbose] --ci <target> <base>
-  <head>`, runs the list `nuc` carries for the template release the README names, the checks of the
-  last runner in their order under its labels
+- `nuc gate [--changed] [--verbose] [--findings] [--only <label>]`, or `nuc gate [--verbose]
+  [--findings] --ci <target> <base> <head>`, runs the list `nuc` carries for the template release
+  the README names, the checks of the last runner in their order under its labels
   ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md),
   [API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). It runs each in-process: the
   documentation, traceability, Dev Container, hooks pin, budget, boundary, GitHub adapter, script
@@ -313,10 +313,16 @@ risky = [".github/", "src/core/**"]
   access; and on GitHub it does not run on `pull_request_target`. The findings stand on the
   standard output as `nuc check` writes them. Each check's line, the slowest check, and the summary
   stand on the standard error, a sensor by its first line; with `--verbose`, all each check
-  printed, byte for byte. It exits 0 when every check passes, 1 when one fails, a check whose
-  `nuc.toml` cannot be read among them, and 2 where it cannot decide: an unknown argument, `--only`
-  without a label or given twice without `--ci`, a label given twice beside it, `--ci` without its
-  three values, given twice, or beside `--changed`, a
+  printed, byte for byte. With `--findings` it shows only the checks that failed, in full, and
+  those that skipped something, by their lines, then the slowest check and the summary: a green run
+  that skips nothing prints those two lines alone. A check that passed and a sensor that did not
+  fail show nothing; the findings on the standard output, the checks run, and the exit code are
+  those of the run without it
+  ([API-gate-prints-findings-alone](docs/adr/API-gate-prints-findings-alone.md)). It exits 0
+  when every check passes, 1 when one fails, a check whose `nuc.toml` cannot be read among them,
+  and 2 where it cannot decide: an unknown argument, `--only` without a label or given twice
+  without `--ci`, `--findings` given twice or beside `--verbose`, a label given twice beside it,
+  `--ci` without its three values, given twice, or beside `--changed`, a
   tree below the floor (see below), a README that names no release `nuc` carries a list for, a
   `[[check]]` table it cannot read, a declared check with the label of an entry of the list, an
   `--only` label that no check or two checks carry, or one while `nuc.toml` cannot be read, which

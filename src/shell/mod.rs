@@ -49,7 +49,7 @@ const RUN_DOCS: u8 = 4;
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
                      [--since <time>] [--until <time>] [--breakdown] [--finding] [--split] | nuc sense <name> [--repo \
-                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--only <label>] | nuc gate [--verbose] --ci <target> <base> <head> [--only <label>]... | nuc branch drop [--repo <path>] | nuc branch ready [--transcripts <dir>] [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc remap [--check] <map file> [--repo <path>] | nuc blobs <list> | nuc budget --lower | nuc explain <rule ID|sensor|ADR [§n]> | nuc --version";
+                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--findings] [--only <label>] | nuc gate [--verbose] [--findings] --ci <target> <base> <head> [--only <label>]... | nuc branch drop [--repo <path>] | nuc branch ready [--transcripts <dir>] [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc remap [--check] <map file> [--repo <path>] | nuc blobs <list> | nuc budget --lower | nuc explain <rule ID|sensor|ADR [§n]> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,

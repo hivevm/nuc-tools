@@ -717,7 +717,8 @@ const ROWS: &[Row] = &[
     ),
     // `nuc gate` runs the list it carries in-process and the checks `nuc.toml` declares, which
     // Q-7 leaves to it; the bait's `nuc.toml` declares none, so the list reads the bait, fails on
-    // its findings, and runs none of it. `--changed` changes nothing.
+    // its findings, and runs none of it. `--changed` changes nothing, and `--findings` only the
+    // lines the report shows (API-gate-prints-findings-alone).
     row(
         &["gate"],
         on_branch,
@@ -727,6 +728,13 @@ const ROWS: &[Row] = &[
     ),
     row(
         &["gate", "--changed"],
+        on_branch,
+        &[],
+        1,
+        "\nFAILED:\n  - Documentation consistency\n",
+    ),
+    row(
+        &["gate", "--findings"],
         on_branch,
         &[],
         1,

@@ -1,6 +1,6 @@
 # API-gate-prints-findings-alone: `nuc gate --findings` prints the failed checks, the checks that skipped something, and the end of the report, and nothing of a check that passed
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the option `--findings` of `nuc gate`, what the report of the gate shows under it, its combination with the other options, and its tests

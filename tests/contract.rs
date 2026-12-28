@@ -8999,6 +8999,103 @@ fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
     }
 }
 
+/// `nuc gate --findings` on a green tree prints the end of the report alone where nothing is
+/// skipped, as under `--only` one check that passes, and exits 0; on a full run whose entries
+/// `nuc.toml` leaves off it shows those, each line saying it skipped, and nothing of a check that
+/// passed or a sensor, the end standing as by default. Beside `--ci` and `--only` it runs as the
+/// default does.
+/// Verifies: API-gate-prints-findings-alone
+#[test]
+fn gate_findings_prints_the_end_alone_on_a_green_tree() {
+    let fixture = gate_fixture("gate-findings-green", "");
+    let docs = "Documentation consistency";
+    let output = fixture.nuc(&["gate", "--findings", "--only", docs]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert_eq!(stdout(&output), "", "{err}");
+    assert_eq!(
+        err,
+        format!("\nSlowest: {docs}, N s; the run took N s.\nAll checks passed.\n")
+    );
+    let default = untimed(&stderr(&fixture.nuc(&["gate"])));
+    let output = fixture.nuc(&["gate", "--findings"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert_eq!(stdout(&output), "", "{err}");
+    let (shown, end) = err.split_at(err.find("\nSlowest: ").expect("the end"));
+    assert!(default.ends_with(end), "{default}\n{err}");
+    assert!(
+        shown.contains("skipped — nuc.toml leaves off budget/"),
+        "{err}"
+    );
+    for line in shown.lines() {
+        assert!(line.to_ascii_lowercase().contains("skip"), "{line}: {err}");
+        assert!(default.contains(line), "{line}: {default}");
+    }
+    assert!(
+        !shown.contains(docs) && !shown.contains("sensor: "),
+        "{err}"
+    );
+    let output = fixture.nuc(&["gate", "--findings", "--ci", "", "", "", "--only", docs]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&output), Some(0), "{err}");
+    assert!(!err.contains("ok: ") && !err.contains("sensor: "), "{err}");
+    assert!(err.ends_with("\nAll checks passed.\n"), "{err}");
+}
+
+/// On a run with a check that fails, one that passes printing `Skipped`, one that passes quietly,
+/// the entries `nuc.toml` leaves off, and the sensors, `nuc gate --findings` exits 1 as the default
+/// does, with the same findings on the standard output; on the standard error it shows the failed
+/// check in full, the line that skipped, and the end as by default, and nothing of the quiet check
+/// or a sensor. `--findings` beside `--verbose`, in either order, or twice, exits 2 with the usage.
+/// Verifies: API-gate-prints-findings-alone
+#[test]
+fn gate_findings_shows_the_failed_and_skipped_checks_alone() {
+    let fixture = bash_tree(
+        "gate-findings-red",
+        &[
+            ("Quiet", "quiet", "echo all good\n"),
+            ("Notes", "notes", "echo first\necho 'Skipped: z'\n"),
+            ("Red", "red", "echo why\nexit 1\n"),
+        ],
+    );
+    let default = gate(&fixture, true, &[]);
+    let output = gate(&fixture, true, &["--findings"]);
+    let err = untimed(&stderr(&output));
+    assert_eq!(code(&default), Some(1), "{}", stderr(&default));
+    assert_eq!(code(&output), Some(1), "{err}");
+    assert_eq!(stdout(&output), stdout(&default));
+    let default = untimed(&stderr(&default));
+    assert!(
+        default.contains("ok: Quiet (N s) — all good\n"),
+        "{default}"
+    );
+    assert!(default.contains("sensor: "), "{default}");
+    let end = &default[default.find("\nSlowest: ").expect("the end")..];
+    assert!(err.ends_with(end), "{default}\n{err}");
+    assert!(end.ends_with("FAILED:\n  - Red\n"), "{end}");
+    for shown in [
+        "ok: Notes (N s) — Skipped: z\n",
+        "\n==> Red (N s)\nwhy\n",
+        "— skipped — nuc.toml leaves off ",
+    ] {
+        assert!(err.contains(shown), "{shown}: {err}");
+    }
+    assert!(!err.contains("Quiet") && !err.contains("sensor: "), "{err}");
+    for args in [
+        &["--findings", "--verbose"][..],
+        &["--verbose", "--findings"],
+        &["--findings", "--findings"],
+        &["--findings", "--verbose", "--ci", "", "", ""],
+    ] {
+        let output = gate(&fixture, true, args);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{args:?}: {err}");
+        assert!(err.contains(nuc::gate::USAGE), "{args:?}: {err}");
+        assert_eq!(stdout(&output), "", "{args:?}");
+    }
+}
+
 /// Where `nuc.toml` is missing, cannot be read, or asks for a newer `nuc`, each check of rules runs
 /// in-process and fails on the file, and none is skipped: the fate of an entry of a list `nuc`
 /// carries, planned the same way.
@@ -10577,7 +10674,7 @@ fn gate_only_does_not_decide_a_label_no_check_carries() {
     ] {
         undecided(
             args,
-            "usage: nuc gate [--changed] [--verbose] [--only <label>]",
+            "usage: nuc gate [--changed] [--verbose] [--findings] [--only <label>]",
         );
     }
     fixture.write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n");
