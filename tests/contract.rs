@@ -11269,3 +11269,63 @@ fn each_refusal_of_nuc_blobs_exits_2_with_its_key_and_writes_nothing() {
     fixture.git(&["config", "filter.bait.clean", "cat"]);
     refused(&["blobs", ".githooks/nuc.blobs"], "[blobs/run:hash]");
 }
+
+/// `nuc blobs` writes through no symbolic link: a list that is one, dangling out of the
+/// repository or naming a file in it, or under a directory that is one, is refused keyed
+/// `missing`, and nothing is written there or where the link points (Q-8); a base without a
+/// `NUC-` ADR is refused, not written empty.
+/// Verifies: API-nuc-blobs-writes-lists, Q-8
+#[cfg(unix)]
+#[test]
+fn nuc_blobs_writes_through_no_link_and_lists_no_empty_base() {
+    let outside = Fixture::new("blobs-outside");
+    let escaped = outside.root().join("escaped");
+    let fixture = base_tree("blobs-links");
+    let refused = |what: &str| {
+        let output = fixture.nuc(&["blobs", "docs/adr/NUC.blobs"]);
+        assert_eq!(code(&output), Some(2), "{what}: {}", stderr(&output));
+        assert!(
+            stderr(&output).trim_end().ends_with("[blobs/run:missing]"),
+            "{what}: {}",
+            stderr(&output)
+        );
+    };
+    let list = fixture.root().join("docs/adr/NUC.blobs");
+    std::fs::remove_file(&list).expect("the list removed");
+    std::os::unix::fs::symlink(&escaped, &list).expect("a dangling link");
+    refused("a dangling link");
+    assert!(!escaped.exists(), "nuc blobs wrote outside the repository");
+    std::fs::remove_file(&list).expect("the link removed");
+    std::os::unix::fs::symlink("../../AGENTS.md", &list).expect("a link into the repository");
+    refused("a link to AGENTS.md");
+    assert_eq!(
+        std::fs::read_to_string(fixture.root().join("AGENTS.md")).expect("AGENTS.md"),
+        "# Agents\n"
+    );
+    let hooks = fixture.root().join(".githooks");
+    outside.write("hooks/nuc.blobs", "release v0.16.0\n");
+    std::os::unix::fs::symlink(outside.root().join("hooks"), &hooks).expect("a linked directory");
+    let output = fixture.nuc(&["blobs", ".githooks/nuc.blobs"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).trim_end().ends_with("[blobs/run:missing]"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(
+        std::fs::read_to_string(outside.root().join("hooks/nuc.blobs")).expect("the list outside"),
+        "release v0.16.0\n"
+    );
+    let empty = Fixture::project("blobs-empty-base", CONFIG, README);
+    empty
+        .write("AGENTS.md", "# Agents\n")
+        .write("docs/adr/README.md", "# ADRs\n");
+    let output = empty.nuc(&["blobs", "docs/adr/NUC.blobs"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert!(
+        stderr(&output).trim_end().ends_with("[blobs/run:missing]"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(!empty.root().join("docs/adr/NUC.blobs").exists());
+}

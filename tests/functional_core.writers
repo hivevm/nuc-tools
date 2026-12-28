@@ -30,5 +30,7 @@ gate.rs Lock::drop fs::remove_file
 # which is no symbolic link and was read inside the repository (API-remap-names-its-differences
 # §4).
 remap.rs write_file fs::write
-# Writes the blob list nuc blobs names, docs/adr/NUC.blobs or .githooks/nuc.blobs, whole.
-blobs.rs write fs::write
+# Writes the blob list nuc blobs names, docs/adr/NUC.blobs or .githooks/nuc.blobs, whole, where
+# neither it nor a directory above it is a symbolic link: through a temporary file beside it that
+# it renames over the list or removes.
+blobs.rs write fs::write fs::rename fs::remove_file

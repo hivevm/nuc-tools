@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
+use std::path::Path;
 
 use crate::blobs::{self, List, Refusal};
 
@@ -36,10 +37,20 @@ fn written(args: &[&str]) -> Result<u8, Refusal> {
     let root = git::toplevel(&start).map_err(unreadable)?;
     let tree = Tree::new(root).map_err(unreadable)?;
     let path = tree.path(list.path());
+    refuse_links(&tree.root, list.path())?;
     let (old, new) = match list {
         List::Base => {
             let base = tree.read_base().map_err(|why| refused("hash", why))?;
             let blobs = base.blobs.map_err(|why| refused("hash", why))?;
+            if blobs.is_empty() {
+                return Err(Refusal::new(
+                    "missing",
+                    format!(
+                        "docs/adr: no NUC- ADR, so no base for {} to list",
+                        blobs::BASE
+                    ),
+                ));
+            }
             (base.list, blobs::base_list(&blobs))
         }
         List::Hooks => {
@@ -88,7 +99,36 @@ fn written(args: &[&str]) -> Result<u8, Refusal> {
     Ok(PASSED)
 }
 
-/// The list written whole at `path`.
-fn write(path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
-    fs::write(path, bytes).map_err(|e| format!("{}: unwritable — {e}", path.display()))
+/// Refused where the list, or a directory above it in the working tree, is a symbolic link, which
+/// a write would follow out of the list, or out of the repository (Q-8); keyed `missing`, as the
+/// list is then no file of its own.
+fn refuse_links(root: &Path, relative: &str) -> Result<(), Refusal> {
+    let mut at = root.to_path_buf();
+    for part in relative.split('/') {
+        at.push(part);
+        if fs::symlink_metadata(&at).is_ok_and(|meta| meta.file_type().is_symlink()) {
+            return Err(Refusal::new(
+                "missing",
+                format!(
+                    "{relative}: {} is a symbolic link, which nuc blobs does not write through",
+                    at.display()
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The list written whole at `path`: into a file beside it, then renamed over it, so that a write
+/// that fails leaves the list as it was.
+fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let unwritable = |e: std::io::Error| format!("{}: unwritable — {e}", path.display());
+    let mut beside = path.as_os_str().to_owned();
+    beside.push(".nuc-blobs-tmp");
+    let beside = std::path::PathBuf::from(beside);
+    let written = fs::write(&beside, bytes).and_then(|()| fs::rename(&beside, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&beside);
+    }
+    written.map_err(unwritable)
 }

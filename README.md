@@ -484,7 +484,8 @@ risky = [".github/", "src/core/**"]
   gets one line `<blob> <name>` for each `NUC-` ADR, in the byte order of the names, and then
   `AGENTS.md`; it is the template's to rewrite, since a derived project keeps the list of its
   release. In `.githooks/nuc.blobs` only the blob of each hook line changes. It hashes each file
-  as git would store it and refuses one under a filter. It writes nothing on the standard output,
+  as git would store it and refuses one under a filter. It refuses a base without a `NUC-` ADR,
+  and a list that is, or lies below, a symbolic link. It writes nothing on the standard output,
   names the list and whether it changed on the standard error, and exits 0, or 2 where it refuses,
   having written nothing, with a key `[blobs/run:<reason>]`: `usage`, `missing`, `unreadable`, or
   `hash`.
