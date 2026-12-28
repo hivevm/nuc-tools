@@ -288,7 +288,7 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 }
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
-/// Verifies: API-shims-cite-checks-adr, API-gate-runs-the-carried-list
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list
 /// Verifies: API-gate-runs-the-carried-list
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
@@ -474,7 +474,7 @@ fn no_explain_text_leads_with_a_script_and_none_cites_the_old_adr() {
 /// Every key `nuc` has printed, kept beside this test.
 const RULE_KEYS: &str = include_str!("contract.rule-keys");
 
-/// The keys the shims under `shims/` write (API-shims-cite-checks-adr):
+/// The keys the shims under `shims/` write (API-pre-push-names-uncommitted-paths):
 /// `[shim/<hook>:<reason>]` for a refusal or a warning of a shim's own, its hook the shim's own
 /// name, and `[hook/<rule>:red]` for a red check, its rule one of `hook::ALL`.
 fn shim_keys() -> Vec<(String, String)> {
@@ -514,9 +514,9 @@ fn shim_keys() -> Vec<(String, String)> {
     keys
 }
 
-/// Verifies: API-command-line-and-claim-exits, API-shims-cite-checks-adr, G-6
+/// Verifies: API-command-line-and-claim-exits, API-pre-push-names-uncommitted-paths, G-6
 /// Verifies: API-toml-refusals-keyed, API-sensors-ported-to-the-list
-/// Verifies: API-upgrade-keeps-sourced-libraries, API-floor-at-v0-16-0
+/// Verifies: API-upgrade-writes-pin-drops-checks, API-floor-at-v0-16-0
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     assert!(
@@ -878,7 +878,7 @@ fn no_rule_id_is_held_twice_by_the_rules_the_hooks_and_the_take_up() {
     }
 }
 
-/// Verifies: ARCH-rules-git-gate-runs-bash
+/// Verifies: ARCH-rules-ported-or-declared
 #[test]
 fn a_rule_left_to_the_bash_is_refused_as_one_this_nuc_does_not_know() {
     for rule in ["shell/bash-floor", "shell/root"] {
@@ -4520,7 +4520,7 @@ fn read(fixture: &Fixture, path: &str) -> String {
     std::fs::read_to_string(fixture.root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-4
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-4
 #[test]
 fn upgrade_replaces_the_base_and_moves_the_release_line() {
     let template = two_releases();
@@ -4570,7 +4570,7 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-4
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-4
 #[test]
 fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4631,7 +4631,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 /// read in turn, and a file only it sources stays too. A word of another form sources
 /// nothing, nor does a file without `.sh` or a script the new release has, and a file the new
 /// release keeps is no judgment.
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-4
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-4
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     let project = support::upgrade::sourced_project();
@@ -4684,7 +4684,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4717,7 +4717,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     }
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -4747,7 +4747,7 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_the_mode_of_the_new_release() {
@@ -4775,7 +4775,7 @@ fn upgrade_writes_the_mode_of_the_new_release() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     let template = two_releases();
@@ -4801,7 +4801,7 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.17.0\n");
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
     use support::upgrade::template;
@@ -4960,7 +4960,7 @@ fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
 /// A write of the plan that fails once the run has written refuses it, `write`, and names what
 /// it wrote before: here a directory the user may not write to, which `scripts/check-docs.sh`
 /// of the new release stands in.
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
@@ -4991,7 +4991,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-5
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-5
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
@@ -5043,7 +5043,7 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
 /// the reason `old`, exit 2, and `nuc` 0.14.0 named as the release that takes it up to v0.16.0,
 /// whatever release it asks for; so is a project of v0.16.0 or of `unreleased` with the runner,
 /// with the reason `floor`. Nothing is written.
-/// Verifies: API-upgrade-keeps-sourced-libraries, API-floor-at-v0-16-0
+/// Verifies: API-upgrade-writes-pin-drops-checks, API-floor-at-v0-16-0
 #[test]
 fn upgrade_refuses_a_project_below_the_floor() {
     let template = two_releases();
@@ -5100,7 +5100,7 @@ fn upgrade_refuses_a_project_below_the_floor() {
     }
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-5
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-5
 #[test]
 fn upgrade_judges_nuc_toml_before_anything_else() {
     let template = two_releases();
@@ -5184,7 +5184,7 @@ fn recut() -> (Fixture, Fixture) {
     (template, project)
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     let (gone, kept) = recut_ids();
@@ -5280,7 +5280,7 @@ fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
 /// A hook the new release's blob list pins is another repository's, which `docs/adr-refs` does
 /// not read, so its citation of a removed ADR is none; a script of the project's with the same
 /// line is one.
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
     let (gone, _) = recut_ids();
@@ -5304,7 +5304,7 @@ fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
 
 /// A file marked `linguist-generated` is still read for `upgrade/citation`, since `docs/adr-refs`
 /// reads it for an identifier that matches no ADR, which a removed ADR becomes.
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_a_citation_in_a_file_marked_generated() {
     let (gone, _) = recut_ids();
@@ -5328,7 +5328,7 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
 /// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
 /// pins is read for no citation, though the list as the plan leaves it does not pin it.
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let (gone, _) = recut_ids();
@@ -5358,7 +5358,7 @@ fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     assert_eq!(read(&project, ".githooks/nuc.blobs"), own_pin);
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
     let (_template, project) = recut();
@@ -5379,7 +5379,7 @@ fn upgrade_lists_a_take_up_that_skips_a_release() {
     );
 }
 
-/// Verifies: API-upgrade-keeps-sourced-libraries, G-6
+/// Verifies: API-upgrade-writes-pin-drops-checks, G-6
 #[test]
 fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
     let fixture = Fixture::project("upgrade-explain", UPGRADE_TOML, README);
@@ -8668,7 +8668,7 @@ const GATE_STEP: &str =
 /// for it. The sensor rule-load has a test of its
 /// own, on a tree of its own.
 /// Verifies: API-floor-at-v0-16-0, API-gate-runs-the-carried-list
-/// Verifies: API-shims-cite-checks-adr
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[test]
 fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
     let newest = format!("v{}", nuc::placement::newest());
@@ -10083,7 +10083,7 @@ fn only_tree(name: &str) -> Fixture {
 /// `nuc gate --only <label>` runs exactly the check of its label, a line of the runner's list or a
 /// check `nuc.toml` declares: it shows that one check, the slowest, and the summary, exits as that
 /// check does, and takes the lock as a full run does, with the option before or after another.
-/// Verifies: API-shims-cite-checks-adr, API-gate-runs-the-carried-list
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list
 #[test]
 fn gate_only_runs_exactly_the_check_of_its_label() {
     let fixture = only_tree("gate-only");
@@ -10145,7 +10145,7 @@ fn gate_only_runs_exactly_the_check_of_its_label() {
 /// the lock is taken, and names the label. So do `--only` without a label, given twice, or as
 /// `--only=<label>`, with the usage, and a `nuc.toml` that cannot be read, which hides the labels
 /// it declares. Two checks cannot carry one label: `nuc.toml` refuses a second.
-/// Verifies: API-shims-cite-checks-adr, API-gate-runs-the-carried-list, Q-1
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-the-carried-list, Q-1
 #[test]
 fn gate_only_does_not_decide_a_label_no_check_carries() {
     let fixture = bash_tree(

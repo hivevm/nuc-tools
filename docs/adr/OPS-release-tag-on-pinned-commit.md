@@ -1,6 +1,6 @@
 # OPS-release-tag-on-pinned-commit: `nuc` ships as attested GitHub Release binaries and a GitHub Action, built from a trigger tag `source/vX.Y.Z` and tagged `vX.Y.Z` on the commit that carries the checksums from 0.16.1 on, pinned by major tag or by that commit's SHA, and its Dev Container Feature is published from `hivevm/features`
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the release workflow, the release tags and the trigger tags `source/vX.Y.Z` of this repository, the release artifacts and their names, checksums, and attestations, the GitHub Action, the Install section of `README.md` on how to reference the Action, and the absence of `feature/` and of any Feature publication from this repository

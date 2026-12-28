@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Writes SHA256SUMS for the release binaries in a directory: one line '<sha256>  <name>' per
-# nuc-* file, sorted by name (OPS-feature-in-hivevm-features).
+# nuc-* file, sorted by name (OPS-release-tag-on-pinned-commit).
 #
 # Usage:
 #     release/sums.sh <directory>

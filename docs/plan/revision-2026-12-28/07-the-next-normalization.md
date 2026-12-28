@@ -15,10 +15,12 @@ next normalization, each named in a hand-off or found by this revision:
 - **API-command-line-and-claim-exits** cites the ADR of the sections and lanes at the merge base as
   deciding, which API-ready-judges-base-and-main superseded, and
   **API-hooks-pin-matches-sha1-blobs** cites the ADR of the upgrade from v0.16.0, which
-  API-upgrade-keeps-sourced-libraries superseded in turn (b8412544, *Doubts*).
+  API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks) superseded in turn
+  (b8412544, *Doubts*).
 - The "word for word" sentences of **API-ready-judges-base-and-main** and
-  **API-rule-comments-width-leaves-vendored** undercount the clauses they change; clause 5 of
-  API-hooks-pin-matches-sha1-blobs keeps its predecessor's wrap (b8412544).
+  **API-rule-comments-width-leaves-vendored (now API-comment-width-rules-per-kind)** undercount the
+  clauses they change; clause 5 of API-hooks-pin-matches-sha1-blobs keeps its predecessor's wrap
+  (b8412544).
 - **API-remap-names-its-differences** counts nine differences in its *Context* and *Consequences*;
   clause 8 lists ten (ac9c6dcd, *Doubts*).
 - Seventeen accepted ADRs still name the parity harness, `scripts/check-all.sh`, or the last runner

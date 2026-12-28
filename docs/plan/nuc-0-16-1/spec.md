@@ -185,24 +185,29 @@ for every release.
 
 ## ADR impact
 
-Bound by, among others: OPS-feature-in-hivevm-features, API-shims-cite-checks-adr,
-NUC-hooks-run-nuc, NUC-base-is-fixed, API-upgrade-keeps-sourced-libraries,
-API-rule-comments-width-leaves-vendored, ARCH-rules-git-gate-runs-bash,
+Bound by, among others: OPS-feature-in-hivevm-features (now OPS-release-tag-on-pinned-commit),
+API-shims-cite-checks-adr (now API-pre-push-names-uncommitted-paths), NUC-hooks-run-nuc,
+NUC-base-is-fixed, API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks),
+API-rule-comments-width-leaves-vendored (now API-comment-width-rules-per-kind),
+ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared),
 API-command-line-and-claim-exits, API-budget-counts-adrs-in-force, API-rules-read-the-carried-list,
 API-gate-runs-the-carried-list, API-sensors-ported-to-the-list, API-floor-at-v0-16-0,
 API-reads-outside-measure-alone, and OPS-nuc-minor-names-its-floor.
 
 Proposed before the code, in ticket 01 for 0.16.1:
 
-- a successor of OPS-feature-in-hivevm-features, on the commit the tag names (#252);
-- a successor of API-shims-cite-checks-adr, on the refusal of a dirty tree in the pre-push hook
-  (#255);
+- a successor of OPS-feature-in-hivevm-features (now OPS-release-tag-on-pinned-commit), on the
+  commit the tag names (#252);
+- a successor of API-shims-cite-checks-adr (now API-pre-push-names-uncommitted-paths), on the
+  refusal of a dirty tree in the pre-push hook (#255);
 - the command that writes a blob list, and the fix of `docs/base-blobs` (#256);
-- a successor of API-upgrade-keeps-sourced-libraries: the hooks' pin, the declared checks of
-  deleted files, and the forms of `source` it reads;
-- a successor of API-rule-comments-width-leaves-vendored, on Python, proto, and workflows (#251);
-- a successor of ARCH-rules-git-gate-runs-bash, on the rules left to a bash no release ships, the
-  runner lines its clause 6 lets the gate start bash for, and the two shell rules ported (#218).
+- a successor of API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks): the
+  hooks' pin, the declared checks of deleted files, and the forms of `source` it reads;
+- a successor of API-rule-comments-width-leaves-vendored (now API-comment-width-rules-per-kind), on
+  Python, proto, and workflows (#251);
+- a successor of ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared), on the rules
+  left to a bash no release ships, the runner lines its clause 6 lets the gate start bash for, and
+  the two shell rules ported (#218).
 
 The ADRs of the new rules name the entry of the carried list each runs from.
 

@@ -1,6 +1,6 @@
 //! `nuc upgrade <tag>`: the take-up of a template release, decided from three trees, the old
 //! release's, the new release's, and the project's `HEAD`, as a plan the shell writes into the
-//! working tree once no refusal stands (API-upgrade-keeps-sourced-libraries). Every function here
+//! working tree once no refusal stands (API-upgrade-writes-pin-drops-checks). Every function here
 //! is pure; the shell reads the trees and the README, and carries out the plan.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -57,7 +57,7 @@ pub const FILE: Rule = Rule {
               lists each such path the release adds, changes, or deletes; it keeps a file the \
               release deletes that an own script sources, and lists each line that sources it; it \
               lists each other path for the maintainer to take up by hand, and leaves its bytes as \
-              they are (API-upgrade-keeps-sourced-libraries).",
+              they are (API-upgrade-writes-pin-drops-checks).",
 };
 
 /// A citation of a `NUC-` ADR the new release lacks.
@@ -69,7 +69,7 @@ pub const CITATION: Rule = Rule {
     reasons: &[REMOVED],
     explain: "a line of the project names a NUC- ADR the new release no longer has; nuc upgrade \
               moves no citation, and the maintainer moves it by the map in the release's notes \
-              (API-upgrade-keeps-sourced-libraries). A file the hooks' blob list pins, of the new \
+              (API-upgrade-writes-pin-drops-checks). A file the hooks' blob list pins, of the new \
               release or as the plan leaves it, docs/adr/template.md, and a superseded or \
               rejected ADR hold none, as docs/adr-refs reads none of them.",
 };
@@ -82,18 +82,18 @@ pub const NOTES: Rule = Rule {
     id: "upgrade/notes",
     reasons: &[SKIPPED],
     explain: "the take-up skips releases between the two, whose notes may ask for more than files; \
-              the maintainer reads each (API-upgrade-keeps-sourced-libraries).",
+              the maintainer reads each (API-upgrade-writes-pin-drops-checks).",
 };
 
 /// The lines of the project's runner across the cut, the release without
 /// `scripts/check-all.sh`, which `nuc` 0.14.0 lists and this `nuc` never reports: it takes up no
-/// release before v0.15.0 (API-upgrade-keeps-sourced-libraries). Its keys stay, as a key stays once
+/// release before v0.15.0 (API-upgrade-writes-pin-drops-checks). Its keys stay, as a key stays once
 /// listed.
 pub const RUNNER_RULE: Rule = Rule {
     id: "upgrade/runner",
     reasons: &["dropped", "unmoved"],
     explain: "This nuc takes up no release before v0.15.0, so it reports nothing under this \
-              rule (API-upgrade-keeps-sourced-libraries). nuc 0.14.0 takes a project across the \
+              rule (API-upgrade-writes-pin-drops-checks). nuc 0.14.0 takes a project across the \
               cut, the release without scripts/check-all.sh, and lists the run lines of its \
               runner it cannot move into nuc.toml.",
 };
@@ -111,7 +111,7 @@ pub const RUN_REASONS: &[&str] = &[
 ];
 
 /// The earliest release a take-up starts from, the earliest `nuc` decides
-/// (API-upgrade-keeps-sourced-libraries): a project before it takes up v0.15.0 with `nuc` 0.14.0
+/// (API-upgrade-writes-pin-drops-checks): a project before it takes up v0.15.0 with `nuc` 0.14.0
 /// first.
 pub const EARLIEST: Version = crate::rules::EARLIEST;
 
@@ -293,7 +293,7 @@ pub fn is_base(path: &str) -> bool {
 }
 
 /// Whether the path is the template's own work, its plan or its backlog, which a take-up never
-/// writes or deletes (API-upgrade-keeps-sourced-libraries).
+/// writes or deletes (API-upgrade-writes-pin-drops-checks).
 fn is_template_work(path: &str) -> bool {
     path.starts_with("docs/plan/") || path.starts_with("docs/backlog/")
 }
@@ -435,14 +435,14 @@ pub fn plan(
 }
 
 /// Whether the file at `path` is an own script against the new release `new`: its path ends in
-/// `.sh`, and the new release has no file there (API-upgrade-keeps-sourced-libraries).
+/// `.sh`, and the new release has no file there (API-upgrade-writes-pin-drops-checks).
 fn own_script(path: &str, new: &Tree) -> bool {
     path.ends_with(".sh") && !new.contains_key(path)
 }
 
 /// The files `keep_sourced` may read, each by path with its object: the own scripts of the tree as
 /// the plan leaves it, and each own script the plan deletes outside the base, which a line that
-/// sources it may keep (API-upgrade-keeps-sourced-libraries).
+/// sources it may keep (API-upgrade-writes-pin-drops-checks).
 pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, String> {
     let mut files = kept_files(plan, head);
     for (path, change) in &plan.changes {
@@ -458,7 +458,7 @@ pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, 
 }
 
 /// The deletions the plan drops where an own script sources the file, each line that sources it a
-/// judgment `sourced` at its `file:line` (API-upgrade-keeps-sourced-libraries). `scripts` are the
+/// judgment `sourced` at its `file:line` (API-upgrade-writes-pin-drops-checks). `scripts` are the
 /// files `sourced_inputs` names, by path with their bytes. A file kept so is in the tree as the
 /// plan leaves it, so its own lines are read in turn, until no script is left to read. Each line
 /// that sources a file the plan deleted is listed, kept by an earlier pass or not. A script the
@@ -1179,7 +1179,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-keeps-sourced-libraries
+    /// Verifies: API-upgrade-writes-pin-drops-checks
     #[test]
     fn a_release_before_v0_16_0_is_refused() {
         let readme = "- **Template release:** v0.15.2\n";

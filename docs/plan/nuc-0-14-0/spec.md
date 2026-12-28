@@ -190,7 +190,9 @@ Ticket 01 proposed these, and the human accepted them on 2026-12-26:
 - the successor of the ADR of the command line before it, which adds `files`, `sensor`, and
   `alone` to the `[[check]]` table and carries every other clause word for word. In 0.16.0
   API-command-line-remap-and-lanes, now API-command-line-and-claim-exits, superseded it;
-- API-rule-comments-width, now API-rule-comments-width-leaves-vendored, for `comments/width`;
+- the first ADR of `comments/width`
+  (now API-comment-width-rules-per-kind), for
+  `comments/width`;
 - under DEV-checks-change-here-after-bash §2 (now DEV-checks-change-here-against-copies),
   API-citations-refuse-a-repeated-identifier,
   API-tests-kept-reads-every-ignore, and API-not-gates-scripts-held, for `traceability/citations`,
@@ -202,17 +204,18 @@ OPS-toolchain-checks-held-for-gate (now OPS-toolchain-checks-held-without-parity
 last ticket, once `nuc` holds the scripts. The two fixes of `nuc upgrade` stay within the ADR of
 the upgrade across the cut, which names the raise of `minimum` as a follow-up. Its successors are
 the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
-API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries. Ticket 01 confirmed that
-they need no ADR.
+the ADR that read no pinned hook
+(now API-upgrade-writes-pin-drops-checks). Ticket 01 confirmed
+that they need no ADR.
 
 The binding ADRs also include API-gate-runs-runner-lists (now API-gate-runs-the-carried-list),
 API-rules-read-list-without-scripts (now API-rules-read-the-carried-list),
 API-toml-names-no-gate-workflows,
 the ADR of the upgrade across the cut
 (then the ADRs of the upgrade from v0.15.0 and from v0.16.0, then
-API-upgrade-reads-no-pinned-hook, now API-upgrade-keeps-sourced-libraries),
-the ADR of the toolchain checks
-(now OPS-toolchain-checks-held-for-gate, then OPS-toolchain-checks-held-without-parity),
-the ADR of declared checks
+the ADR that read no pinned hook
+(now API-upgrade-writes-pin-drops-checks)), the ADR of the
+toolchain checks
+(now OPS-toolchain-checks-held-without-parity), the ADR of declared checks
 (now SEC-gate-runs-checks-on-files, then SEC-gate-jobs-split-declared-checks), and
 TEST-tables-copied-from-last-runner (now TEST-copied-tables-record-the-bash).

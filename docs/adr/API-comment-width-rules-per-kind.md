@@ -1,6 +1,6 @@
 # API-comment-width-rules-per-kind: The rule `comments/width` holds a comment line of code to the width of Markdown prose, `comments/python` and `comments/proto` the comments of Python and proto, and `workflows/width` every line of a workflow, each where `nuc.toml` turns it on, and each leaves out a file marked generated or vendored
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the rules `comments/width`, `comments/python`, `comments/proto`, and `workflows/width`, the files and lines they read, the attributes by which they leave a file out, their reasons, their `nuc explain` texts, and their entry in the list `nuc` carries

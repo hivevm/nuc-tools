@@ -2,7 +2,8 @@
 
 ## What to build
 
-Milestone 0.16.1. As the accepted successor of API-upgrade-keeps-sourced-libraries decides:
+Milestone 0.16.1. As the accepted successor of
+API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks) decides:
 
 - `nuc upgrade` writes `.githooks/nuc.blobs` with the hooks it writes, by the writer of `nuc blobs`
   from the new release's list, and lists it only where the project changed a hook. The backlog
@@ -31,7 +32,8 @@ Milestone 0.16.1. As the accepted successor of API-upgrade-keeps-sourced-librari
 
 - Touches: `src/upgrade.rs`, `src/shell/upgrade.rs`, `src/pin.rs`, `src/config.rs`,
   `tests/contract.rs`, `tests/support/upgrade.rs`, `docs/backlog/`
-- ADRs: the successor of API-upgrade-keeps-sourced-libraries from ticket 01,
+- ADRs: the successor of
+  API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks) from ticket 01,
   API-hooks-pin-matches-sha1-blobs
 
 ## Blocked by

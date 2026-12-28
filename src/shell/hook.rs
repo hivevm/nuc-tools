@@ -1,5 +1,5 @@
 //! `nuc hook <name>`: the git state a hook decides on, read through git, and the answer the
-//! reference shim acts on (API-shims-cite-checks-adr). It runs no command but git and no
+//! reference shim acts on (API-pre-push-names-uncommitted-paths). It runs no command but git and no
 //! script of the repository (Q-7): where a hook's check runs, it exits 3, or 4 for the
 //! documentation check of `pre-commit`, and the shim runs it.
 
@@ -74,7 +74,7 @@ fn commit_hook(name: &str, args: &[&str], decide: Decide) -> Result<u8, String> 
 }
 
 /// Whether the work tree at `root` has a `nuc.toml`, whose checks `nuc gate` runs by the list
-/// `nuc` carries (API-shims-cite-checks-adr); a test of existence, which reads nothing
+/// `nuc` carries (API-pre-push-names-uncommitted-paths); a test of existence, which reads nothing
 /// (Q-12). Without a work tree there is none.
 fn has_checks(root: Option<&Path>) -> bool {
     root.is_some_and(|root| root.join("nuc.toml").is_file())

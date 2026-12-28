@@ -20,8 +20,8 @@ supported tree has:
 - **Constraints → Runtime dependency**: "`nuc gate` also spawns bash for the scripts it does not
   run in-process". `src/shell/gate.rs` starts only the programs of declared checks. Draft: "`nuc
   gate` also spawns the programs the checks a project declares name." This moves clause 6 of the
-  accepted ARCH-rules-git-gate-runs-bash, so it waits for the successor of
-  docs/plan/nuc-0-16-1/01-the-adrs-of-0-16-1.md, or lands with it.
+  accepted ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared), so it waits for the
+  successor of docs/plan/nuc-0-16-1/01-the-adrs-of-0-16-1.md, or lands with it.
 - **Assumptions**: "The template switches its hooks over to `nuc` check by check, as each reaches
   parity". Draft: drop the first half; keep "keeps its rules in `AGENTS.md`, the ADRs, and the
   skills".
@@ -45,7 +45,8 @@ CI's release, release-test, and deny jobs decide it. The human chooses one:
 ## Read first
 
 - Touches: `docs/SPECIFICATION.md`, `.github/workflows/release.yml`, `tests/`
-- ADRs: API-floor-at-v0-16-0, ARCH-rules-git-gate-runs-bash, NUC-documents-are-fixed §2.
+- ADRs: API-floor-at-v0-16-0, ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared),
+  NUC-documents-are-fixed §2.
 
 ## Blocked by
 

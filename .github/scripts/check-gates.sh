@@ -43,7 +43,7 @@
 #      A digest is held as a tag is: its entry must carry a plain version no older than the
 #      minimum, since the digest alone names no version. Each id the definition names is held.
 #      The lock's "version" is the Feature's, which is the version of the nuc it installs
-#      (OPS-feature-in-hivevm-features), so the two compare. A definition without the Feature, or
+#      (OPS-release-tag-on-pinned-commit), so the two compare. A definition without the Feature, or
 #      a tree without nuc.toml, compares nothing; a lock no older than the minimum is named when
 #      the check passes (gates/feature:met).
 #

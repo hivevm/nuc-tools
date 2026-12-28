@@ -62,7 +62,7 @@ live in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), the vocabulary in
 
 Every release of `nuc` carries one binary per platform, named `nuc-<target>`, a `SHA256SUMS`
 file, and a build-provenance attestation per binary
-([OPS-feature-in-hivevm-features](docs/adr/OPS-feature-in-hivevm-features.md)).
+([OPS-release-tag-on-pinned-commit](docs/adr/OPS-release-tag-on-pinned-commit.md)).
 
 ### Install
 
@@ -70,7 +70,7 @@ file, and a build-provenance attestation per binary
 [`hivevm/features`](https://github.com/hivevm/features), which takes each release from here and
 publishes it under `ghcr.io/hivevm/features`; how it versions and verifies the Feature, that
 repository says. This repository publishes no Feature
-([OPS-feature-in-hivevm-features](docs/adr/OPS-feature-in-hivevm-features.md)).
+([OPS-release-tag-on-pinned-commit](docs/adr/OPS-release-tag-on-pinned-commit.md)).
 
 **In a GitHub workflow**, run `nuc` through the Action. It installs the `nuc` of its release,
 checks it against the checksums its release commit carries, and runs `nuc` with `args`, in the
@@ -287,32 +287,32 @@ risky = [".github/", "src/core/**"]
   check runs. With
   `--only <label>` it runs the one check whose label is `<label>`, byte for byte, an entry of the
   list or a declared check, as a full run runs it; it takes the lock and prints the summary as a
-  full run does ([API-shims-cite-checks-adr](docs/adr/API-shims-cite-checks-adr.md)).
-  The shims run the documentation check so. With `--ci <target> <base> <head>` it runs the list for
-  a pull request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
+  full run does
+  ([API-pre-push-names-uncommitted-paths](docs/adr/API-pre-push-names-uncommitted-paths.md)). The
+  shims run the documentation check so. With `--ci <target> <base> <head>` it runs the list for a
+  pull request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
   ([API-gate-runs-the-carried-list](docs/adr/API-gate-runs-the-carried-list.md)): each sensor whose
-  entry takes a range gets the base, the base and the head, or all three, as the last runner
-  passed them. Where `<target>` is `main`, the fixups check fails on each commit of the range whose
+  entry takes a range gets the base, the base and the head, or all three, as the last runner passed
+  them. Where `<target>` is `main`, the fixups check fails on each commit of the range whose
   subject starts with `fixup! `, `squash! `, or `amend! `, by a finding `[history/fixups:fixup]` at
-  the commit, and where `<base>` or `<head>` names no commit; without a pull request into `main`
-  it passes. `nuc explain history/fixups` gives its reason; it is no rule of `nuc check`, so
+  the commit, and where `<base>` or `<head>` names no commit; without a pull request into `main` it
+  passes. `nuc explain history/fixups` gives its reason; it is no rule of `nuc check`, so
   `nuc.toml` cannot list it. An empty `<target>`, as on a push, is no pull request: each check runs
-  without a range. Beside `--ci`, `--only <label>` may stand once or more: the run starts the checks
-  it names, and first names on the standard error the checks it leaves to other jobs. Every
-  declared check is still held to `checks.yml`, and `github/check-lists` runs where `nuc.toml` turns
-  it on, so each job finds a check that no job runs. A CI job may run `nuc gate --ci` as the gate of
-  a change under these conditions alone
+  without a range. Beside `--ci`, `--only <label>` may stand once or more: the run starts the
+  checks it names, and first names on the standard error the checks it leaves to other jobs. Every
+  declared check is still held to `checks.yml`, and `github/check-lists` runs where `nuc.toml`
+  turns it on, so each job finds a check that no job runs. A CI job may run `nuc gate --ci` as the
+  gate of a change under these conditions alone
   ([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)), since
-  it executes what the change brings: the job runs a released `nuc`, verified against the
-  checksums of
-  its release, never one built from the change; it holds no secret and no token with write access;
-  and on GitHub it does not run on `pull_request_target`. The findings stand on the standard output
-  as `nuc check` writes them. Each check's line, the slowest check, and the summary stand on the
-  standard error, a sensor by its first line; with `--verbose`, all each check printed, byte for
-  byte. It exits 0 when every check passes, 1 when one fails, a check whose `nuc.toml` cannot be
-  read among them, and 2 where it cannot decide: an unknown argument, `--only` without a label or
-  given twice without `--ci`, a label given twice beside it, `--ci` without its three values,
-  given twice, or beside `--changed`, a
+  it executes what the change brings: the job runs a released `nuc`, verified against the checksums
+  of its release, never one built from the change; it holds no secret and no token with write
+  access; and on GitHub it does not run on `pull_request_target`. The findings stand on the
+  standard output as `nuc check` writes them. Each check's line, the slowest check, and the summary
+  stand on the standard error, a sensor by its first line; with `--verbose`, all each check
+  printed, byte for byte. It exits 0 when every check passes, 1 when one fails, a check whose
+  `nuc.toml` cannot be read among them, and 2 where it cannot decide: an unknown argument, `--only`
+  without a label or given twice without `--ci`, a label given twice beside it, `--ci` without its
+  three values, given twice, or beside `--changed`, a
   tree below the floor (see below), a README that names no release `nuc` carries a list for, a
   `[[check]]` table it cannot read, a declared check with the label of an entry of the list, an
   `--only` label that no check or two checks carry, or one while `nuc.toml` cannot be read, which
@@ -440,7 +440,7 @@ risky = [".github/", "src/core/**"]
     `drop`, `driver` for `ready`), and a partial clone under a git before 2.45.0, which `nuc`
     refuses for every command that reads the repository.
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-keeps-sourced-libraries](docs/adr/API-upgrade-keeps-sourced-libraries.md)). On a
+  ([API-upgrade-writes-pin-drops-checks](docs/adr/API-upgrade-writes-pin-drops-checks.md)). On a
   branch of its own, with a clean working tree, fetch the release the README's `Template release`
   line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -452,7 +452,7 @@ risky = [".github/", "src/core/**"]
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
   lacks, but none in a hook the blob list of the release or of the plan pins
-  ([API-upgrade-keeps-sourced-libraries](docs/adr/API-upgrade-keeps-sourced-libraries.md)), and the
+  ([API-upgrade-writes-pin-drops-checks](docs/adr/API-upgrade-writes-pin-drops-checks.md)), and the
   notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
   file the release does not have, sources by `source` or `.` stays, and each line that sources it
   is listed as `upgrade/file:sourced`; the line names the file from the root, behind
@@ -534,13 +534,13 @@ family of `.sh`, `.yml`, `.toml`, and their kin. From 0.16.0 it leaves out a fil
 marks `linguist-vendored`, as it leaves out one marked `linguist-generated`; every other rule still
 reads a vendored file. It is off until `nuc.toml` names it, and the list of v0.16.0 runs it under
 `Comment line width`, skipped while it is off
-([API-rule-comments-width-leaves-vendored](docs/adr/API-rule-comments-width-leaves-vendored.md)).
+([API-comment-width-rules-per-kind](docs/adr/API-comment-width-rules-per-kind.md)).
 
 ### Git hooks
 
 The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the template copies
 unchanged and pins by their blobs
-([API-shims-cite-checks-adr](docs/adr/API-shims-cite-checks-adr.md),
+([API-pre-push-names-uncommitted-paths](docs/adr/API-pre-push-names-uncommitted-paths.md),
 [NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
 the release of `nuc` that `.githooks/nuc.blobs` names, and run `nuc gate`.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due
@@ -551,7 +551,7 @@ concludes a conflicted merge and before a push, and `nuc gate --only "Documentat
 commit off `main` and on a merge. On a tree with a `nuc.toml`, where `nuc` carries no list for the
 release, the hook refuses red; without a `nuc.toml` it passes without a check. A hook refuses a tree
 below the floor, and a README it cannot read, with exit 2
-([API-shims-cite-checks-adr](docs/adr/API-shims-cite-checks-adr.md),
+([API-pre-push-names-uncommitted-paths](docs/adr/API-pre-push-names-uncommitted-paths.md),
 [API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)).
 
 A red check, or one that cannot run, refuses with the key of the hook's rule, such as

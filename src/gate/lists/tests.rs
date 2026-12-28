@@ -342,7 +342,7 @@ fn an_entry_names_the_rules_nuc_toml_leaves_off() {
 
 /// The entry of `comments/width` runs the rule where `nuc.toml` names it, and is skipped as off
 /// where it does not.
-/// Verifies: API-rule-comments-width-leaves-vendored
+/// Verifies: API-comment-width-rules-per-kind
 #[test]
 fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
     let mut on = every_rule(&entries());
@@ -443,7 +443,7 @@ fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
 
 /// On a tree with `nuc.toml`, each hook answers its check: `pre-commit` 4, or 3 on the end of a
 /// conflicted merge, and the others 3; without one, each passes, and a refusal stands either way.
-/// Verifies: API-shims-cite-checks-adr, Q-1
+/// Verifies: API-pre-push-names-uncommitted-paths, Q-1
 #[test]
 fn with_nuc_toml_each_hook_answers_its_check() {
     let all = |_: &HookRule| true;
@@ -485,7 +485,7 @@ fn with_nuc_toml_each_hook_answers_its_check() {
 
 /// Each list `nuc` carries names the first `nuc` that carries it, which `nuc upgrade` raises a
 /// `minimum` to, and a release past a list is held to that list's.
-/// Verifies: API-upgrade-keeps-sourced-libraries
+/// Verifies: API-upgrade-writes-pin-drops-checks
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {

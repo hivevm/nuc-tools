@@ -64,7 +64,7 @@ pub enum Port {
 /// template release v0.15.0 on, the earliest `nuc` decides. A rule and a sensor name the release
 /// they report from themselves, and the table names neither. `scripts/check-shell.sh` is not here:
 /// ShellCheck, `shell/root`, and `shell/bash-floor` are left to the bash
-/// (ARCH-rules-git-gate-runs-bash).
+/// (ARCH-rules-ported-or-declared).
 pub const PORTED: &[(&str, Port)] = &[
     (
         "scripts/check-docs.sh",
@@ -378,7 +378,7 @@ pub trait Labelled {
 /// Whether exactly one check carries `label`, byte for byte, as `--only` selects it: a check of
 /// the list or a check `nuc.toml` declares. A label no check carries, or two carry, is not
 /// decided, and neither is one while `nuc.toml` cannot be read, for why, since the labels it
-/// declares are unknown (API-shims-cite-checks-adr).
+/// declares are unknown (API-pre-push-names-uncommitted-paths).
 pub fn only(
     list: &[impl Labelled],
     checks: Result<&[Declared], &str>,

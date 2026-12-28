@@ -2,7 +2,8 @@
 
 ## What to build
 
-Milestone 0.16.1. As the accepted successor of API-upgrade-keeps-sourced-libraries decides, `nuc
+Milestone 0.16.1. As the accepted successor of
+API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks) decides, `nuc
 upgrade` keeps a library an own script sources after `&&`, `||`, `;`, `then`, `do`, `else`, or `{`,
 and across a line continuation, in each form the ADR names. A test pins each form the ADR leaves,
 and the heredoc and the string form as the ADR decides them. The reader, `sourced_path` and its
@@ -20,7 +21,8 @@ neighbours in `src/upgrade.rs`, may move beside `src/bash.rs`, as the ADR decide
 ## Read first
 
 - Touches: `src/upgrade.rs`, `src/bash.rs`, `tests/contract.rs`, `tests/support/upgrade.rs`
-- ADRs: the successor of API-upgrade-keeps-sourced-libraries from ticket 01
+- ADRs: the successor of
+  API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks) from ticket 01
 - The hand-off of #253: b8412544, its *Doubts* and *Review*
 
 ## Blocked by

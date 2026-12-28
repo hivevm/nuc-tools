@@ -1,6 +1,6 @@
 # API-rule-comments-width-leaves-vendored: The rule `comments/width` holds a comment line of code to the width of Markdown prose, where `nuc.toml` turns it on, and leaves out a file marked generated or vendored
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-comment-width-rules-per-kind
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `comments/width`, the files and lines it reads, the attributes by which it leaves a file out, its reasons, its `nuc explain` text, and its entry in the list `nuc` carries

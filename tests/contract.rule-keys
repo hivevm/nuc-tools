@@ -1,11 +1,11 @@
 # Every key nuc has printed, '<rule ID>:<reason>', read by tests/contract.rs
-# (API-command-line-and-claim-exits), every key a shim writes (API-shims-cite-checks-adr), and
+# (API-command-line-and-claim-exits), every key a shim writes (API-pre-push-names-uncommitted-paths), and
 # every key a refusal of nuc.toml ends in (API-toml-refusals-keyed). A key stays once listed: a
 # reader or a test branches on it in place of a message's wording, so no reason is renamed,
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
 # (API-sensors-ported-to-the-list),
 # and every key of `nuc upgrade`, its judgments and its refusals
-# (API-upgrade-keeps-sourced-libraries), and the key of the floor of `nuc check`, `nuc gate`, and
+# (API-upgrade-writes-pin-drops-checks), and the key of the floor of `nuc check`, `nuc gate`, and
 # every `nuc hook` (API-floor-at-v0-16-0). Of `nuc branch`, the keys of the refusals of the
 # hand-off's sections and of its lane (API-ready-judges-base-and-main).
 

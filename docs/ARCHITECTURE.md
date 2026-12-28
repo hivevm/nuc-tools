@@ -211,16 +211,16 @@ golden path and the test pattern an agent copies from are named here.
   check where it answers 3, `--changed` for the list or `--only "Documentation consistency"
   --verbose` for the documentation check, and that check where `pre-commit` answers 4. A hook runs
   a check only on a tree with a `nuc.toml`
-  ([API-shims-cite-checks-adr](adr/API-shims-cite-checks-adr.md)). Every hook reads the
-  README first, through `placement::refused`, and refuses a tree below
+  ([API-pre-push-names-uncommitted-paths](adr/API-pre-push-names-uncommitted-paths.md)). Every hook
+  reads the README first, through `placement::refused`, and refuses a tree below
   the floor with exit 2 before it reads `nuc.toml`, its key `hook/run:floor`, one for every hook;
   `reference-transaction` asks only where `main` moves, so that `git fetch` keeps working
   (API-floor-at-v0-16-0). Without `nuc` a shim decides in sh,
   with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no
   check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
-  ([API-shims-cite-checks-adr](adr/API-shims-cite-checks-adr.md)). The rules of
-  `hook::ALL` decide every release from the floor on alike and read none. `hook/push-fixups`
+  ([API-pre-push-names-uncommitted-paths](adr/API-pre-push-names-uncommitted-paths.md)). The rules
+  of `hook::ALL` decide every release from the floor on alike and read none. `hook/push-fixups`
   refuses on every tree where it is on, and reads no README;
   `hook::pre_push` decides the refs it judges from the values the shell reads, and the rule shares
   `branch::ready::is_fixup` with `nuc branch ready` and `gate::fixups`
@@ -328,7 +328,7 @@ golden path and the test pattern an agent copies from are named here.
   template's sensors that need a process other than git or the network are none of them
   ([API-sensors-ported-to-the-list](adr/API-sensors-ported-to-the-list.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-keeps-sourced-libraries](adr/API-upgrade-keeps-sourced-libraries.md)): from the
+  ([API-upgrade-writes-pin-drops-checks](adr/API-upgrade-writes-pin-drops-checks.md)): from the
   README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of
   both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
   judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
@@ -342,7 +342,7 @@ golden path and the test pattern an agent copies from are named here.
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-keeps-sourced-libraries](adr/API-upgrade-keeps-sourced-libraries.md)); the rule
+  ([API-upgrade-writes-pin-drops-checks](adr/API-upgrade-writes-pin-drops-checks.md)); the rule
   `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
@@ -431,7 +431,7 @@ golden path and the test pattern an agent copies from are named here.
   Ctrl-C reaches its programs through the foreground process group, and the next run takes over the
   `pid` file a killed run leaves. A program that has exited takes no place while the run awaits the
   rest of its output. No module of `src/` uses `unsafe` or declares a foreign function
-  ([ARCH-rules-git-gate-runs-bash](adr/ARCH-rules-git-gate-runs-bash.md)). It is the one module of
+  ([ARCH-rules-ported-or-declared](adr/ARCH-rules-ported-or-declared.md)). It is the one module of
   `nuc` that spawns a process other than git
   ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)):
   after the list, the program of each check `nuc.toml` declares, found on the first absolute entry
@@ -469,7 +469,7 @@ golden path and the test pattern an agent copies from are named here.
   `release/install-nuc.sh` is the installer the Action runs, of which `hivevm/features` carries a
   copy, and refuses a binary whose checksum differs. The tag, the asset names, `SHA256SUMS`, and
   the attestations are the interface `hivevm/features` takes a release by, which changes only with
-  a major release ([OPS-feature-in-hivevm-features](adr/OPS-feature-in-hivevm-features.md)).
+  a major release ([OPS-release-tag-on-pinned-commit](adr/OPS-release-tag-on-pinned-commit.md)).
   `scripts/test-release.sh` tests the tooling, in the runner and before each release;
   `release-test.yml` builds every target on a pull request that changes it, and publishes nothing.
 - **Action** — `action.yml` installs the `nuc` of the release its release commit carries and runs it

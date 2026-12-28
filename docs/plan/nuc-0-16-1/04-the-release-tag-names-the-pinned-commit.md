@@ -2,13 +2,13 @@
 
 ## What to build
 
-Milestone 0.16.1, #252. As the accepted successor of OPS-feature-in-hivevm-features decides, the
-release workflow starts on the trigger tag `source/vX.Y.Z` and makes `vX.Y.Z` name the commit that
-carries `release/pinned/`, from 0.16.1 on. It writes no `pinned/vX.Y.Z` from then on. A
-project that pins `hivevm/nuc-tools@<sha> # vX.Y.Z` and lets Dependabot move the pin installs `nuc`
-after every update. The tags of earlier releases stay, and the README says from which release a SHA
-pin works. The architecture overview, which describes the tag on the source commit, reads as the
-release does.
+Milestone 0.16.1, #252. As the accepted successor of
+OPS-feature-in-hivevm-features (now OPS-release-tag-on-pinned-commit) decides, the release workflow
+starts on the trigger tag `source/vX.Y.Z` and makes `vX.Y.Z` name the commit that carries
+`release/pinned/`, from 0.16.1 on. It writes no `pinned/vX.Y.Z` from then on. A project that pins
+`hivevm/nuc-tools@<sha> # vX.Y.Z` and lets Dependabot move the pin installs `nuc` after every
+update. The tags of earlier releases stay, and the README says from which release a SHA pin works.
+The architecture overview, which describes the tag on the source commit, reads as the release does.
 
 Notes on the workflow, from the review of the ADR:
 
@@ -46,8 +46,8 @@ Notes on the workflow, from the review of the ADR:
 - Touches: `.github/workflows/release.yml`, `release/pin.sh`, `release/move-major.sh`,
   `release/version.sh`, `scripts/test-release.sh`, `action.yml`, `README.md`,
   `docs/ARCHITECTURE.md`, `docs/GLOSSARY.md`
-- ADRs: the successor of OPS-feature-in-hivevm-features from ticket 01,
-  SEC-workflows-hold-no-secret, OPS-nuc-minor-names-its-floor
+- ADRs: the successor of OPS-feature-in-hivevm-features (now OPS-release-tag-on-pinned-commit) from
+  ticket 01, SEC-workflows-hold-no-secret, OPS-nuc-minor-names-its-floor
 - Issue: #252, and the installers of hivevm/comb and hivevm/ocelli it describes (read only)
 
 ## Blocked by

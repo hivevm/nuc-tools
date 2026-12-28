@@ -19,9 +19,10 @@ round of questions with the human, and have the batch read in one fresh review:
 - a successor of API-gate-runs-the-carried-list, which owns the list `nuc` carries for each template
   release: the list for v0.17.0 and later drops `docs/check-lists`, and a tree on v0.17.0 whose
   `nuc.toml` still names it stays green (#236, point 4; Q-6);
-- a successor of the successor of API-upgrade-keeps-sourced-libraries accepted in ticket 01: `nuc
-  upgrade` writes the release's `rules` list into `nuc.toml`, keeping each rule the project added,
-  and leaves the setup parts out of a tree without a setup guide;
+- a successor of the successor of
+  API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks) accepted in ticket
+  01: `nuc upgrade` writes the release's `rules` list into `nuc.toml`, keeping each rule the
+  project added, and leaves the setup parts out of a tree without a setup guide;
 - the locale `boundary/core` decides in. From the floor on the template ships no bash, so only
   `boundary/core` differs: a Unicode space between `gh` and `api` passes it
   (`docs/backlog/ported-checks-decide-in-the-c-locale.md`). The gap of `budget/size` lies on v0.13.1
@@ -47,7 +48,8 @@ round of questions with the human, and have the batch read in one fresh review:
 - ADRs: NUC-rule-text-is-budgeted, API-budget-counts-adrs-in-force, NUC-decisions-cite-tests,
   API-command-line-and-claim-exits, API-sensors-ported-to-the-list, API-rules-read-the-carried-list,
   API-gate-runs-the-carried-list, API-floor-at-v0-16-0, API-reads-outside-measure-alone, the
-  successor of API-upgrade-keeps-sourced-libraries, DEV-checks-change-here-against-copies
+  successor of API-upgrade-keeps-sourced-libraries (now API-upgrade-writes-pin-drops-checks),
+  DEV-checks-change-here-against-copies
 - Issue: #236, points 1 to 4, and its question on `nuc measure --branch`
 
 ## Blocked by

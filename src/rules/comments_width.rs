@@ -1,6 +1,6 @@
 //! The rule `comments/width`: a comment line of code is at most 100 columns, the width of
 //! `docs/prose-width`, where `nuc.toml` turns it on, and a file marked generated or vendored is
-//! left out (API-rule-comments-width-leaves-vendored). It reads the `//` family and the `#` family
+//! left out (API-comment-width-rules-per-kind). It reads the `//` family and the `#` family
 //! of files by their names, and lines, not the language: a line of a heredoc or a string literal
 //! that starts with the marker counts as a comment. It ports no bash check of the template.
 
@@ -114,7 +114,7 @@ fn can_break(line: &[u8]) -> bool {
 }
 
 /// The findings of the rule, or its refusal of a comment line over 100 bytes that is no valid
-/// UTF-8, whose columns it cannot count (API-rule-comments-width-leaves-vendored §2, Q-1).
+/// UTF-8, whose columns it cannot count (API-comment-width-rules-per-kind §2, Q-1).
 fn outcome(inputs: &Inputs) -> Outcome {
     let mut found = Vec::new();
     for (file, text) in &inputs.text_files {
@@ -156,7 +156,7 @@ fn outcome(inputs: &Inputs) -> Outcome {
 
 #[cfg(test)]
 mod tests {
-    //! Verifies: API-rule-comments-width-leaves-vendored
+    //! Verifies: API-comment-width-rules-per-kind
     use super::*;
 
     fn found(files: &[(&str, &str)]) -> Vec<String> {
@@ -274,7 +274,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-rule-comments-width-leaves-vendored
+    /// Verifies: API-comment-width-rules-per-kind
     #[test]
     fn a_vendored_file_is_not_read() {
         let mut inputs = Inputs::default();

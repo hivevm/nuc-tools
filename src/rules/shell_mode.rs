@@ -6,7 +6,7 @@
 //! adapter, and API-shell-mode-holds-adapter-scripts §2 of nuc-tools for a project's own script
 //! (API-floor-at-v0-16-0 §11).
 //! It is the one rule of `check-shell.sh` that `nuc` ports; the others run the project's scripts
-//! (ARCH-rules-git-gate-runs-bash).
+//! (ARCH-rules-ported-or-declared).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;

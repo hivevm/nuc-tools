@@ -1,7 +1,7 @@
 name: Release
 
 # Builds, attests, and publishes a release when a human pushes a tag vX.Y.Z
-# (OPS-feature-in-hivevm-features). release/version.sh first refuses a tag that is not the version
+# (OPS-release-tag-on-pinned-commit). release/version.sh first refuses a tag that is not the version
 # of Cargo.toml. The build job builds one binary per target with release/build.sh. The publish job
 # writes SHA256SUMS, attests every binary and verifies that this workflow signed each attestation,
 # creates the GitHub Release as a draft, and writes the release commit: release/pin.sh puts the

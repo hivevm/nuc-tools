@@ -2,11 +2,13 @@
 
 ## What to build
 
-Milestone 0.16.1, #218. As the accepted successor of ARCH-rules-git-gate-runs-bash decides, two
-rules refuse GNU sed's in-place flag `sed -i`, and a pipe into `grep -q` in a script that sets
-`pipefail`, in every tracked shell script, `.github/scripts/` included. They read the cases of the
-template's `check-shell.sh` of v0.14.5, and the copied cases of the two rules move as
-ARCH-rules-git-gate-runs-bash §4 and its successor say, listed in `tests/tables.cases`.
+Milestone 0.16.1, #218. As the accepted successor of
+ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared) decides, two rules refuse GNU
+sed's in-place flag `sed -i`, and a pipe into `grep -q` in a script that sets `pipefail`, in every
+tracked shell script, `.github/scripts/` included. They read the cases of the template's
+`check-shell.sh` of v0.14.5, and the copied cases of the two rules move as
+ARCH-rules-git-gate-runs-bash §4 (now ARCH-rules-ported-or-declared) and its successor say, listed
+in `tests/tables.cases`.
 
 They run as `comments/width` does: from an entry of the list `nuc` carries, and a rule does not run
 while `nuc.toml` leaves it off, so a patch turns no green project red. The entry is shown as skipped
@@ -40,8 +42,8 @@ and the entry `a-release-without-the-runner-needs-more-than-the-gate.md` no long
 - Touches: `src/rules/`, `src/rules/mod.rs`, `src/bash.rs`, `src/gate.rs`, `src/gate/lists.rs`,
   `src/shell/gate.rs`, `tests/check.rs`, `tests/tables.cases`, `tests/contract.rule-ids`,
   `docs/backlog/`
-- ADRs: the successor of ARCH-rules-git-gate-runs-bash from ticket 01,
-  API-shell-mode-holds-adapter-scripts, API-rules-read-the-carried-list
+- ADRs: the successor of ARCH-rules-git-gate-runs-bash (now ARCH-rules-ported-or-declared) from
+  ticket 01, API-shell-mode-holds-adapter-scripts, API-rules-read-the-carried-list
 - The golden path: `shell/mode` and its tests
 
 ## Blocked by
