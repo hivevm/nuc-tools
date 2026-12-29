@@ -8,24 +8,24 @@
 
 ## Problem
 
-Every project derived from the NUC template carries its own copy of the template's mechanics:
-about 11,000 lines of bash in checks, sensors, git hooks, the ADR index merge driver, and the
-scripts run by hand. Their maintainers and the agents working in them live with four costs
-today:
+Up to template release v0.15.0, every project derived from the NUC template carried its own copy
+of the template's mechanics: about 11,000 lines of bash in checks, sensors, git hooks, the ADR
+index merge driver, and the scripts run by hand. Their maintainers and the agents working in them
+lived with four costs:
 
-- **Fixes do not propagate.** A defect fixed in one copy stays in every other: the leak of
-  `GIT_DIR` from a git hook into the self-tests is fixed in one derived repository and still
+- **Fixes did not propagate.** A defect fixed in one copy stayed in every other: the leak of
+  `GIT_DIR` from a git hook into the self-tests was fixed in one derived repository and still
   present in the others.
-- **Taking up a template release is a manual checklist.** For v0.5.0 it was ten steps, worked
+- **Taking up a template release was a manual checklist.** For v0.5.0 it was ten steps, worked
   by hand in each project.
-- **The checks are not portable.** They need bash 4.4 or later and GNU tools, which macOS and
+- **The checks were not portable.** They needed bash 4.4 or later and GNU tools, which macOS and
   Windows lack outside the Dev Container.
-- **Every project pays for the template's own tests.** The template's self-tests run in each
+- **Every project paid for the template's own tests.** The template's self-tests ran in each
   project's `check-all` and CI, although they test the template, not the project.
 
-The cost grows with every derived project and every template release, and the template's
-ADRs keep moving logic into these scripts, so it is worth solving now, before the copies
-diverge further.
+From v0.16.0 on the template ships no bash, and `nuc` carries its mechanics. The costs return
+wherever a project copies a mechanic back into its tree, or `nuc` lags a template release: each
+release the template cuts must reach every derived project through one update of `nuc`.
 
 ## Mission
 
@@ -40,14 +40,15 @@ calls it lists, and the checks behave the same on Linux, macOS, and Windows with
 
 ## Strategy
 
-Port the bash scripts one by one, each proved by a parity harness against the bash of the
+`nuc` ported the bash scripts one by one, each proved by a parity harness against the bash of the
 matching template release, on the template and on derived repositories. The bash scripts stayed
 in the template up to v0.15.0, which ships the list `nuc` carries in their place. From v0.16.0 on
 no release ships bash: the harness is retired, and the copies of the fixture tables of the last
-runner of v0.15.0 are the record of the bash. A script `nuc`
-does not port leaves with them, the shell lint among them; a project that wants one keeps its copy
-or declares the check in `nuc.toml`. The hooks switch check by check, through `nuc gate`, as each
-reaches parity.
+runner of v0.15.0 are the record of the bash. A script `nuc` did not port left with them, the
+shell lint among them; a project that wants one keeps its copy or declares the check in
+`nuc.toml`. The hooks run `nuc` for every check of a release from v0.16.0 on. Each later
+template release is taken up into `nuc`, as a release of `nuc` that knows it, before a derived
+project takes it up.
 
 ## Goals / Success Criteria
 
@@ -65,9 +66,8 @@ Only a normalization renumbers them
 2. **G-2** — When git runs a hook, the shim in `.githooks/` hands over to `nuc hook <name>`,
    which refuses or passes exactly as the bash hook of the last runner of v0.15.0 does, and
    refuses a tree of an earlier release than v0.16.0; a `hook/` rule that ports no bash hook
-   refuses only where `nuc.toml` lists it, as its ADR decides; on a tree with `nuc.toml` and
-   without a runner, a hook runs its check through `nuc gate`, unless the README names a release
-   that `nuc` knows to ship a runner.
+   refuses only where `nuc.toml` lists it, as its ADR decides; a hook runs its check through
+   `nuc gate`.
 3. **G-3** — When git merges `docs/adr/README.md`, `nuc` writes the index both sides imply, or
    stops with a conflict when both sides changed its prose.
 4. **G-4** — When a project takes up a template release, `nuc upgrade` writes into the working
@@ -93,16 +93,12 @@ Only a normalization renumbers them
    caller's environment that names no command aside.
 10. **G-10** — When a maintainer runs `nuc branch ready`, `nuc branch drop`, or
     `nuc branch claim <ticket> [<remote>]`, it leaves the refs, `HEAD`, the index, the working
-    tree, the remote's refs, and the standard output as the template's script of the release the
-    project carries leaves them on the same repository and remote, runs no hook of the repository
-    it runs in, and stops with exit 2 where it cannot decide.
-11. **G-11** — When a user, a shim, or a CI job runs `nuc gate`, it runs the list of the runner the
-    tree carries, and passes or fails on it as that runner does on the same tree, a self-test it
-    leaves to CI aside; where the tree carries no runner and its template release ships none, it
-    runs the list `nuc` carries for the release the tree is read as, the latest at or before its
-    own, and for `unreleased` the newest; it runs the checks `nuc.toml` declares too, and fails
-    where one of them fails or where no step of the workflow runs it; and it stops with exit 2
-    where it cannot decide.
+    tree, the remote's refs, and the standard output as the ADR of its command decides, runs no
+    hook of the repository it runs in, and stops with exit 2 where it cannot decide.
+11. **G-11** — When a user, a shim, or a CI job runs `nuc gate`, it runs the list `nuc` carries
+    for the release the tree is read as, the latest at or before its own, and for `unreleased` the
+    newest; it runs the checks `nuc.toml` declares too, and fails where one of them fails or where
+    no step of the workflow runs it; and it stops with exit 2 where it cannot decide.
 
 ## Quality Goals
 
@@ -121,14 +117,13 @@ from the threats below.
   the case expects. A case that does not agree is listed with its cause: pending on a ticket, not
   ported, or decided by an accepted ADR of this repository that changes the check.
 - **Q-3** — Supply chain: every release artifact carries a SHA-256 checksum and a
-  build-provenance attestation that `gh attestation verify` accepts; a rebuild of the tag in CI
-  yields the published checksum for each target; `cargo deny check` and `cargo audit` pass on
-  every pull request, and every ignored advisory names its reason.
+  build-provenance attestation that `gh attestation verify` accepts; `cargo deny check` and
+  `cargo audit` pass on every pull request, and every ignored advisory names its reason.
 - **Q-4** — Portability: the full test suite passes in CI on Linux x64, Linux arm64, macOS, and
   Windows x64, with no bash on the `PATH` of the process under test, but for the tests of the
-  scripts `nuc gate` runs as bash, which put bash on the `PATH` of the process under test. A hook
-  git for Windows runs gets the bash git bundles, and only the checks a shim runs when `nuc hook`
-  answers 3 or 4, and the scripts `nuc gate` runs as bash, may use it.
+  checks `nuc.toml` declares, which put bash on the `PATH` of the process under test. A hook git
+  for Windows runs gets the bash git bundles, and only the checks a shim runs when `nuc hook`
+  answers 3 or 4, and the checks `nuc.toml` declares, may use it.
 - **Q-5** — Hook latency: `nuc hook reference-transaction` adds at most 2 ms median per call over
   a no-op hook on Linux x64, measured over 1,000 updates of a branch other than `main`; an update
   of `main` is measured and reported beside it.
@@ -139,9 +134,8 @@ from the threats below.
 - **Q-7** — No execution of repository content: fixtures carrying content that would run if
   interpreted leave a canary file uncreated after every command but `nuc gate`, but for the hooks of
   the remote that `nuc branch claim` pushes to, which run as they run for the script's push
-  (API-command-line-explains-clauses). `nuc gate` executes only the scripts of the runner's list
-  and of its host loop that it does not run in-process, none where the release ships no runner, and
-  the checks `nuc.toml` declares, each spawned directly and never through a shell. A fixture leaves
+  (API-command-line-explains-clauses). `nuc gate` executes only the checks `nuc.toml` declares,
+  each spawned directly and never through a shell. A fixture leaves
   the canary uncreated and shows a non-zero exit where a declared check names its program by a path,
   or as a `.bat` or `.cmd` on Windows, or carries an argument a shell would read. Where an empty or
   relative entry of the `PATH` holds a program of the declared name that would write it, the canary
@@ -179,9 +173,9 @@ What this project explicitly does not try to do.
 
 - **No rules in the tool.** `AGENTS.md`, the ADRs, and the skills of the template stay the
   source of every rule; `nuc` decides only what is mechanical and makes no judgment — no
-  review, no design revision, no ADR content. From the first template release that ships no bash,
-  an ADR of this repository decides how a check decides its rule; the template's `NUC-` clause
-  states the duty and names the rule's key.
+  review, no design revision, no ADR content. For every release from v0.16.0 on, an ADR of this
+  repository decides how a check decides its rule; the template's `NUC-` clause states the duty
+  and names the rule's key.
 - **No agent- or editor-specific mechanism.** Enforcement runs through git hooks and CI only,
   so it holds for every agent and every human alike. An LSP or MCP front end is a later
   option, never the enforcement path. `nuc measure` reads one harness's transcripts to report a
@@ -204,17 +198,15 @@ rediscovered as a rejected alternative in an ADR.
 
 - **Language:** Rust stable, with the toolchain pinned.
 - **Runtime dependency:** the git CLI, spawned as a process rather than linked through
-  libgit2, so that `nuc` behaves exactly as git does. `nuc gate` also spawns bash for the
-  scripts it does not run in-process, and the programs the checks a project declares name.
+  libgit2, so that `nuc` behaves exactly as git does. `nuc gate` also spawns the programs the
+  checks a project declares name.
 - **Distribution formats:** GitHub Releases, the Dev Container Feature specification, and
   GitHub Actions.
 - **Consumer:** the NUC template (`hivevm/nuc`) and the projects derived from it, coupled to
   `nuc` by a minimum version in their `nuc.toml`.
-- **Migration:** the bash scripts stay in the template until `nuc` reaches parity with them, but for
-  the shell lint, which leaves with them and which a project declares itself. The hooks switch check
-  by check: a check `nuc` ports runs in-process where `nuc.toml` turns on its rules for the release
-  the project carries, the rest as bash, or not at all where the release ships no runner, and the
-  self-test of a check that runs in-process in CI alone.
+- **Migration:** done with v0.16.0, the first release that ships no bash. `nuc` runs each check of
+  a release from v0.16.0 on in-process, where `nuc.toml` turns on its rules; a project declares in
+  `nuc.toml` each check it keeps that `nuc` does not port, the shell lint among them.
 - **Team:** one maintainer; agents work the tickets, and the maintainer reviews and decides.
 
 ## Threats & Forbidden Actions
@@ -269,10 +261,9 @@ maintained.
   a git before 2.45.0 does not decide a partial clone (SEC-git-transport-on-users-route).
 - `nuc` reads the template release a project carries from the `Template release` line of its
   README, and that line keeps the form the template's rule `docs/template-release` holds.
-- The template switches its hooks over to `nuc` check by check, as each reaches parity, and
-  keeps its rules in `AGENTS.md`, the ADRs, and the skills.
+- The template keeps its rules in `AGENTS.md`, the ADRs, and the skills.
 - Claude Code keeps its transcripts as JSON Lines under a directory it names for the working tree,
   as its release 2.1.325 does; where a later release changes either, `nuc measure` stops with exit
   2 until its adapter follows.
-- The targets of Q-3 and Q-4 can be built reproducibly with the pinned Rust toolchain, and an
-  arm64 build serves the macOS users, so no x64 build is released.
+- The targets of Q-4 build with the pinned Rust toolchain, and an arm64 build serves the macOS
+  users, so no x64 build for macOS is released.
