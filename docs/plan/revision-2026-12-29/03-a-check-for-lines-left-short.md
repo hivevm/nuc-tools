@@ -8,11 +8,12 @@ comment, and its first word fits within the width `docs/prose-width` and `commen
 List items, headings, table rows, fenced blocks, a line that ends a sentence before a link on its
 own line, and a line ending in a hard break are no such line.
 
-The take-up of v0.18.0 (#283) left more than twenty such lines in `README.md`, `CONTRIBUTING.md`,
-`src/`, and accepted ADRs (ticket 02, ticket 08). A script split the lines the longer identifier
-pushed past the width by stale line numbers. Neither review round of #283 named them, and both
-width rules bound only the longest line, so nothing saw them. The next take-up whose map lengthens
-an identifier, and every normalization, rewrites lines the same way.
+The take-up of v0.18.0 (#283) left some fifteen such lines in `README.md`, `CONTRIBUTING.md`,
+`src/`, and accepted ADRs (ticket 02, ticket 08). By the implementer's account, a script split the
+lines the longer identifier pushed past the width by line numbers from before its own inserts.
+Neither review round of #283 named them, and both width rules bound only the longest line, so
+nothing saw them. The next take-up whose map lengthens an identifier, and every normalization,
+rewrites lines the same way.
 
 An ADR is due before the code: whether this is a sensor of this repository's own, declared in
 `nuc.toml` as the unrun lines sensor is (OPS-unrun-lines-sensor-in-toml), or a rule of `nuc` that

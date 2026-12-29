@@ -3,14 +3,15 @@
 ## What to build
 
 The take-up of v0.18.0 (#283) split the lines the longer identifier `NUC-hooks-and-index-run-nuc`
-pushed past the width with a script that went by stale line numbers. It left lines short in the
-middle of a paragraph or a comment, which neither `docs/prose-width` nor `comments/width` sees,
-since both bound only the longest line. In the project's own files these stand on `main` at
-2095467c:
+pushed past the width with a script that, by the implementer's account, used line numbers from
+before its own inserts. It left lines short in the middle of a paragraph or a comment, which neither
+`docs/prose-width` nor `comments/width` sees, since both bound only the longest line. In the
+project's own files these stand on `main` at 2095467c:
 
-- `README.md` lines 640 (`` `nuc gate`. `` alone, then a new sentence on the next line) and 657
-  ("refuses with");
-- `CONTRIBUTING.md` lines 117 ("the host") and 335;
+- `README.md` lines 564 ("which"), 640 (`` `nuc gate`. `` alone, then a new sentence on the next
+  line), and 657 ("refuses with");
+- `CONTRIBUTING.md` line 117 ("the host");
+- `tests/hooks.rs` line 1578, a doc comment ended before "point 5)";
 - `src/rules/hooks_pin.rs` line 5 ("//! pins the") and `src/rules/hooks_toml.rs` line 4
   ("//! as `nuc`");
 - `.github/scripts/check-gates.sh`, the comment "(clause 4;" over three lines near line 34;
@@ -45,9 +46,10 @@ them where the test still holds.
 
 ## Read first
 
-- Touches: `README.md`, `CONTRIBUTING.md`, `src/rules/hooks_pin.rs`, `src/rules/hooks_toml.rs`,
-  `src/rules/mod.rs`, `.github/scripts/check-gates.sh`, `nuc.toml`, `tests/check.rs`,
-  `tests/contract.rs`, `src/gate/lists/tests.rs`, `docs/backlog/comments-name-a-moved-figure.md`
+- Touches: `README.md`, `CONTRIBUTING.md`, `tests/hooks.rs`, `src/rules/hooks_pin.rs`,
+  `src/rules/hooks_toml.rs`, `src/rules/mod.rs`, `.github/scripts/check-gates.sh`, `nuc.toml`,
+  `tests/check.rs`, `tests/contract.rs`, `src/gate/lists/tests.rs`,
+  `docs/backlog/comments-name-a-moved-figure.md`
 - Conventions: *Prose names the constant, not its value*.
 - Order: ticket 01, if taken, rewrites the same messages; take this one after it, or leave its
   `format!` lines to it.

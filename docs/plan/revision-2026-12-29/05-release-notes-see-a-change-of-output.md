@@ -15,8 +15,9 @@ field reads "none" or "nothing", so that the author of the notes reads that merg
 hand-off; this check would hold it.
 
 An ADR is due before the code: `nuc sense release-notes` is a ported sensor that prints its report
-as the bash did (API-sensors-ported-or-own), and naming more changes that. The sensor reads which
-paths are the product only from a project's own configuration, or for this repository alone.
+as the bash did (API-sensors-ported-or-own), and naming more changes that. The ADR decides where
+the sensor reads which paths are the product: from a project's own configuration, or for this
+repository alone.
 Draft the ADR with the human through `propose-adr`. The backlog entry *The release notes sensor
 misses a release tag off main* touches the same sensor; the ADR may decide both.
 

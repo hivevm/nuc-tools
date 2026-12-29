@@ -119,8 +119,8 @@ golden path and the test pattern an agent copies from are named here.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
   every other list of them to it: the lists `nuc` carries, the copies of the fixture tables, and
   `rules::RELEASES`. It holds the one set
-  `traceability_coverage::CITED_BY_NUC` to the markers of the tests; the old ADR of a successor
-  `explain::SUCCESSORS` lists counts where the set holds the successor. One function,
+  `traceability_coverage::CITED_BY_NUC` to the markers of the tests; it counts the old ADR of each
+  row of `explain::SUCCESSORS` as cited where the set holds that row's successor. One function,
   `placement::compared`, names the release a tree is compared at, the latest known at or before its
   own: `nuc check` for the release it hands the rules, and the gate and the hooks through
   `gate::lists`. The rules of
