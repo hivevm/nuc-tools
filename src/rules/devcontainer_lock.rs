@@ -19,7 +19,10 @@ pub const RULE: Rule = Rule {
               so that the same commit yields the same Features. Regenerate the lock by \
               rebuilding the container. The lock is an object of \
               JSON, every string and bracket closed by its own kind.",
-    decides: &["NUC-container-hides-host-daemon §3", "NUC-hooks-run-nuc §4"],
+    decides: &[
+        "NUC-container-hides-host-daemon §3",
+        concat!(crate::hooks_run_nuc!(), " §4"),
+    ],
     reads: &[Input::Devcontainer, Input::DevcontainerLock],
     since: EARLIEST,
     check,

@@ -12399,6 +12399,9 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
                 Some((id, n)) => (id, Some(n.parse::<u32>().expect("a number"))),
                 None => (*entry, None),
             };
+            // The old ADR of a successor reads as the successor this record holds
+            // (API-own-citations-follow-the-successor).
+            let id = successor_of(id);
             match clauses_of(id) {
                 None => wrong.push(format!("{}: {entry}: no file docs/adr/{id}.md", decider.id)),
                 Some((_, false)) => wrong.push(format!("{}: {entry}: not accepted", decider.id)),
@@ -12421,9 +12424,9 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// A finding cites the successor of `NUC-hooks-run-nuc` where the tree's `docs/adr/` holds its
-/// file, and the old ADR where it does not; `nuc explain` of the successor answers as the old ADR
-/// for the clauses they share and exits 2 beyond them.
+/// A finding cites `NUC-hooks-and-index-run-nuc` in place of its old ADR where the tree's
+/// `docs/adr/` holds its file, and the old ADR where it does not; `nuc explain` of the successor
+/// answers as the old ADR for the clauses they share and exits 2 beyond them.
 /// Verifies: API-own-citations-follow-the-successor
 #[test]
 fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
@@ -12593,7 +12596,7 @@ fn each_rule_a_nuc_adr_names_decides_that_adr() {
             let names = decider
                 .decides
                 .iter()
-                .any(|entry| entry.split(" §").next() == Some(id));
+                .any(|entry| entry.split(" §").next().map(successor_of) == Some(id));
             if !names {
                 missing.push(format!("{rule}: named by {id}, which its decides lacks"));
             }
@@ -13363,4 +13366,13 @@ mod handoff_measures {
         );
         assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
     }
+}
+
+/// The successor `nuc` lists for `id` in `nuc::explain::SUCCESSORS`, or `id` itself: the record
+/// of this repository holds the successor, and `nuc`'s own entries keep the old ADR.
+fn successor_of(id: &str) -> &str {
+    nuc::explain::SUCCESSORS
+        .iter()
+        .find(|(old, _, _)| *old == id)
+        .map_or(id, |(_, new, _)| *new)
 }

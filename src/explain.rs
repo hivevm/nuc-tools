@@ -101,14 +101,23 @@ pub fn all() -> Vec<Decider> {
     all
 }
 
+/// The old ADR of NUC-hooks-and-index-run-nuc, which the messages of `nuc` cite on a tree that
+/// lacks its successor. It is spelt in two parts, since the record of this repository holds it
+/// superseded and the docs check fails on a citation of it
+/// (API-own-citations-follow-the-successor).
+#[macro_export]
+macro_rules! hooks_run_nuc {
+    () => {
+        concat!("NUC-", "hooks-run-nuc")
+    };
+}
+
+/// The identifier [`hooks_run_nuc!`] spells, for a message `format!` writes.
+pub const HOOKS_RUN_NUC: &str = hooks_run_nuc!();
+
 /// The successors of a `NUC-` ADR the messages of `nuc` cite, each keeping its clause numbers up
-/// to the last it shares: the old ADR, the successor, and that clause. The successor is spelt in
-/// two parts, as the record of this repository lacks it (API-own-citations-follow-the-successor).
-pub const SUCCESSORS: &[(&str, &str, u32)] = &[(
-    "NUC-hooks-run-nuc",
-    concat!("NUC-", "hooks-and-index-run-nuc"),
-    7,
-)];
+/// to the last it shares: the old ADR, the successor, and that clause.
+pub const SUCCESSORS: &[(&str, &str, u32)] = &[(HOOKS_RUN_NUC, "NUC-hooks-and-index-run-nuc", 7)];
 
 /// `message` with each citation of an old ADR of [`SUCCESSORS`] moved to its successor, where
 /// `present` holds the successor's file under `docs/adr/` of the tree. A citation is the
@@ -220,11 +229,7 @@ mod tests {
     fn a_message_cites_the_successor_where_its_file_is_present() {
         assert_eq!(
             SUCCESSORS,
-            [(
-                "NUC-hooks-run-nuc",
-                concat!("NUC-", "hooks-and-index-run-nuc"),
-                7
-            )]
+            [(HOOKS_RUN_NUC, "NUC-hooks-and-index-run-nuc", 7)]
         );
         let (old, new, _) = SUCCESSORS[0];
         let message = format!("stale ({old} §3, §4); see {old}-x §1 and x{old} §2");

@@ -1,12 +1,14 @@
 //! The rule `hooks/pin` of the template's `scripts/check-hooks.sh`: the blob list
 //! `.githooks/nuc.blobs` exists and names a release, it pins each of the five hooks and no other
 //! file, each line is an entry, and each hook it pins is a file whose blob, as git would store it,
-//! is the one listed (NUC-hooks-run-nuc §2). A tree without the shim `merge-adr-index` pins the
+//! is the one listed (NUC-hooks-and-index-run-nuc §2). A tree without the shim `merge-adr-index`
+//! pins the
 //! four others alone (API-index-driver-is-nuc §2). From template release v0.16.0 on, the blobs and
 //! the rule lines are those of the release the list names, by the table of `crate::pin`
 //! (API-blob-lists-written-and-pinned).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
+use crate::explain::HOOKS_RUN_NUC;
 use crate::finding::Finding;
 use crate::pin::{LIST, PINNED_HOOKS, Wrong};
 
@@ -33,7 +35,10 @@ pub const RULE: Rule = Rule {
               listed by a SHA-256 name is not held to the release, and its 'rule' lines are \
               that release's hook/ rules, each once; a release before v0.11.0, or one this nuc \
               does not know, fails as unknown. A hook edited by hand would decide unseen.",
-    decides: &["NUC-hooks-run-nuc §2", "NUC-hooks-run-nuc §6"],
+    decides: &[
+        concat!(crate::hooks_run_nuc!(), " §2"),
+        concat!(crate::hooks_run_nuc!(), " §6"),
+    ],
     reads: &[Input::HookList, Input::HookBlobs],
     since: EARLIEST,
     check,
@@ -54,8 +59,10 @@ fn check(inputs: &Inputs) -> Outcome {
         return vec![finding(
             "absent",
             LIST,
-            "not found — the hooks are pinned by their blobs beside them (NUC-hooks-run-nuc §2)"
-                .to_owned(),
+            format!(
+                "not found — the hooks are pinned by their blobs beside them ({HOOKS_RUN_NUC} §2)"
+            )
+            .to_owned(),
         )]
         .into();
     };
@@ -69,7 +76,7 @@ fn check(inputs: &Inputs) -> Outcome {
                 LIST,
                 format!(
                     "pins '{name}', which is none of the five hooks — a file of the project's own \
-                     is held by the checks, not by a pin (NUC-hooks-run-nuc §2)"
+                     is held by the checks, not by a pin ({HOOKS_RUN_NUC} §2)"
                 ),
             ),
             Wrong::Entry(line) => finding(
@@ -77,7 +84,7 @@ fn check(inputs: &Inputs) -> Outcome {
                 LIST,
                 format!(
                     "'{line}' is no entry — write 'release v<X.Y.Z>', '<blob> <hook>', or 'rule \
-                     <rule ID>' (NUC-hooks-run-nuc §2)"
+                     <rule ID>' ({HOOKS_RUN_NUC} §2)"
                 ),
             ),
         })
@@ -86,9 +93,11 @@ fn check(inputs: &Inputs) -> Outcome {
         findings.push(finding(
             "release",
             LIST,
-            "names no release — the hooks come from one release of hivevm/nuc-tools \
-             (NUC-hooks-run-nuc §2)"
-                .to_owned(),
+            format!(
+                "names no release — the hooks come from one release of hivevm/nuc-tools \
+             ({HOOKS_RUN_NUC} §2)"
+            )
+            .to_owned(),
         ));
     }
     for hook in PINNED_HOOKS {
@@ -103,7 +112,7 @@ fn check(inputs: &Inputs) -> Outcome {
                 LIST,
                 format!(
                     "names no blob for the hook '{hook}' — every hook is pinned \
-                     (NUC-hooks-run-nuc §2)"
+                     ({HOOKS_RUN_NUC} §2)"
                 ),
             ));
         }
@@ -115,12 +124,12 @@ fn check(inputs: &Inputs) -> Outcome {
             None => findings.push(finding(
                 "missing",
                 &file,
-                format!("not found, though {LIST} pins it (NUC-hooks-run-nuc §2)"),
+                format!("not found, though {LIST} pins it ({HOOKS_RUN_NUC} §2)"),
             )),
             Some(None) => findings.push(finding(
                 "missing",
                 &file,
-                "git cannot hash it (NUC-hooks-run-nuc §2)".to_owned(),
+                format!("git cannot hash it ({HOOKS_RUN_NUC} §2)"),
             )),
             Some(Some(blob)) if blob != listed => findings.push(finding(
                 "differs",
@@ -128,7 +137,7 @@ fn check(inputs: &Inputs) -> Outcome {
                 format!(
                     "differs from the shim of nuc-tools v{release} that {LIST} pins — a hook is \
                      the release's file unchanged; take it again from shims/ of that release \
-                     (NUC-hooks-run-nuc §1, §2)"
+                     ({HOOKS_RUN_NUC} §1, §2)"
                 ),
             )),
             Some(Some(_)) => {}
@@ -285,18 +294,18 @@ mod tests {
         // A line that pins the shim the tree lacks is missing, as before.
         assert_eq!(
             keys(Some(&list("")), four),
-            [
+            [format!(
                 ".githooks/merge-adr-index: not found, though .githooks/nuc.blobs pins it \
-              (NUC-hooks-run-nuc §2) [missing]"
-            ]
+              ({HOOKS_RUN_NUC} §2) [missing]"
+            )]
         );
         // A tree that ships the shim and does not pin it is unlisted, as before.
         assert_eq!(
             keys(Some(&text), blobs()),
-            [
+            [format!(
                 ".githooks/nuc.blobs: names no blob for the hook 'merge-adr-index' — every hook is \
-              pinned (NUC-hooks-run-nuc §2) [unlisted]"
-            ]
+              pinned ({HOOKS_RUN_NUC} §2) [unlisted]"
+            )]
         );
     }
 
@@ -430,11 +439,11 @@ mod tests {
         edited.insert("pre-push".to_owned(), Some("1".repeat(40)));
         assert_eq!(
             keys(Some(&list("")), edited),
-            [
+            [format!(
                 ".githooks/pre-push: differs from the shim of nuc-tools v0.15.0 that \
               .githooks/nuc.blobs pins — a hook is the release's file unchanged; take it again \
-              from shims/ of that release (NUC-hooks-run-nuc §1, §2) [differs]"
-            ]
+              from shims/ of that release ({HOOKS_RUN_NUC} §1, §2) [differs]"
+            )]
         );
     }
 
@@ -444,10 +453,10 @@ mod tests {
         let text = list("").replace(&format!("{shim} pre-commit\n"), "");
         assert_eq!(
             keys(Some(&text), blobs()),
-            [
+            [format!(
                 ".githooks/nuc.blobs: names no blob for the hook 'pre-commit' — every hook is \
-              pinned (NUC-hooks-run-nuc §2) [unlisted]"
-            ]
+              pinned ({HOOKS_RUN_NUC} §2) [unlisted]"
+            )]
         );
     }
 
@@ -459,9 +468,11 @@ mod tests {
         assert_eq!(
             keys(Some(&list("")), lacking),
             [
-                ".githooks/pre-commit: git cannot hash it (NUC-hooks-run-nuc §2) [missing]",
-                ".githooks/reference-transaction: not found, though .githooks/nuc.blobs pins it \
-                 (NUC-hooks-run-nuc §2) [missing]",
+                format!(".githooks/pre-commit: git cannot hash it ({HOOKS_RUN_NUC} §2) [missing]"),
+                format!(
+                    ".githooks/reference-transaction: not found, though .githooks/nuc.blobs pins it \
+                 ({HOOKS_RUN_NUC} §2) [missing]"
+                ),
             ]
         );
     }
@@ -474,8 +485,10 @@ mod tests {
         let found = keys(Some(&text), edited);
         assert_eq!(
             found[0],
-            ".githooks/nuc.blobs: names no release — the hooks come from one release of \
-             hivevm/nuc-tools (NUC-hooks-run-nuc §2) [release]"
+            format!(
+                ".githooks/nuc.blobs: names no release — the hooks come from one release of \
+             hivevm/nuc-tools ({HOOKS_RUN_NUC} §2) [release]"
+            )
         );
         assert!(found[1].contains("of nuc-tools v that"), "{found:?}");
         // Without a release, the pin is held to no row of the table
@@ -487,10 +500,10 @@ mod tests {
     fn a_line_the_list_cannot_read_is_no_entry() {
         assert_eq!(
             keys(Some(&list("pre-push 1234\n")), blobs()),
-            [
+            [format!(
                 ".githooks/nuc.blobs: 'pre-push 1234' is no entry — write 'release v<X.Y.Z>', \
-              '<blob> <hook>', or 'rule <rule ID>' (NUC-hooks-run-nuc §2) [entry]"
-            ]
+              '<blob> <hook>', or 'rule <rule ID>' ({HOOKS_RUN_NUC} §2) [entry]"
+            )]
         );
     }
 
@@ -505,7 +518,7 @@ mod tests {
                 [format!(
                     ".githooks/nuc.blobs: pins '{name}', which is none of the five hooks — a \
                      file of the project's own is held by the checks, not by a pin \
-                     (NUC-hooks-run-nuc §2) [foreign]"
+                     ({HOOKS_RUN_NUC} §2) [foreign]"
                 )]
             );
         }
@@ -515,10 +528,10 @@ mod tests {
     fn no_blob_list_is_absent_and_nothing_else() {
         assert_eq!(
             keys(None, BTreeMap::new()),
-            [
+            [format!(
                 ".githooks/nuc.blobs: not found — the hooks are pinned by their blobs beside them \
-              (NUC-hooks-run-nuc §2) [absent]"
-            ]
+              ({HOOKS_RUN_NUC} §2) [absent]"
+            )]
         );
     }
 

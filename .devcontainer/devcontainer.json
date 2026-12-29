@@ -33,7 +33,7 @@
   // are under "Git hooks" in CONTRIBUTING.md. The entries of an object run in parallel, and git
   // locks its config file for a write, so each file's writes sit in one entry.
   "postStartCommand": {
-    "repository": "git config core.hooksPath .githooks && git config merge.ff false && git config pull.ff only && git config merge.adr-index.driver '.githooks/merge-adr-index %O %A %B %S %X %Y'"
+    "repository": "git config core.hooksPath .githooks && git config merge.ff false && git config pull.ff only && git config merge.adr-index.driver 'nuc hook merge-adr-index %O %A %B %S %X %Y'"
   },
 
   // Runs inside the container once it is created. ShellCheck is the release
@@ -70,8 +70,9 @@
     // the first cargo call (OPS-dev-container-pins-and-reaches).
     "ghcr.io/devcontainers/features/rust:1": {},
     // nuc, released and checksum-verified, the binary the git hooks under .githooks/ hand their
-    // work to; without it they run no check and only guard main (NUC-hooks-run-nuc §4, §7). The
-    // lock pins the release; no gate runs a build of this tree (SEC-gates-run-a-released-nuc).
+    // work to; without it they run no check and only guard main
+    // (NUC-hooks-and-index-run-nuc §4, §7). The lock pins the release; no gate runs a build of this
+    // tree (SEC-gates-run-a-released-nuc).
     "ghcr.io/hivevm/features/nuc:0": {}
   },
 

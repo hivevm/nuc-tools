@@ -19,7 +19,7 @@
 #      '$(', or a backquote; or after 'env' with its options and assignments, 'exec', 'command',
 #      'time', 'xargs', or a '-c', as a table runs a shell without quotes. Three places run it and
 #      are not read for it: the hooks .githooks/nuc.blobs pins, which are the template's shims
-#      (.agents/lib/pin.sh); a step of a workflow whose 'run:' is 'nuc gate'; and 'nuc sense
+#      (pinned_files below); a step of a workflow whose 'run:' is 'nuc gate'; and 'nuc sense
 #      <name>', by the bare name, the port of a sensor the template no longer ships as a script, in
 #      a script or a table. Nor is a 'run:' right after a single quote, the step a message names,
 #      read as a 'run:' value.
@@ -31,7 +31,8 @@
 #      hook's self-test is no longer read: those left with the template's scripts at v0.15.0.
 #   6. A nuc.toml whose minimum is newer than release/gate/VERSION, or a nuc.toml without that file.
 #
-# And where the Dev Container would install a 'nuc' its shims refuse (clause 4; NUC-hooks-run-nuc
+# And where the Dev Container would install a 'nuc' its shims refuse (clause 4;
+# NUC-hooks-and-index-run-nuc
 # §5). The keys of these findings end their messages, and their cases stand in
 # .github/scripts/fixtures/check-gates.txt:
 #
@@ -73,8 +74,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../.agents/lib/bash.sh"
 
 # shellcheck source-path=SCRIPTDIR source=../../scripts/lib/check.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/lib/check.sh"
-# shellcheck source-path=SCRIPTDIR source=../../.agents/lib/pin.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../.agents/lib/pin.sh"
 # shellcheck source-path=SCRIPTDIR source=../../.agents/lib/root.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../.agents/lib/root.sh"
 usage=".github/scripts/check-gates.sh [--root <dir>]"
@@ -86,6 +85,23 @@ NOT_READ=(scripts/check-build.sh .github/scripts/check-gates.sh .github/scripts/
 INSTALL='release/install-nuc.sh release/gate/SHA256SUMS release/gate/VERSION'
 GATE_STEP='^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]*nuc[[:space:]]+gate([[:space:]]|$)'
 SENSE='(^|[^A-Za-z0-9_./-])nuc[[:space:]]+sense[[:space:]]+[a-z]'
+# The hooks .githooks/nuc.blobs pins by their blobs, another repository's files this tree carries
+# unchanged (NUC-hooks-and-index-run-nuc §2): a line '<blob> <hook>' of one of the five hooks names
+# one, its blob a git object name of SHA-1 or of SHA-256; any other line names none. Template
+# release v0.18.0 deleted the library that read them, .agents/lib/pin.sh, so the script reads them
+# itself.
+pinned_files() {
+  local blob hook rest
+  [[ -f "$1/.githooks/nuc.blobs" ]] || return 0
+  while read -r blob hook rest || [[ -n "$blob" ]]; do
+    hook="${hook%$'\r'}"
+    [[ "$blob" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ && -z "$rest" ]] || continue
+    case "$hook" in
+      merge-adr-index | pre-commit | pre-merge-commit | pre-push | reference-transaction)
+        echo ".githooks/$hook" ;;
+    esac
+  done < "$1/.githooks/nuc.blobs"
+}
 declare -A pinned=()
 while IFS= read -r f; do pinned["$f"]=1; done < <(pinned_files "$ROOT")
 

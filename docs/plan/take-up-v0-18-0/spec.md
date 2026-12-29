@@ -4,8 +4,9 @@
 
 This repository carries template release v0.17.0, and `nuc` knows no release later than v0.17.0.
 Template release v0.18.0 came out on 2026-12-28 with nuc 0.16.2 as its minimum. A derived project
-that takes it up gets a tree that `nuc` reads as v0.17.0, and a tree that cites the successor of
-NUC-hooks-run-nuc, which `nuc`'s own messages name only by a spelling in two parts. This repository
+that takes it up gets a tree that `nuc` reads as v0.17.0, and a tree that cites
+NUC-hooks-and-index-run-nuc, which `nuc`'s own messages name only by a spelling in two parts. This
+repository
 also still runs `nuc` 0.16.2 in its hooks, its gate, and its Dev Container, though 0.16.4 is
 released.
 
@@ -20,8 +21,9 @@ own files merged with the template's where both changed. It runs `nuc` 0.16.4. A
 
 - `nuc` places a tree of v0.18.0 at v0.17.0, the newest release it knows (API-floor-at-v0-16-0);
   `tests/releases.rs` holds the list of known releases to one.
-- `nuc`'s messages cite NUC-hooks-run-nuc, and move the citation to the successor of
-  NUC-hooks-run-nuc where the tree holds that file (API-own-citations-follow-the-successor); the
+- `nuc`'s messages cite the old ADR, and move the citation to its successor
+  NUC-hooks-and-index-run-nuc where the tree holds that file
+  (API-own-citations-follow-the-successor); the
   unit tests of `explain` pin the table of successors.
 - `nuc upgrade v0.18.0` on this tree, tried on 2026-12-28, wrote 27 files, deleted 2, and listed 27
   for a merge by hand. A script of the adapter sources the deleted `.agents/lib/pin.sh`, and the
@@ -39,8 +41,9 @@ own files merged with the template's where both changed. It runs `nuc` 0.16.4. A
 
 1. As a maintainer of a derived project, I want `nuc` to know v0.18.0, so that a check reads my tree
    as the release it carries.
-2. As a maintainer of a derived project, I want `nuc`'s messages to cite the successor of
-   NUC-hooks-run-nuc where my tree holds it, so that the citation leads to the ADR in force.
+2. As a maintainer of a derived project, I want `nuc`'s messages to cite
+   NUC-hooks-and-index-run-nuc where my tree holds it, so that the citation leads to the ADR in
+   force.
 3. As the maintainer of nuc-tools, I want this repository on v0.18.0, so that it tests `nuc` against
    the release the projects take up.
 4. As the maintainer, I want the risky paths of this repository in `[lanes]`, so that a change to
@@ -55,10 +58,10 @@ own files merged with the template's where both changed. It runs `nuc` 0.16.4. A
 - `nuc` adds v0.18.0 to the releases it knows. No check changed at v0.18.0, so the lists per release
   carry v0.17.0's for it. The successor is spelt whole once the tree holds its file.
 - The take-up follows the template's notes: `nuc upgrade v0.18.0`, the map line of the notes, from
-  NUC-hooks-run-nuc to its successor, through `nuc remap` outside `docs/adr/`, the driver
+  the old ADR to NUC-hooks-and-index-run-nuc, through `nuc remap` outside `docs/adr/`, the driver
   configuration, the merge by hand of what `nuc upgrade` lists, the lines the longer identifier
   pushes past the width, the findings of the new rules, and the README line. Project ADRs that cite
-  NUC-hooks-run-nuc move by hand (NUC-decisions-are-proposed-then-accepted §6).
+  the old ADR move by hand (NUC-decisions-are-proposed-then-accepted §6).
 - `[lanes]` names the risky paths: the release tooling and its workflow, the git transport of the
   shell, and the Action with the reference shims. The human chose them on 2026-12-28.
 - The *Last design revision* line counts to 150 changes, as the template's notes advise; the human

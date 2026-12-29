@@ -28,14 +28,16 @@ CI is the gate a change cannot pass with a build of itself. It still holds that 
 It is a release that was reviewed before the change, not a build of the change.
 
 The five git hooks are the shims of a `nuc-tools` release, pinned by their blobs
-([NUC-hooks-run-nuc](NUC-hooks-run-nuc.md)). Each hands its decision to `nuc hook`.
-NUC-hooks-run-nuc §4 asks each job of CI that runs a hook to install `nuc` from a release,
+([NUC-hooks-and-index-run-nuc](NUC-hooks-and-index-run-nuc.md)). Each hands its decision to
+`nuc hook`.
+NUC-hooks-and-index-run-nuc §4 asks each job of CI that runs a hook to install `nuc` from a release,
 verified against its checksums. The template's workflow does it by this repository's Action.
 [SEC-action-shas-declared-in-toml](SEC-action-shas-declared-in-toml.md) pins every action by
 commit SHA, kept current by Dependabot. Dependabot would move the pin of the Action to the source
 commit of a release. That commit carries no checksums and installs nothing
 ([OPS-release-tag-on-pinned-commit](OPS-release-tag-on-pinned-commit.md)). The latitude of
-NUC-hooks-run-nuc names the installer of a release, with its checksums committed, for a project
+NUC-hooks-and-index-run-nuc names the installer of a release, with its checksums committed, for a
+project
 that pins by SHA. This repository keeps that installer in its tree, `release/install-nuc.sh`. Every
 release commit carries that script, and the tree's copy is the installer the latitude means.
 
@@ -58,7 +60,8 @@ under `release/gate/`, never on the `nuc` being built.
    API-gate-runs-lists-per-release decides. It runs the project's own checks as the tables
    `[[check]]` of `nuc.toml` declare them. The hooks and CI run the same list: `nuc gate` in the
    hooks, `nuc gate --ci` in the job `checks`.
-2. **Where a gate runs `nuc`.** The hooks are the pinned shims of NUC-hooks-run-nuc, which run
+2. **Where a gate runs `nuc`.** The hooks are the pinned shims of NUC-hooks-and-index-run-nuc, which
+   run
    the `nuc` on the `PATH`. Beyond them, a gate runs `nuc` in three places alone:
    - the step of a job that runs `nuc gate`;
    - a declared check that runs `nuc sense <name>` for a sensor the template no longer ships as a
@@ -121,7 +124,8 @@ None.
 - **Have a check compare the version of the `nuc` on the local `PATH` with `release/gate/VERSION`.**
   A build carries the version of its `Cargo.toml`, so a build of the same version passes. The
   check would run only after the hook.
-- **Rewrite the shims to refuse a `nuc` that is no release.** NUC-hooks-run-nuc §1 and §2 keep the
+- **Rewrite the shims to refuse a `nuc` that is no release.** NUC-hooks-and-index-run-nuc §1 and §2
+  keep the
   shims unchanged, and a shim cannot tell a release from a build either.
 
 ## Sources / Prior art
@@ -129,7 +133,8 @@ None.
 - [`docs/SPECIFICATION.md`](../SPECIFICATION.md): G-11, and *Constraints*, on the migration.
 - [NUC-checks-run-by-nuc](NUC-checks-run-by-nuc.md): the checks, the hooks, the local gate, and the
   binary in place of the scripts.
-- [NUC-hooks-run-nuc](NUC-hooks-run-nuc.md): the hooks as pinned shims, clause 4, and its latitude
+- [NUC-hooks-and-index-run-nuc](NUC-hooks-and-index-run-nuc.md): the hooks as pinned shims, clause
+  4, and its latitude
   for a project that pins actions by SHA.
 - The release notes of template release v0.15.0, on the runner that is gone and on
   `nuc gate --ci` in the job `checks`.

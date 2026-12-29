@@ -530,7 +530,8 @@ fn read_text(
     inputs: &mut Inputs,
     links: bool,
 ) -> Result<std::collections::BTreeSet<String>, String> {
-    // The files the blob list of the hooks pins are another repository's (NUC-hooks-run-nuc §2).
+    // The files the blob list of the hooks pins are another repository's
+    // (NUC-hooks-and-index-run-nuc §2).
     let pinned = tree.read_pinned()?;
     let text = tree.read_text_files(&pinned)?;
     inputs.text_files = text.files;

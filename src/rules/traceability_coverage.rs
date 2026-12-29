@@ -44,13 +44,14 @@ pub const RULE: Rule = Rule {
 /// `nuc` carries, the template's tests are gone with its scripts, and these tests of `nuc` cite
 /// the ADR in their place (API-check-lists-hold-every-gate §5). One set stands for every
 /// release with a list, since an ADR a release lacks has no file the blob list names, and counts
-/// for nothing. `tests/releases.rs` holds the set to the markers.
+/// for nothing. `tests/releases.rs` holds the set to the markers. The old ADR of a successor
+/// `src/explain.rs` lists counts where the set holds the successor.
 pub const CITED_BY_NUC: &[&str] = &[
     "NUC-checks-run-by-nuc",
     "NUC-container-hides-host-daemon",
     "NUC-decisions-cite-tests",
     "NUC-documents-are-fixed",
-    "NUC-hooks-run-nuc",
+    "NUC-hooks-and-index-run-nuc",
     "NUC-releases-are-semver-tags",
 ];
 
@@ -148,7 +149,14 @@ pub fn cited_by_nuc(base: &super::docs_base_blobs::Base) -> Vec<String> {
         return Vec::new();
     };
     let listed = crate::adr::base_list(list);
-    let counts = |id: &str| CITED_BY_NUC.contains(&id);
+    // The old ADR of a successor counts by the successor's markers, which carry its clauses
+    // (API-own-citations-follow-the-successor).
+    let counts = |id: &str| {
+        CITED_BY_NUC.contains(&id)
+            || crate::explain::SUCCESSORS
+                .iter()
+                .any(|(old, new, _)| *old == id && CITED_BY_NUC.contains(new))
+    };
     blobs
         .iter()
         .filter(|(name, blob)| listed.get(name) == Some(blob))
@@ -434,6 +442,31 @@ mod tests {
         };
         assert_eq!(tree("b1"), [uncited(&other)]);
         assert_eq!(tree("b0"), [uncited(cited), uncited(&other)]);
+    }
+
+    /// The old ADR of a successor the set holds counts as cited on a tree that lacks the
+    /// successor, as a tree of v0.16.0 or v0.17.0 does.
+    /// Verifies: API-own-citations-follow-the-successor
+    #[test]
+    fn the_old_adr_of_a_successor_counts_by_the_successor() {
+        let (old, new, _) = crate::explain::SUCCESSORS[0];
+        assert!(CITED_BY_NUC.contains(&new));
+        let mut inputs = inputs(SPEC, &[], "");
+        inputs.adr = [(
+            format!("{old}.md"),
+            format!(
+                "# {old}: d\n\n- **Status:** 🟢 accepted\n\n## Decision\n\nWe will.\n\n\
+                 ## Enforcement\n\nA test.\n"
+            )
+            .into_bytes(),
+        )]
+        .into_iter()
+        .collect();
+        inputs.base = crate::rules::docs_base_blobs::Base {
+            blobs: Ok(vec![(format!("{old}.md"), "b1".to_owned())]),
+            list: Some(format!("b1 {old}.md\n").into_bytes()),
+        };
+        assert_eq!(messages(&inputs), Vec::<String>::new());
     }
 
     /// The ADR on the checks counts by the tests of `nuc` where its file is the listed blob, on

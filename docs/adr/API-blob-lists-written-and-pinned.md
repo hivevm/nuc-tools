@@ -10,7 +10,8 @@
 The base of a template release is fixed by blob: `docs/adr/NUC.blobs` names the blob of each `NUC-`
 ADR and of `AGENTS.md` (NUC-base-is-fixed §2). `.githooks/nuc.blobs` names the release of nuc-tools
 the hooks come from, the blob of each hook, and the `hook/` rules of that release
-(NUC-hooks-run-nuc §2). `nuc.toml` turns those rules on. A newer release replaces the hooks and the
+(NUC-hooks-and-index-run-nuc §2). `nuc.toml` turns those rules on. A newer release replaces the
+hooks and the
 list in one change. `docs/base-blobs` and `hooks/pin` read both lists. This ADR decides how the two
 lists are written, and what `hooks/pin` holds the hooks' list to.
 
@@ -172,7 +173,8 @@ None.
   hashes the base.
 - `src/rules/hooks_pin.rs`, `src/pin.rs`, and the tags of nuc-tools with their `shims/`, as they
   stood on 2026-12-26.
-- `NUC-hooks-run-nuc §2` and `.githooks/nuc.blobs` of template release v0.17.0, read at its tag.
+- `NUC-hooks-and-index-run-nuc §2` and `.githooks/nuc.blobs` of template release v0.17.0, read at
+  its tag.
 - The backlog entry on the hooks written without their pin, from ticket 13 of nuc-0-16-0.
 - The review of ticket 08 of nuc 0.16.0, on the pin list's SHA-256 names, 2026-12-27.
 - git-hash-object(1) — <https://git-scm.com/docs/git-hash-object>.

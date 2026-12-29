@@ -44,14 +44,17 @@ sandbox of a hosted agent, or a contributor who fixes one typo. A shim that refu
 git unusable. The contributor then learns `--no-verify`, which drops the guard of `main` as well.
 CI runs the checks on every pull request, so off `main` a hook is the earlier answer, not the last
 one. `main` is the exception: the template ships no setting of the host that protects it. The
-template decided this for its hooks in clause 7 of its NUC-hooks-run-nuc (hivevm/nuc#123). The
+template decided this for its hooks in clause 7 of its NUC-hooks-and-index-run-nuc (hivevm/nuc#123).
+The
 maintainer changed G-5 and Q-1 for it on 2026-12-20: G-5 decides a missing `nuc` apart from one
-that is too old. This repository carries [NUC-hooks-run-nuc](NUC-hooks-run-nuc.md) as of v0.13.3.
+that is too old. This repository carries
+[NUC-hooks-and-index-run-nuc](NUC-hooks-and-index-run-nuc.md) as of v0.13.3.
 Its clause 5 still has a hook without `nuc` refuse. That clause binds the hooks under `.githooks/`,
 which stay those of the release `.githooks/nuc.blobs` names.
 
 The template copies the shims into its `.githooks/`, pinned by their blobs
-([NUC-hooks-run-nuc](NUC-hooks-run-nuc.md)). This repository's own hooks are those shims, run on
+([NUC-hooks-and-index-run-nuc](NUC-hooks-and-index-run-nuc.md)). This repository's own hooks are
+those shims, run on
 a released `nuc` (SEC-gates-run-a-released-nuc). Git for Windows runs hooks with the sh it
 bundles, and Q-4 tests with no bash on the `PATH`.
 

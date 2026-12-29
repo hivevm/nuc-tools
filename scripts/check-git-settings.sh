@@ -5,10 +5,11 @@
 # The rule devcontainer/git-settings of nuc holds that the postStartCommand of
 # .devcontainer/devcontainer.json runs the four git settings the hooks rely on: 'git config
 # core.hooksPath .githooks', 'git config merge.ff false', 'git config pull.ff only', and 'git config
-# merge.adr-index.driver' with the driver's command as CONTRIBUTING.md writes it. This project
-# holds all four in one JSON string of that value, since the entries of an object run in parallel
-# and git locks its config file for each write: a setting can then stay unset. This check fails
-# where the value runs all four but no one string of it holds them all, the key
+# merge.adr-index.driver' with the driver's command as CONTRIBUTING.md writes it, which in a tree
+# without the shim merge-adr-index is 'nuc hook merge-adr-index' (API-index-driver-is-nuc). This
+# project holds all four in one JSON string of that value, since the entries of an object run in
+# parallel and git locks its config file for each write: a setting can then stay unset. This check
+# fails where the value runs all four but no one string of it holds them all, the key
 # gitsettings/command:split. That rule is this project's own, carried over from its change to the
 # template's check-devcontainer.sh of v0.14.5; no ADR decides it.
 #
@@ -70,7 +71,7 @@ if [[ ! -f "$ROOT/$CONFIG" ]]; then
 fi
 
 settings=("core.hooksPath .githooks" "merge.ff false" "pull.ff only"
-  "merge.adr-index.driver '.githooks/merge-adr-index %O %A %B %S %X %Y'")
+  "merge.adr-index.driver 'nuc hook merge-adr-index %O %A %B %S %X %Y'")
 post="$(top_level_value "$ROOT/$CONFIG" postStartCommand | tr '\t\n' '  ' | tr -s ' ')"
 for setting in "${settings[@]}"; do
   if [[ "$post" != *"git config $setting"* ]]; then
