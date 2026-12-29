@@ -13,8 +13,8 @@ decides (*Constraints*). It names the assets worth protecting: the gates of ever
 their repositories, and the tokens in the environments `nuc` runs in (*Threats & Forbidden
 Actions*). It puts the integrity of the gates first (Q-1). Work larger than one session is
 planned as a feature spec of tickets
-([NUC-large-work-is-planned §1](NUC-large-work-is-planned.md)), and a ticket that ports a check
-is done only when the parity harness shows no difference (Q-2).
+([NUC-large-work-is-planned §1](NUC-large-work-is-planned.md)). A change of a check is held to
+the copied fixture tables of the last bash (Q-2).
 
 The catalogue entry *Harness* offers three forms. The smallest, one agent with the human
 reviewing every change, fits a one-person tool, but it leaves the protected parts with a single
@@ -50,6 +50,10 @@ work open at a time, each session started by the maintainer.
 repository enforces and on which no rule rests
 ([NUC-main-only-via-pr §7](NUC-main-only-via-pr.md)); a second maintainer and who would decide
 which part; parallel tickets.
+
+## Latitude
+
+None.
 
 ## Alternatives considered
 

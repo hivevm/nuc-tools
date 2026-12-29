@@ -1,82 +1,13 @@
-# OPS-toolchain-checks-held-without-parity: Rust stable pinned and run behind `scripts/check-build.sh` and `scripts/check-deps.sh` as checks `nuc.toml` declares, CI's checks in `nuc gate --ci` of the one job of `checks.yml`, the platforms Linux arm64 and Windows as required jobs of a second workflow, macOS in the build of a release and of its test, the scripts of the workflows that are no gate held to a declared check, and no parity job, check, or stamp
+# OPS-toolchain-checks-held-without-parity: Rust stable pinned and run behind `scripts/check-build.sh` and `scripts/check-deps.sh` as checks `nuc.toml` declares, in `nuc gate --ci` of the one job of `checks.yml`, Linux arm64 and Windows as required jobs of a second workflow, macOS in the build of a release, the scripts of the workflows that are no gate held to a declared check, and no parity harness
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
-- **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-build.sh`, `scripts/check-deps.sh`, their tables `[[check]]` in `nuc.toml`, `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, the macOS step of the build job of the release workflow and of `.github/workflows/release-test.yml`, the `not_gates` of `nuc.toml`, the parity check `nuc.toml` declared and its self-test, which go, the stamp of the last full comparison under `.scratch/`, which goes, the checks `nuc.toml` declares whose program is `cargo` and the step of `.github/workflows/checks.yml` that runs them, the benchmark workflow, the Build, Test & Run section of `README.md`, the required checks of `CONTRIBUTING.md`, and the ruleset on `main`
-- **Supersedes:** [OPS-toolchain-checks-held-for-gate](OPS-toolchain-checks-held-for-gate.md)
+- **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-build.sh`, `scripts/check-deps.sh`, their tables `[[check]]` in `nuc.toml`, `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, the macOS step of the build job of the release workflow and of `.github/workflows/release-test.yml`, the `not_gates` of `nuc.toml`, any parity check `nuc.toml` declares and its self-test, any stamp of a comparison under `.scratch/`, the checks `nuc.toml` declares whose program is `cargo` and the step of `.github/workflows/checks.yml` that runs them, the benchmark workflow, the Build, Test & Run section of `README.md`, the required checks of `CONTRIBUTING.md`, and the ruleset on `main`
 - **Narrows:** [NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md), [NUC-checks-run-by-nuc §3](NUC-checks-run-by-nuc.md)
 - **Role:** toolchain
 
 ## Context
-
-This ADR carries every clause of OPS-toolchain-checks-held-for-gate and changes four of them. The
-parity harness is retired (TEST-copied-tables-record-the-bash): template release v0.16.0 ships no
-bash, and `nuc` 0.16.0 refuses the one tree the harness kept (API-releases-from-v0-16-0). So the
-second workflow loses its job `parity` (clause 6), `nuc.toml` loses the parity check and its
-self-test (clause 8), the ruleset loses the required check `parity` (clause 10), and the stamp of
-the last full comparison goes (clause 11). Clauses 8 and 11 keep their numbers and say what went.
-The file of the second workflow keeps its name, `parity-and-platforms.yml`. The paths and the
-required checks that name it stay as they are, and a rename is a change of its own.
-
-The rest of this section is the context of OPS-toolchain-checks-held-for-gate, as it stood.
-
-That record carried every clause of OPS-toolchain-checks-declared-for-gate. It gives clause 9 back
-the guarantee that record lost at the take-up of template release v0.15.0. From `nuc` 0.14.0 on,
-`github/check-lists` holds each script that a workflow under `not_gates` runs. A table `[[check]]`
-of `nuc.toml` or an entry of the list `nuc` carries holds it, or the rule fails
-([API-not-gates-scripts-held](API-not-gates-scripts-held.md)). This repository's `nuc.toml` names
-`minimum` 0.14.0, so the rule holds its four workflows under `not_gates`.
-
-The rest of this section is the context of OPS-toolchain-checks-declared-for-gate, as it stood.
-
-That record carried every clause of OPS-macos-tests-before-a-release and changed what the take-up of
-template release v0.15.0 moves. That release drops `scripts/check-all.sh` and its
-`# Not a gate:` lines. `nuc gate` runs the list `nuc` carries and the tables `[[check]]` of
-`nuc.toml`. The job `checks` runs `nuc gate --verbose --ci` in place of the runner
-([SEC-gate-judges-in-ci §8](SEC-gate-judges-in-ci.md)). A step `nuc gate --ci` runs every declared
-check, so a declared check needs no step of its own. The key `not_gates` of `nuc.toml` names the
-workflows that are no gate
-([API-toml-names-no-gate-workflows](API-toml-names-no-gate-workflows.md)).
-
-So clauses 4, 5, 8, and 9 name the tables `[[check]]`, `nuc gate --ci`, and `not_gates` in place
-of the runner's lines. Clause 9 loses one guarantee. `github/check-lists` failed where a workflow
-that is no gate ran a script the runner's list did not. The list `nuc` carries names no script of
-the project, so the rule no longer holds that.
-
-This ADR also restores three parts the two records before OPS-macos-tests-before-a-release had:
-
-- the workflows that publish or measure, out of scope;
-- the `Verifies:` marker by which the golden path's tests cite this ADR;
-- the platforms of the matrix `os`, among what the review holds.
-
-The rest of this section is the context of OPS-macos-tests-before-a-release, with the names of the
-runner moved.
-
-That record carried every clause of OPS-parity-skips-a-stamped-tree and of
-OPS-rust-through-the-runner. It changed one thing: macOS no longer runs on every pull request.
-
-**What macOS cost.** The two ADRs made `portability (macos-latest)` a required check of every pull
-request. GitHub's hosted macOS runners are short. On 2026-12-25 the job was cancelled twice on
-one pull request, each time with "The job was not acquired by Runner of type hosted even after
-multiple attempts". Each such cancel holds the merge until a maintainer starts the job again.
-In the runs GitHub still lists, from 2026-12-24 on, the job passed 8 times and failed none. That
-history is short, and older runs are gone.
-
-**What macOS is for.** A release of `nuc` ships the binary `nuc-aarch64-apple-darwin`, and a
-derived project runs it on macOS (Q-4). The maintainer reasoned on 2026-12-25 that macOS matters
-when a release or a Feature is published. So the test suite on macOS has to pass before a binary
-is built, not before every merge.
-
-**Where a release builds.** The release workflow builds each binary in one job per target, macOS
-among them. `.github/workflows/release-test.yml` builds the same targets the same way. It runs on
-every pull request that changes `Cargo.toml` or `Cargo.lock`. A release of `nuc` moves the version
-in both (OPS-nuc-version-by-change), so its pull request runs it.
-
-Q-4 asks that the full test suite pass in CI on each platform it names. It does not say on which
-event. The test suite in the release's build keeps macOS in CI.
-
-The rest of this section is the context of the two old ADRs, as it stood.
 
 **The toolchain.** The specification fixes the language: Rust stable with the toolchain pinned
 (*Constraints*). The supply chain asks for dependencies audited by `cargo deny` and `cargo audit` on
@@ -100,37 +31,50 @@ called for a duplication tool.
 runs them needs the network. The pre-push hook runs every check of the gate, so it needs the
 network too.
 
+**The one job.** The template runs a project's checks in one job of CI, which runs
+`nuc gate --ci` ([NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md)). The required checks name
+that job alone ([NUC-checks-run-by-nuc §3](NUC-checks-run-by-nuc.md)). `nuc gate` runs the list
+`nuc` carries and the tables `[[check]]` of `nuc.toml`. A step `nuc gate --ci` runs every declared
+check, so a declared check needs no step of its own
+([SEC-gate-jobs-split-declared-checks](SEC-gate-jobs-split-declared-checks.md)). The rule
+`checks/declared` holds each declared check to a step of `checks.yml`. The key `not_gates` of
+`nuc.toml` names the workflows that are no gate
+([API-toml-minimum-rules-workflows](API-toml-minimum-rules-workflows.md)).
+`github/check-lists` holds each script that a workflow under `not_gates` runs. A table
+`[[check]]` of `nuc.toml` or an entry of the list `nuc` carries holds it, or the rule fails
+([API-check-lists-hold-every-gate](API-check-lists-hold-every-gate.md)).
+
 `nuc.toml` declares the check `cargo fmt --all --check`, which `nuc gate` runs after the list `nuc`
-carries ([API-command-line-and-exits](API-command-line-and-exits.md)). The rule `checks/declared`
-holds each declared check to a step of `checks.yml`. The step `nuc gate --ci` counts for all of them
-([SEC-gate-judges-in-ci §8](SEC-gate-judges-in-ci.md)). `rustfmt` of another version formats the
-same code otherwise, at times. The rustup proxy `cargo` reads `rust-toolchain.toml` from the
-directory it runs in and its parents. So a step run from the root of the checkout uses the pinned
-toolchain.
+carries ([API-command-line-explains-clauses](API-command-line-explains-clauses.md)). `rustfmt` of
+another version formats the same code otherwise, at times. The rustup proxy `cargo` reads
+`rust-toolchain.toml` from the directory it runs in and its parents. So a check run from the root
+of the checkout uses the pinned toolchain.
 
-**The one job.** Template release v0.13.1 runs a project's checks in one job of CI, which calls the
-runner, and from v0.15.0 `nuc gate --ci` ([NUC-host-is-an-adapter §4](NUC-host-is-an-adapter.md)).
-The required checks name that job alone ([NUC-checks-run-by-nuc §3](NUC-checks-run-by-nuc.md)). This
-repository ran each group of checks in a job of its own until it took up v0.13.3.
+**The platforms.** Q-4 asks for the full test suite on Linux arm64, macOS, and Windows too. The
+project's scripts need bash 4.4 or later; macOS ships bash 3.2. A matrix of the one job would fail
+there. Linux arm64 and Windows stay required: a check that no merge waits for lets a red platform
+through (Q-1, Q-4).
 
-Two kinds of its work do not fit one job on Linux:
+**What macOS costs.** GitHub's hosted macOS runners are short. On 2026-12-25 a required job
+`portability (macos-latest)` was cancelled twice on one pull request, each time with "The job was
+not acquired by Runner of type hosted even after multiple attempts". Each such cancel held the merge
+until a maintainer started the job again. A release of `nuc` ships the binary
+`nuc-aarch64-apple-darwin`, and a derived project runs it on macOS (Q-4). The maintainer reasoned on
+2026-12-25 that macOS matters when a release or a Feature is published. So the test suite on macOS
+has to pass before a binary is built, not before every merge. The release workflow builds each
+binary in one job per target, macOS among them. `.github/workflows/release-test.yml` builds the
+same targets the same way, on every pull request that changes `Cargo.toml` or `Cargo.lock`. A
+release of `nuc` moves the version in both
+([OPS-nuc-minor-names-its-floor](OPS-nuc-minor-names-its-floor.md)), so its pull request runs it.
+Q-4 does not say on which event the suite runs. The test suite in the release's build keeps macOS
+in CI.
 
-- **The parity comparison.**
-  [TEST-parity-runs-as-declared-check](TEST-parity-runs-as-declared-check.md) has it as a required
-  job. It runs in six shards of 9 to 19 minutes each (CI run 50526055989). One runner would need
-  about 90 minutes a push.
-- **The platforms.** Q-4 asks for the full test suite on Linux arm64, macOS, and Windows too. macOS
-  ships bash 3.2, below the bash 4.4 that the project's scripts need. The template does not write
-  its scripts for Windows. A matrix of the one job would fail there.
-
-The comparison and the platforms Linux arm64 and Windows stay required. A check that no merge waits
-for lets a difference or a red platform through (Q-1, Q-2, Q-4).
-
-**The stamp.** Outside CI, the parity check compared the whole corpus on every run that was not
-documentation alone. On 2026-12-23, a run of the gate took 966 seconds, of which the comparison
-took 965. A session runs `nuc gate` in full before it hands off a ticket. The push of
-the same commits then runs the pre-push hook, whose gate compares the same tree a second time. That
-second run decides nothing new, and it cost about 16 minutes per push.
+**No parity harness.** Template release v0.16.0 ships no bash, and `nuc` refuses every tree below
+it ([API-floor-at-v0-16-0](API-floor-at-v0-16-0.md)). The copies of the last runner's tables are the
+record of the bash ([TEST-copied-tables-record-the-bash](TEST-copied-tables-record-the-bash.md)).
+So no job, check, or stamp compares with a runner. The file of the second workflow keeps its name,
+`parity-and-platforms.yml`. The paths and the required checks that name it stay as they are, and a
+rename is a change of its own.
 
 ## Decision
 
@@ -183,10 +127,10 @@ harness.
 12. **Sensors, by kind.**
     - *Behaviour:* the tests, tied to the decisions and criteria by `Verifies:` markers.
     - *Maintainability:* clippy's `too_many_lines` and `cognitive_complexity` raised to errors,
-      and rustc's `dead_code` through `-D warnings`. `scripts/sensor-tests-kept.sh` knows
-      `#[ignore]`. Duplication: none yet.
+      and rustc's `dead_code` through `-D warnings`. The sensor `tests-kept` of `nuc sense`
+      knows `#[ignore]`. Duplication: none yet.
     - *Architecture fitness:* `cargo deny`'s `bans`, and the structural test of the shape of the
-      code, which [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md) names.
+      code, which [ARCH-rules-ported-or-declared](ARCH-rules-ported-or-declared.md) names.
 13. **Benchmark.** The measure of Q-5 runs in a workflow of its own on a schedule, not in
     `checks.yml`: `.github/workflows/benchmark.yml`, which measures
     `nuc hook reference-transaction`.
@@ -208,32 +152,46 @@ None.
 
 ## Alternatives considered
 
-- **Keep the job `parity`** — the comparison with the last runner stays required. But the floor of
-  `nuc` 0.16.0 refuses that tree, and no later release ships bash to compare with.
+- **The parity shards as a required job, and the parity line of the runner left out in CI** —
+  what an earlier ADR decided on 2026-12-23. The
+  comparison ran in six shards of 9 to 19 minutes each (CI run 50526055989), since one runner would
+  have needed about 90 minutes a push. It did not stand: the harness is retired, and the floor of
+  `nuc` refuses the tree it compared.
+- **Outside CI, a stamp of the last full comparison that passed** — what
+  an earlier ADR added. A run of the gate took 966
+  seconds, of which the comparison took 965, and the pre-push hook compared a tree the hand-off had
+  just compared. It did not stand once no comparison runs; clause 11 keeps the stamp out.
+- **Every check behind `scripts/check-all.sh`, cargo in its own step of `checks`** — what
+  an earlier ADR decided. Template release v0.15.0 drops the
+  runner, so clauses 4, 5, and 9 name the tables `[[check]]`, `nuc gate --ci`, and `not_gates`.
+- **macOS required on every pull request** — what two earlier
+  ADRs decided. A merge waits on GitHub's macOS runners, which are
+  short. A cancel holds it until a maintainer starts the job again.
+- **macOS in the build of a release, through the runner's lines** — what
+  an earlier ADR decided. Clause 7 carries it; the names
+  of the runner it read did not stand.
+- **Clause 9 with no hold on the scripts** — what an earlier ADR decided, before a release of `nuc`
+  could hold them. The review read which scripts such a workflow runs. A script no table runs could
+  reach CI alone, where the local gate never runs it.
+- **Keep the job `parity`** — what an earlier ADR decided, its successor this
+  ADR. The comparison with the last runner stays required. But the floor of `nuc` refuses that
+  tree, and no later release ships bash to compare with.
 - **Rename the second workflow to `platforms.yml`** — the name would say what the file holds. But
   SEC-gates-run-a-released-nuc and this ADR name the file, and the required checks name its jobs by
   the workflow. A rename moves them all for a name alone, so it waits for a change of its own.
-
-- **Clause 9 with no hold on the scripts** — what OPS-toolchain-checks-declared-for-gate decided,
-  before a release of `nuc` could hold them. The review read which scripts such a workflow runs,
-  and a script no table runs could reach CI alone, where the local gate never runs it.
-- **macOS required on every pull request** — what the old ADRs decided. A merge waits on GitHub's
-  macOS runners, which are short. A cancel holds it until a maintainer starts the job again.
-- **macOS in a workflow of its own, on the paths of a release, weekly, and by hand** — the first
-  draft of this ADR. It adds a workflow and an entry of `not_gates`. It does not stop a release
-  whose macOS is red, since the tag does not wait for it.
+- **macOS in a workflow of its own, on the paths of a release, weekly, and by hand** — it adds a
+  workflow and an entry of `not_gates`. It does not stop a release whose macOS is red, since the
+  tag does not wait for it.
 - **macOS in the release workflow alone** — the hard stop, and nothing more. A red macOS then shows
   only after the tag is pushed, and the tag has to be withdrawn.
 - **macOS weekly on a schedule** — it catches what moves without a commit, such as the runner
   image. But a red result there stops nothing, and the release's build catches the same.
-- **Everything in the one job** — it follows the template without a narrowing. A push would wait
-  about 90 minutes for the comparison, and Q-4 would hold on one platform.
-- **The one job as a matrix over platforms and shards** — the template allows a matrix. But each
-  entry would run every check again, and the project's scripts do not run on macOS or Windows.
+- **Everything in the one job** — it follows the template without a narrowing. Q-4 would hold on
+  one platform.
+- **The one job as a matrix over platforms** — the template allows a matrix. But each entry would
+  run every check again, and the project's scripts do not run on macOS or Windows.
 - **A job of `checks.yml` per script** — what the record decided first. The rule
-  `github/check-lists` of template release v0.13.3 fails on a gate job that runs a script itself.
-- **The old jobs kept, the rule `github/check-lists` left out** — no change of CI. But every later
-  take-up would merge the workflow and the runner by hand again.
+  `github/check-lists` fails on a gate job that runs a script itself.
 - **The platform jobs not required, recorded** — a workflow of their own that does not gate the
   merge. A red platform slips through whenever nobody waits for it, and Q-4 holds only by habit.
   For Linux arm64 and Windows this still holds. For macOS, clause 7 makes the release wait instead.
@@ -252,17 +210,17 @@ None.
 - **A duplication tool (jscpd)** — none yet. The design revision adds it if duplication shows up.
 - **The Q-5 benchmark in `checks.yml`** — the runners' timing noise would gate every push on a
   number that moves without a change.
-- **Every cargo call behind the two scripts** — what the record decided first. The step of a
-  declared check runs its own vector, so the example `cargo fmt --all --check` was ruled out.
+- **Every cargo call behind the two scripts** — what the record decided first. A declared check
+  runs its own vector, so the example `cargo fmt --all --check` was ruled out.
 - **Another example** — a declared check whose program is not `cargo`, such as `git diff --check`.
   It avoids the exception, but drops the example the maintainer chose with the feature spec. On a
   clean checkout in CI, `git diff --check` decides nothing.
 - **No declaration** — the tables stay tested on fixtures alone. The repository would not run the
   feature it ships, and `checks/declared` would hold nothing here.
-- **A step of its own for each declared check** — what the record before this one had. A step
-  `nuc gate --ci` runs every declared check, so a second step runs it twice.
-- **The `# Not a gate:` lines kept as comments of `nuc.toml`** — they would read as before. But no
-  rule reads a comment, and `not_gates` is the key the rule reads.
+- **A step of its own for each declared check** — a step `nuc gate --ci` runs every declared check,
+  so a second step runs it twice.
+- **Comment lines that name the workflows that are no gate** — they would read as the runner's
+  `# Not a gate:` lines did. But no rule reads a comment, and `not_gates` is the key the rule reads.
 
 ## Sources / Prior art
 
@@ -270,11 +228,9 @@ None.
   2026-12-25: "The job was not acquired by Runner of type hosted even after multiple attempts", and
   "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue
   times."
-- The runs of `parity-and-platforms.yml` that GitHub listed on 2026-12-25, from 2026-12-24 on.
-- Template release v0.13.3: the rule `github/check-lists` of `scripts/host/github/check-github.sh`,
-  and its table.
-- The release notes of template release v0.15.0, on the runner that is gone, the tables
-  `[[check]]`, and `nuc gate --ci` in the job `checks`.
+- The runs of `parity-and-platforms.yml` that GitHub listed on 2026-12-25, from 2026-12-24 on: the
+  job on macOS passed 8 times and failed none.
+- Template release v0.13.3: the rule `github/check-lists` and its table.
 - CI run 50526055989 of this repository: the times of the six shards.
 - The catalogue entry [*Toolchain*](../../.agents/skills/propose-adr/concepts/toolchain.md) and the
   Rust row of its table.
@@ -285,11 +241,9 @@ None.
   `rust-toolchain.toml` file.
 - `cargo fmt --help` of the toolchain 1.99.1: `--all` formats all packages and their local
   path-based dependencies, and `--check` runs rustfmt in check mode. Read on 2026-12-15.
-- [API-not-gates-scripts-held](API-not-gates-scripts-held.md): the hold of clause 9, from `nuc`
-  0.14.0 on.
-- [SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md) and
-  [API-command-line-and-exits](API-command-line-and-exits.md): the declared checks and their fourth
-  list.
+- [API-check-lists-hold-every-gate](API-check-lists-hold-every-gate.md): the hold of clause 9.
+- [SEC-gate-jobs-split-declared-checks](SEC-gate-jobs-split-declared-checks.md) and
+  [API-command-line-explains-clauses](API-command-line-explains-clauses.md): the declared checks.
 
 ## Consequences
 
@@ -337,13 +291,13 @@ None.
   where no step of the job `checks` runs `nuc gate --ci`.
 - The rule `checks/declared` of `nuc` holds each table `[[check]]` of both scripts to the step
   `nuc gate --ci`.
-- A test of the workflows holds clause 7, and cites this ADR. It fails where the matrix of
+- `tests/macos_at_release.rs` holds clause 7, and cites this ADR. It fails where the matrix of
   `portability` names a macOS runner. It also fails where the build job of the release workflow or
   of `release-test.yml` lacks a step on macOS that runs `scripts/check-build.sh` before the build.
 
 **Not mechanically decidable:** the review holds that the second workflow has no second job. It
-holds that no file writes or reads a stamp, clause 11, and that no table `[[check]]` runs a
-parity harness, clause 8. It also holds that the list after the
-markers matches its matrices. It holds that the values of the matrix
-`os` of `portability` match the platforms Q-4 names. Clauses 6 and 7 except Linux x64 and macOS. A
-maintainer holds the ruleset against `CONTRIBUTING.md`, since no test of this repository reaches it.
+holds that no file writes or reads a stamp, clause 11, and that no table `[[check]]` runs a parity
+harness, clause 8. It also holds that the list after the markers matches its matrices. It holds
+that the values of the matrix `os` of `portability` match the platforms Q-4 names. Clauses 6 and 7
+except Linux x64 and macOS. A maintainer holds the ruleset against `CONTRIBUTING.md`, since no test
+of this repository reaches it.

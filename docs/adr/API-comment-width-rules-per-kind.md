@@ -1,17 +1,36 @@
-# API-comment-width-rules-per-kind: The rule `comments/width` holds a comment line of code to the width of Markdown prose, `comments/python` and `comments/proto` the comments of Python and proto, and `workflows/width` every line of a workflow, each where `nuc.toml` turns it on, and each leaves out a file marked generated or vendored
+# API-comment-width-rules-per-kind: Four rules hold comment lines of code, and every line of a workflow, to the width of Markdown prose where `nuc.toml` turns them on, and leave out a file marked generated or vendored
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the rules `comments/width`, `comments/python`, `comments/proto`, and `workflows/width`, the files and lines they read, the attributes by which they leave a file out, their reasons, their `nuc explain` texts, and their entry in the list `nuc` carries
-- **Supersedes:** [API-rule-comments-width-leaves-vendored](API-rule-comments-width-leaves-vendored.md)
 
 ## Context
 
-This ADR carries the decision of API-rule-comments-width-leaves-vendored over word for word, with
-three new rules. `comments/width` itself is unchanged. Clauses 9 to 12 are new, clause 8 runs
-the new rules from the same entry, and clause 2 names the lines of each rule. The Enforcement gains
-a case of each rule.
+`docs/prose-width` holds a line of Markdown prose to 100 columns, so that a diff shows the sentence
+that changed. Nothing else held a comment line of code to it. rustfmt on stable and Prettier leave
+a comment as written, and nothing formats the comments of shell, YAML, or TOML. So only review saw
+a comment that runs past. A derived project kept a check of its own for it, about 250 lines with
+its self-test (nuc-tools#225). This repository kept one too, `scripts/check-comment-width.sh`,
+until `nuc` 0.14.0 carried the rule.
+
+The template ships no such check, so the rules change no check of a template release. A rule turns
+on only where `nuc.toml` lists it, so an update of `nuc` turns nothing on
+(API-toml-minimum-rules-workflows §2). Q-6 asks that a green project stay green when `nuc` updates.
+The maintainer decided on 2026-12-26 that the rule is off until a project names it.
+
+A derived project keeps a copy of an upstream crate under `vendor/`, patched in three changes that
+an ADR of the project names (hivevm/nuc-tools#250). With `comments/width` on, 69 comment lines of
+that copy run past column 100. Marking the copy `linguist-generated` claims what is not true. The
+copy is upstream's source, and its patches are the project's. The mark also silences
+`docs/prose-width` and `docs/adr-refs` on the marked files. GitHub folds a generated file in a
+diff, so the review of a change to a patch sees less.
+
+GitHub's Linguist defines `linguist-vendored` for third-party code. It leaves such a file out of
+the language statistics and does not fold it in a diff. A project that keeps a copy of upstream's
+code marks it so already, or can, without a false claim. The width of upstream's comments is
+upstream's, as the width of a generated file is its generator's. The maintainer chose on
+2026-12-27 to take #250 up in `nuc` 0.16.0. Every other rule keeps reading such a file.
 
 hivevm/nuc-tools#251 asks for the width of three more kinds of line:
 
@@ -21,52 +40,13 @@ hivevm/nuc-tools#251 asks for the width of three more kinds of line:
   or expression is as hard to review in a diff as a long comment.
 
 Each kind is a rule of its own, so that a project turns on the kinds it has. A new rule ships off
-(Q-6). The maintainer decided on 2026-12-28 that each stays off until `nuc.toml` names it. Each runs
-from the entry `Comment line width`, which is skipped while `nuc.toml` leaves all its rules off, as
-API-rules-read-the-carried-list §3 has it for an entry whose rules are off. The width, the line
-that cannot break, and the files left out are those of `comments/width`.
-
-The rest of this section is the context of API-rule-comments-width-leaves-vendored, as it stood.
-
-This ADR carries the decision of API-rule-comments-width over word for word, with three changes:
-
-- **The vendored file.** Clause 3 leaves out a file the attribute `linguist-vendored` marks, beside
-  one marked `linguist-generated`.
-- **The floor.** Clause 1 named v0.14.2 as the first release the rule decides. `nuc` decides the
-  template releases from v0.16.0 on (API-releases-from-v0-16-0 §1), so clause 1 names the releases
-  `nuc` decides.
-- **The list.** Clause 8 named the list of v0.15.0. `nuc` carries the list of v0.16.0, as
-  API-gate-runs-the-carried-list decides, and the entry stands in it.
-
-A derived project keeps a copy of an upstream crate under `vendor/`, patched in three changes that
-an ADR of the project names (hivevm/nuc-tools#250). With `comments/width` on, 69 comment lines of
-that copy run past column 100. The rule left out only a file marked `linguist-generated` and a
-pinned file, so the project marked the copy `linguist-generated`. That mark claims what is not
-true. The copy is upstream's source, not generated, and its patches are the project's. It also
-silences `docs/prose-width` and `docs/adr-refs` on the marked files. GitHub folds a generated file
-in a diff, so the review of a change to a patch sees less.
-
-GitHub's Linguist defines `linguist-vendored` for third-party code: it leaves such a file out of the
-language statistics and does not fold it in a diff. A project that keeps a copy of upstream's code
-marks it so already, or can, without a claim that is false. The width of upstream's comments is
-upstream's, as the width of a generated file is its generator's. The maintainer chose on
-2026-12-27 to take #250 up in `nuc` 0.16.0. Every other rule keeps reading such a file.
-
-The rest of this section is the context of API-rule-comments-width, as it stood.
-
-`docs/prose-width` holds a line of Markdown prose to 100 columns, so that a diff shows the sentence
-that changed. Nothing holds a comment line of code to it. rustfmt on stable and Prettier leave a
-comment as written, and nothing formats the comments of shell, YAML, or TOML. So only review sees a
-comment that runs past. A derived project keeps a check of its own for it, about 250 lines with its
-self-test (nuc-tools#225). This repository keeps one too, `scripts/check-comment-width.sh`.
-
-The template ships no such check, at v0.14.5 or later, so the rule changes no check of a template
-release. A rule turns on only where `nuc.toml` lists it, so an update of `nuc` turns nothing on
-(API-toml-rules-and-hooks §2). Q-6 asks that a green project stay green when `nuc` updates. The
-maintainer decided on 2026-12-26 that the rule is off until a project names it.
+(Q-6). The maintainer decided on 2026-12-28 that each stays off until `nuc.toml` names it.
 
 The list `nuc` carries for a release holds every rule `nuc check` runs at that release in exactly
-one entry. An entry of rules that `nuc.toml` leaves off whole is shown as skipped.
+one entry (API-gate-runs-lists-per-release §1). An entry of rules that `nuc.toml` leaves off whole
+is shown as skipped (API-gate-runs-lists-per-release §1). The four rules run from the entry
+`Comment line width`. The width, the line that cannot break, and the files left out are those of
+`comments/width`.
 
 ## Decision
 
@@ -159,9 +139,9 @@ generated or vendored.
   practice.
 - **Every line of a workflow, comments included, under `workflows/width` alone** — no overlap. But
   a comment line over the width would then be two findings where `comments/width` is on too.
-- **`linguist-generated` alone, as API-rule-comments-width left out** — no new attribute. A project
-  with a vendored copy marks it generated, which is untrue, silences the docs rules on it, and folds
-  it in a diff.
+- **`linguist-generated` alone** — what an earlier ADR left out. No new attribute. A project with a
+  vendored copy marks it generated, which is untrue, silences the docs rules on it, and folds it in
+  a diff.
 - **`linguist-vendored` left out by every rule that leaves out a generated file** — one meaning for
   both attributes. But a vendored file is source a project ships, and a link in it or its citation
   of an ADR still counts. The finding of #250 is about the width of upstream's comments alone.
@@ -170,7 +150,7 @@ generated or vendored.
   the file for one rule.
 - **`vendor/` left out by its name** — no attribute to set. But a name is a convention of some
   ecosystems only, and a project's own directory of that name would be left out unasked.
-- **On in the list of v0.15.0 for every tree.** Every project would be held, but one with a long
+- **On in the list for every tree.** Every project would be held, but one with a long
   comment turns red when `nuc` updates, against Q-6.
 - **The rule in the entry `Documentation consistency`.** No new label, but that entry's line would
   name the rule as off on every tree that leaves it off, and the width of code is no
@@ -192,8 +172,9 @@ generated or vendored.
   <https://github.com/github-linguist/linguist/blob/main/docs/overrides.md>.
 - git, *gitattributes*, the states of an attribute, and *git-check-attr*.
 - nuc-tools#225, and the description of the derived project's check.
-- This repository's `scripts/check-comment-width.sh`: the `//` and `#` families of `.rs`, `.sh`,
-  `.yml`, and `.yaml`, the line that cannot break, the `# Inputs:` line, and characters as columns.
+- This repository's former `scripts/check-comment-width.sh`: the `//` and `#` families of `.rs`,
+  `.sh`, `.yml`, and `.yaml`, the line that cannot break, the `# Inputs:` line, and characters as
+  columns.
 - rustfmt, `wrap_comments`, unstable and off on stable —
   <https://rust-lang.github.io/rustfmt/?search=wrap_comments>.
 - Prettier, *Rationale*, *Comments* — <https://prettier.io/docs/rationale#comments>: comments are
@@ -208,7 +189,7 @@ generated or vendored.
 - Negative: the rule reads every file git lists. It is one of the slower rules on a large tree, and
   it now reads a second attribute.
 - Negative: a file marked vendored by mistake is left out of the width silently.
-- Neutral: the list of v0.16.0 shows the entry, skipped on a tree that leaves the rule off.
+- Neutral: the list shows the entry, skipped on a tree that leaves the rules off.
 - Positive: a project with Python, proto, or long workflows holds them to the same width, by the
   rules it turns on.
 - Negative: four rules read the files git lists from one entry, and the entry's label names

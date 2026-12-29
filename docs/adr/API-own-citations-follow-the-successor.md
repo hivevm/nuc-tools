@@ -1,26 +1,11 @@
-# API-own-citations-follow-the-successor: Where a tree holds the file of a `NUC-` successor that keeps the clause numbers, `nuc`'s own citations in its findings name it, and `nuc explain` answers for it
+# API-own-citations-follow-the-successor: `nuc`'s own citations, and `nuc explain`, name a `NUC-` successor that keeps the clause numbers where the tree holds its file
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the table of successors in `src/explain.rs`, the citations in the findings and refusals of the rules `nuc check` and `nuc gate` run, `nuc explain <ADR> [§n]` for a successor, and their tests
-- **Supersedes:** [API-citations-follow-the-successor](API-citations-follow-the-successor.md)
 
 ## Context
-
-This ADR carries the decision of API-citations-follow-the-successor over word for word, but for
-what counts as a citation in clause 1. Under it, nuc 0.16.2 and 0.16.3 moved every occurrence of
-the old identifier in a message, also one a finding quotes from the tree. On a tree on v0.18.0,
-`docs/adr-refs` and `traceability/citations` then report a line that cites `NUC-hooks-run-nuc` as
-`cites 'NUC-hooks-and-index-run-nuc', which is superseded by NUC-hooks-and-index-run-nuc`. The
-finding names an identifier the line does not hold, and calls the successor superseded by itself.
-This repository's trial of `nuc upgrade v0.18.0` showed 77 such findings on 2026-12-28.
-
-Every citation of `nuc`'s own messages names a clause: `(NUC-hooks-run-nuc §3, §4)`. A finding
-that quotes the tree quotes an identifier alone, `'NUC-hooks-run-nuc'`. The maintainer chose on
-2026-12-28 that only `nuc`'s own citations move, in a patch before the take-up of v0.18.0.
-
-The rest of this section is the context of API-citations-follow-the-successor, as it stood.
 
 The messages of `nuc` cite the template's `NUC-` ADRs with their clauses, such as
 `(NUC-hooks-run-nuc §3, §4)` in `devcontainer/nuc:outdated`. The template's release v0.18.0 accepts
@@ -28,18 +13,22 @@ The messages of `nuc` cite the template's `NUC-` ADRs with their clauses, such a
 the same numbers and adds clause 8, the driver of the ADR index. The template reported on #270, on
 2026-12-28, that a tree on v0.18.0 then reads citations of an ADR its record marks as superseded.
 
-`nuc` decides every template release from its floor on, so one binary serves trees with either
-record. Which `NUC-` files a tree holds says which record it carries. The shims of the hooks cite
-`NUC-checks-run-by-nuc` in the same way, and `traceability/sensor-tests` asks the tree whether the
-file of that ADR exists.
+`nuc` decides every template release from its floor on (API-floor-at-v0-16-0). So one binary
+serves trees with either record. Which `NUC-` files a tree holds says which record it carries. The
+shims of the hooks cite `NUC-checks-run-by-nuc` in the same way, and `traceability/sensor-tests`
+asks the tree whether the file of that ADR exists.
 
 The record of this repository carries v0.17.0 and lacks the successor's file. So the `decides`
 entries of the rules keep naming `NUC-hooks-run-nuc`. The docs check fails on a citation of an ADR
 without a file, so the source spells the successor in two parts.
 
-The maintainer decided on 2026-12-28 that 0.16.2 moves the citations and the lookup of
-`nuc explain`. The coverage of the successor by the tests of `nuc`, and its clause 8, follow when
-this repository takes up v0.18.0.
+Every citation of `nuc`'s own messages names a clause: `(NUC-hooks-run-nuc §3, §4)`. A finding
+that quotes the tree quotes an identifier alone, `'NUC-hooks-run-nuc'`. Moving that quote too
+makes a finding name an identifier the line does not hold. `docs/adr-refs` and
+`traceability/citations` then call the successor superseded by itself. This repository's trial of
+`nuc upgrade v0.18.0` showed 77 such findings on 2026-12-28. The maintainer chose that day that only
+`nuc`'s own citations move. The coverage of the successor by the tests of `nuc`, and its clause 8,
+follow when this repository takes up v0.18.0.
 
 ## Decision
 
@@ -73,8 +62,9 @@ None.
 
 ## Alternatives considered
 
-- **Move every occurrence, as the old decision did** — a finding then quotes the tree wrongly,
-  and calls the successor superseded by itself.
+- **Move every occurrence of the old identifier** — what nuc 0.16.2 and 0.16.3 did, under the first
+  form of this decision. A finding then quotes the tree wrongly, and calls the successor superseded
+  by itself.
 - **Leave out the occurrences inside single quotes** — the quotes of the tree stand in them. But
   an apostrophe of the prose, such as "the project's", would shift every count after it.
 - **Leave out the findings of the rules that read citations** — `docs/adr-refs` and the
@@ -84,7 +74,7 @@ None.
 - **Cite both** — "NUC-hooks-run-nuc or its successor". But each message grows, and the reader has
   to know which record the tree carries.
 - **Wait for the take-up of v0.18.0** — the usual path. But v0.18.0 names `minimum = "0.16.2"`,
-  so its trees run this release first.
+  so its trees run that release first.
 - **A per-rule choice in each message** — each rule asks for the file. But three rules hold the
   same citation, and the refusals too, so one place in the shell serves them all.
 
@@ -116,7 +106,7 @@ The unit tests of `src/explain.rs` and `tests/contract.rs` must cite this ADR wi
   successor on a tree with it;
 - that an identifier that starts or ends with the old one stays;
 - that `nuc explain <successor> §n` lists what the old ADR lists for a shared clause, and exits 2
-  beyond them.
+  beyond them;
 - that an occurrence without a clause, such as `'NUC-hooks-run-nuc'`, stays;
 - that on a tree with the successor's file, `docs/adr-refs` and `traceability/citations` quote a
   citation of the old ADR as the line holds it.

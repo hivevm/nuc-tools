@@ -44,7 +44,7 @@
 //! The tree of `check-budget.txt` is written as its header describes it, with the stand-in README
 //! and a `nuc.toml` that turns on `budget/list` and `budget/size`, but its list, the header's
 //! `scripts/budget.txt`, lies at `docs/budget.txt`, where a tree without the runner holds it, and
-//! the case's subjects name it there (API-rules-read-the-carried-list). It is staged nowhere,
+//! the case's subjects name it there (API-check-lists-hold-every-gate). It is staged nowhere,
 //! since the bash's tree is not under git; its passing cases stand in the list as the Dev
 //! Container table's do.
 //! The tree of `check-boundary.txt` is written as its header describes it, with the stand-in
@@ -1230,7 +1230,7 @@ fn plain_rules_case(fixture: &Fixture, case: &Case) -> Run {
 /// and the release the list names: one the table of `hooks/pin` carries, whose shims the base
 /// writes as the hooks and whose `hook/` rules these are, so that its pin passes that rule; and one
 /// older than the running `nuc`, so that a case's newer minimum is not above it, which `nuc`
-/// refuses (API-hooks-pin-matches-sha1-blobs §8).
+/// refuses (API-blob-lists-written-and-pinned §16).
 const HOOKS_RELEASE: &str = support::SHIMS_RELEASE;
 const HOOK_RULES: [&str; 11] = [
     "hook/commit-docs",
@@ -1474,7 +1474,7 @@ fn budget_step(fixture: &Fixture, step: &str) {
 
 /// The list of the budget table's header, `scripts/budget.txt`, at the path the trees from
 /// v0.15.0 on hold it, which the case's tree holds it at and its subjects name in its place
-/// (API-rules-read-the-carried-list).
+/// (API-check-lists-hold-every-gate).
 const BUDGET_LIST: &str = "docs/budget.txt";
 
 /// The case of the budget table: an empty list, its steps, and `nuc check` with the two rules of
@@ -1789,7 +1789,7 @@ fn decided_pass(case: &Case, status: Option<&str>, code: Option<i32>, out: &str)
 
 /// The ADR by which `nuc` refuses a `nuc.toml` it cannot take, with exit 2 and a key
 /// `config/toml:<reason>` on the standard error.
-const REFUSED: &str = "API-toml-refusals-keyed";
+const REFUSED: &str = "API-toml-minimum-rules-workflows";
 
 /// What a case decided by [`REFUSED`] still holds `nuc` to: its line names the key of the refusal,
 /// and the run exits 2 with that key on the standard error. None where the run meets it, or the
@@ -1840,7 +1840,7 @@ const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 /// Each case of the copies agrees with `nuc` or stands in `tests/tables.cases`, and each case
 /// decided otherwise names an ADR in force with its reason. The cases of `check-hooks.txt` run on a
 /// base whose pin passes `hooks/pin`, so that none moves for the base.
-/// Verifies: DEV-checks-change-here-against-copies, API-hooks-pin-matches-sha1-blobs
+/// Verifies: DEV-checks-change-here-against-copies, API-blob-lists-written-and-pinned
 #[cfg(unix)]
 #[test]
 fn every_case_agrees_or_is_listed() {

@@ -4,15 +4,8 @@
 - **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** every test that needs a git repository, the test helpers that build one, the environment the tests run under, and the `HOME` they pass to git and to `nuc`
-- **Supersedes:** [TEST-fixtures-with-own-home](TEST-fixtures-with-own-home.md)
 
 ## Context
-
-This ADR carries every clause of TEST-fixtures-with-own-home and changes only where its
-enforcement finds the rule of the project layout. The project takes up template release v0.15.0,
-which drops `scripts/check-docs.sh`. Its rule `docs/project-layout` is a rule of `nuc check`.
-
-The rest of this section is the context of TEST-fixtures-with-own-home, as it stood.
 
 `nuc` reaches git only through its CLI, so that it behaves as git does
 ([SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md)); a test that mocks git
@@ -58,15 +51,24 @@ The test's processes run under a cleared environment. Their `HOME` is an empty d
 
 **Out of scope:**
 
-- the parity harness and its corpus, a decision of its own;
+- the copies of the template's tables and their runner, which
+  TEST-copied-tables-record-the-bash decides;
 - the test framework and crates;
 - the configuration the git `nuc` runs reads outside the tests, which
   SEC-git-transport-on-users-route governs;
 - a test that reads this project's own repository rather than a fixture. Its git runs as the
   developer's does, `safe.directory` included.
 
+## Latitude
+
+None.
+
 ## Alternatives considered
 
+- **The same clauses, the rule of the project layout found in `scripts/check-docs.sh`** — what
+  an earlier ADR decided. Template release v0.15.0 dropped
+  that script, and `docs/project-layout` became a rule of `nuc check`. Only the name of the check
+  its enforcement reads did not stand.
 - **Committed fixture repositories or archives** — opaque in review, and a committed `.git` is
   repository content a fork could shape.
 - **A mocked git** — fast, but it tests the mock, not git's behaviour, which the constraints chose
@@ -122,7 +124,6 @@ whose parent `HOME` holds a global configuration. That configuration sets
 merge through the merge driver's shim and the built `nuc` writes no base section. Another checks
 that a file of LF lines checks out as committed. Each fixture sets nothing of its own for the key
 under test, no conflict style and no attributes. So each test fails exactly when the global
-configuration reaches git or `nuc`. The rule `docs/project-layout` of `nuc check`
-holds every tracked top-level entry to the Project Layout of
-`CONTRIBUTING.md`. A committed fixture repository would have to be listed there. That a test does
-not mock git is review.
+configuration reaches git or `nuc`. The rule `docs/project-layout` of `nuc check` holds every
+tracked top-level entry to the Project Layout of `CONTRIBUTING.md`. A committed fixture repository
+would have to be listed there. That a test does not mock git is review.

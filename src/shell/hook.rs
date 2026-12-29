@@ -536,7 +536,7 @@ fn work_tree(dir: &Path) -> Result<Option<PathBuf>, String> {
 
 /// The hook rules turned on: without `nuc.toml`, every one that ports a bash hook; with it, those
 /// its list names, after it is read as `nuc check` reads it, fail closed
-/// (API-toml-rules-and-hooks §5).
+/// (API-toml-minimum-rules-workflows §5).
 fn turned_on(root: Option<&Path>) -> Result<Vec<&'static HookRule>, String> {
     let defaults = || hook::ALL.iter().filter(|rule| rule.ports_bash).collect();
     let Some(root) = root else {
@@ -564,7 +564,7 @@ fn merge_adr_index(args: &[&str]) -> Result<u8, String> {
     let labels = labels.unwrap_or_default();
     let dir = here()?;
     // Git runs a merge driver at the root of the work tree; a nuc.toml it cannot hold refuses
-    // here as in every hook (API-toml-rules-and-hooks).
+    // here as in every hook (API-toml-minimum-rules-workflows).
     floor(Some(&dir))?;
     turned_on(Some(&dir))?;
     let scratch = scratch_dir(&dir)?;

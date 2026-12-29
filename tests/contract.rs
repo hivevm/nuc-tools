@@ -63,7 +63,7 @@ fn what_this_nuc_cannot_read_refuses_with_the_install_hint() {
     }
 }
 
-/// Verifies: API-toml-refusals-keyed, G-5
+/// Verifies: API-toml-minimum-rules-workflows, G-5
 #[test]
 fn every_refusal_of_nuc_toml_ends_in_its_key() {
     let missing = Fixture::new("config-key-missing");
@@ -117,7 +117,7 @@ fn every_refusal_of_nuc_toml_ends_in_its_key() {
 
 /// `nuc sense` and `nuc branch` read `nuc.toml` as `nuc check` does, and each of the four
 /// refusals ends in its key there too, with exit 2 and nothing on the standard output.
-/// Verifies: API-toml-refusals-keyed
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn the_sensors_and_the_branch_scripts_refuse_nuc_toml_in_its_key() {
     let fixtures = |command: &str| {
@@ -162,7 +162,7 @@ fn the_sensors_and_the_branch_scripts_refuse_nuc_toml_in_its_key() {
     }
 }
 
-/// Verifies: API-toml-refusals-keyed
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn a_nuc_toml_that_cannot_be_read_at_all_refuses_as_unreadable_in_its_key() {
     let text = Fixture::project("config-key-bytes", CONFIG, README);
@@ -515,8 +515,8 @@ fn shim_keys() -> Vec<(String, String)> {
 }
 
 /// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]`,
-/// `[blobs/run:<reason>]` (API-nuc-blobs-writes-lists), and `[budget/run:<reason>]`
-/// (API-budget-lowers-cuts).
+/// `[blobs/run:<reason>]` (API-blob-lists-written-and-pinned), and `[budget/run:<reason>]`
+/// (API-budget-counts-and-lowers).
 fn run_keys() -> Vec<(String, String)> {
     let keyed = |run: &str, reasons: &[&str]| -> Vec<(String, String)> {
         reasons
@@ -552,7 +552,7 @@ fn branch_keys() -> Vec<(String, String)> {
 }
 
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
-/// Verifies: API-toml-refusals-keyed, API-sensors-ported-or-own
+/// Verifies: API-toml-minimum-rules-workflows, API-sensors-ported-or-own
 /// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
@@ -1796,7 +1796,7 @@ fn not_due(count: u32, of: u32) -> String {
 /// The count leaves out the changes of a spec closed after two ticket branches' merges, a pull
 /// request's and git's, and names the spec, as the bash reports it, the directories only what it
 /// counts.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn revision_due_leaves_out_the_changes_of_a_closed_spec() {
     let fixture = planned("sense-revision-closed", 2, &["s1"]);
@@ -1867,7 +1867,7 @@ fn revision_due_names_three_closed_specs_and_the_number_of_the_rest() {
 
 /// A closing merge whose range also carries a change whose message names a ticket of the open spec
 /// s2: s1 leaves out only its own change, as the bash does.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn revision_due_gives_a_closing_merge_its_own_spec_s_changes_alone() {
     let fixture = planned("sense-revision-gathered", 9, &["s1", "s2"]);
@@ -1897,7 +1897,7 @@ fn revision_due_gives_a_closing_merge_its_own_spec_s_changes_alone() {
 /// A change whose message names a ticket of a closed spec, or the spec, as a word of its own,
 /// across a wrapped line too, is left out as the bash leaves it out; one that names it inside
 /// another word, on either side, counts.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn revision_due_leaves_out_a_change_whose_message_names_a_closed_spec() {
     let fixture = planned("sense-revision-named", 9, &["s1"]);
@@ -1946,7 +1946,7 @@ fn left_line(n: u32, spec: &str) -> String {
 /// A spec closed on a side branch before the date was set there covers no change of the count,
 /// though the merge of that branch holds it: a change on main that names the spec counts, as the
 /// bash's skip of a spec closed before the line has it.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn revision_due_skips_a_spec_closed_before_the_line() {
     let fixture = Fixture::project("sense-revision-before", CONFIG, README);
@@ -1974,7 +1974,7 @@ fn revision_due_skips_a_spec_closed_before_the_line() {
 
 /// The closing merge is the innermost merge whose range holds the closing commit, and a merge of a
 /// `feat/` branch gives its spec none of its range: the bash's readings of the closing merge.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
     // A branch that closes s1 merged into another, which a pull request merges into main: the
@@ -2021,7 +2021,7 @@ fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
 /// A spec covers changes up to the oldest commit of HEAD's first-parent line that holds its closing
 /// commit, so a later change that names it counts; and a change two closed specs cover stays with
 /// the spec that took it first, the one closed last, which alone is named.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn revision_due_bounds_a_spec_at_its_closing_and_the_first_spec_keeps_a_change() {
     let bound = planned("sense-revision-bound", 9, &["s1"]);
@@ -2066,7 +2066,7 @@ fn gathered(name: &str, specs: &[&str], spec: &str, other_file: &str) -> Fixture
 /// A commit the closing merge of s1 brings in that deletes a file of the spec s2 is s2's, and
 /// counts while s2 is open. awk compares the two names as
 /// numbers where both are, so `01` is the spec `1` itself and its deletion stays with `1`.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn revision_due_leaves_a_deletion_of_another_spec_to_it() {
     let named = gathered(
@@ -2095,7 +2095,7 @@ fn revision_due_leaves_a_deletion_of_another_spec_to_it() {
 /// double, which mawk reads as text, are not decided; a name that only starts like a number, such
 /// as `infra`, compares as text, as every awk has it; and a plan directory that never held a
 /// `spec.md` is no spec, whatever its name.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
     let huge = gathered(
@@ -2138,7 +2138,7 @@ fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
 
 /// The commits the merge of a ticket branch of the open spec s2 brings in are s2's, though the
 /// same merge closes s1, so they count.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn revision_due_leaves_a_ticket_merge_of_another_spec_to_it() {
     let fixture = planned("sense-revision-ticket-elsewhere", 9, &["s1", "s2"]);
@@ -2933,7 +2933,7 @@ fn plain_rules_at(fixture: &Fixture, release: &str) -> (Option<i32>, String) {
 /// `plain-rules --require` fails on a sentence of 26 words in a project ADR that is proposed at
 /// the change, at its base, or at one commit of the range only, as the bash reports it. An ADR
 /// accepted throughout is reported only.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn plain_rules_require_fails_on_a_long_sentence_in_a_proposed_adr() {
     let long = "The session that reads this rule before it starts work must find every word of it \
@@ -2999,7 +2999,7 @@ fn plain_rules_require_fails_on_a_long_sentence_in_a_proposed_adr() {
 /// `binding-adrs` lists, whatever paths the run asks about, each path of a predecessor's *Applies
 /// to* that a proposed successor drops, as the bash reports it, the *Supersedes* field read with
 /// its continuation line, and a symbolic link at a commit no successor.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn binding_adrs_lists_the_paths_a_proposed_successor_drops() {
     let fixture = Fixture::project("sense-binding-adrs-drops", CONFIG, README);
@@ -3073,7 +3073,7 @@ fn binding_adrs_lists_the_paths_a_proposed_successor_drops() {
 /// outside its code spans and the commas, `and`, and `or` of a list, as the bash reads it: one
 /// wrapped over several lines, whose first line holds paths alone, and a list joined by `or` are
 /// not printed; prose on the first line is, whole.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn binding_adrs_sections_print_prose_by_its_words() {
     let fixture = Fixture::project("sense-binding-adrs-prose", CONFIG, README);
@@ -4257,7 +4257,7 @@ fn review_binding_binds_by_the_hand_off_commit() {
 /// The commits that change the tree after the newest one with the reviewed tree are listed, before
 /// the hand-off commit and after it, with their diff; a fold that keeps the tree and the base keeps
 /// the review, as the bash reports it.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn review_binding_lists_the_commits_after_the_review_and_keeps_it_through_a_fold() {
     let fixture = review_project("sense-review-commit-after");
@@ -4311,7 +4311,7 @@ fn review_binding_lists_the_commits_after_the_review_and_keeps_it_through_a_fold
 
 /// A hand-off commit binds nothing where it changes a file, where a trailer names no hash, or
 /// where no commit since the base has the tree it names, as the bash reports it.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn review_binding_binds_nothing_by_a_hand_off_commit_that_changes_files_or_names_no_hash() {
     let fixture = review_project("sense-review-commit-nothing");
@@ -4389,7 +4389,7 @@ fn review_binding_binds_nothing_by_a_hand_off_commit_that_changes_files_or_names
 /// pull request into main passes over it and names it, its base as written without its blanks and
 /// backticks, and one into the `feat/` branch is bound by it; a history apart from main stands on
 /// no merge base, as the bash reports it.
-/// Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+/// Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 #[test]
 fn review_binding_passes_over_a_ticket_s_hand_off_on_a_feat_branch() {
     let fixture = review_project("sense-review-commit-ticket");
@@ -4454,7 +4454,7 @@ fn review_binding_passes_over_a_ticket_s_hand_off_on_a_feat_branch() {
 
 /// A commit the review did not see is listed where its parent is none, as the root of a history
 /// merged in: its tree differs from no tree, as the bash reports it.
-/// Verifies: API-toml-rules-and-hooks
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn review_binding_lists_a_root_commit_merged_after_the_review() {
     let fixture = review_project("sense-review-commit-root");
@@ -8836,7 +8836,7 @@ fn branch_ready_is_explained_with_its_lane() {
 
 /// A `nuc.toml` with `[lanes]` reads for `nuc check`; a malformed one is refused as unreadable,
 /// naming the table and the key, and exits 2.
-/// Verifies: API-command-line-explains-clauses API-toml-refusals-keyed
+/// Verifies: API-command-line-explains-clauses API-toml-minimum-rules-workflows
 #[test]
 fn check_reads_lanes_and_refuses_a_malformed_one() {
     let fixture = Fixture::project("check-lanes", &laned_toml(), support::branch::RELEASE);
@@ -9447,7 +9447,7 @@ fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
 
 /// A `nuc.toml` naming a rule no `nuc` knows fails each check and sensor of the list with the
 /// refusal of `nuc.toml`, and the run exits 1.
-/// Verifies: API-gate-runs-lists-per-release, API-toml-refusals-keyed
+/// Verifies: API-gate-runs-lists-per-release, API-toml-minimum-rules-workflows
 #[test]
 fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
     let mut rules = docs_rules();
@@ -10591,7 +10591,7 @@ fn gate_runs_a_declared_check_alone_after_every_other_has_ended() {
 
 /// `alone` or `sensor` of another value than `true` or `false` makes `nuc.toml` unreadable for
 /// every command, and exits 2 before anything runs.
-/// Verifies: API-command-line-explains-clauses, API-toml-refusals-keyed, Q-1
+/// Verifies: API-command-line-explains-clauses, API-toml-minimum-rules-workflows, Q-1
 #[test]
 fn a_sensor_or_alone_of_another_value_is_refused_before_anything_runs() {
     for (key, cause) in [
@@ -10617,7 +10617,7 @@ fn a_sensor_or_alone_of_another_value_is_refused_before_anything_runs() {
 
 /// A `files` that is a string, or an empty array, makes `nuc.toml` unreadable for every command,
 /// naming the check and the cause, and exits 2 before anything runs.
-/// Verifies: API-command-line-explains-clauses, API-toml-refusals-keyed, Q-1
+/// Verifies: API-command-line-explains-clauses, API-toml-minimum-rules-workflows, Q-1
 #[test]
 fn a_files_of_another_type_or_an_empty_one_is_refused_before_anything_runs() {
     for (files, cause) in [
@@ -10922,7 +10922,7 @@ fn gate_only_does_not_decide_a_label_no_check_carries() {
 /// `nuc hook`, `nuc sense`, `nuc upgrade`, and `nuc gate`, each exiting 2 with the key
 /// `[config/toml:unreadable]`; the key unknown to this `nuc` names a newer one. Under a `minimum`
 /// above the running `nuc`, the same file is refused as too old.
-/// Verifies: API-command-line-explains-clauses, API-toml-refusals-keyed, Q-1
+/// Verifies: API-command-line-explains-clauses, API-toml-minimum-rules-workflows, Q-1
 #[test]
 fn every_command_refuses_a_check_table_no_nuc_reads() {
     let tables = [
@@ -11768,7 +11768,7 @@ fn gate_on_a_tree_without_the_adapter_runs_every_declared_check_and_notes_it_onc
 /// an entry of the list fails the run with `[github/check-lists:missed]`, and a label of `--only`
 /// in `checks.yml` that names no check fails it with `[github/check-lists:label]`, once though two
 /// jobs name it. `nuc check` on the same tree reports both rules, `checks/declared` among them.
-/// Verifies: API-rules-read-the-carried-list, SEC-gate-jobs-split-declared-checks
+/// Verifies: API-check-lists-hold-every-gate, SEC-gate-jobs-split-declared-checks
 #[test]
 fn gate_ci_only_fails_an_entry_of_the_list_no_job_runs() {
     let fixture = only_tree("gate-ci-only-missed");
@@ -11834,7 +11834,7 @@ fn base_tree(name: &str) -> Fixture {
 /// holds, one line a file in the byte order of the names and `AGENTS.md` last, says so on the
 /// standard error alone, and says the list is right when it runs again; the fix of the rule names
 /// the command.
-/// Verifies: API-nuc-blobs-writes-lists
+/// Verifies: API-blob-lists-written-and-pinned
 #[test]
 fn nuc_blobs_writes_the_base_list_that_base_blobs_holds() {
     let fixture = base_tree("blobs-base");
@@ -11887,7 +11887,7 @@ fn nuc_blobs_writes_the_base_list_that_base_blobs_holds() {
 
 /// `nuc blobs .githooks/nuc.blobs` rewrites only the blob lines, so that `hooks/pin` passes where
 /// the hooks are the shims of the list's release and fails where a hook was edited.
-/// Verifies: API-nuc-blobs-writes-lists
+/// Verifies: API-blob-lists-written-and-pinned
 #[test]
 fn nuc_blobs_rewrites_only_the_blob_lines_of_the_hooks_pin() {
     let release = support::SHIMS_RELEASE;
@@ -11943,7 +11943,7 @@ fn nuc_blobs_rewrites_only_the_blob_lines_of_the_hooks_pin() {
 }
 
 /// Each refusal of `nuc blobs` exits 2 with its key and leaves the list as it was.
-/// Verifies: API-nuc-blobs-writes-lists
+/// Verifies: API-blob-lists-written-and-pinned
 #[test]
 fn each_refusal_of_nuc_blobs_exits_2_with_its_key_and_writes_nothing() {
     let zero = "0".repeat(40);
@@ -11988,7 +11988,7 @@ fn each_refusal_of_nuc_blobs_exits_2_with_its_key_and_writes_nothing() {
 /// repository or naming a file in it, or under a directory that is one, is refused keyed
 /// `missing`, and nothing is written there or where the link points (Q-8); a base without a
 /// `NUC-` ADR is refused, not written empty.
-/// Verifies: API-nuc-blobs-writes-lists, Q-8
+/// Verifies: API-blob-lists-written-and-pinned, Q-8
 #[cfg(unix)]
 #[test]
 fn nuc_blobs_writes_through_no_link_and_lists_no_empty_base() {
@@ -12074,7 +12074,7 @@ fn budget_list(fixture: &Fixture) -> String {
 /// After a cut of a `NUC-` ADR, `nuc budget --lower` lowers its line to the new count and exits 0
 /// with nothing on the standard output; `budget/size` passes then, and a second run finds the
 /// list right.
-/// Verifies: API-budget-lowers-cuts
+/// Verifies: API-budget-counts-and-lowers
 #[test]
 fn nuc_budget_lower_lowers_the_line_of_a_cut_and_budget_size_passes() {
     let fixture = budget_tree("budget-cut", &[("a-rule", "🟢 accepted".to_owned(), 3)]);
@@ -12117,7 +12117,7 @@ fn nuc_budget_lower_lowers_the_line_of_a_cut_and_budget_size_passes() {
 /// line are findings on the standard output, as the budget rules give them, and the run exits 1.
 /// The lines of a deleted item and of a superseded `NUC-` ADR go; a malformed line, a line of an
 /// item two lines name, a count with a leading zero, comments, and blank lines stay.
-/// Verifies: API-budget-lowers-cuts
+/// Verifies: API-budget-counts-and-lowers
 #[test]
 fn nuc_budget_lower_moves_only_cuts_and_names_each_rise() {
     let fixture = budget_tree(
@@ -12174,7 +12174,7 @@ fn nuc_budget_lower_moves_only_cuts_and_names_each_rise() {
 
 /// Each refusal of `nuc budget` exits 2 with its key `[budget/run:<reason>]`, says so on the
 /// standard error alone, and leaves the list as it was.
-/// Verifies: API-budget-lowers-cuts
+/// Verifies: API-budget-counts-and-lowers
 #[test]
 fn nuc_budget_refuses_with_its_key_and_writes_nothing() {
     let a = cat_id("NUC", "a-rule");

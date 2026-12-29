@@ -4,19 +4,23 @@
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the version in `Cargo.toml` and `Cargo.lock` that a release of `nuc` moves, the release tag `vX.Y.Z` it names, the pull request that prepares a release, and the first entry of the list of the releases `nuc` knows in `src/placement.rs`, as it sets the minor
-- **Supersedes:** [OPS-nuc-version-by-change](OPS-nuc-version-by-change.md)
 
 ## Context
 
-OPS-nuc-version-by-change took the part of each version of `nuc` by what its changes do to a
-project. A change a project may rely on, or a change of what a rule decides, was a minor. So the
-minor of `nuc` moved at its own pace and said nothing about the template. A project reads two
-numbers that do not line up: its `Template release` line and the `minimum` of its `nuc.toml`.
+[NUC-releases-are-semver-tags §3](NUC-releases-are-semver-tags.md) says how the template picks
+major, minor, or patch. It decides the template's releases, not those of `nuc`, which this
+repository ships as binaries and an Action, and through `hivevm/features` as a Dev Container Feature
+([OPS-release-tag-on-pinned-commit](OPS-release-tag-on-pinned-commit.md)). That ADR fixes one rule
+for the version of `nuc`: the release as an interface, its tag, asset names, `SHA256SUMS`, and
+attestations, changes only with a major.
 
-The floor of `nuc` has moved with the template for three releases. `nuc` 0.14.0 decided template
-releases from v0.14.2 on, 0.15.0 from v0.15.0 (API-releases-from-v0-15-0), and 0.16.0 from v0.16.0
-(API-releases-from-v0-16-0). The first entry of `KNOWN` in `src/placement.rs` is that floor, and
-the refusals of the floor name it.
+A project reads two numbers: its `Template release` line and the `minimum` of its `nuc.toml`
+([API-toml-minimum-rules-workflows](API-toml-minimum-rules-workflows.md)). The floor of `nuc` is the
+earliest template release it decides; it refuses every tree below it
+([API-floor-at-v0-16-0](API-floor-at-v0-16-0.md)). The floor has moved with the template: `nuc`
+0.14.0 decided template releases from v0.14.2 on, 0.15.0 from v0.15.0, and 0.16.0 from v0.16.0.
+The first entry of `KNOWN` in `src/placement.rs` is that floor, and the refusals of the floor name
+it.
 
 The maintainer decided on 2026-12-28 that the minor of a release of `nuc` is the minor of its
 floor. A release that keeps the floor is a patch, whatever it adds or changes. The floor rises
@@ -30,19 +34,10 @@ what a project relies on. A reader who expects SemVer would take such a patch fo
 is why this is recorded. `nuc` is a binary, not a library: no crate depends on it, and a project
 pins it by the major tag `v0` and its `minimum`, never by a range of Cargo.
 
-The rest of this section is the context of OPS-nuc-version-by-change, as it stood.
-
-[NUC-releases-are-semver-tags §3](NUC-releases-are-semver-tags.md) says how the template picks
-major, minor, or patch. It decides the template's releases, not those of `nuc`, which this
-repository ships as binaries, an Action, and through `hivevm/features` a Dev Container Feature
-([OPS-feature-in-hivevm-features](OPS-feature-in-hivevm-features.md)). That ADR fixes one rule for
-the version of `nuc`: the release as an interface, its tag, asset names, `SHA256SUMS`, and
-attestations, changes only with a major. Nothing said which part a change to what `nuc` decides
-or prints takes.
-
-The gap cost a rework. The shims' keyed refusals were prepared as v0.3.0 (#102). After the merge
-the maintainer chose a patch: the binary decides and answers as before, and only the shims' own
-refusals gained a key. The release went out as v0.2.1 in a pull request of its own (#103).
+A project's CI reads the exit code and the findings on the standard output
+([API-command-line-explains-clauses](API-command-line-explains-clauses.md)). Each finding ends in
+its key, and so does a refusal of `nuc.toml` or of a shim. The wording around a key is not what a
+project matches.
 
 ## Decision
 
@@ -62,7 +57,8 @@ every release that keeps that floor a patch.
    The notes of such a release name what a project acts on, as the field "A derived project acts
    on" of each hand-off feeds them.
 3. **Major.** A release is a major when one of its changes alters the interface that
-   [OPS-feature-in-hivevm-features](OPS-feature-in-hivevm-features.md) holds, as that ADR decides.
+   [OPS-release-tag-on-pinned-commit](OPS-release-tag-on-pinned-commit.md) holds, as that ADR
+   decides.
    It makes its release `v1.0.0`.
 4. **Minor.** A release that raises the floor takes the floor's new minor, with patch 0. The floor
    rises only by an ADR of its own that decides it, never because the template released a minor.
@@ -85,9 +81,12 @@ None.
 
 ## Alternatives considered
 
-- **The part by what the change does** — what OPS-nuc-version-by-change decided. It follows
-  SemVer. But the minor of `nuc` then says nothing about the template releases it decides, and a
-  project reads the two numbers apart.
+- **The part by what the change does** — what an earlier ADR decided on 2026-11-18. A fix or an
+  appended key was a patch, a new rule or a changed decision a minor, and a break a minor too before
+  `v1.0.0`. It followed SemVer, and it settled the rework of #102 and #103, where keyed refusals
+  were first prepared as a minor and released as the patch v0.2.1. It did not stand: the minor of
+  `nuc` said nothing about the template releases it decides, and a project read the two numbers
+  apart.
 - **A minor for each template minor `nuc` learns** — 0.17.0 once `nuc` knows v0.17.0, the floor
   kept. The minor would follow the newest release, not the earliest. But a project on v0.16.0
   could then not tell from the minor whether `nuc` still decides its tree.
@@ -108,6 +107,7 @@ None.
   under which a change of `y` in `0.y.z` is incompatible.
 - NUC-releases-are-semver-tags §3, the template's own rule for its parts.
 - The releases 0.14.0, 0.15.0, and 0.16.0 with their floors v0.14.2, v0.15.0, and v0.16.0.
+- The releases v0.2.0 to v0.2.2 and the rework of #102 and #103.
 - The maintainer's decisions of 2026-12-28: the minor names the floor, a release that keeps it is a
   patch, the floor rises only by decision, and a test holds the two numbers.
 

@@ -1,10 +1,9 @@
-# API-gate-findings-shows-sensor-findings: `nuc gate --findings` prints the failed checks, the checks that skipped something, the sensors that report findings, and the end of the report
+# API-gate-findings-shows-sensor-findings: `nuc gate --findings` prints the failed and skipped checks, the sensors that report findings, and the end of the report
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the option `--findings` of `nuc gate`, what the report of the gate shows under it, its combination with the other options, and its tests
-- **Supersedes:** [API-gate-prints-findings-alone](API-gate-prints-findings-alone.md)
 
 ## Context
 
@@ -26,10 +25,11 @@ API-pre-push-names-uncommitted-paths adds `--only`. `--findings` is added the sa
 more usage error to the list of API-gate-runs-lists-per-release §4, and the usage line of
 `nuc gate` names it.
 
-API-gate-prints-findings-alone, which this ADR supersedes, showed nothing of a sensor that did not
-fail. The template's release branch of v0.18.0 tried it on 2026-12-28, as #270 reports. On a branch
-that deletes a test file, the tests-kept sensor printed "1 finding(s) for the reviewer — deleted
-test file: …". `--verbose` showed it, and `--findings` showed nothing of it. The template's review
+The maintainer decided on 2026-12-28 that the short form is an option of `nuc gate` alone.
+`nuc sense <name>` is unchanged. A first form showed nothing of a sensor that did not fail. The
+template's release branch of v0.18.0 tried it on 2026-12-28, as #270 reports. On a branch that
+deletes a test file, the tests-kept sensor printed "1 finding(s) for the reviewer — deleted test
+file: …". `--verbose` showed it, and `--findings` showed nothing of it. The template's review
 skill then ran `nuc sense tests-kept` beside the gate, one more call for what the gate had found.
 
 A sensor that reports findings words them as `<n> finding(s) for the reviewer` in its first line.
@@ -78,14 +78,18 @@ None.
 
 ## Alternatives considered
 
-- **Nothing of a sensor that did not fail** — API-gate-prints-findings-alone. But the reviewer then
+- **Nothing of a sensor that did not fail** — what an earlier ADR decided. But the reviewer then
   calls the sensor again for what the gate found, as the template's review skill had to.
 - **The sensor's first line alone** — one line in place of the report. But the line names how many
   findings there are, not which, so the session still runs the sensor.
 - **A notion of a finding per sensor**, such as a due design revision. But each sensor would need
   its own rule, and the bash's reports name their findings in one form already.
+- **A short form of every sensor, `nuc sense <name> --findings`** — the other half of #267. But a
+  sensor's report is the bash's, byte for byte, and each sensor would need its own notion of a
+  finding. The maintainer left it out.
 - **The short form as the default where nothing fails** — what #267 suggests. But the hooks and
   the CI logs print the default today, and a project reading them would lose the lines it reads.
+  The template can make it the default later.
 - **`--findings` combined with `--verbose`** — one more form. But that is what `--findings` already
   prints for a failed check.
 
@@ -94,6 +98,9 @@ None.
 - hivevm/nuc-tools#267, and the template's report on hivevm/nuc-tools#270 of 2026-12-28.
 - The maintainer's decisions of 2026-12-28.
 - The reports of the sensors tests-kept and action-refs, `src/sense/`.
+- `src/gate.rs` as it stands on 2026-12-28: how the report shows each check.
+- The quiet modes of test runners, such as `cargo test -q`, which print the failures and the
+  summary.
 
 ## Consequences
 

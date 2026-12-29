@@ -19,7 +19,7 @@ pub struct HookRule {
     /// [§n]` lists it under (API-command-line-explains-clauses §10).
     pub decides: &'static [&'static str],
     /// Whether it ports a bash hook: such a rule is on where the repository has no `nuc.toml`, and
-    /// one added later ships off (API-toml-rules-and-hooks §5).
+    /// one added later ships off (API-toml-minimum-rules-workflows §5).
     pub ports_bash: bool,
 }
 
@@ -159,7 +159,7 @@ pub const PUSH_FIXUPS: HookRule = HookRule {
 };
 
 /// Every hook rule this `nuc` knows; those that port a bash hook are on where the repository has
-/// no `nuc.toml` (API-toml-rules-and-hooks §5).
+/// no `nuc.toml` (API-toml-minimum-rules-workflows §5).
 pub const ALL: &[HookRule] = &[
     COMMIT_ON_MAIN,
     COMMIT_DOCS,

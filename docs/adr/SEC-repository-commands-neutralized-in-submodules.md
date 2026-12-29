@@ -1,4 +1,4 @@
-# SEC-repository-commands-neutralized-in-submodules: nuc neutralizes the commands a repository's configuration and that of each submodule checked out names for git, and where that changes its answer, takes the side that never passes or is not decided
+# SEC-repository-commands-neutralized-in-submodules: `nuc` neutralizes the commands the configuration of a repository and of each submodule checked out names for git, and where that may change its answer, takes the side that never passes or is not decided
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-11
@@ -8,8 +8,12 @@
 ## Context
 
 Q-7 asks that `nuc` execute no repository content. G-9 asks that `nuc sense <name>` print the report
-of the bash sensor byte for byte, or stop with exit 2 where it cannot decide. Q-1 asks that a check
-never pass on input it could not read as the bash does.
+its contract test expects, which the bash sensor of the last runner of v0.15.0 printed on a twin of
+the tree. Where it cannot decide, it stops with exit 2. Q-1 asks that a check never pass where it
+could not decide. Below, "the bash" is that bash of v0.15.0, the reference of every check and
+sensor `nuc` ports (DEV-checks-change-here-against-copies §1). Its git runs whatever the
+configuration names.
+
 [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) spawns git with a cleared
 environment and neutralizes a fixed list of keys by `-c`: a key that makes a git command of `nuc`
 run another command joins the list. That covers a key with a fixed name. It cannot cover the
@@ -162,7 +166,7 @@ decided, exit 2.
 
 **Out of scope:** the fixed keys and the cleared environment, which
 [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) decides. A merge driver,
-which [SEC-branch-merges-through-own-driver](SEC-branch-merges-through-own-driver.md) decides.
+which [SEC-branch-driver-and-identity](SEC-branch-driver-and-identity.md) decides.
 Commands git runs outside a diff, a status, or a hash of the working tree, such as a credential
 helper or a transport. That ADR reaches them by its list and by `--no-lazy-fetch`. Configuration in
 the caller's environment that names no command but changes what git reads, such as `core.autocrlf`
@@ -292,10 +296,8 @@ write. It checks what the command reports or that it is not decided, as this ADR
 - **Submodules:** `binding_adrs_in_the_working_tree_runs_no_filter` of `tests/contract.rs` runs
   `binding-adrs` on a checked-out submodule whose configuration names a filter. The submodule is
   clean, then holds an untracked file, then a changed one, and each run reports and runs no
-  filter. A path under the filter whose stat changed is not decided, `:filter`. The rows
-  `bind_sub_*` of `tests/parity/sensors.tsv` compare the report with the bash's on each template
-  tree: clean, untracked, changed, moved, each `ignore` value, `diff.ignoreSubmodules`, and a
-  nested submodule. In `tests/hooks.rs`,
+  filter. A path under the filter whose stat changed is not decided, `:filter`. In
+  `tests/hooks.rs`,
   `pre_push_takes_a_submodule_as_git_shows_it_without_looking_into_it` and
   `pre_push_runs_no_filter_to_tell_a_clean_tree` hold the hook's wider refusal.
 - **The caller's environment:** `a_driver_of_the_caller_s_environment_is_not_decided`,

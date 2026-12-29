@@ -1,5 +1,6 @@
 //! `nuc blobs <list>`: the writer of a blob list from the files of the working tree
-//! (API-nuc-blobs-writes-lists). The core turns the bytes of a list and the blobs the shell had
+//! (API-blob-lists-written-and-pinned). The core turns the bytes of a list and the blobs the shell
+//! had
 //! git compute into the new bytes, with no effect; the shell reads, hashes, and writes the one
 //! file.
 
@@ -10,7 +11,7 @@ use std::fmt;
 pub const RUN: &str = "blobs/run";
 
 /// The reasons of a refusal, each a cause that keeps `nuc blobs` from writing
-/// (API-nuc-blobs-writes-lists §6).
+/// (API-blob-lists-written-and-pinned §6).
 pub const RUN_REASONS: &[&str] = &["usage", "missing", "unreadable", "hash"];
 
 /// The blob list of the base, which names each `NUC-` ADR and `AGENTS.md`.
@@ -56,7 +57,7 @@ pub enum List {
 
 impl List {
     /// The list the arguments name: one argument, one of the two paths from the root
-    /// (API-nuc-blobs-writes-lists §1).
+    /// (API-blob-lists-written-and-pinned §1).
     pub fn parse(args: &[&str]) -> Result<Self, Refusal> {
         match args {
             [BASE] => Ok(List::Base),
@@ -76,7 +77,7 @@ impl List {
 
 /// The bytes of `docs/adr/NUC.blobs` for the blobs given, each `(name, blob)`: one line
 /// `<blob> <name>` for each, in their order, which the shell gives as the byte order of the `NUC-`
-/// names and then `AGENTS.md` (API-nuc-blobs-writes-lists §3).
+/// names and then `AGENTS.md` (API-blob-lists-written-and-pinned §3).
 pub fn base_list(blobs: &[(String, String)]) -> Vec<u8> {
     blobs
         .iter()
@@ -117,7 +118,7 @@ fn line(text: &str) -> Option<Line<'_>> {
 
 /// The hooks the blob lines of `.githooks/nuc.blobs` name, in their order; a refusal
 /// `unreadable` for a list that is no UTF-8 or holds a line of no known form
-/// (API-nuc-blobs-writes-lists §4, §6).
+/// (API-blob-lists-written-and-pinned §4, §6).
 pub fn hooks_named(list: &[u8]) -> Result<Vec<String>, Refusal> {
     let text = utf8(list)?;
     let mut hooks = Vec::new();
@@ -141,7 +142,7 @@ pub fn hooks_named(list: &[u8]) -> Result<Vec<String>, Refusal> {
 
 /// The bytes of `.githooks/nuc.blobs` with the blob of each blob line replaced by the one `blobs`
 /// gives its hook; every other line, and every byte of a blob line but its blob, stays as it was
-/// (API-nuc-blobs-writes-lists §4). A hook without a blob is refused `hash`.
+/// (API-blob-lists-written-and-pinned §4). A hook without a blob is refused `hash`.
 pub fn hooks_list(list: &[u8], blobs: &BTreeMap<String, String>) -> Result<Vec<u8>, Refusal> {
     hooks_named(list)?;
     let text = utf8(list)?;
@@ -175,7 +176,7 @@ mod tests {
     const A: &str = "1111111111111111111111111111111111111111";
     const B: &str = "2222222222222222222222222222222222222222";
 
-    /// Verifies: API-nuc-blobs-writes-lists
+    /// Verifies: API-blob-lists-written-and-pinned
     #[test]
     fn the_argument_is_one_of_the_two_lists() {
         assert_eq!(List::parse(&[BASE]), Ok(List::Base));
@@ -189,7 +190,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-nuc-blobs-writes-lists
+    /// Verifies: API-blob-lists-written-and-pinned
     #[test]
     fn the_base_list_is_one_line_a_file_in_the_order_given() {
         let blobs = [
@@ -203,7 +204,7 @@ mod tests {
         assert_eq!(base_list(&[]), b"");
     }
 
-    /// Verifies: API-nuc-blobs-writes-lists
+    /// Verifies: API-blob-lists-written-and-pinned
     #[test]
     fn the_hooks_list_changes_its_blobs_alone() {
         let list = format!(
@@ -232,7 +233,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-nuc-blobs-writes-lists
+    /// Verifies: API-blob-lists-written-and-pinned
     #[test]
     fn a_line_of_no_known_form_or_no_utf8_is_unreadable() {
         for bad in [

@@ -1,61 +1,36 @@
-# API-gate-runs-lists-per-release: `nuc gate` runs the list `nuc` carries for the tree's template release, in-process and without bash, with the checks `nuc.toml` declares, takes a pull request's range as `--ci`, takes `--only` more than once beside `--ci`, labels the two entries of the GitHub adapter by what they run, and carries for v0.17.0 the list of v0.16.0 without `docs/check-lists`
+# API-gate-runs-lists-per-release: `nuc gate` runs the list `nuc` carries for the tree's template release, in-process, with the checks `nuc.toml` declares
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc gate` command and its source in the shell and in the core, the list of checks it carries for each template release it knows, in `src/gate/lists.rs`, the labels of its entries and those of the GitHub adapter among them, what `nuc gate` shows for them, its options, `--only` and the range of a pull request among them, its lock, its job control, its output and exit codes, the release notes that name a changed label, the list of v0.17.0 and the rule `docs/check-lists` it leaves out, and the test that reads each list
-- **Supersedes:** [API-gate-runs-the-carried-list](API-gate-runs-the-carried-list.md)
 
 ## Context
 
-This ADR carries the decision of API-gate-runs-the-carried-list over, with one change. `nuc` carries
-a list for template release v0.17.0, and that list leaves out the rule `docs/check-lists`.
+`nuc` decides the template releases from v0.16.0 on and refuses a tree with a runner
+(API-floor-at-v0-16-0 §1). No such release ships `scripts/check-all.sh`. So the gate needs a list
+of its own for each release, and runs it without bash on Linux, macOS, and Windows alike (Q-4). A
+project's own checks stand in `nuc.toml`, as SEC-gate-jobs-split-declared-checks decides.
 
-From template release v0.15.0 on, no release ships the runner. On such a tree `docs/check-lists`
-reports nothing (API-rules-read-the-carried-list §2). Yet the list of v0.16.0 holds it in the
-entry `Documentation consistency`. So the template's `nuc.toml` must list it, or that entry's line
-names it as left off. Issue #236, point 4, asks to drop the rule from the list of the first
-release after the floor, where no tree has a runner. The template's `nuc.toml` of v0.17.0 still
-names it; a later template release may drop it.
+The copies of the tables hold the record of the last runner of v0.15.0. A tree of v0.16.0 is
+checked as that runner checked a tree (API-floor-at-v0-16-0 §2). So the list of v0.16.0 keeps the
+runner's labels and its order, but for the entries this ADR relabels.
 
-The maintainer decided on 2026-12-28 how. The list of v0.17.0 is the list of v0.16.0 without
-`docs/check-lists`. A tree on v0.17.0 whose `nuc.toml` still names the rule stays green (Q-6). A
-tree on v0.16.0 sees no change. Clause 8 is added, and clause 1 names it. The other clauses keep
-their numbers and their words. Three citations in them name an ADR that is superseded since, and
-now name its successor: API-floor-at-v0-16-0 in place of API-releases-from-v0-16-0,
-API-pre-push-names-uncommitted-paths in place of API-shims-cite-one-adr, and
-API-command-line-explains-clauses in place of API-command-line-and-check-keys.
+Issue #227 asks to split the declared checks between several gate jobs of CI. A gate job runs
+`nuc gate --ci … --only <label>`, with `--only` once or more, as
+SEC-gate-jobs-split-declared-checks decides. A label is what a project names in `nuc gate --only`
+and in a job of `checks.yml`. The runner labelled a host's check by the host loop,
+`<host>: <name>.sh`. No release from v0.16.0 on ships either file of the GitHub adapter's two
+labels.
 
-The rest of this section is the context of API-gate-runs-the-carried-list, as it stood.
+A project on another host deletes `.github/`. The rules of the adapter then report nothing on its
+tree (API-tree-without-adapter-reports-nothing). So every list keeps the adapter's entries.
 
-This ADR carries the decision of API-gate-runs-runner-lists for the trees `nuc` still decides, with
-three changes. API-gate-runs-runner-lists had `nuc gate` run the list of `scripts/check-all.sh` on a
-tree with a runner, and a list of its own on a release without one. From `nuc` 0.16.0, `nuc` decides
-the template releases from v0.16.0 on and refuses a tree with a runner
-(API-releases-from-v0-16-0 §1). So its clauses 1 to 6, 11, and 12 decide only trees with a runner.
-API-releases-from-v0-16-0 §10 voids such clauses, and this ADR carries none of them. Its clauses 7
-to 10, 13, and 14 stand here as clauses 2 to 6 and 1, each without the sentences on the runner.
-
-The three changes:
-
-- **`--only` per job.** Issue #227 asks to split the declared checks between several gate jobs of
-  CI. API-gate-runs-runner-lists §7 and §9 refuse `--only` beside `--ci`, and `--only` given twice.
-  The maintainer decided on 2026-12-26 that a gate job runs `nuc gate --ci … --only <label>`, with
-  `--only` once or more. SEC-gate-jobs-split-declared-checks decides the split. Clauses 2 and 4
-  change.
-- **The labels of the adapter.** API-gate-runs-runner-lists §13 has each entry keep the label the
-  last runner gave its check. A host's check kept the label of the host loop,
-  `<host>: <name>.sh`. So the two entries of the GitHub adapter are labelled
-  `github: check-github.sh` and `github: sensor-action-refs.sh`. From v0.16.0 the template ships
-  neither file. A label is what a project names in `nuc gate --only` and in a job of `checks.yml`.
-  The plan of `nuc` 0.15.0 left the labels for 0.16.0. Clause 7 is added, and clause 1 names it.
-- **Another host.** API-gate-runs-runner-lists §13 has a project on another host leave the rules of
-  the adapter off in `nuc.toml`. API-tree-without-adapter-reports-nothing has those rules report
-  nothing on a tree without `.github/`. Clause 1 changes.
-
-The maintainer decided on 2026-12-27 that a change of a clause of an ADR in force of this
-repository is a supersession, not a narrowing (NUC-decisions-are-proposed-then-accepted §6). So
-this ADR supersedes API-gate-runs-runner-lists, which four ADRs of the plan nuc-0-16-0 change.
+From template release v0.15.0 on, no release ships the runner, and `docs/check-lists` reports
+nothing (API-check-lists-hold-every-gate §2). Issue #236, point 4, asks to drop that rule from the
+list of the first release after the floor. The maintainer decided on 2026-12-28 that the list of
+v0.17.0 is the list of v0.16.0 without `docs/check-lists`. A tree on v0.17.0 whose `nuc.toml` still
+names the rule stays green (Q-6). A tree on v0.16.0 sees no change.
 
 ## Decision
 
@@ -74,8 +49,8 @@ with the checks `nuc.toml` declares.
      is not decided, but as API-floor-at-v0-16-0 §5 says.
    - Each entry of the list is a label and one of three ports: rules of `nuc check`, a sensor of
      `nuc sense` with its arguments, or the fixups check.
-   - An entry must keep the label the last runner gave the check, but the two entries of the GitHub
-     adapter, which clause 7 labels.
+   - An entry must keep the label its check had in the last runner of v0.15.0. The two entries of
+     the GitHub adapter are the exception, which clause 7 labels.
    - `nuc gate` must run every entry in-process. It reads no script and no blob for it, and starts
      no bash.
    - Every rule `nuc check` runs at that release must stand in exactly one entry, but these:
@@ -97,8 +72,10 @@ with the checks `nuc.toml` declares.
      `nuc.toml`, a script among them as an argument to `bash`.
    - Besides the list, `nuc gate` runs the checks `nuc.toml` declares, as
      SEC-gate-jobs-split-declared-checks decides.
-2. **Options.** `nuc gate` takes `--changed` and `--verbose`, each as `scripts/check-all.sh` read
-   it.
+2. **Options.** `nuc gate` takes `--changed` and `--verbose`, each as often as it is given.
+   - `--changed` selected the self-tests the runner ran as bash. The list holds none, so it selects
+     no check. The shims still pass it.
+   - `--verbose` shows the whole output of each check (clause 4).
    - `--only <label>` runs one check by its label, as API-pre-push-names-uncommitted-paths
      decides. A label of the list counts as any other. Beside `--ci`, the run adds what
      SEC-gate-jobs-split-declared-checks §10 adds.
@@ -128,8 +105,8 @@ with the checks `nuc.toml` declares.
    - Everything else stands on the standard error: each check's line in the order of the list, the
      slowest check, and the summary. With `--verbose`, the whole output of each check stands there
      as well.
-   - The runner printed these lines on the standard output. `nuc gate` moves them on purpose, since
-     its standard output carries findings alone.
+   - These lines stand on the standard error on purpose. The standard output carries findings
+     alone.
    - `nuc gate` exits 0 when every check passes, 1 when one of them fails, and 2 when it cannot
      decide.
    - A check that cannot run is a check that fails.
@@ -150,18 +127,18 @@ with the checks `nuc.toml` declares.
    how gate jobs split the checks, is decided by SEC-gate-jobs-split-declared-checks. This ADR
    gives the options their meaning and turns no job over.
 6. **The range of a pull request.** `nuc gate --ci <target> <base> <head>` runs the list for a pull
-   request into the branch `<target>`, as the runner did with that option.
+   request into the branch `<target>`.
    - With an empty `<target>`, as on a push, there is no pull request. Each check runs without a
      range.
-   - Else an entry of a sensor takes `<base>` and `<head>`, and the fixups check takes all three, as
-     the runner's range arrays handed them. An entry of rules takes none.
+   - Else an entry of a sensor takes `<base>` and `<head>`, and the fixups check takes all three.
+     An entry of rules takes none.
    - The fixups check judges the commits of `<base>..<head>` where `<target>` is `main`. It fails
      on each whose subject starts with `fixup! `, `squash! `, or `amend! `, under the key
      `[history/fixups:fixup]`. A `<base>` or `<head>` that names no commit fails the check.
    - The location of such a finding is the commit. `nuc explain history/fixups` gives its reason.
      It is no rule of `nuc check`, so `nuc.toml` cannot list it.
-7. **The labels of the GitHub adapter.** From template release v0.16.0 on, on every tree `nuc`
-   decides, the two entries of the adapter are labelled by what they run, not by a script.
+7. **The labels of the GitHub adapter.** On every tree `nuc` decides, the two entries of the
+   adapter are labelled by what they run, not by a script.
    - The entry of the rules `github/check-lists`, `github/opens-no-issue`, and
      `github/template-identity` is labelled `github: adapter check`. It was
      `github: check-github.sh`.
@@ -179,7 +156,7 @@ with the checks `nuc.toml` declares.
    v0.17.0 or a later release is run by it, as clause 1 decides.
    - The list equals the list of v0.16.0, but for the rule `docs/check-lists`. That rule stands in
      no entry of it. It cannot fire on a tree without the runner, as
-     API-rules-read-the-carried-list §2 decides.
+     API-check-lists-hold-every-gate §2 decides.
    - The entry `Documentation consistency` keeps its label, its place in the list, and its other
      rules. Every other entry stays as in the list of v0.16.0.
    - `docs/check-lists` stays a known rule ID. A `nuc.toml` that names it still reads, and the rule
@@ -204,7 +181,7 @@ with the checks `nuc.toml` declares.
 - the shim contract, what `nuc hook` answers, and the keys of `nuc.toml`;
 - which jobs CI runs, and which `nuc` they install;
 - what the rules that read the list report, such as `github/check-lists`, which
-  API-rules-read-the-carried-list decides;
+  API-check-lists-hold-every-gate decides;
 - the release before which `nuc` refuses a tree, which API-floor-at-v0-16-0 decides;
 - the labels of a project's declared checks;
 - the gates of derived projects, which their own ADRs and the template decide;
@@ -217,22 +194,27 @@ None.
 
 ## Alternatives considered
 
-- **Keep `docs/check-lists` in every list** — nothing moves. But every `nuc.toml` must keep naming
-  a rule that cannot fire, or read a line that names it as left off.
+- **The runner's list on a tree with a runner, the other scripts run as bash** — what
+  an earlier ADR decided. It read the runner's
+  `run` lines, its range arrays, and its host loop, and ran a self-test wherever the runner ran it.
+  It did not stand: API-floor-at-v0-16-0 refuses every tree with a runner, so those clauses decide
+  no tree.
+- **`--only` refused beside `--ci`, and given once** — what an earlier ADR in its clauses 7 and 9
+  decided. But a split of the declared checks between
+  gate jobs (#227) needs a job that names its checks.
+- **The rules of the adapter left off in `nuc.toml` on another host** — what
+  an earlier ADR in its clause 13 had such a project do.
+  But NUC-checks-run-by-nuc §1 asks every rule of the list on, so the project would need an ADR of
+  its own.
+- **Keep the labels of the adapter** — what an earlier ADR in its clause 13 decided. But each names
+  a file no release ships, and a reader who looks for it finds nothing.
+- **Keep `docs/check-lists` in every list** — what an earlier ADR decided. But every `nuc.toml` must
+  keep naming a rule that cannot fire, or read a line that names it as left off.
 - **Drop the rule ID itself from v0.17.0 on** — the rule would be gone. But a `nuc.toml` that still
   names it would refuse as an unknown rule, and a green tree would turn red (Q-6).
 - **Drop it from the list of v0.16.0 as well** — one list for both. But a tree on v0.16.0 whose
   `nuc.toml` leaves the rule off would see its line change, and the maintainer chose no change on
   v0.16.0.
-- **Narrow API-gate-runs-runner-lists in each ADR that changes it** — four ADRs of the plan would
-  each name the sentence they change, and no clause would be restated. But
-  NUC-decisions-are-proposed-then-accepted §6 has a project change an ADR in force only by
-  superseding it. The maintainer chose on 2026-12-27 to supersede.
-- **Carry the clauses on the runner word for word** — no clause leaves the text. But
-  API-releases-from-v0-16-0 §10 voids them, and a reader would weigh some three hundred lines that
-  decide no tree.
-- **Keep the labels of the adapter** — nothing moves. But each names a file no release ships, and a
-  reader who looks for it finds nothing.
 - **`GitHub adapter` and `Action refs sensor`, without the prefix** — closer to the core's labels.
   But the prefix is what tells the adapter's entries apart, and a project on another host reads it
   as the part it deleted.
@@ -240,8 +222,7 @@ None.
   entry is one word, and SEC-gate-jobs-split-declared-checks §8 reads a label in quotes.
 - **The old labels kept as aliases of `--only` for one release** — a project's scripts would not
   break at once. But `--only` would then select by two names, and the old ones still name files no
-  release ships. No job of `checks.yml` names them yet, since `--only` beside `--ci` is new in
-  0.16.0.
+  release ships. No job of `checks.yml` named them, since `--only` beside `--ci` came in 0.16.0.
 - **A failure for each rule `nuc.toml` leaves off** — no rule goes missing. But a project could no
   longer turn a rule off for a reason of its own, and an update could turn it red (Q-6).
 - **The fixups check as a rule `history/fixups` of `nuc check`** — one more rule ID, but
@@ -255,13 +236,10 @@ None.
 
 ## Sources / Prior art
 
-- API-gate-runs-the-carried-list, as it stands on 2026-12-28.
 - hivevm/nuc-tools#236, point 4, and the maintainer's answers of 2026-12-28 on the ADRs of 0.16.2.
+- Issue #227 and the maintainer's answers of 2026-12-26 and 2026-12-27 on the plan nuc-0-16-0.
 - `src/gate/lists.rs`, `src/rules/docs_check_lists.rs`, and `src/gate/lists/tests.rs` as they stand
   on 2026-12-28.
-- API-gate-runs-runner-lists, as it stands on 2026-12-27, and the record it holds of the runner.
-- Issue #227 and the maintainer's answers of 2026-12-26 and 2026-12-27 on the plan nuc-0-16-0.
-- The list of template release v0.15.0 in `src/gate/lists.rs`, as it stands on 2026-12-26.
 - The tree of template release v0.16.0, read at its tag: no file names either label of clause 7.
 - `scripts/check-all.sh` of template release v0.12.3: its options, its lock, its job control, and
   its summary lines, which `nuc gate` follows.
@@ -273,22 +251,20 @@ None.
 - Positive: CI can run the same program as the hooks, with the range of the pull request, and split
   its checks between jobs.
 - Positive: no label of the gate names a file the project does not have.
+- Positive: a tree on v0.17.0 lists no rule in `nuc.toml` that cannot fire, and one that still
+  lists it stays green.
 - Negative: a check the template adds needs a release of `nuc`.
 - Negative: without the shell lint, a project's shell scripts go unchecked until it declares one.
-- Negative: a script or a habit that runs `nuc gate --only "github: check-github.sh"` exits 2 under
-  0.16.0 until it names the new label. The release notes name it.
+- Negative: a script or a habit that runs `nuc gate --only "github: check-github.sh"` exits 2
+  until it names the new label. The release notes of 0.16.0 name it.
 - Negative: the hooks hand `nuc gate` no range. A fixup a pull request into `main` carries shows
   only in CI.
 - Negative: the lock is per repository. Two clones, or two repositories, run their gates at once and
   may overload the machine.
 - Negative: `nuc gate` installs no signal handler. A TERM sent to it alone ends it alone. A check it
   left running dies at its next write, of SIGPIPE, and a silent one runs on.
-- Negative: `nuc gate` prints its check lines and its summary on the standard error, where the
-  runner printed them on the standard output.
-- Positive: a tree on v0.17.0 lists no rule in `nuc.toml` that cannot fire, and one that still
-  lists it stays green.
+- Negative: `nuc gate` prints its check lines and its summary on the standard error.
 - Negative: `nuc` carries two lists that differ by one rule, and the test of the lists reads both.
-- Follow-ups: the next normalization of the record restates the gate's clauses with this ADR.
 
 ## Enforcement
 
@@ -303,7 +279,7 @@ None.
   - a release newer than any `nuc` knows run by the newest list.
 - A test of each list holds every rule of that release but the exceptions of clause 1 to exactly
   one entry. `src/gate/lists/tests.rs` reads each list `nuc` carries:
-  - the list of v0.16.0 against the last runner, as before. The test holds each label to the last
+  - the list of v0.16.0 against the last runner of v0.15.0. The test holds each label to that
     runner's, but that of `shell/mode` and those of clause 7. It names each check of that runner
     the list leaves out, with its reason;
   - the list of v0.17.0 against the list of v0.16.0, which it equals but for exactly

@@ -4,58 +4,8 @@
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** `scripts/sensor-surviving-mutants.sh`, `scripts/test-sensor-surviving-mutants.sh`, the table `[[check]]` of the self-test in `nuc.toml`, `.devcontainer/install-cargo-mutants.sh`, `scripts/test-install-cargo-mutants.sh`, the installer's line in `.devcontainer/devcontainer.json`, the step of `.agents/skills/review/SKILL.md` that names the sensor, and the directory `target/mutants/`
-- **Supersedes:**
-  [DEV-review-reads-mutants-on-instruction](DEV-review-reads-mutants-on-instruction.md)
 
 ## Context
-
-This ADR carries the decision of DEV-review-reads-mutants-on-instruction over word for word, with
-one change. It names the template's ADR that kept the checks in bash by topic, as *the bash ADR*,
-and not by its identifier. Template release v0.16.0 superseded that ADR by `NUC-checks-run-by-nuc`,
-and v0.17.0 deletes its file. From then on, `docs/adr-refs` fails each mention of its identifier as
-`unmatched`, and `docs/links` each link to its file. Neither reads a superseded ADR.
-
-DEV-review-reads-mutants-on-instruction tells as history how v0.16.0 superseded the bash ADR, and
-cites its clauses. A move of those mentions to `NUC-checks-run-by-nuc` by the map of v0.17.0 would
-have the history read that `NUC-checks-run-by-nuc` supersedes `NUC-checks-run-by-nuc`. The clauses
-keep their numbers, so a citation of a clause of DEV-review-reads-mutants-on-instruction moves to
-the same clause here. Where DEV-review-reads-mutants-on-instruction named an ADR that a later change
-superseded, outside its history, this ADR names its successor.
-
-The maintainer decided on 2026-12-28 that the ADRs of this repository that tell its supersession as
-history are superseded, not reworded in place (NUC-decisions-are-proposed-then-accepted §6).
-
-The rest of this section is the context of DEV-review-reads-mutants-on-instruction, as it stood, but
-for the bash ADR named by topic.
-
-This ADR carries the decision of DEV-review-reads-mutants-outside-gate over word for word, with the
-changes below. That record drew three things from the bash ADR: the sensor's place outside
-the gate, as an extension of its clause 7; a sensor that does not fail on what it counts, its clause
-4; and the self-tests that the hooks and CI run, its clause 5. Template release v0.16.0 supersedes
-the bash ADR by `NUC-checks-run-by-nuc`, and v0.17.0 deletes its file. The map of the notes
-of v0.16.0 moves clause 7 to clause 5 of `NUC-checks-run-by-nuc`, clause 4 to its clause 4, and
-clauses 5 and 6 to its clause 3. It does not carry the third kind of clause 7, a sensor that costs a
-full run of the checks, nor the naming `sensor-*.sh` and the header form of clause 4.
-
-`NUC-checks-run-by-nuc §5` keeps two kinds of the template's scripts on instruction, and its
-clause 6 binds only the scripts of the template's skills, library, and adapter. Its Latitude frees a
-project's scripts outside those paths. So no clause of the base is left for this ADR to extend:
-this repository decides by itself that its sensor runs on instruction, and how the sensor is named
-and headed. Clause 5 and the Enforcement change, and a clause 9 is added.
-
-The maintainer decided on 2026-12-27 that a change of a clause of an ADR in force of this
-repository is a supersession, not a narrowing (NUC-decisions-are-proposed-then-accepted §6).
-
-The rest of this section is the context of DEV-review-reads-mutants-outside-gate, as it stood.
-
-This ADR carries every clause of DEV-review-reads-surviving-mutants. It changes how the sensor
-stays out of the gate and what the review reads beside it. That record named the sensor on an
-`# On instruction:` line of `scripts/check-all.sh`. Template release v0.15.0 drops that runner.
-`nuc gate` runs the list `nuc` carries and the checks `nuc.toml` declares, and nothing else. A
-script that no table `[[check]]` declares does not run in the gate.
-
-The rest of this section is the context of DEV-review-reads-surviving-mutants, with the names of
-the runner and of the ADRs that superseded others moved.
 
 The reviews of `nuc-v0-13` found their weightiest findings by mutants, which each reviewer built by
 hand. In thirteen of its 21 tickets a review found a refusal or a reading that no test decided:
@@ -66,7 +16,7 @@ a failed build, and the review could not verify its findings. In ticket 21 a rou
 against a stale build. It restored files with an older modification time, and every mutant ran
 again.
 
-[OPS-unrun-lines-as-declared-check](OPS-unrun-lines-as-declared-check.md) answered the same evidence
+[OPS-unrun-lines-sensor-in-toml](OPS-unrun-lines-sensor-in-toml.md) answered the same evidence
 of 2026-11-22 with a sensor of the lines no test runs. A mutant that survives changes a line the
 tests run, and no assertion fails. That sensor cannot see it. Its *Context* names mutants found by
 hand as its cause, and they stayed the main cause. Its *Alternatives* left mutation testing of the
@@ -112,20 +62,25 @@ The same measurement found two things a run inside the repository needs:
   `--config env.TMPDIR.value="/tmp"` and `--config env.TMPDIR.force=true`, gave the tests the
   system's directory again, and the baseline passed.
 
-Clause 4 of the bash ADR made a sensor a script that does not fail on what it counts. Clause 7 of
-the bash ADR kept three kinds of script out of the gate and `checks.yml`, run on a human's
-instruction. It admitted a sensor that costs a full run of the checks or more. This one costs less
-on a small change and more on a large one. So the clause as written kept it in the gate on a small
-change. The superseded record extended the clause by a fourth kind, narrowed to this one sensor.
+A sensor of this repository reports and never fails on what it counts. The checks of the gate run
+on every commit and push, and a full run of them took 1130 s. This sensor costs less on a small
+change and more on a large one.
 
-[OPS-toolchain-checks-declared-for-gate](OPS-toolchain-checks-declared-for-gate.md), the toolchain
-ADR, leaves mutation testing to this ADR. A design revision called for it. The `review` skill
-already hands the reviewer the output of the sensors the toolchain ADR names under *Sensors, by
-kind*.
+`NUC-checks-run-by-nuc §5` keeps two kinds of the template's scripts on instruction, and its
+clause 6 binds only the scripts of the template's skills, library, and adapter. Its Latitude frees
+a project's scripts outside those paths. So no clause of the base is left for this ADR to extend:
+this repository decides by itself that its sensor runs on instruction, and how the sensor is named
+and headed. `nuc gate` runs the list `nuc` carries and the checks `nuc.toml` declares, and nothing
+else. A script that no table `[[check]]` declares does not run in the gate.
+
+[OPS-toolchain-checks-held-without-parity](OPS-toolchain-checks-held-without-parity.md), the
+toolchain ADR, leaves mutation testing to this ADR. A design revision called for it. The `review`
+skill already hands the reviewer the output of the sensors the toolchain ADR names under *Sensors,
+by kind*.
 
 [OPS-dev-container-pins-and-reaches §2](OPS-dev-container-pins-and-reaches.md) pins a tool
 the checks run the same in the container and in CI. No job of CI runs this sensor, so that clause
-does not reach it, and clause 6 of the bash ADR asked CI only for the self-tests.
+does not reach it. `NUC-checks-run-by-nuc §3` asks CI only for the self-tests.
 
 [DEV-one-agent-one-ticket](DEV-one-agent-one-ticket.md) has a fresh session review each change by
 the `review` skill.
@@ -157,7 +112,7 @@ adds under `src/`.
    hand-off. Its report is among the reviewer's inputs, beside the output of
    `nuc gate --verbose`. A review that sees fixes is handed a new run.
 4. **Not in the gate:** no table `[[check]]` of `nuc.toml` declares the sensor, so it runs on
-   instruction ([API-toml-names-no-gate-workflows §4](API-toml-names-no-gate-workflows.md)). No job
+   instruction ([API-toml-minimum-rules-workflows §14](API-toml-minimum-rules-workflows.md)). No job
    of `checks.yml` runs it. Its self-test `scripts/test-sensor-surviving-mutants.sh` is a check
    `nuc.toml` declares, which the hooks and CI run (`NUC-checks-run-by-nuc §3`).
 5. **On instruction, by this repository's own rule:** the `review` skill names some sensors of
@@ -196,15 +151,16 @@ None.
 
 ## Alternatives considered
 
-- **Move the mentions by the map of v0.17.0** — the take-up's way for a citation of a clause of the
-  bash ADR. But DEV-review-reads-mutants-on-instruction tells how v0.16.0 superseded the bash ADR,
-  and the moved text would read that `NUC-checks-run-by-nuc` supersedes `NUC-checks-run-by-nuc`.
-- **Reword DEV-review-reads-mutants-on-instruction in place** — no new identifier, and no marker
-  moves. But a decision in force of this repository changes only by a supersession
-  (NUC-decisions-are-proposed-then-accepted §6).
-- **Name the bash ADR in a code span** — the text keeps its identifier, and no check reads it. But a
-  code span is an example, not a citation (NUC-adrs-are-named-by-category §6), and a reader looks in
-  vain for the ADR it names.
+- **Name the sensor on an `# On instruction:` line of `scripts/check-all.sh`, as an extension of
+  clause 7 of the template's bash ADR** — what an earlier ADR decided. Template release v0.15.0
+  dropped that runner.
+- **Keep the sensor out of the tables `[[check]]`, as an extension of that same clause 7** — what
+  an earlier ADR decided. Template release v0.16.0 superseded
+  the bash ADR by `NUC-checks-run-by-nuc`, whose clause 6 binds the template's scripts alone. No
+  clause was left to extend.
+- **The same decision, naming the bash ADR by its identifier** — what
+  an earlier ADR did. Template release v0.17.0 deletes that
+  file, and `docs/adr-refs` fails each mention of its identifier as `unmatched`.
 - **No tool at all, mutants by hand as today** — nothing to install and nothing to pin. But the
   reviews of `nuc-v0-13` found most of their weightiest findings this way, in thirteen of 21
   tickets. A reviewer finds a survivor only where it thinks to try one. A clone under `/tmp`
@@ -212,7 +168,7 @@ None.
 - **A check `nuc.toml` declares** — each change would see its survivors before it is handed
   off. But each run of the checks and each push would pay a test run per mutant, 410 s on
   ticket 01 beside 1130 s for the run. A large change would cost more than the run itself, which
-  clause 7 of the bash ADR kept out of the checks, and which clause 5 keeps out of them now.
+  clause 5 keeps out of the checks.
 - **A job of CI** — the gate keeps its time locally. But a session reads it only after pushing,
   past the review it would save. `NUC-checks-run-by-nuc §3` also keeps CI and the local gate
   alike.
@@ -239,11 +195,9 @@ None.
 - **The installer in CI as well, as for cargo-llvm-cov** — the maintainer's first answer. But no
   job runs the sensor, so CI would download a tool on each run that nothing uses. The self-test
   decides the installer without it.
-- **An extension of `NUC-checks-run-by-nuc §5`, as the superseded record extended
-  clause 7 of the bash ADR** — the base would keep deciding every script that runs on
-  instruction.
-  But that clause binds the template's scripts alone, and the Latitude of `NUC-checks-run-by-nuc`
-  frees this repository's. An extension would narrow nothing a check reads.
+- **An extension of `NUC-checks-run-by-nuc §5`** — the base would keep deciding every script that
+  runs on instruction. But that clause binds the template's scripts alone, and the Latitude of
+  `NUC-checks-run-by-nuc` frees this repository's. An extension would narrow nothing a check reads.
 - **The sensor named through the toolchain ADR** — the `review` skill already hands the reviewer the
   sensors that the toolchain ADR names, so the skill shipped by the template would stay unedited.
   But that ADR's sensors run in the gate, and this one does not. The maintainer chose a step of the
@@ -251,8 +205,8 @@ None.
 
 ## Sources / Prior art
 
-- The release notes of template release v0.17.0, with the map of the bash ADR, read at its tag on
-  2026-12-28.
+- The release notes of template releases v0.16.0 and v0.17.0, on `NUC-checks-run-by-nuc` and the
+  file of the bash ADR, read at its tag on 2026-12-28.
 - cargo-mutants — <https://mutants.rs/> and <https://github.com/sourcefrog/cargo-mutants>: the
   options `--in-diff`, `--copy-vcs`, `--jobs`, `--in-place`, and `--cargo-arg`, the output
   directory and its lock, and the release v27.1.0 with its assets and digests, read on

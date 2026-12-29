@@ -13,8 +13,8 @@ writes files, reads the environment, and prints findings. The threats aim at exa
 acting on another repository through an inherited environment (Q-9), writing outside the repository
 (Q-8), reading outside it (Q-12), disclosing a token (Q-10), reaching the network (Q-11), and
 executing repository content (Q-7). The harness keeps the code that does them with the maintainer
-([DEV-one-agent-one-ticket](DEV-one-agent-one-ticket.md)). Parity (Q-2) asks for many fixtures,
-and fixtures are cheapest when a decision is a function of values.
+(DEV-one-agent-one-ticket). The copied cases of the bash (Q-2) ask for many fixtures, and fixtures
+are cheapest when a decision is a function of values.
 
 The catalogue entry *Functional core, imperative shell* fits when the logic is rich and the effects
 are few and simple, a CLI or a rules engine among its cases, and when a quality goal asks for
@@ -22,46 +22,30 @@ exhaustive tests of the logic. It does not fit logic that is mostly effects in s
 `nuc` is not. It does not fit several technologies behind one behaviour either, which the
 constraints exclude: git is reached only through its CLI.
 
-Before `nuc upgrade`, the record held two kinds of decision. A rule returns an outcome: its
-findings, a refusal of its own, and notes for the summary. A hook returns an answer: pass, refuse
-with one finding, or run the check, with its notices. Whether the kinds fold into one if a later
-command returned a third stayed open.
+A rule that returns findings alone is not enough. Some trees one rule cannot decide as the bash
+check it ports would: a wide line holding a byte the bash counts otherwise, for
+`docs/prose-width`, or a draft whose name holds a newline, for `docs/no-draft-on-main`. Q-1 asks
+the run to end not decided there. And `traceability/coverage` names the criteria no test cites,
+which are pending work and no finding (NUC-decisions-cite-tests §5). With findings the only return,
+the shell would call these rules by name for both.
 
-A rule that returns findings alone is not enough. Some trees one rule cannot decide as its bash
-check would: a wide line holding a byte the bash counts otherwise, for `docs/prose-width`, or a
-draft whose name holds a newline, for `docs/no-draft-on-main`. Q-1 asks the run to end not decided
-there. And `traceability/coverage` names the criteria no test cites, which are pending work and no
-finding ([NUC-decisions-cite-tests §5](NUC-decisions-cite-tests.md)). With findings the only
-return, the shell would call these rules by name for both.
+A hook returns an answer: pass, refuse, or run the check, with its notices.
+API-hook-fixups-v0-14-2 has `nuc hook pre-push` refuse with one finding per fixup a branch bound
+for `main` carries. So a hook refuses with one or more findings, and the shell prints the findings
+of a refusal.
 
-`nuc upgrade` returns a third
-([API-upgrade-from-v0-14-2](API-upgrade-from-v0-14-2.md)):
-- its three rules, `upgrade/file`, `upgrade/citation`, and `upgrade/notes`, are constants in one
-  module, `src/upgrade.rs`, listed in `upgrade::ALL` with their reasons, outside `src/rules/`;
-- no `nuc.toml` turns them on or off: a take-up lists every judgment, and `config` would refuse a
-  `nuc.toml` naming them as unknown, so `nuc explain` finds them after `config`'s;
-- its decision is a set of pure functions. `plan` and `settle` return the plan, the paths to write
-  and to delete with the findings. `readme` returns the README with its release line moved, and
-  `summary` the counts of the summary. `releases`, `refuse_paths`, `settle`, and `readme` may
-  refuse, keyed `upgrade/run:<reason>`;
-- `shell::upgrade` reads the trees, the blobs, and the working tree, calls those functions, writes
-  the plan, and prints the findings and the summary. It refuses on its own what it reads: no
-  argument, `main` checked out, a tree not clean, a README it cannot read, a tag missing under
-  `refs/template/`, a release that asks for a newer `nuc`, a tree git cannot list. Each of these is
-  keyed `upgrade/run` as well, and ends the run before the first write. A cause the reading of git
-  or of `nuc.toml` refuses keeps the key that reading gives, as a missing object does. A write that
-  fails after the first is refused as `upgrade/run:write`, naming what was written. Which README the
-  line moves in and what the summary counts are the core's, unit-tested on values.
+`nuc upgrade` returns a third kind, a plan of files (API-upgrade-merges-rules-and-setup). Its rules
+`upgrade/file`, `upgrade/citation`, and `upgrade/notes` are constants in `src/upgrade.rs`, listed
+in `upgrade::ALL` with their reasons, outside `src/rules/`. No `nuc.toml` turns them on or off: a
+take-up lists every judgment. Its decision is a set of pure functions that return the paths to
+write and to delete with the findings, the README with its release line moved, and the counts of
+the summary. `shell::upgrade` reads the trees, the blobs, and the working tree, calls those
+functions, writes the plan, and prints the findings and the summary. It refuses on its own what it
+reads, keyed `upgrade/run`, before the first write.
 
 An outcome has no paths to write, and an answer has no paths either. Widening either for one
 command would put a plan into every rule or every hook. The design revision of 2026-11-22 found the
-shape undecided: the structural test's rule of one module per rule ID does not reach `upgrade/`,
-and the record named no third kind.
-
-[API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md) has `nuc hook pre-push`
-refuse with one finding per fixup a branch bound for `main` carries. Until then, a hook refused with
-one finding, and the shell printed the finding of a refusal. Now a hook refuses with one or more
-findings, and the shell prints the findings of a refusal.
+shape undecided: the structural test's rule of one module per rule ID does not reach `upgrade/`.
 
 The merge driver also writes a file, the one git names it, and stays a hook: git decides which
 file and runs it, and the driver writes that file alone. The sensors of `nuc sense`, `nuc measure`,
@@ -75,8 +59,8 @@ We will build `nuc` as one library crate of pure decisions of three kinds, its e
 - **Rules:** each rule is a module of the library with one stable rule ID, unique across the
   crate (G-6). It takes values the shell gathered, such as file contents, paths, and git data. It
   returns an outcome with three parts. The findings come first. A refusal of its own is the reason
-  it cannot decide the tree as its bash check would. Notes for the summary of the run are no
-  findings.
+  it cannot decide the tree as the bash check it ports would. Notes for the summary of the run are
+  no findings.
 - **Hooks:** the decisions of `nuc hook` are in `src/hook.rs`.
   - The `hook/` rules are listed there, each with its stable rule ID, unique across the crate,
     and its reason.
@@ -91,7 +75,7 @@ We will build `nuc` as one library crate of pure decisions of three kinds, its e
   - Pure functions over the bytes of its sides decide the merge driver. One finds the prose git
     merges. The other decides whether the union stands over the prose merged on its own. The shell
     has git merge and writes the union or git's conflict into ours. It exits 0 or 1 by that
-    decision, as [API-hook-checks-without-runner](API-hook-checks-without-runner.md) decides.
+    decision, as API-pre-push-names-uncommitted-paths decides.
 - **Commands that write a plan:** such a command decides, from trees it reads, which files of the
   working tree to write and to delete. It has one module of the library outside `src/rules/`, named
   for the command; `nuc upgrade` has `src/upgrade.rs`. The merge driver is no such command.
@@ -124,18 +108,14 @@ We will build `nuc` as one library crate of pure decisions of three kinds, its e
   code it returns.
 
 **Out of scope:**
-- how git is spawned and its environment built, which
-  [SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md) decides;
+- how git is spawned and its environment built, which SEC-git-transport-on-users-route decides;
 - the module layout inside the core beyond one module per rule, one module for the hooks, and one
   module per command that writes a plan;
-- the sensors of `nuc sense`, whose cores may ask the shell, which
-  [API-sensors-ported-by-git](API-sensors-ported-by-git.md) decides, and `nuc
-  measure`, which [API-reads-outside-measure-alone](API-reads-outside-measure-alone.md) decides;
+- the sensors of `nuc sense`, whose cores may ask the shell, which API-sensors-ported-or-own
+  decides, and `nuc measure`, which API-reads-outside-measure-alone decides;
 - the output formats;
-- what each hook decides, which [API-hook-checks-without-runner](API-hook-checks-without-runner.md)
-  decides;
-- what `nuc upgrade` decides, which
-  [API-upgrade-from-v0-14-2](API-upgrade-from-v0-14-2.md) decides.
+- what each hook decides, which API-pre-push-names-uncommitted-paths decides;
+- what `nuc upgrade` decides, which API-upgrade-merges-rules-and-setup decides.
 
 ## Latitude
 
@@ -144,24 +124,22 @@ None.
 ## Alternatives considered
 
 - **Keep one finding, and refuse at the first fixup** — what this record decided first. But the
-  contributor learns of each fixup by one push each, against clause 5 of
-  [API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md).
+  contributor learns of each fixup by one push each, against clause 5 of API-hook-fixups-v0-14-2.
 - **One finding that lists every fixup in its message** — one finding per refusal stays, but the
-  fixups would stand on one line at one location, and the line contract of
-  [API-command-line-and-exits](API-command-line-and-exits.md) gives each finding a line of its
-  own.
+  fixups would stand on one line at one location. The line contract of
+  API-command-line-explains-clauses gives each finding a line of its own.
 - **A second answer for a refusal with several findings** — the single refusal stays as it was, but
   the shell carries out two refusals alike, and every reader of an answer tells them apart.
 - **Fold the kinds into one list** — one list of every rule ID with its reason and kind, which
   `config`, `nuc explain`, and the contract tests read alike, each kind keeping its own return
-  type. It removes the chain of lists in `nuc explain` and the tests, but `config` and the tests of
+  type. It removes the chain of lists in `nuc explain` and the tests. But `config` and the tests of
   every kind would read a list beside the one each kind keeps, and the return types stay three
   either way. The maintainer chose to record the kinds as they stand.
 - **Leave the third kind unrecorded** — nothing to write, but the code departs from the record,
-  which [`AGENTS.md` §3](../../AGENTS.md#3-adr-rules), rule 5, forbids, and a session would move
+  which [`AGENTS.md` §3](../../AGENTS.md#3-adr-rules), rule 5, forbids. A session would move
   `upgrade/` into `src/rules/` or the plan into the shell.
 - **The hooks' shape left unrecorded** — nothing to write, but the code would depart from the
-  record, which [`AGENTS.md` §3](../../AGENTS.md#3-adr-rules), rule 5, forbids, and the next session
+  record, which [`AGENTS.md` §3](../../AGENTS.md#3-adr-rules), rule 5, forbids. The next session
   would "fix" it by one kind of decision for all.
 - **The plan as an outcome** — an outcome widened by the changes to the tree. Every rule would
   carry an empty plan, and `nuc check` would have to refuse a rule that returned one.
@@ -173,7 +151,7 @@ None.
   judgment, and a rule module would hold one constant and no check.
 - **One kind of decision: every rule a module that returns an outcome** — the record's first
   decision of this shape, written for the checks before the hooks were ported. An outcome has no
-  "run the check", so the type would widen for every rule to serve seven hooks, and a hook's one
+  "run the check", so the type would widen for every rule to serve seven hooks. A hook's one
   decision over one state would be split into rules that each read the state again.
 - **A refusal field in the answer, as in an outcome** — no hook function has a case of its own it
   cannot decide: what it cannot decide is the reading of its input, which refuses before it runs.
@@ -183,8 +161,8 @@ None.
   function that refuses and one that notes. That makes three ways out of a rule where one value
   carries all, and a rule that forgets to wire its refusal passes on what it cannot decide.
 - **A refusal as a finding of its own kind** — keeps one list, but every reader of findings must
-  then tell the two apart, and a refusal printed as a finding breaks the line contract of
-  [API-command-line-and-exits](API-command-line-and-exits.md).
+  then tell the two apart. A refusal printed as a finding breaks the line contract of
+  API-command-line-explains-clauses.
 - **Library and thin binary, nothing more prescribed** — the effects could spread into the
   decision modules, and the parts the threats aim at would no longer be one module the maintainer
   reviews.
@@ -202,8 +180,7 @@ None.
 - Gary Bernhardt, *Functional Core, Imperative Shell* —
   <https://www.destroyallsoftware.com/screencasts/catalog/functional-core-imperative-shell>.
 - Gary Bernhardt, *Boundaries* — <https://www.destroyallsoftware.com/talks/boundaries>.
-- [API-hook-fixups-v0-14-2](API-hook-fixups-v0-14-2.md), which asks for one
-  finding per fixup.
+- API-hook-fixups-v0-14-2, which asks for one finding per fixup.
 - The design revision of 2026-10-31, tickets *Decide where a rule's own refusals live* and *Decide
   how a rule reports what is not a finding*, and that of 2026-11-06, which found the shape of the
   hooks.
@@ -213,25 +190,25 @@ None.
 ## Consequences
 
 - Positive: the rules, the hooks, and the take-up are tested without mocks, on values built in the
-  test, which keeps the parity fixtures cheap (Q-2). Every effect the threats aim at sits in one
-  module, small enough to read whole (Q-7 to Q-12); the first command that writes many files
-  writes them only there. A rule's refusal and its notes are tested with the rule, on values, and
-  the shell treats every rule alike, so a port adds no case to it (Q-1). A hook decides its rules
-  in one pass over one state, as the bash does (G-2). The record says the shape each kind has, so
-  a session moves neither the hooks nor `upgrade/` into `src/rules/`, nor the plan into the shell.
+  test, which keeps the fixtures of the copied cases cheap (Q-2). Every effect the threats aim at
+  sits in one module, small enough to read whole (Q-7 to Q-12). The first command that writes many
+  files writes them only there. A rule's refusal and its notes are tested with the rule, on values.
+  The shell treats every rule alike, so a port adds no case to it (Q-1). A hook decides its rules
+  in one pass over one state (G-2). The record says the shape each kind has, so a session moves
+  neither the hooks nor `upgrade/` into `src/rules/`, nor the plan into the shell.
 - Negative / trade-offs: the shell gathers everything a decision might need before calling it, so a
   decision that would read lazily gets its input up front; a take-up reads every blob it might cite.
   Every rule runs before a refusal is reported, while the shell's own refusals end the run before
-  any rule runs. The notes go beyond the bash, which names the pending criteria only on a pass; they
-  stand on the standard error, which the harness does not compare. There are three kinds of
-  decision, each with its own type and list, and `nuc explain` and the contract tests chain the
-  lists. The shell has a case per hook, since each hook's state is its own. A take-up's write that
-  fails midway leaves the files written so far, which its refusal names. A `hook/` or `upgrade/`
-  rule has no module whose name a reader can find it by, and the structural test's rule of one
-  module per rule ID does not reach it. The structural test reads source text, so a forbidden path
-  written in an unusual form can slip past it until the list grows.
+  any rule runs. The notes go beyond the bash, which named the pending criteria only on a pass; they
+  stand on the standard error. There are three kinds of decision, each with its own type and list,
+  and `nuc explain` and the contract tests chain the lists. The shell has a case per hook, since
+  each hook's state is its own. A take-up's write that fails midway leaves the files written so
+  far, which its refusal names. A `hook/` or `upgrade/` rule has no module whose name a reader can
+  find it by, and the structural test's rule of one module per rule ID does not reach it. The
+  structural test reads source text, so a forbidden path written in an unusual form can slip past
+  it until the list grows.
 - Follow-ups: whether the shell is split further once it grows; whether the kinds fold into one
-  list at a later normalization, if a second command that writes a plan comes.
+  list, if a second command that writes a plan comes.
 
 ## Enforcement
 
@@ -248,7 +225,7 @@ fixture of `tests/check.rs` shows that a rule's refusal ends the run with exit 2
 printed.
 
 `tests/contract.rs` fails on an ID that `rules::ALL`, `hook::ALL`, and `upgrade::ALL` together hold
-twice, in `no_rule_id_is_held_twice_by_the_rules_the_hooks_and_the_take_up`; this test, not the
+twice, in `no_rule_id_is_held_twice_by_the_rules_the_hooks_and_the_take_up`. This test, not the
 structural one, reaches the `hook/` and `upgrade/` rules. It holds that every `hook/` and `upgrade/`
 rule keeps its ID and is explained, and that no `nuc.toml` turns an `upgrade/` rule on (G-6). It
 holds every key of the `upgrade/run` refusals.

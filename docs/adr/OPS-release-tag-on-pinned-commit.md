@@ -1,64 +1,18 @@
-# OPS-release-tag-on-pinned-commit: `nuc` ships as attested GitHub Release binaries and a GitHub Action, built from a trigger tag `source/vX.Y.Z` and tagged `vX.Y.Z` on the commit that carries the checksums from 0.16.1 on, pinned by major tag or by that commit's SHA, and its Dev Container Feature is published from `hivevm/features`
+# OPS-release-tag-on-pinned-commit: `nuc` ships as attested GitHub Release binaries and a GitHub Action, built from a trigger tag `source/vX.Y.Z`, tagged `vX.Y.Z` on the commit that carries the checksums, pinned by major tag or by that commit's SHA, and its Dev Container Feature is published from `hivevm/features`
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the release workflow, the release tags and the trigger tags `source/vX.Y.Z` of this repository, the release artifacts and their names, checksums, and attestations, the GitHub Action, the Install section of `README.md` on how to reference the Action, and the absence of `feature/` and of any Feature publication from this repository
-- **Supersedes:** [OPS-feature-in-hivevm-features](OPS-feature-in-hivevm-features.md)
 
 ## Context
 
-This ADR carries the decision of OPS-feature-in-hivevm-features over word for word, with the
-changes below:
-
-- **The trigger tag.** A human pushes `source/vX.Y.Z` on the source commit, in place of `vX.Y.Z`.
-  The release workflow builds and attests from it.
-- **The release tag.** The workflow tags the release commit `vX.Y.Z`, in place of `pinned/vX.Y.Z`.
-  So from 0.16.1 on, `vX.Y.Z` names the commit that carries the checksums under `release/pinned/`.
-- **The pin by SHA.** A project may pin the Action by the full SHA of the commit `vX.Y.Z` names,
-  as well as by `vN`.
-- **The refusal.** The workflow refuses a version whose tag `vX.Y.Z` exists already.
-- **The recovery.** A run that fails after it pushed `vX.Y.Z` moves no tag. The release stays a
-  draft for the human.
-- **The rebuild.** Q-3's rebuild of `vX.Y.Z` now builds the release commit, whose crate is that of
-  its parent.
-- **The title.** It names the trigger tag and the SHA pin, and no longer names Dependabot, which
-  the item *In the projects* keeps.
-- **The citations.** SEC-workflows-hold-no-secret stands in place of SEC-no-stored-secrets, which
-  it superseded.
-
-A project that pins every action by its full commit SHA, as SEC-action-shas-declared-in-toml has
-this repository do, lets Dependabot move the pin to the SHA a new tag `vX.Y.Z` names
-(hivevm/nuc-tools#252). Up to 0.16.0 that tag names the source commit. That commit carries no
-checksums, so the Action installs nothing there and says so. A SHA pin of the Action therefore fails
-at each release Dependabot takes. The commit that carries the checksums has a tag of its own,
-`pinned/vX.Y.Z`, which Dependabot does not read as a version.
-
-The maintainer chose on 2026-12-28 that the release tag names the release commit. The human pushes a
-trigger tag on the source commit, and the workflow writes the release tag. No tag ever moves, and
-the tags of earlier releases stay. The README says from which release a SHA pin works.
-
-Two statements of OPS-feature-in-hivevm-features stand against the move:
-
-- **The interface.** That ADR names the release tag `vX.Y.Z` and its download location among what
-  changes only with a major release. The tag's name and the location stay. What commit a tag names
-  is not among the items of the interface. `hivevm/features` takes a release by `gh release view`
-  and `gh release download` of `vX.Y.Z`, and verifies each binary by `--repo` and
-  `--signer-workflow` alone. Neither reads the commit a tag names. So the interface stays, and a
-  release that is no major may make this change.
-- **The source commit.** That ADR has `vX.Y.Z` keep naming the source commit the attestation
-  names. The attestation names the commit the workflow ran on and the ref that started it. From
-  0.16.1 on, that is the trigger tag. A verifier gets from `vX.Y.Z` to it by the release commit's
-  one parent, or by the trigger tag of the same version.
-
-The rest of this section is the context of OPS-feature-in-hivevm-features, as it stood.
-
 `nuc` runs in the hooks and CI of every derived project, so a compromised artifact reaches all of
 them. The published artifact is the trust boundary of the supply chain (*Threats*). Q-3 asks for
-a SHA-256 checksum and a build-provenance attestation per artifact, and for a rebuild of the tag
-to yield the published checksum per target. Q-4 names Linux x64 and arm64, macOS, and Windows x64.
-The constraints name the distribution formats: GitHub Releases, the Dev Container Feature
-specification, and GitHub Actions. The vision has a fix reach a project with a Dependabot update.
+a SHA-256 checksum and a build-provenance attestation per artifact that `gh attestation verify`
+accepts. Q-4 names Linux x64 and arm64, macOS, and Windows x64. The constraints name the
+distribution formats: GitHub Releases, the Dev Container Feature specification, and GitHub
+Actions. The vision has a fix reach a project with a Dependabot update.
 
 The maintainer wants the Dev Container Features of several tools under one namespace,
 `ghcr.io/hivevm/features`, with `nuc` one of them. Several repositories can push Features into one
@@ -72,14 +26,32 @@ what only it can build: the binaries, their checksums and attestations, and the 
 them. It holds no `feature/` directory and no workflow step that publishes a Feature.
 
 A release here cannot push into `hivevm/features`. That would need a token or an app with write
-access to another repository, which SEC-workflows-hold-no-secret rules out.
-So `hivevm/features` pulls each release. It relies on the release as this repository publishes
-it. That release is an interface, and it changes only with a major release, so that a minor
-release of `nuc` never breaks the Feature. How `hivevm/features` takes a release is its own
-record's to decide. The maintainer's defaults for it, each open to change there, are three: a
-Renovate pull request per release of `nuc`, which a human merges after its workflow has verified
-the attestations and written the checksums; a Feature version equal to the version of `nuc` it
-installs; and an installer of its own rather than one attached to each release.
+access to another repository, which
+[SEC-workflows-hold-no-secret](SEC-workflows-hold-no-secret.md) rules out. So `hivevm/features`
+pulls each release. It relies on the release as this repository publishes it. That release is an
+interface, and it changes only with a major release, so that no other release of `nuc` breaks the
+Feature. How `hivevm/features` takes a release is its own record's to decide. The maintainer's
+defaults for it, each open to change there, are three: a Renovate pull request per release of
+`nuc`, which a human merges after its workflow has verified the attestations and written the
+checksums; a Feature version equal to the version of `nuc` it installs; and an installer of its
+own rather than one attached to each release. `hivevm/features` takes a release by
+`gh release view` and `gh release download` of `vX.Y.Z`, and verifies each binary by `--repo` and
+`--signer-workflow` alone. Neither reads the commit a tag names.
+
+A project that pins every action by its full commit SHA, as
+[SEC-action-shas-declared-in-toml](SEC-action-shas-declared-in-toml.md) has this repository do,
+lets Dependabot move the pin to the SHA a new tag `vX.Y.Z` names (hivevm/nuc-tools#252). Up to
+0.16.0 that tag named the source commit. That commit carries no checksums, so the Action installs
+nothing there and says so. The maintainer chose on 2026-12-28 that the release tag names the
+release commit. The human pushes a trigger tag on the source commit, and the workflow writes the
+release tag. No tag ever moves, and the tags of earlier releases stay. The README says from which
+release a SHA pin works.
+
+The attestation names the commit the workflow ran on and the ref that started it, the trigger
+tag. A verifier gets from `vX.Y.Z` to it by the release commit's one parent, or by the trigger tag
+of the same version. The binaries are built from the source commit. The release commit adds only
+the checksums, so its crate must be that of the source commit, or the release tag would name
+sources the attestation does not.
 
 ## Decision
 
@@ -119,7 +91,7 @@ tagged `vX.Y.Z` on the commit that holds their checksums.
   - It tags that commit `vX.Y.Z` and makes the release public. Only then does it move the major
     tag `vN` to that commit, unless `vN` already names a later release. So a failed run never
     leaves `vN` on a draft.
-  - It writes no tag `pinned/vX.Y.Z` from 0.16.1 on.
+  - It writes no tag `pinned/vX.Y.Z`.
 - **No tag moves:** once pushed, a trigger tag and a release tag keep naming their commit. Only the
   major tag `vN` moves, as the item above says.
 - **The attestation:** it names the source commit and the ref `refs/tags/source/vX.Y.Z` that started
@@ -129,9 +101,9 @@ tagged `vX.Y.Z` on the commit that holds their checksums.
 - **A failed run:** a run that fails after it pushed `vX.Y.Z`, and before it made the release
   public, moves no tag, `vN` among them. The human checks the draft and publishes it by hand, or
   cuts the next patch.
-- **The rebuild:** Q-3's rebuild of the tag `vX.Y.Z` builds the release commit. Its crate is that
-  of the source commit: the release commit changes only `release/pinned/`, and no `build.rs` and no
-  `include_str!` or `include_bytes!` of the crate reads that directory.
+- **The release commit's crate:** the release commit changes only `release/pinned/`, and no
+  `build.rs` and no `include_str!` or `include_bytes!` of the crate reads that directory. So the
+  crate of the commit `vX.Y.Z` names is that of the source commit, which the attestation names.
 - **Earlier releases:** each release up to 0.16.0 keeps its tags as they stand. There, `vX.Y.Z`
   names the source commit, and `pinned/vX.Y.Z` the release commit.
 - **Pinning the Action:** projects reference the Action by `vN`, or by the full SHA of the commit
@@ -139,10 +111,10 @@ tagged `vX.Y.Z` on the commit that holds their checksums.
   the first release a SHA pin installs from. A SHA pin of an earlier release tag lands on a source
   commit, which, like `main`, carries no checksums, installs nothing, and says so.
 - **Dev Container Feature:** this repository publishes none and no workflow here writes to
-  `hivevm/features`; the Feature `nuc` is published there as `ghcr.io/hivevm/features/nuc`.
+  `hivevm/features`. The Feature `nuc` is published there as `ghcr.io/hivevm/features/nuc`.
 - **In the projects:** the Action and the Feature are referenced by major tag or by SHA. Dependabot
   updates them, and the minimum in `nuc.toml` holds the floor
-  ([API-toml-rules-and-hooks](API-toml-rules-and-hooks.md)).
+  ([API-toml-minimum-rules-workflows](API-toml-minimum-rules-workflows.md)).
 
 **Out of scope:**
 
@@ -154,11 +126,16 @@ tagged `vX.Y.Z` on the commit that holds their checksums.
 - how this repository references the actions it runs, a decision of its own;
 - a ruleset that guards the tags against a move.
 
+## Latitude
+
+None.
+
 ## Alternatives considered
 
-- **`vX.Y.Z` stays on the source commit, and projects pin by `vN` alone** — what
-  OPS-feature-in-hivevm-features decided. No change, but a project that pins every action by SHA
-  gets a failing pin from Dependabot at each release (#252).
+- **`vX.Y.Z` pushed by the human on the source commit, the release commit tagged
+  `pinned/vX.Y.Z`, and projects pinning by `vN` alone** — what an earlier ADR
+  decided. It held every other item above. It did not stand: a project that
+  pins every action by SHA got a failing pin from Dependabot at each release (#252).
 - **The workflow moves `vX.Y.Z` from the source commit to the release commit** — the human keeps
   pushing `vX.Y.Z`. But a moved tag reads as a tampered one, a clone that fetched it keeps the old
   commit, and Dependabot may already have read the first SHA.
@@ -194,10 +171,13 @@ tagged `vX.Y.Z` on the commit that holds their checksums.
 - **The installers fetching `SHA256SUMS` from the release** — no release commit and no moved tag,
   but the checksum would come from the same place as the binary, so a replaced release asset
   would pass with its own checksum.
-- **macOS on x64 as well** — Intel Macs are going out of use, and each target costs a
-  reproducible build (Q-3) and a CI leg (Q-4).
+- **macOS on x64 as well** — Intel Macs are going out of use, and each target costs a build with
+  its attestation (Q-3) and a CI leg (Q-4).
 - **Linux linked against glibc** — ties the binary to the glibc of the build host, and makes the
   build harder to reproduce.
+- **A rebuild of the tag in CI that yields the published checksum** — what Q-3 once asked. It
+  would prove the build from the sources. But no workflow ever ran it, and the specification
+  dropped it; the attestation names the source commit instead.
 - **crates.io** — `cargo install` builds from source on the user's machine, with no attestation of
   what ran; a later channel if asked for.
 
@@ -243,9 +223,8 @@ tagged `vX.Y.Z` on the commit that holds their checksums.
   tags needs the README to tell them apart. A release has two tags of its version.
 - Negative: a verifier who wants the source commit takes one step more, through the parent or the
   trigger tag.
-- Follow-ups: the record of `hivevm/features`; how the release proves the rebuild of Q-3; whether
-  the Action also verifies the attestation; further channels; a ruleset that refuses a move of a
-  release tag.
+- Follow-ups: the record of `hivevm/features`; whether the Action also verifies the attestation;
+  further channels; a ruleset that refuses a move of a release tag.
 
 ## Enforcement
 
@@ -258,13 +237,12 @@ Feature remains in this repository. It checks that the release workflow starts o
 `source/vX.Y.Z` alone, and that it writes no tag `pinned/`. It checks that the version step
 refuses a version whose tag `vX.Y.Z` exists, and that it moves `vN` after the step that publishes.
 It checks that the repository has no `build.rs`, and that no `include_str!` or `include_bytes!`
-under `src/` names `release/pinned/`, so the rebuild of the release commit builds the source
-commit's crate. `release-test.yml` is cited the same
-way. It builds each target with `release/build.sh` on every pull request that changes the release
-tooling. It checks that the installer refuses each binary once one byte of it differs. The
-release workflow checks that every binary carries an attestation the command of the interface
-accepts. It does so before it creates the release as a draft, and fails the release otherwise, so
-nothing is published.
+under `src/` names `release/pinned/`, so the release commit's crate is the source commit's.
+`release-test.yml` is cited the same way. It builds each target with `release/build.sh` on every
+pull request that changes the release tooling. It checks that the installer refuses each binary
+once one byte of it differs. The release workflow checks that every binary carries an attestation
+the command of the interface accepts. It does so before it creates the release as a draft, and
+fails the release otherwise, so nothing is published.
 
 **Not mechanically decidable:** that the interface changes only with a major release, and that no
 tag moves once pushed. The test pins today's names and forms, so a change to them fails it. The

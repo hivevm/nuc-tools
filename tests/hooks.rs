@@ -1,6 +1,6 @@
 //! `nuc hook` and the reference shims, through git.
 //! Verifies: API-command-line-explains-clauses API-pre-push-names-uncommitted-paths
-//! Verifies: API-floor-at-v0-16-0 API-toml-rules-and-hooks
+//! Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
 //! Each case builds a fixture repository whose hooks path is the repository's `shims/`, puts a
@@ -1222,7 +1222,7 @@ fn the_index_merges_as_text_without_nuc() {
     );
 }
 
-/// Verifies: API-pre-push-names-uncommitted-paths, API-toml-refusals-keyed, G-5
+/// Verifies: API-pre-push-names-uncommitted-paths, API-toml-minimum-rules-workflows, G-5
 #[test]
 fn every_shim_stops_with_a_nuc_too_old() {
     for hook in every_shim() {
@@ -2665,7 +2665,7 @@ fn without_origin_main_the_local_main_bounds_the_commits_and_without_either_all_
 /// v0.17.0 refuse alike, and so do a tree of `unreleased`, one whose README names no release, and
 /// one without a README, since no `hook/` rule reads it.
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-floor-at-v0-16-0, API-toml-rules-and-hooks
+/// Verifies: API-hook-fixups-v0-14-2, API-floor-at-v0-16-0, API-toml-minimum-rules-workflows
 #[test]
 fn the_rule_refuses_on_every_release_and_without_a_release_line() {
     let readmes = [
@@ -2760,7 +2760,7 @@ fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
 /// The rule ships off: a `nuc.toml` that does not list it, and a tree without one, refuse nothing
 /// for a fixup, while without `nuc.toml` the rules that port a bash hook stay on.
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-floor-at-v0-16-0, API-toml-rules-and-hooks
+/// Verifies: API-hook-fixups-v0-14-2, API-floor-at-v0-16-0, API-toml-minimum-rules-workflows
 #[test]
 fn the_rule_refuses_only_where_nuc_toml_lists_it() {
     for (case, toml) in [

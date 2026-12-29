@@ -38,14 +38,15 @@ repository's configuration overrides it, transport by transport. git 2.45.0 brin
 lacks fails to read, and a read that takes the failure for an absent file decides on wrong input
 (Q-1).
 
-[API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) ports the
-template's git workflow scripts. `nuc branch ready` and `drop` fetch `origin`, and `nuc branch
-claim` with a remote pushes. A fetch and a push need a transport, which `protocol.allow=never`
-forbids on every call. They need the credentials the user's configuration names. A credential helper
-and `core.sshCommand` are keys that run a command, and the list would neutralize them. An SSH agent
-is reached through `SSH_AUTH_SOCK`, which the allowlist does not pass. Without a clause for them,
-the commands reach no private remote. A repository's own configuration may still name such a
-command, and a transport such as `ext::` runs one, so the clause has to keep those out (Q-7).
+[API-command-line-explains-clauses](API-command-line-explains-clauses.md) decides the branch
+commands, which port the template's git workflow scripts. `nuc branch ready` and `drop` fetch
+`origin`, and `nuc branch claim` with a remote pushes. A fetch and a push need a transport, which
+`protocol.allow=never` forbids on every call. They need the credentials the user's configuration
+names. A credential helper and `core.sshCommand` are keys that run a command, and the list would
+neutralize them. An SSH agent is reached through `SSH_AUTH_SOCK`, which the allowlist does not
+pass. Without a clause for them, the commands reach no private remote. A repository's own
+configuration may still name such a command, and a transport such as `ext::` runs one, so the
+clause has to keep those out (Q-7).
 
 A transport can also be led elsewhere without a command. The user's credential helper gives the
 credentials for the host of the URL. Keys of the repository's own configuration decide where the
@@ -77,8 +78,8 @@ command-running keys neutralized, and with a transport for `nuc branch` alone.
     refusing. On a repository that names one,
     the run ends not decided, exit 2, with a message that names 2.45.0.
 - **Missing objects:** a read of an object tells a path the commit does not have from an object the
-  clone lacks. The first is read as the bash reads an absent file; the second ends the run not
-  decided, exit 2 (Q-1).
+  clone lacks. The first is read as the bash of v0.15.0 reads an absent file; the second ends the
+  run not decided, exit 2 (Q-1).
 - **Neutralized keys:** `core.fsmonitor=false`, `log.showSignature=false`, `protocol.allow=never`,
   and `core.hooksPath` set to the null device (`/dev/null`, on Windows `NUL`), which can hold no
   hook and needs nothing written. A key that makes a git command of `nuc` run another command joins
@@ -109,12 +110,12 @@ command-running keys neutralized, and with a transport for `nuc branch` alone.
 **Out of scope:**
 
 - which git commands `nuc` runs, and which of them fetch or push, which
-  [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) decides;
+  [API-command-line-explains-clauses](API-command-line-explains-clauses.md) decides;
 - processes other than git, which `nuc gate` alone spawns
-  ([SEC-gate-judges-in-ci](SEC-gate-judges-in-ci.md));
+  ([SEC-gate-jobs-split-declared-checks](SEC-gate-jobs-split-declared-checks.md));
 - the hooks and the configuration of a repository that a push over `file` reaches, which are the
   remote's, as
-  [API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) decides;
+  [API-command-line-explains-clauses](API-command-line-explains-clauses.md) decides;
 - a project that wants its partial clone fetched, which fetches before it runs `nuc`;
 - a git whose `--version` names no version, which ends the run not decided.
 
@@ -123,11 +124,11 @@ command-running keys neutralized, and with a transport for `nuc branch` alone.
 - **No system and global configuration** (`GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL` emptied) —
   safer against a hostile configuration. But it drops `safe.directory`, which a container needs.
   It also makes git behave unlike the user's, against the reason for the CLI and likely against
-  parity (Q-2).
+  the agreement Q-2 asks.
 - **Only the `GIT_*` variables removed, the rest inherited** — tokens such as `GITHUB_TOKEN` would
   reach git and whatever it starts, against Q-10.
-- **No clause for the lazy fetch** — what the record decided before it, accepted on 2026-10-31 with
-  every other clause of this one. It left the fetch of a partial clone to run what the repository's
+- **No clause for the lazy fetch** — what this record decided first, accepted on 2026-10-31 with
+  every other clause of it. It left the fetch of a partial clone to run what the repository's
   configuration names, so the clause on it was added.
 - **git 2.45.0 or later on every run** — one rule and no probe, but long-term distributions ship
   an older git, and on such a host every command of `nuc` would refuse, the hooks a project runs on
@@ -138,8 +139,8 @@ command-running keys neutralized, and with a transport for `nuc branch` alone.
   ignores the variable without a word, and the gap would stay open where nobody sees it.
 - **Every `protocol.<name>.allow` neutralized** — the list of transports has no end: a remote
   helper names its own.
-- **The fetch allowed, the object read** — the answer the bash gives on a partial clone, but the
-  network and the repository's commands, against Q-7 and Q-11.
+- **The fetch allowed, the object read** — the answer the bash of v0.15.0 gave on a partial clone,
+  but the network and the repository's commands, against Q-7 and Q-11.
 - **No transport, the fetch and the push left to the human** — `nuc` would never reach the
   network. `nuc branch ready` and `drop` then could not take up `origin/main`, and a dispatcher
   without bash could not claim across clones.
@@ -192,15 +193,16 @@ command-running keys neutralized, and with a transport for `nuc branch` alone.
   decide, and exits 2. Each run asks `git --version` once more, and with a git before 2.45.0, as
   long-term distributions ship, it asks each repository's configuration once as well. On such a
   git a partial clone is not decided at all, even where `nuc` would read none of its missing
-  objects. A partial clone that lacks an object `nuc` reads is not decided, where the bash fetches
-  the object and reports; CI that clones without blobs fetches them first.
+  objects. A partial clone that lacks an object `nuc` reads is not decided, where the bash of
+  v0.15.0 fetched the object and reported; CI that clones without blobs fetches them first.
 - Positive: `nuc branch` fetches and pushes with the user's credentials over HTTPS and SSH, and
   never through a command the repository's configuration names (Q-7). The credentials reach only
   the host the URL names, on the route and the trust of the user's configuration (Q-10).
 - Negative: a repository whose own configuration names a credential helper, an SSH command, a
-  URL rewrite, a proxy, or any key under `http.` keeps the bash for these steps, a harmless
-  `http.postBuffer` among them. A clone `actions/checkout` made keeps it too, since the action
-  writes the token's `http.<url>.extraheader` into the clone's configuration. The user's global
+  URL rewrite, a proxy, or any key under `http.` cannot run these steps through `nuc branch`, a
+  harmless `http.postBuffer` among them. Its maintainer runs them with git itself. A clone
+  `actions/checkout` made is refused too, since the action writes the token's
+  `http.<url>.extraheader` into the clone's configuration. The user's global
   configuration runs a command on each fetch and push; it is trusted, as for every call.
 - Follow-ups: the commands `nuc` runs and the keys each adds to the list.
 

@@ -168,7 +168,7 @@ fn mixed_entry(subject: &[u8], texts: &[Vec<u8>], others: &[Vec<u8>]) -> Vec<u8>
 
 /// The list of the budget, whose lines a correction of the template's ADRs may change: in a commit
 /// of a release before v0.15.0, or one with the runner, `scripts/budget.txt`; from v0.15.0 on, in a
-/// commit without the runner, the moved list (API-rules-read-the-carried-list). A commit of the
+/// commit without the runner, the moved list (API-check-lists-hold-every-gate). A commit of the
 /// history may carry any release, whatever the tree the floor kept.
 const BUDGET: &str = "scripts/budget.txt";
 const MOVED_BUDGET: &str = crate::budget::LIST;

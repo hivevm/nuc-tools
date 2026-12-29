@@ -31,7 +31,7 @@ tests/runners/check-all.v0-15-0 linguist-generated
 
 # The shims of release v0.15.0 of this repository, copied from its tag for the tests of the hooks,
 # which pin them as a release the table of hooks/pin carries: no hand edits them, and a test holds
-# each to its blob in that table (API-hooks-pin-matches-sha1-blobs §8). They keep the identifiers
+# each to its blob in that table (API-blob-lists-written-and-pinned §16). They keep the identifiers
 # that release cited, which this record has since superseded, so they are marked as well.
 tests/shims/** linguist-generated
 

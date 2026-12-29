@@ -462,7 +462,7 @@ fn a_hand_off_commit_without_a_parent_changes_files() {
 /// `docs/budget.txt`, in a commit held to the list `nuc` carries, and mixes nothing: its README
 /// names `unreleased` or v0.16.0, and it has no runner. With the runner, or on v0.15.2, that path
 /// is one beside the record, as before.
-/// Verifies: API-rules-read-the-carried-list
+/// Verifies: API-check-lists-hold-every-gate
 #[test]
 fn a_correction_with_its_lines_of_the_moved_budget_is_not_listed() {
     const ADR: &str = "docs/adr/NUC-a.md";

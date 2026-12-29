@@ -4,49 +4,25 @@
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the checks of the hand-off at the head of a branch in `nuc branch ready`, the check of its sections and the check of its lane, their source in `src/branch/ready.rs`, how they read the template's ADRs of the sections and of the lanes and the table `[lanes]` of `nuc.toml` at the merge base and at `origin/main` before the rebase, and the paths of the branch, their messages and their keys, and their tests
-- **Supersedes:** [API-ready-judges-at-the-base](API-ready-judges-at-the-base.md)
 
 ## Context
-
-This ADR carries the decisions of API-ready-judges-at-the-base over word for word, with one change.
-Each check reads the record and the table at `origin/main` as well as at the merge base, before
-the rebase. A check runs where either holds its template ADR accepted, and the lane called for is
-the higher of the two. Clause 2 decides it, and clauses A1, B1, B4, and B7 name the second commit.
-
-The review of the change that read the checks at the merge base found the gap. A branch picks its
-own merge base by the commit it forks from. A branch forked from a commit of `main` before `main`
-took up the template's ADR of the lanes, or before its table named a path risky, is judged by that
-older record. Its first `nuc branch ready` passes and rebases it, and only a second run refuses
-it. The Context of API-ready-judges-at-the-base said that a branch cannot change what it is judged
-by, and its Consequences that it cannot turn either check off. Both held for the branch's own
-changes, not for the commit it forks from. The maintainer decided on 2026-12-27 that `ready`
-reads `origin/main` too, before the rebase, so a branch it refuses is left as it was.
-
-The rest of this section is the context of API-ready-judges-at-the-base, as it stood.
-
-**The merge base.** What `ready` judges a hand-off by is read at the merge base of the branch with
-`origin/main`, not at the branch's head and in its working tree. At the merge base, the ADRs and
-the table are those `main` held, which the branch's own change cannot touch.
-
-**The two ADRs before it,** as each stood.
 
 **The sections.** The template's `NUC-handoff-has-five-sections`, accepted on 2026-12-27 at its
 main, gives a hand-off commit five sections: `Summary`, `Related`, `Tests`, `Doubts`, and `Review`,
 in this order, each under a `## ` heading (clause 1). Its clause 3 asks `nuc branch ready` to
 refuse a hand-off at the head of a branch that lacks one of the five headings or breaks their
-order. Its Enforcement names the release of `nuc` that hivevm/nuc-tools#240 plans as 0.16.0, and
-template release v0.18.0 is the first that asks for it.
+order. Template release v0.18.0 is the first that asks for it (hivevm/nuc-tools#240).
 
-`nuc branch ready` checks the hand-off today as the script did: a commit at the head with a
+`nuc branch ready` checks the hand-off as the template's script did: a commit at the head with a
 `Reviewed-tree:` trailer and an empty diff, and one `Measures:` line in form. A hand-off that fails
 that check is refused with exit 1 and a line that opens with `ready:`. The template's hand-offs
-before v0.18.0 carry other headings, six sections and the fields of the old form, so a check on
+before v0.18.0 carry other headings, six sections and the fields of the old form. So a check on
 every tree would refuse every hand-off of a project on v0.16.0 or v0.17.0.
 
-`nuc` 0.16.0 knows template releases up to v0.17.0 and places a later one at the newest it knows. It
-cannot read v0.18.0 as a release of its own. The record of the tree can: a tree whose `docs/adr/`
-holds `NUC-handoff-has-five-sections` with the status 🟢 asks for the five sections, whatever its
-release.
+`nuc` 0.16.0 knew template releases up to v0.17.0 and placed a later one at the newest it knew. It
+could not read v0.18.0 as a release of its own. The record of the tree can: a tree whose
+`docs/adr/` holds `NUC-handoff-has-five-sections` with the status 🟢 asks for the five sections,
+whatever its release.
 
 **The lane.** The template's `NUC-changes-take-three-lanes`, accepted on 2026-12-27 at its main,
 routes each change into one of three lanes, which the hand-off names in a trailer `Lane:` (clause
@@ -57,19 +33,31 @@ routes each change into one of three lanes, which the hand-off names in a traile
 - `risky`: the change touches a risky path under `[lanes]`;
 - `normal`: every other change.
 
-Nobody may lower a lane below its paths (clause 2). Its clause 5 asks `nuc branch ready` to refuse a
-hand-off without its lane, or with a lane below its paths. Its Enforcement names the same release
-of `nuc`, and template release v0.18.0 is the first that asks for it. The raising of a lane for
-concurrency or security, the design note, and the round limit stay with the review and the human.
+Nobody may lower a lane below its paths (clause 2). Its clause 5 asks `nuc branch ready` to refuse
+a hand-off without its lane, or with a lane below its paths. Template release v0.18.0 is the first
+that asks for it. The raising of a lane for concurrency or security, the design note, and the round
+limit stay with the review and the human.
 
-The template names the table but not its form. Clause 12 of API-command-line-and-claim-exits reads
-it: the keys `routine` and `risky`, each an array of git pathspecs. As for the sections, `nuc`
-0.16.0 cannot tell v0.18.0 from v0.17.0 by the release, and a tree's record can.
+The template names the table but not its form. Clause 12 of API-command-line-explains-clauses
+reads it: the keys `routine` and `risky`, each an array of git pathspecs. As for the sections, the
+release does not tell a tree that asks for the lane, and the tree's record does.
 
 **Both.** Neither refusal is a script's, so `ready` stops where the script would rebase. Clause 11
-of API-command-line-and-claim-exits names them as the two places where `ready` leaves the bash, and
-its clause 8 gives them their exit and their keys. The maintainer decided on 2026-12-27 that each
-refusal exits 2 and ends in a key, as every refusal of `nuc`'s own does.
+of API-command-line-explains-clauses names them as the two places where `ready` leaves the bash,
+and its clause 8 gives them their exit and their keys. The maintainer decided on 2026-12-27 that
+each refusal exits 2 and ends in a key, as every refusal of `nuc`'s own does.
+
+**The merge base and `origin/main`.** What `ready` judges a hand-off by is not read at the
+branch's head or in its working tree. There, the branch's own change could turn a check off or
+lower its lane. At the merge base of the branch with `origin/main`, the ADRs and the table are
+those `main` held, which the branch's own change cannot touch.
+
+But a branch picks its own merge base by the commit it forks from. A branch forked from a commit of
+`main` before `main` took up the template's ADR of the lanes, or before its table named a path
+risky, would be judged by that older record. Its first `nuc branch ready` would pass and rebase it,
+and only a second run would refuse it. The review of the change that read the checks at the merge
+base alone found the gap. The maintainer decided on 2026-12-27 that `ready` reads `origin/main`
+too, before the rebase, so a branch it refuses is left as it was.
 
 ## Decision
 
@@ -104,7 +92,7 @@ runs where the record holds its template ADR with the status 🟢. It reads that
 - **A3. Where in the run.** The check comes after the check of the `Measures:` line and before the
   rebase. A branch it refuses there is left as it was.
 - **A4. The refusal.** It exits 2, with an empty standard output, as clause 8 of
-  API-command-line-and-claim-exits decides for a refusal of `nuc`'s own during the run. Its line
+  API-command-line-explains-clauses decides for a refusal of `nuc`'s own during the run. Its line
   on the standard error opens with `nuc:`, names each heading that is missing, out of order, or
   repeated, and names `.agents/skills/review/handoff.md` as the form. It ends in the key
   `[branch/ready:sections]`.
@@ -121,7 +109,7 @@ runs where the record holds its template ADR with the status 🟢. It reads that
   `git diff --name-only --no-renames <merge base> HEAD` lists them. So a rename counts with both of
   its paths.
 - **B4. The lane its paths call for.** The pathspecs are those of the table `[lanes]` of the
-  `nuc.toml` at the merge base, read as clause 12 of API-command-line-and-claim-exits reads the
+  `nuc.toml` at the merge base, read as clause 12 of API-command-line-explains-clauses reads the
   table. A merge base without `nuc.toml`, or whose `nuc.toml` has no such table, names no paths.
   - `risky` where a path matches the pathspecs of `risky` taken together, as
     `git diff --name-only --no-renames <merge base> HEAD -- <pathspecs>` lists it;
@@ -140,7 +128,7 @@ runs where the record holds its template ADR with the status 🟢. It reads that
 - **B6. Where in the run.** The check comes after the check of the sections and before the rebase.
   A branch it refuses there is left as it was.
 - **B7. The refusal.** It exits 2, with an empty standard output, as clause 8 of
-  API-command-line-and-claim-exits decides for a refusal of `nuc`'s own during the run. Its line
+  API-command-line-explains-clauses decides for a refusal of `nuc`'s own during the run. Its line
   on the standard error opens with `nuc:` and ends in the key `[branch/ready:lane]`. For a lane
   below its paths, it names the lane named, the lane called for, and one path that calls for it.
 
@@ -152,7 +140,7 @@ runs where the record holds its template ADR with the status 🟢. It reads that
 - the raising of a lane for concurrency, the order of effects, persistence, a public interface, or
   security. The review holds it (clause 2 of the template's ADR of the lanes);
 - the design note and the round limit (clauses 3 and 4 of the template's ADR of the lanes);
-- the form of the table `[lanes]`, which clause 12 of API-command-line-and-claim-exits decides;
+- the form of the table `[lanes]`, which clause 12 of API-command-line-explains-clauses decides;
 - which paths a project names in the table, which the template's Latitude leaves to it.
 
 ## Latitude
@@ -161,20 +149,20 @@ None.
 
 ## Alternatives considered
 
-- **The checks once, at the merge base, as API-ready-judges-at-the-base decides** — one judgment
-  per run. A branch forked before `main` took up a template ADR or named a path risky passes its
-  first run, and only a second run refuses it.
+- **The checks once, at the merge base** — what an earlier ADR decided. One judgment per run. A
+  branch forked before `main` took up a template ADR or named a path risky passes its first run, and
+  only a second run refuses it.
 - **A second judgment after the rebase** — `ready` runs both checks again once it has rebased the
   branch onto `origin/main`, and refuses there. It closes the gap too, but a branch it refuses is
   left rebased, against A3 and B6, and its hand-off is then written anew.
-- **The checks at `origin/main` alone** — what the rebase leaves. Rejected in
-  API-ready-judges-at-the-base for a branch rebased later. Read beside the merge base, it holds a
-  branch to the stricter of the two, and the merge base keeps what the branch saw.
+- **The checks at `origin/main` alone** — what the rebase leaves. A branch rebased later would be
+  judged by paths it never saw. Read beside the merge base, it holds a branch to the stricter of
+  the two, and the merge base keeps what the branch saw.
 - **The gap named as a consequence, the re-review to catch it** — no code. The checks exist so that
   no one has to count, and `ready`'s last line asks for the review only once it passes.
-- **The ADRs and the table at the branch's head, as the two superseded ADRs read them** — the first
-  form of these decisions. A branch can then turn a check off or lower its own lane by its own
-  change, against the template's ADRs.
+- **The ADRs and the table at the branch's head** — what two earlier
+  ADRs decided. A branch can then turn a
+  check off or lower its own lane by its own change, against the template's ADRs.
 - **The lane at the merge base, the sections at the head** — one check changed only. But a branch
   that flips or deletes the ADR of the sections turns that check off just as well.
 - **The table at the merge base, the ADRs at the head** — the ADRs' files change once per take-up,
@@ -192,7 +180,8 @@ None.
 - **A key of its own, `[branch/ready:base]`, for a `nuc.toml` at the base that cannot be read** — a
   caller could tell it from a lane below its paths. One more key for a case that a `main` gated by
   `nuc` does not reach, and the line names the merge base.
-- **Two ADRs, one per check, as before** — each read alone. Both now take the same base for the
+- **Two ADRs, one per check** — as two earlier
+  ADRs stood, each read alone. Both now take the same base for the
   same reason, and one decision says it once.
 - **The check from a template release on** — the usual gate of a rule. `nuc` 0.16.0 does not know
   v0.18.0, and a tree of a later release is placed at the newest release it knows, so the gate would

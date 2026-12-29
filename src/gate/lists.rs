@@ -271,7 +271,7 @@ fn read_as(lists: &[List<'_>], release: Version) -> Option<Version> {
 /// The list of `lists` a tree as `placed` is held to: for a release the README names, the list of
 /// the latest release at or before it; for `unreleased`, the newest; none otherwise. `nuc gate`,
 /// the rules, and the sensors each read a tree by it (API-gate-runs-lists-per-release §1,
-/// API-rules-read-the-carried-list §1, API-floor-at-v0-16-0 §2, §3).
+/// API-check-lists-hold-every-gate §1, API-floor-at-v0-16-0 §2, §3).
 pub fn held_in<'a>(lists: &[List<'a>], placed: &Placed) -> Option<List<'a>> {
     let at = match placed {
         Placed::At(release) => read_as(lists, *release)?,

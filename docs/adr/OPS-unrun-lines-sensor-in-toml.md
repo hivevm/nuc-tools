@@ -4,57 +4,8 @@
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor of the lines no test runs under `scripts/` and its self-test, their tables `[[check]]` in `nuc.toml` and their run in the job `checks` of `checks.yml`, the installer of cargo-llvm-cov under `.devcontainer/` and its line in `devcontainer.json`, the `check-cfg` of `cfg(coverage)` in `Cargo.toml`, and the cleared environment of the test fixtures in `tests/support/`
-- **Supersedes:** [OPS-unrun-lines-declared-in-toml](OPS-unrun-lines-declared-in-toml.md)
 
 ## Context
-
-This ADR carries the decision of OPS-unrun-lines-declared-in-toml over word for word, with one
-change. It names the template's ADR that kept the checks in bash by topic, as *the bash ADR*, and
-not by its identifier. Template release v0.16.0 superseded that ADR by `NUC-checks-run-by-nuc`, and
-v0.17.0 deletes its file. From then on, `docs/adr-refs` fails each mention of its identifier as
-`unmatched`, and `docs/links` each link to its file. Neither reads a superseded ADR.
-
-OPS-unrun-lines-declared-in-toml tells as history how v0.16.0 superseded the bash ADR, and cites its
-clauses. A move of those mentions to `NUC-checks-run-by-nuc` by the map of v0.17.0 would have the
-history read that `NUC-checks-run-by-nuc` supersedes `NUC-checks-run-by-nuc`. The bullets of the
-Decision carry over unchanged. Where OPS-unrun-lines-declared-in-toml named an ADR that a later
-change superseded, outside its history, this ADR names its successor.
-
-The maintainer decided on 2026-12-28 that the ADRs of this repository that tell its supersession as
-history are superseded, not reworded in place (NUC-decisions-are-proposed-then-accepted §6).
-
-The rest of this section is the context of OPS-unrun-lines-declared-in-toml, as it stood, but for
-the bash ADR named by topic.
-
-This ADR carries the decision of OPS-unrun-lines-as-declared-check over word for word, with the
-changes below. That record drew two things from the bash ADR: the local gate and CI run the
-same checks, its clause 5; and a sensor that costs less than a full run is none of the three kinds
-its clause 7 keeps out of the gate. Its self-test cited the bash ADR, as clause 4 asked of a
-sensor's self-test. Template release v0.16.0 supersedes the bash ADR by
-`NUC-checks-run-by-nuc`, and v0.17.0 deletes its file. The map of the notes of v0.16.0 moves clause
-5 to clause 3 of `NUC-checks-run-by-nuc`, clause 7 to its clause 5, and clause 4 to its clause 4. It
-does not carry the naming `sensor-*.sh` and the header form of clause 4.
-
-`NUC-checks-run-by-nuc §4` asks the self-test of the template's sensor scripts to cite it, and
-`traceability/sensor-tests` asks the same of this repository's, by their name
-(API-sensor-tests-cite-one-adr). So this repository decides by itself how its sensor is named and
-headed. The citations of the Decision move to `NUC-checks-run-by-nuc`, the Enforcement changes, and
-a last item is added. The sentences on the parity harness are history: the harness goes
-(TEST-copied-tables-record-the-bash).
-
-The maintainer decided on 2026-12-27 that a change of a clause of an ADR in force of this
-repository is a supersession, not a narrowing (NUC-decisions-are-proposed-then-accepted §6).
-
-The rest of this section is the context of OPS-unrun-lines-as-declared-check, as it stood.
-
-This ADR carries every clause of OPS-coverage-names-unrun-lines and changes only where the sensor
-runs. That record ran it as a `run` line of `scripts/check-all.sh`. Template release v0.15.0 drops
-that runner. `nuc gate` runs the checks `nuc.toml` declares as tables `[[check]]`, in the hooks
-and, with `--ci`, in the job `checks`. A declared check is the one place a project's own script
-runs in the gate.
-
-The rest of this section is the context of OPS-coverage-names-unrun-lines, with the names of the
-runner and of the ADRs that superseded others moved.
 
 The design revision of 2026-11-22 read the cost of the work on `nuc upgrade`. Each of its five
 tickets took two rounds of review. In three of them, the findings of the first round were branches
@@ -67,7 +18,7 @@ branches by mutants, by hand.
 A report of the lines a change adds that no test runs shows these branches before the review. The
 cause is in the project's own checks, not in the template's.
 
-[OPS-toolchain-checks-declared-for-gate](OPS-toolchain-checks-declared-for-gate.md) holds the
+[OPS-toolchain-checks-held-without-parity](OPS-toolchain-checks-held-without-parity.md) holds the
 toolchain. Its toolchain holds the components `rustfmt` and `clippy` alone. The Dev Container
 installs ShellCheck by a script that pins its version and checksums
 (`.devcontainer/install-shellcheck.sh`). It installs cargo-deny and cargo-audit by
@@ -87,19 +38,26 @@ current directory. Cleared of the variable, the binary run by a test writes that
 fixture's root. The snapshots and the git status the tests compare then differ, and the profile is
 lost with the fixture.
 
-Clause 7 of the bash ADR kept three kinds of script out of the gate. A sensor whose run costs less
-than a full run of the checks was none. Clause 5 of the bash ADR had the local gate and CI run the
-same checks.
-`nuc gate --ci` in the job `checks` runs every check `nuc.toml` declares, as `nuc gate` does in
-the hooks. [OPS-dev-container-pins-and-reaches §2](OPS-dev-container-pins-and-reaches.md) pins a
-tool the checks run the same in the container and in CI. The instrumented test run costs about
-what `cargo test` does, in a target of its own.
+`NUC-checks-run-by-nuc §3` has the local gate and CI run the same checks. `nuc gate` runs the
+checks `nuc.toml` declares as tables `[[check]]`, in the hooks and, with `--ci`, in the job
+`checks`. A declared check is the one place a project's own script runs in the gate.
+`NUC-checks-run-by-nuc §5` keeps two kinds of script out of the gate: one that reads what only the
+host holds, and one that changes the repository. A sensor that reports on the tree is neither.
+[OPS-dev-container-pins-and-reaches §2](OPS-dev-container-pins-and-reaches.md) pins a tool the
+checks run the same in the container and in CI. The instrumented test run costs about what
+`cargo test` does, in a target of its own.
+
+`NUC-checks-run-by-nuc §4` asks the self-test of the template's sensor scripts to cite it, and
+`traceability/sensor-tests` asks the same of this repository's, by their name
+([API-sensor-tests-cite-checks-adr](API-sensor-tests-cite-checks-adr.md)). The template no longer
+fixes the naming `sensor-*.sh` and a header form for a sensor. So this repository decides by
+itself how its sensor is named and headed.
 
 The bash under `scripts/lib/` has no such tool in place, and none was asked for.
 
 The maintainer chose a sensor that reports and never fails on what it reports, for the Rust
-sources, with the tool pinned in the Dev Container. The two clauses above make it run in CI as
-well, with the tool pinned there by the same installer.
+sources, with the tool pinned in the Dev Container. It runs in CI as well, with the tool pinned
+there by the same installer.
 
 ## Decision
 
@@ -147,20 +105,22 @@ None.
 
 ## Alternatives considered
 
-- **Move the mentions by the map of v0.17.0** — the take-up's way for a citation of a clause of the
-  bash ADR. But OPS-unrun-lines-declared-in-toml tells how v0.16.0 superseded the bash ADR, and the
-  moved text would read that `NUC-checks-run-by-nuc` supersedes `NUC-checks-run-by-nuc`.
-- **Reword OPS-unrun-lines-declared-in-toml in place** — no new identifier, and no marker moves. But
-  a decision in force of this repository changes only by a supersession
-  (NUC-decisions-are-proposed-then-accepted §6).
-- **Name the bash ADR in a code span** — the text keeps its identifier, and no check reads it. But a
-  code span is an example, not a citation (NUC-adrs-are-named-by-category §6), and a reader looks in
-  vain for the ADR it names.
+- **A `run` line of `scripts/check-all.sh`** — what an earlier ADR decided.
+  It carried every clause but where the sensor runs. Template release v0.15.0
+  dropped that runner, so the sensor became a table `[[check]]`.
+- **The sensor's place and self-test drawn from the template's bash ADR, cited by its
+  identifier** — what an earlier ADR decided. Template
+  release v0.16.0 superseded that ADR by `NUC-checks-run-by-nuc`. Its clauses moved there, but not
+  the naming `sensor-*.sh` and the header form, so this repository decides those itself.
+- **The bash ADR kept as history by its identifier** — what an earlier ADR
+  decided. Template release v0.17.0 deletes that ADR's file, and
+  `docs/adr-refs` fails each mention of an identifier it no longer finds. A move of the mentions by
+  the map of v0.17.0 would have the history read that `NUC-checks-run-by-nuc` supersedes itself.
 - **Leave it to review** — costs nothing to build. Three of five tickets show it costs a round of
   review each. A reviewer finds an unrun branch only where it thinks to try a mutant.
-- **Run it on instruction** — keeps the gate as fast as it is. But clause 7 of the bash ADR admitted
-  no such sensor, and a project ADR would have extended a clause of the base for a run of some tens
-  of seconds. A run of that length still pays for itself in the gate.
+- **Run it on instruction** — keeps the gate as fast as it is. But `NUC-checks-run-by-nuc §5`
+  keeps only two kinds of script out of the gate, and a sensor that reports is neither. A run of
+  some tens of seconds still pays for itself in the gate.
 - **A step of CI alone** — a session would read it only after pushing, past the review it would
   have saved. `NUC-checks-run-by-nuc §3` keeps CI and the local gate alike.
 - **A gate on a threshold** — a number to defend, and a threshold met by lines elsewhere hides the
@@ -179,13 +139,14 @@ None.
   an arm64 container out. Its llvm engine reads the same instrumentation as cargo-llvm-cov.
 - **grcov** — reads the same profiles, but leaves the instrumented build and the run of the tests
   to scripts of the project's own.
-- **A copy of the bash runner of v0.14.5 for the project's own lines** — the sensor would keep its
-  place. But the project would run two gates, and the hooks and CI would run `nuc gate` beside it.
+- **A copy of the template's last bash runner for the project's own lines** — the sensor would keep
+  its place. But the project would run two gates, and the hooks and CI would run `nuc gate` beside
+  it.
 
 ## Sources / Prior art
 
-- The release notes of template release v0.17.0, with the map of the bash ADR, read at its tag on
-  2026-12-28.
+- The release notes of template releases v0.16.0 and v0.17.0, with the map of the bash ADR, read
+  at the tag of v0.17.0 on 2026-12-28.
 - cargo-llvm-cov — <https://github.com/taiki-e/cargo-llvm-cov>: installation,
   `llvm-tools-preview`, `cfg(coverage)`, the `lcov` output, the release archives and the
   attestations since 0.8.5; release v0.9.2 of 2026-11-20.
@@ -196,8 +157,7 @@ None.
 - The design revision of 2026-11-22, ticket *Decide whether a sensor reports the lines no test
   runs*, and the reviews of the tickets of `nuc-upgrade` and of that revision.
 - `.devcontainer/install-shellcheck.sh`, the pattern of a pinned installer.
-- The release notes of template release v0.15.0, on the runner that is gone and the tables
-  `[[check]]`.
+- The release notes of template release v0.15.0, on the tables `[[check]]`.
 
 ## Consequences
 

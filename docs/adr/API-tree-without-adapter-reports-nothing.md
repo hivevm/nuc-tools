@@ -1,4 +1,4 @@
-# API-tree-without-adapter-reports-nothing: From template release v0.16.0, on a tree without `.github/`, `checks/declared` and the `github/` rules have no CI file to read and report nothing, and `nuc` notes that it reads none
+# API-tree-without-adapter-reports-nothing: On a tree without `.github/`, `checks/declared` and the `github/` rules report nothing, and `nuc` notes that it reads no CI file
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-26
@@ -18,9 +18,9 @@ On such a tree `nuc` 0.13.0 to 0.15.0 fail the gate (nuc-tools#229, point 8):
   for each one as a step of `.github/workflows/checks.yml`;
 - `github/check-lists` fails with `[github/check-lists:absent]`.
 
-API-gate-runs-runner-lists §13 had such a project leave the rules of the adapter off in
-`nuc.toml`, which `NUC-checks-run-by-nuc §1` does not allow. API-gate-runs-the-carried-list §1
-carries that sentence changed, naming this ADR. The template records the defect in its backlog,
+An earlier record had such a project leave the rules of the adapter off in `nuc.toml`, which
+`NUC-checks-run-by-nuc §1` does not allow. API-gate-runs-lists-per-release §1 keeps them on and
+names this ADR. The template records the defect in its backlog,
 `docs/backlog/another-host-fails-the-gate.md`, and asks `nuc` to fix it. A run on a copy of the
 template's tree with `.github/` deleted confirmed it.
 
@@ -28,7 +28,7 @@ The other two `github/` rules already pass there. `github/opens-no-issue` reads 
 `.github/`, and `github/template-identity` has nothing to check in a file that does not exist. The
 adapter's sensor, `nuc sense action-refs`, reports that it finds no workflow.
 
-From template release v0.15.0 on, a change of what a check decides is this repository's to make
+A change of what a check decides is this repository's to make
 (DEV-checks-change-here-against-copies §2). The maintainer decided on 2026-12-26 that the rules
 report nothing on such a tree.
 
@@ -36,17 +36,17 @@ report nothing on such a tree.
 
 We will have `checks/declared` and the `github/` rules report nothing on a tree without `.github/`.
 
-1. **The rules and the first release.** The rules are `checks/declared`, `github/check-lists`,
-   `github/opens-no-issue`, and `github/template-identity`. The change decides from template
-   release v0.16.0 on, on every tree `nuc` decides.
+1. **The rules.** The rules are `checks/declared`, `github/check-lists`,
+   `github/opens-no-issue`, and `github/template-identity`. The change decides on every tree
+   `nuc` decides.
 2. **The tree.** A tree without `.github/` is one whose work tree has no file and no directory
    `.github`. A tree with `.github/` and without `.github/workflows/checks.yml` is decided as
    today.
 3. **What they report.** On such a tree, each rule of clause 1 reports no finding.
    - `checks/declared` holds no declared check to a step, and `nuc gate` runs each declared check,
      as SEC-gate-jobs-split-declared-checks §8 says of such a tree.
-   - The rules of the adapter stay on there, and pass, as API-gate-runs-the-carried-list §1 and
-     API-rules-read-the-carried-list §3 say of such a tree.
+   - The rules of the adapter stay on there, and pass, as API-gate-runs-lists-per-release §1 and
+     API-check-lists-hold-every-gate §3 say of such a tree.
 4. **The note.** Where `nuc check` or `nuc gate` runs one of these rules on such a tree, it writes
    one line on the standard error. It writes it once per run, however many of the rules it runs.
    The line says that the tree has no `.github/`. So no CI file is read, and the declared checks
@@ -77,17 +77,18 @@ None.
   still hold each declared check to a step. But `nuc` would read a CI syntax per host, or guess one,
   and a key of `nuc.toml` that names a host's file is an adapter in the core. The template keeps a
   second adapter out of scope.
-- **The project turns the rules off**, as API-gate-runs-runner-lists §13 had it — no change of
+- **The project turns the rules off**, as an earlier ADR in its clause 13 had it — no change of
   `nuc`. But `NUC-checks-run-by-nuc §1` asks every rule of the list on, so the project needs an ADR
   of its own, which `NUC-host-is-an-adapter §6` says it does not.
 - **Report nothing, and say nothing** — the simplest form. But a project that deleted `.github/` by
   mistake would see a green gate with no hint that CI holds its checks nowhere.
 - **A finding of its own that fails** — the gate would say it plainly. But such a project is red
   again, which is the defect.
-- **Narrow API-gate-runs-runner-lists §13 and SEC-gate-jobs-split-declared-checks §8 from here** —
-  the first draft of this ADR. But NUC-decisions-are-proposed-then-accepted §6 has a project change
-  an ADR in force only by superseding it, and the sibling is better read whole. The maintainer chose
-  on 2026-12-27 that each ADR that holds the rule names the exception itself.
+- **Narrow an earlier ADR in its clause 13, and
+  SEC-gate-jobs-split-declared-checks §8 from here** — the first draft of this ADR. But
+  NUC-decisions-are-proposed-then-accepted §6 has a project change an ADR in force only by
+  superseding it, and the sibling is better read whole. The maintainer chose on 2026-12-27 that
+  each ADR that holds the rule names the exception itself.
 - **Read a missing `checks.yml` the same way** — one case less. But a tree that keeps the adapter
   and lacks its CI file is a broken adapter, not another host, and `absent` says so.
 
