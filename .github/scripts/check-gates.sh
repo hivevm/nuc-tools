@@ -32,9 +32,8 @@
 #   6. A nuc.toml whose minimum is newer than release/gate/VERSION, or a nuc.toml without that file.
 #
 # And where the Dev Container would install a 'nuc' its shims refuse (clause 4;
-# NUC-hooks-and-index-run-nuc
-# §5). The keys of these findings end their messages, and their cases stand in
-# .github/scripts/fixtures/check-gates.txt:
+# NUC-hooks-and-index-run-nuc §5). The keys of these findings end their messages, and their cases
+# stand in .github/scripts/fixtures/check-gates.txt:
 #
 #   7. A .devcontainer/devcontainer.json that names the Feature ghcr.io/hivevm/features/nuc, on any
 #      tag or by a digest '@sha256:...', while .devcontainer/devcontainer-lock.json has no entry for

@@ -463,7 +463,8 @@ fn the_release_decides_which_list_a_run_takes() {
     assert_eq!(crate::placement::newest(), EIGHTEEN);
 }
 
-/// The newest release `nuc` knows, which carries no list of its own.
+/// The release after [`SEVENTEEN`], which carries no list of its own; the test above holds it to
+/// `placement::newest`.
 const EIGHTEEN: Version = Version(0, 18, 0);
 
 /// The release of the second list `nuc` carries, the first after the floor.

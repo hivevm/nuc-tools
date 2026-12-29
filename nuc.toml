@@ -77,15 +77,16 @@ not_gates = [
 
 # The lanes of a change by its paths (NUC-changes-take-three-lanes §1): a change of routine paths
 # alone gets no review, and one that touches a risky path gets a review of its design note first.
-# The risky paths are this repository's own, as the maintainer named them on 2026-12-28: the
-# release tooling and its workflow, the git transport of the shell, and the Action with the
-# reference shims it installs beside nuc. No path is routine: every change gets a review
-# (DEV-one-agent-one-ticket), the lock of the Dev Container's Features among them, as the
-# maintainer chose on 2026-12-29.
+# The risky paths are this repository's own, as the maintainer named them on 2026-12-28: the release
+# tooling and its workflow, the git transport of the shell, and the Action with the reference shims
+# it installs beside nuc. The pin of the gate's nuc under release/gate/ is no risky path: checks
+# hold its move to a release, and it takes the normal lane, as the maintainer chose on 2026-12-29.
+# No path is routine: every change gets a review (DEV-one-agent-one-ticket), the lock of the Dev
+# Container's Features among them, as the maintainer chose on 2026-12-29.
 [lanes]
 routine = []
 risky = [
-  "release/",
+  "release/*.sh",
   ".github/workflows/release.yml",
   "src/shell/git.rs",
   "action.yml",
@@ -163,6 +164,10 @@ label = "Unrun lines sensor self-test"
 run = ["bash", "scripts/test-sensor-unrun-lines.sh"]
 
 [[check]]
+label = "Short lines sensor self-test"
+run = ["bash", "scripts/test-sensor-short-lines.sh"]
+
+[[check]]
 label = "Dependency audit"
 run = ["bash", "scripts/check-deps.sh"]
 
@@ -174,7 +179,7 @@ run = ["bash", "scripts/test-bench-hook-latency.sh"]
 label = "Release tooling self-test"
 run = ["bash", "scripts/test-release.sh"]
 
-# The two checks that read the range of a change take no argument: run takes no variable, so each
+# The three checks that read the range of a change take no argument: run takes no variable, so each
 # reads its default, the merge base with origin/main.
 [[check]]
 label = "Accepted ADR text"
@@ -183,6 +188,11 @@ run = ["bash", "scripts/check-adr-text.sh"]
 [[check]]
 label = "Unrun lines sensor"
 run = ["bash", "scripts/sensor-unrun-lines.sh"]
+sensor = true
+
+[[check]]
+label = "Short lines sensor"
+run = ["bash", "scripts/sensor-short-lines.sh"]
 sensor = true
 
 # The host checks of the GitHub adapter: first the action references, which nuc's own sensor
@@ -221,8 +231,9 @@ run = ["bash", ".github/scripts/check-workflows.sh"]
 
 # ShellCheck on every shell script of the project, as scripts/check-shell.sh ran it up to v0.14.5:
 # every '*.sh' file git does not ignore, the git hooks under .githooks/ but their blob list, and the
-# reference shims under shims/, which carry no ending. The rest of that script's lint, such as its
-# refusal of 'sed -i', has no port yet (nuc-tools#218).
+# reference shims under shims/, which carry no ending. Its rules that read text run as the shell/
+# rules the list of rules above turns on; the two that ran the scripts are dropped
+# (ARCH-rules-ported-or-declared, nuc-tools#218).
 [[check]]
 label = "Own ShellCheck"
 run = ["shellcheck", "-x", "--"]

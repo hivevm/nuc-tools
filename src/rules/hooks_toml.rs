@@ -1,10 +1,9 @@
-//! The rule `hooks/toml` of the template's `scripts/check-hooks.sh`: `nuc.toml`
-//! exists, its minimum is no older than the release the blob list of the hooks names, and its
-//! rules name every `hook/` rule the list names (NUC-hooks-and-index-run-nuc §3). The file is read
-//! as `nuc`
-//! reads it for every command, by `src/config.rs`. Each of these ends the run before any rule:
-//! no `nuc.toml`, one `nuc` cannot read, one without a minimum, a minimum above the running `nuc`,
-//! and a rule ID no `nuc` knows. So this rule decides only a file `nuc` understands.
+//! The rule `hooks/toml` of the template's `scripts/check-hooks.sh`: `nuc.toml` exists, its minimum
+//! is no older than the release the blob list of the hooks names, and its rules name every `hook/`
+//! rule the list names (NUC-hooks-and-index-run-nuc §3). The file is read as `nuc` reads it for
+//! every command, by `src/config.rs`. Each of these ends the run before any rule: no `nuc.toml`,
+//! one `nuc` cannot read, one without a minimum, a minimum above the running `nuc`, and a rule ID
+//! no `nuc` knows. So this rule decides only a file `nuc` understands.
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::config::Version;
@@ -51,7 +50,7 @@ fn check(inputs: &Inputs) -> Outcome {
             "absent",
             format!(
                 "not found — it names the minimum nuc and the hook/ rules the hooks run \
-             ({HOOKS_RUN_NUC} §3)"
+                 ({HOOKS_RUN_NUC} §3)"
             ),
         )]
         .into();
@@ -151,7 +150,7 @@ mod tests {
             keys("0.2.2", None),
             [format!(
                 "nuc.toml: not found — it names the minimum nuc and the hook/ rules the hooks run \
-              ({HOOKS_RUN_NUC} §3) [hooks/toml:absent]"
+                 ({HOOKS_RUN_NUC} §3) [hooks/toml:absent]"
             )]
         );
     }
@@ -165,8 +164,8 @@ mod tests {
             ),
             [format!(
                 "nuc.toml: its minimum 0.01.0 is older than nuc-tools v0.2.2, the release of the \
-              hooks — a nuc older than its shims decides what no release tested \
-              ({HOOKS_RUN_NUC} §3) [hooks/toml:minimum]"
+                 hooks — a nuc older than its shims decides what no release tested \
+                 ({HOOKS_RUN_NUC} §3) [hooks/toml:minimum]"
             )]
         );
         assert_eq!(
@@ -191,8 +190,8 @@ mod tests {
             keys("0.2.2", Some(&toml("0.2.2", lacking))),
             [format!(
                 "nuc.toml: its rules do not name 'hook/push-checks' — with a nuc.toml its list \
-              governs which rules run, and no project removes a hook/ rule \
-              ({HOOKS_RUN_NUC} §3) [hooks/toml:rule]"
+                 governs which rules run, and no project removes a hook/ rule \
+                 ({HOOKS_RUN_NUC} §3) [hooks/toml:rule]"
             )]
         );
     }

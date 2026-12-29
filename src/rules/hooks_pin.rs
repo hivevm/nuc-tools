@@ -1,8 +1,7 @@
 //! The rule `hooks/pin` of the template's `scripts/check-hooks.sh`: the blob list
-//! `.githooks/nuc.blobs` exists and names a release, it pins each of the five hooks and no other
-//! file, each line is an entry, and each hook it pins is a file whose blob, as git would store it,
-//! is the one listed (NUC-hooks-and-index-run-nuc §2). A tree without the shim `merge-adr-index`
-//! pins the
+//! `.githooks/nuc.blobs` exists and names a release, it pins each of the hooks and no other file,
+//! each line is an entry, and each hook it pins is a file whose blob, as git would store it, is the
+//! one listed (NUC-hooks-and-index-run-nuc §2). A tree without the shim `merge-adr-index` pins the
 //! four others alone (API-index-driver-is-nuc §2). From template release v0.16.0 on, the blobs and
 //! the rule lines are those of the release the list names, by the table of `crate::pin`
 //! (API-blob-lists-written-and-pinned).
@@ -26,15 +25,16 @@ pub const RULE: Rule = Rule {
     ],
     explain: "The git hooks under .githooks/ are the shims of a release of hivevm/nuc-tools, \
               unchanged, and the blob list .githooks/nuc.blobs pins them: it names the release, \
-              the blob of each of the five hooks, and no other file, and each line is 'release \
-              v<X.Y.Z>', '<blob> <hook>', 'rule <rule ID>', a comment, or empty. A tree without \
-              .githooks/merge-adr-index pins the four other hooks alone. Each hook it pins is a \
-              file whose blob, as git would store it with its line endings converted, is the one \
-              listed. The blobs and the rule lines must be those of the release the list names: \
-              each hook it lists by a SHA-1 name has that release's blob in its shims/, one \
-              listed by a SHA-256 name is not held to the release, and its 'rule' lines are \
-              that release's hook/ rules, each once; a release before v0.11.0, or one this nuc \
-              does not know, fails as unknown. A hook edited by hand would decide unseen.",
+              the blob of each hook, and no other file, and each line is 'release v<X.Y.Z>', \
+              '<blob> <hook>', 'rule <rule ID>', a comment, or empty. The hooks are five: \
+              pre-commit, pre-merge-commit, pre-push, reference-transaction, and merge-adr-index; \
+              a tree without .githooks/merge-adr-index pins the four others alone. Each hook it \
+              pins is a file whose blob, as git would store it with its line endings converted, is \
+              the one listed. The blobs and the rule lines must be those of the release the list \
+              names: each hook it lists by a SHA-1 name has that release's blob in its shims/, one \
+              listed by a SHA-256 name is not held to the release, and its 'rule' lines are that \
+              release's hook/ rules, each once; a release before v0.11.0, or one this nuc does not \
+              know, fails as unknown. A hook edited by hand would decide unseen.",
     decides: &[
         concat!(crate::explain::hooks_run_nuc!(), " §2"),
         concat!(crate::explain::hooks_run_nuc!(), " §6"),
@@ -66,6 +66,10 @@ fn check(inputs: &Inputs) -> Outcome {
         .into();
     };
     let list = crate::pin::read_list(bytes);
+    // A tree without the shim of the index's driver pins the four other hooks alone
+    // (API-index-driver-is-nuc §2).
+    let shim = inputs.hooks.blobs.contains_key(INDEX_SHIM);
+    let count = if shim { "five" } else { "four" };
     let mut findings: Vec<Finding> = list
         .wrong
         .iter()
@@ -74,8 +78,8 @@ fn check(inputs: &Inputs) -> Outcome {
                 "foreign",
                 LIST,
                 format!(
-                    "pins '{name}', which is none of the five hooks — a file of the project's own \
-                     is held by the checks, not by a pin ({HOOKS_RUN_NUC} §2)"
+                    "pins '{name}', which is none of the {count} hooks — a file of the project's \
+                     own is held by the checks, not by a pin ({HOOKS_RUN_NUC} §2)"
                 ),
             ),
             Wrong::Entry(line) => finding(
@@ -94,14 +98,14 @@ fn check(inputs: &Inputs) -> Outcome {
             LIST,
             format!(
                 "names no release — the hooks come from one release of hivevm/nuc-tools \
-             ({HOOKS_RUN_NUC} §2)"
+                 ({HOOKS_RUN_NUC} §2)"
             ),
         ));
     }
     for hook in PINNED_HOOKS {
         // A tree without the shim of the index's driver names `nuc` as the driver, and pins the
         // four other hooks alone (API-index-driver-is-nuc §2).
-        if hook == INDEX_SHIM && !inputs.hooks.blobs.contains_key(hook) {
+        if hook == INDEX_SHIM && !shim {
             continue;
         }
         if !list.listed.contains_key(hook) {
@@ -294,7 +298,7 @@ mod tests {
             keys(Some(&list("")), four),
             [format!(
                 ".githooks/merge-adr-index: not found, though .githooks/nuc.blobs pins it \
-              ({HOOKS_RUN_NUC} §2) [missing]"
+                 ({HOOKS_RUN_NUC} §2) [missing]"
             )]
         );
         // A tree that ships the shim and does not pin it is unlisted, as before.
@@ -302,7 +306,7 @@ mod tests {
             keys(Some(&text), blobs()),
             [format!(
                 ".githooks/nuc.blobs: names no blob for the hook 'merge-adr-index' — every hook is \
-              pinned ({HOOKS_RUN_NUC} §2) [unlisted]"
+                 pinned ({HOOKS_RUN_NUC} §2) [unlisted]"
             )]
         );
     }
@@ -439,8 +443,8 @@ mod tests {
             keys(Some(&list("")), edited),
             [format!(
                 ".githooks/pre-push: differs from the shim of nuc-tools v0.15.0 that \
-              .githooks/nuc.blobs pins — a hook is the release's file unchanged; take it again \
-              from shims/ of that release ({HOOKS_RUN_NUC} §1, §2) [differs]"
+                 .githooks/nuc.blobs pins — a hook is the release's file unchanged; take it again \
+                 from shims/ of that release ({HOOKS_RUN_NUC} §1, §2) [differs]"
             )]
         );
     }
@@ -453,7 +457,7 @@ mod tests {
             keys(Some(&text), blobs()),
             [format!(
                 ".githooks/nuc.blobs: names no blob for the hook 'pre-commit' — every hook is \
-              pinned ({HOOKS_RUN_NUC} §2) [unlisted]"
+                 pinned ({HOOKS_RUN_NUC} §2) [unlisted]"
             )]
         );
     }
@@ -469,7 +473,7 @@ mod tests {
                 format!(".githooks/pre-commit: git cannot hash it ({HOOKS_RUN_NUC} §2) [missing]"),
                 format!(
                     ".githooks/reference-transaction: not found, though .githooks/nuc.blobs pins it \
-                 ({HOOKS_RUN_NUC} §2) [missing]"
+                     ({HOOKS_RUN_NUC} §2) [missing]"
                 ),
             ]
         );
@@ -485,7 +489,7 @@ mod tests {
             found[0],
             format!(
                 ".githooks/nuc.blobs: names no release — the hooks come from one release of \
-             hivevm/nuc-tools ({HOOKS_RUN_NUC} §2) [release]"
+                 hivevm/nuc-tools ({HOOKS_RUN_NUC} §2) [release]"
             )
         );
         assert!(found[1].contains("of nuc-tools v that"), "{found:?}");
@@ -500,7 +504,7 @@ mod tests {
             keys(Some(&list("pre-push 1234\n")), blobs()),
             [format!(
                 ".githooks/nuc.blobs: 'pre-push 1234' is no entry — write 'release v<X.Y.Z>', \
-              '<blob> <hook>', or 'rule <rule ID>' ({HOOKS_RUN_NUC} §2) [entry]"
+                 '<blob> <hook>', or 'rule <rule ID>' ({HOOKS_RUN_NUC} §2) [entry]"
             )]
         );
     }
@@ -522,13 +526,33 @@ mod tests {
         }
     }
 
+    /// On a tree without the shim `merge-adr-index` the foreign pin names the four hooks the tree
+    /// pins, and the five where the tree carries the shim.
+    /// Verifies: API-index-driver-is-nuc
+    #[test]
+    fn a_foreign_pin_names_the_hooks_the_tree_pins() {
+        let shim = row(RELEASE).blob("merge-adr-index").expect("the shim");
+        let own = format!("{} own\n", "2".repeat(40));
+        let text = list(&own).replace(&format!("{shim} merge-adr-index\n"), "");
+        let mut four = blobs();
+        four.remove("merge-adr-index");
+        assert_eq!(
+            keys(Some(&text), four),
+            [format!(
+                ".githooks/nuc.blobs: pins 'own', which is none of the four hooks — a file of the \
+                 project's own is held by the checks, not by a pin ({HOOKS_RUN_NUC} §2) [foreign]"
+            )]
+        );
+        assert!(keys(Some(&list(&own)), blobs())[0].contains("none of the five hooks"));
+    }
+
     #[test]
     fn no_blob_list_is_absent_and_nothing_else() {
         assert_eq!(
             keys(None, BTreeMap::new()),
             [format!(
                 ".githooks/nuc.blobs: not found — the hooks are pinned by their blobs beside them \
-              ({HOOKS_RUN_NUC} §2) [absent]"
+                 ({HOOKS_RUN_NUC} §2) [absent]"
             )]
         );
     }

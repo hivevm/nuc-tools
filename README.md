@@ -559,24 +559,21 @@ risky = [".github/", "src/core/**"]
   `unwritable`, having written nothing.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.16.0, v0.17.0, and v0.18.0, the newest it knows; v0.18.0
-from 0.16.5 on. From 0.16.2 on, the gate holds v0.17.0 to a list of its own, and v0.18.0 to the
-same: the list of v0.16.0 without `docs/check-lists`, which
-reports nothing on a tree without the runner, so its line no longer names the rule as left off
-whether `nuc.toml` names it or not
+`nuc` decides the template releases v0.16.0, v0.17.0, and v0.18.0, the newest it knows; v0.18.0 from
+0.16.5 on. From 0.16.2 on, the gate holds v0.17.0 to a list of its own, and v0.18.0 to the same: the
+list of v0.16.0 without `docs/check-lists`, which reports nothing on a tree without the runner, so
+its line no longer names the rule as left off whether `nuc.toml` names it or not
 ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md), clause 8). It
 checks a tree that names a later release, or `unreleased`, as the newest
-([API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). That is its floor: every
-command refuses a tree whose README names an earlier release, and any tree that has
-`scripts/check-all.sh`, the runner no release from v0.15.0 on ships, with exit 2 and a key whose
-reason is `floor`, such as `[check/run:floor]`, and names `nuc` 0.15.0, which takes the tree up to
-v0.16.0; the hooks refuse such a tree too, under `[hook/run:floor]`. A project before v0.14.2
-takes up v0.14.2 with `nuc` 0.8 first, v0.15.0 with `nuc` 0.14.0 next, and v0.16.0 with `nuc`
-0.15.0 then.
-The minor of `nuc` is that of its floor: `nuc` 0.16.x decides template releases from v0.16.0
-on, and a release that keeps the floor is a patch, even where it adds a rule or changes what one
-decides; its notes name what a project acts on
-([OPS-nuc-minor-names-its-floor](docs/adr/OPS-nuc-minor-names-its-floor.md)).
+([API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). That is its floor: every command refuses
+a tree whose README names an earlier release, and any tree that has `scripts/check-all.sh`, the
+runner no release from v0.15.0 on ships, with exit 2 and a key whose reason is `floor`, such as
+`[check/run:floor]`, and names `nuc` 0.15.0, which takes the tree up to v0.16.0; the hooks refuse
+such a tree too, under `[hook/run:floor]`. A project before v0.14.2 takes up v0.14.2 with `nuc` 0.8
+first, v0.15.0 with `nuc` 0.14.0 next, and v0.16.0 with `nuc` 0.15.0 then. The minor of `nuc` is
+that of its floor: `nuc` 0.16.x decides template releases from v0.16.0 on, and a release that keeps
+the floor is a patch, even where it adds a rule or changes what one decides; its notes name what a
+project acts on ([OPS-nuc-minor-names-its-floor](docs/adr/OPS-nuc-minor-names-its-floor.md)).
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
 `docs/adr-header`, `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`,
@@ -636,8 +633,7 @@ The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the tem
 unchanged and pins by their blobs
 ([API-pre-push-names-uncommitted-paths](docs/adr/API-pre-push-names-uncommitted-paths.md),
 [NUC-hooks-and-index-run-nuc](docs/adr/NUC-hooks-and-index-run-nuc.md)); this repository's
-`.githooks/` are those of the release of `nuc` that `.githooks/nuc.blobs` names, and run
-`nuc gate`.
+`.githooks/` are those of the release of `nuc` that `.githooks/nuc.blobs` names, and run `nuc gate`.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due
 the shim has `nuc gate` run it from the root of the work tree, with git's local variables unset:
 `nuc gate --changed`, the list `nuc` carries for the release the README names, on the commit that
@@ -650,13 +646,12 @@ below the floor, and a README it cannot read, with exit 2
 [API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)).
 
 A red check, or one that cannot run, refuses with the key of the hook's rule, such as
-`[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds
-its lock. The shims need a `nuc` that knows `nuc gate` and its `--only`, 0.3.0 or later. A project
-that takes them up names at least the release they come from as the `minimum` of `nuc.toml`
+`[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds its
+lock. The shims need a `nuc` that knows `nuc gate` and its `--only`, 0.3.0 or later. A project that
+takes them up names at least the release they come from as the `minimum` of `nuc.toml`
 ([NUC-hooks-and-index-run-nuc §3](docs/adr/NUC-hooks-and-index-run-nuc.md)). An older `nuc` then
-refuses with
-`[config/toml:old]` before any check, and without that minimum it refuses `nuc gate` as a command
-it does not know, and the shim refuses red. The shims rely on the same git settings as the
+refuses with `[config/toml:old]` before any check, and without that minimum it refuses `nuc gate` as
+a command it does not know, and the shim refuses red. The shims rely on the same git settings as the
 template's hooks, listed under [Git hooks](CONTRIBUTING.md#git-hooks).
 
 Without `nuc` on the `PATH` the shims keep git usable and refuse a commit, a merge commit, and a

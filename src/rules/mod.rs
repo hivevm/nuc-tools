@@ -131,9 +131,9 @@ pub struct Inputs {
 pub use crate::bash::read_lines;
 
 /// The template releases at which a check changed from the floor on, the earliest first: a rule
-/// checks a tree as the latest of them at or before the release it carries. The first is the
-/// earliest release `nuc` decides, v0.15.0, at which each rule checks as the last runner of v0.15.0
-/// did (API-floor-at-v0-16-0 §1, §2).
+/// checks a tree as the latest of them at or before the release it carries. The first is
+/// [`EARLIEST`], the earliest release `nuc` decides, at which each rule checks as the last runner
+/// of v0.15.0 did (API-floor-at-v0-16-0 §1, §2).
 pub const RELEASES: &[Version] = &[EARLIEST];
 
 /// The earliest release `nuc` decides, the first of `placement::KNOWN`: the checks, the sensors,

@@ -80,7 +80,8 @@ Only a normalization renumbers them
    install it.
 6. **G-6** — When a check fails, its output names a stable rule ID and its location, `file:line`,
    the ref a hook guards, or the commit a pull request carries, and `nuc explain <id>` gives the
-   reason.
+   reason. Where the tree's record holds the successor of a `NUC-` ADR the output cites with a
+   clause, the output cites the successor in its place.
 7. **G-7** — When a check runs with `--format json` or `--format sarif`, it reports the same
    findings as its text output.
 8. **G-8** — When a maintainer hands off a change, `nuc measure` prints the tokens the harness's

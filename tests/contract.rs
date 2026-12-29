@@ -6195,17 +6195,18 @@ fn every_command_refuses_a_tree_below_the_floor() {
     }
 }
 
-/// `nuc check` decides a tree of each release it knows, v0.16.0, v0.17.0, and v0.18.0, the newest,
+/// `nuc check` decides a tree of each release of `placement::KNOWN`, from the floor to the newest,
 /// without the runner, alike: the release rule passes on each, and no command refuses any at the
 /// floor.
 /// Verifies: API-floor-at-v0-16-0
 #[test]
 fn check_decides_a_tree_of_each_release_it_knows() {
-    for release in ["v0.16.0", "v0.17.0", "v0.18.0"] {
+    for known in nuc::placement::KNOWN {
+        let release = format!("v{known}");
         let fixture = Fixture::project(
             &format!("floor-kept-{release}"),
             CONFIG,
-            &readme_of(release),
+            &readme_of(&release),
         );
         let output = fixture.nuc(&["check"]);
         assert_eq!(code(&output), Some(0), "{release}: {}", stderr(&output));
@@ -12428,7 +12429,7 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
 /// A finding cites `NUC-hooks-and-index-run-nuc` in place of its old ADR where the tree's
 /// `docs/adr/` holds its file, and the old ADR where it does not; `nuc explain` of the successor
 /// answers as the old ADR for the clauses they share and exits 2 beyond them.
-/// Verifies: API-own-citations-follow-the-successor
+/// Verifies: API-own-citations-follow-the-successor, G-6
 #[test]
 fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
     let (old, new, last) = nuc::explain::SUCCESSORS[0];
