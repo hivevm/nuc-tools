@@ -44,8 +44,8 @@ shared clauses.
 - [ ] Given a tree that holds `docs/adr/NUC-hooks-and-index-run-nuc.md`, when the same rules
       report, then each citation names the successor.
 - [ ] Given the source, when it is searched for the old identifier, then it stands, in parts, only
-      in the row of `explain::SUCCESSORS` and in the test that pins its spelling, and no rule's
-      message or `decides` entry imports from `src/explain.rs`.
+      in the row of `explain::SUCCESSORS` and in the test that pins its spelling, and no message or
+      `decides` entry under `src/rules/` takes its citation from `src/explain.rs`.
 - [ ] Given `nuc explain` of either identifier with a shared clause, when it runs, then it lists
       the same rules as today.
 
