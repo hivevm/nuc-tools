@@ -16,6 +16,20 @@ none. Few entries that hold beat many that are skimmed; which go is
   ADR beyond its Status and Date lines; the `normalize` skill asks for the map in the body, not for
   the line. A commit that accepts an ADR and moves the citations of its predecessor is neither: it
   writes its map below a line that reads `Map:`, so that the check reads the commit.
+- **A take-up's map leaves `nuc`'s own citations** — `nuc remap` with the map line of a template
+  release moves every citation outside `docs/adr/`, the messages of `nuc` under `src/` and the
+  text the tests expect of them included. Those cite the old ADR on purpose: a tree of an earlier
+  release holds only it, and the shell moves them where the tree holds the successor
+  (API-own-citations-follow-the-successor). The author of a take-up reads each line the map
+  moved under `src/` and `tests/`, and restores each citation of a message and of its expected
+  text; a `Verifies:` marker and a doc comment move with the map. The take-up of v0.18.0 moved
+  them all and restored them by hand.
+- **A hand-off names what `nuc` prints differently** — its field *A derived project acts on*
+  names each change of what `nuc` prints or decides on a derived project's tree, a citation that
+  moved among them, even where the project does nothing. The notes of a release are read from that
+  field through `nuc sense release-notes`. The normalization of 2026-12-29 renamed `API-` ADRs that
+  `nuc`'s messages cite and said "none", and the review of the release 0.16.5 found its draft
+  notes silent on it.
 - **A rule changes everywhere it is stated** — a change to a rule, a step, or a name searches
   the tree for its old wording and corrects it in the same change. A link check sees an anchor,
   and `tests/adr_citations.rs` a citation of a superseded or rejected ADR; neither sees a sentence

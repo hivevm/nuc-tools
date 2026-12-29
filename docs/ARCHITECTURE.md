@@ -119,14 +119,17 @@ golden path and the test pattern an agent copies from are named here.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
   every other list of them to it: the lists `nuc` carries, the copies of the fixture tables, and
   `rules::RELEASES`. It holds the one set
-  `traceability_coverage::CITED_BY_NUC` to the markers of the tests. One function,
+  `traceability_coverage::CITED_BY_NUC` to the markers of the tests; the old ADR of a successor
+  `explain::SUCCESSORS` lists counts where the set holds the successor. One function,
   `placement::compared`, names the release a tree is compared at, the latest known at or before its
   own: `nuc check` for the release it hands the rules, and the gate and the hooks through
   `gate::lists`. The rules of
   `scripts/check-hooks.sh`, `hooks/pin` and `hooks/toml`, share one reading of the blob list of the
-  hooks in `src/pin.rs`, beside `pinned_files` of the template's `pin.sh`. `src/pin.rs` also
-  carries the table `pin::SHIMS`, the blobs of `shims/` and the `hook/` rules of each release of
-  nuc-tools from v0.11.0 on, by which `hooks/pin` holds a pin to the release it names
+  hooks in `src/pin.rs`, the port of `pinned_files` of the template's `pin.sh`, which template
+  release v0.18.0 deleted; `.github/scripts/check-gates.sh` reads that list for itself.
+  `src/pin.rs` also carries the table `pin::SHIMS`, the blobs of `shims/` and the `hook/` rules of
+  each release of nuc-tools from v0.11.0 on, by which `hooks/pin` holds a pin to the release it
+  names
   ([API-blob-lists-written-and-pinned](adr/API-blob-lists-written-and-pinned.md)); a release adds
   its row in the change that releases it. The rules of
   `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the list
@@ -228,6 +231,9 @@ golden path and the test pattern an agent copies from are named here.
   by a clause; the identifier alone, as a finding quotes it from the tree, stays. `nuc explain`
   answers for the successor as for the old ADR, up to the last clause they share
   ([API-own-citations-follow-the-successor](adr/API-own-citations-follow-the-successor.md)).
+  Since this repository's record holds the old ADR superseded, the source spells it in two parts,
+  `explain::HOOKS_RUN_NUC` for a message and the macro `hooks_run_nuc!` for a `decides` entry, and
+  the rules that cite it import them from `src/explain.rs`.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
   the lines of API-command-line-explains-clauses, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
