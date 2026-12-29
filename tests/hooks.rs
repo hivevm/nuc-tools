@@ -1575,11 +1575,11 @@ fn runs_as_tabled(n: usize, case: &ShimCase, successor: bool) {
 }
 
 /// Every refusal and every warning of every shim, each by its exit code and its key, with a
-/// stand-in `nuc` and without one (NUC-hooks-and-index-run-nuc §6, #229,
-/// point 5); a run that passes or passes on the refusal of `nuc` writes no key. The table is held
-/// to the keys the shims write, and each shim has a case with `nuc` and one without. The case the
-/// tests before lacked: `merge-adr-index` exits with the code it does not know, which git takes as
-/// a conflict, where the other shims exit 1.
+/// stand-in `nuc` and without one (NUC-hooks-and-index-run-nuc §6, #229, point 5); a run that
+/// passes or passes on the refusal of `nuc` writes no key. The table is held to the keys the shims
+/// write, and each shim has a case with `nuc` and one without. The case the tests before lacked:
+/// `merge-adr-index` exits with the code it does not know, which git takes as a conflict, where the
+/// other shims exit 1.
 /// Verifies: API-pre-push-names-uncommitted-paths, G-5
 #[cfg(unix)]
 #[test]

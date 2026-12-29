@@ -4105,8 +4105,8 @@ fn a_hook_checked_out_with_crlf_under_core_autocrlf_holds_its_blob_as_git_stores
         Some(
             format!(
                 ".githooks/pre-commit: hooks/pin: differs from the shim of nuc-tools v0.15.0 that \
-             .githooks/nuc.blobs pins — a hook is the release's file unchanged; take it again \
-             from shims/ of that release ({} §1, §2) [hooks/pin:differs]",
+                 .githooks/nuc.blobs pins — a hook is the release's file unchanged; take it again \
+                 from shims/ of that release ({} §1, §2) [hooks/pin:differs]",
                 nuc::explain::HOOKS_RUN_NUC
             )
             .as_str()

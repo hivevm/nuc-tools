@@ -6195,17 +6195,18 @@ fn every_command_refuses_a_tree_below_the_floor() {
     }
 }
 
-/// `nuc check` decides a tree of each release it knows, v0.16.0, v0.17.0, and v0.18.0, the newest,
+/// `nuc check` decides a tree of each release of `placement::KNOWN`, from the floor to the newest,
 /// without the runner, alike: the release rule passes on each, and no command refuses any at the
 /// floor.
 /// Verifies: API-floor-at-v0-16-0
 #[test]
 fn check_decides_a_tree_of_each_release_it_knows() {
-    for release in ["v0.16.0", "v0.17.0", "v0.18.0"] {
+    for known in nuc::placement::KNOWN {
+        let release = format!("v{known}");
         let fixture = Fixture::project(
             &format!("floor-kept-{release}"),
             CONFIG,
-            &readme_of(release),
+            &readme_of(&release),
         );
         let output = fixture.nuc(&["check"]);
         assert_eq!(code(&output), Some(0), "{release}: {}", stderr(&output));

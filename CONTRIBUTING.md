@@ -114,8 +114,7 @@ The git hooks, the scripts of the skills with their library, and a project's own
 `scripts/` are the core. It needs git and bash, and no host or its CLI. Its hooks hand their work
 to `nuc` where it is installed
 ([NUC-hooks-and-index-run-nuc](docs/adr/NUC-hooks-and-index-run-nuc.md)). The host adapter is what
-the host
-reads and the scripts that call the host: for GitHub, `.github/`. A
+the host reads and the scripts that call the host: for GitHub, `.github/`. A
 project on another host deletes that adapter and writes one CI file of its own that installs `nuc`
 and runs `nuc gate --ci`
 ([NUC-host-is-an-adapter](docs/adr/NUC-host-is-an-adapter.md)). The rule
