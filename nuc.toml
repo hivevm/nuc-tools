@@ -77,15 +77,16 @@ not_gates = [
 
 # The lanes of a change by its paths (NUC-changes-take-three-lanes §1): a change of routine paths
 # alone gets no review, and one that touches a risky path gets a review of its design note first.
-# The risky paths are this repository's own, as the maintainer named them on 2026-12-28: the
-# release tooling and its workflow, the git transport of the shell, and the Action with the
-# reference shims it installs beside nuc. No path is routine: every change gets a review
-# (DEV-one-agent-one-ticket), the lock of the Dev Container's Features among them, as the
-# maintainer chose on 2026-12-29.
+# The risky paths are this repository's own, as the maintainer named them on 2026-12-28: the release
+# tooling and its workflow, the git transport of the shell, and the Action with the reference shims
+# it installs beside nuc. The pin of the gate's nuc under release/gate/ is no risky path: checks
+# hold its move to a release, and it takes the normal lane, as the maintainer chose on 2026-12-29.
+# No path is routine: every change gets a review (DEV-one-agent-one-ticket), the lock of the Dev
+# Container's Features among them, as the maintainer chose on 2026-12-29.
 [lanes]
 routine = []
 risky = [
-  "release/",
+  "release/*.sh",
   ".github/workflows/release.yml",
   "src/shell/git.rs",
   "action.yml",
