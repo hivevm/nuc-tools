@@ -21,7 +21,7 @@ pub const RULE: Rule = Rule {
               JSON, every string and bracket closed by its own kind.",
     decides: &[
         "NUC-container-hides-host-daemon §3",
-        concat!(crate::hooks_run_nuc!(), " §4"),
+        concat!(crate::explain::hooks_run_nuc!(), " §4"),
     ],
     reads: &[Input::Devcontainer, Input::DevcontainerLock],
     since: EARLIEST,

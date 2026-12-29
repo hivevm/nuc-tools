@@ -36,8 +36,8 @@ pub const RULE: Rule = Rule {
               that release's hook/ rules, each once; a release before v0.11.0, or one this nuc \
               does not know, fails as unknown. A hook edited by hand would decide unseen.",
     decides: &[
-        concat!(crate::hooks_run_nuc!(), " §2"),
-        concat!(crate::hooks_run_nuc!(), " §6"),
+        concat!(crate::explain::hooks_run_nuc!(), " §2"),
+        concat!(crate::explain::hooks_run_nuc!(), " §6"),
     ],
     reads: &[Input::HookList, Input::HookBlobs],
     since: EARLIEST,
@@ -61,8 +61,7 @@ fn check(inputs: &Inputs) -> Outcome {
             LIST,
             format!(
                 "not found — the hooks are pinned by their blobs beside them ({HOOKS_RUN_NUC} §2)"
-            )
-            .to_owned(),
+            ),
         )]
         .into();
     };
@@ -96,8 +95,7 @@ fn check(inputs: &Inputs) -> Outcome {
             format!(
                 "names no release — the hooks come from one release of hivevm/nuc-tools \
              ({HOOKS_RUN_NUC} §2)"
-            )
-            .to_owned(),
+            ),
         ));
     }
     for hook in PINNED_HOOKS {

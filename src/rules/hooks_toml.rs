@@ -21,7 +21,7 @@ pub const RULE: Rule = Rule {
               hook/ rule the list names: a nuc older than its shims decides what no release \
               tested, and with a nuc.toml its list governs which rules run, so no project removes \
               a hook/ rule. A rule only in a comment is not named.",
-    decides: &[concat!(crate::hooks_run_nuc!(), " §3")],
+    decides: &[concat!(crate::explain::hooks_run_nuc!(), " §3")],
     reads: &[Input::HookList, Input::Toml],
     since: EARLIEST,
     check,
@@ -52,8 +52,7 @@ fn check(inputs: &Inputs) -> Outcome {
             format!(
                 "not found — it names the minimum nuc and the hook/ rules the hooks run \
              ({HOOKS_RUN_NUC} §3)"
-            )
-            .to_owned(),
+            ),
         )]
         .into();
     };

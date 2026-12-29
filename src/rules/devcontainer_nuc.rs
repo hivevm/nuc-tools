@@ -23,8 +23,8 @@ pub const RULE: Rule = Rule {
               of nuc.toml: a container rebuilt from a lock behind it installs a nuc every hook \
               refuses.",
     decides: &[
-        concat!(crate::hooks_run_nuc!(), " §3"),
-        concat!(crate::hooks_run_nuc!(), " §4"),
+        concat!(crate::explain::hooks_run_nuc!(), " §3"),
+        concat!(crate::explain::hooks_run_nuc!(), " §4"),
     ],
     reads: &[Input::Devcontainer, Input::DevcontainerLock, Input::Toml],
     since: EARLIEST,

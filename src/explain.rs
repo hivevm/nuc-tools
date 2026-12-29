@@ -105,12 +105,12 @@ pub fn all() -> Vec<Decider> {
 /// lacks its successor. It is spelt in two parts, since the record of this repository holds it
 /// superseded and the docs check fails on a citation of it
 /// (API-own-citations-follow-the-successor).
-#[macro_export]
 macro_rules! hooks_run_nuc {
     () => {
         concat!("NUC-", "hooks-run-nuc")
     };
 }
+pub(crate) use hooks_run_nuc;
 
 /// The identifier [`hooks_run_nuc!`] spells, for a message `format!` writes.
 pub const HOOKS_RUN_NUC: &str = hooks_run_nuc!();
@@ -227,6 +227,7 @@ mod tests {
     /// Verifies: API-own-citations-follow-the-successor
     #[test]
     fn a_message_cites_the_successor_where_its_file_is_present() {
+        assert_eq!(HOOKS_RUN_NUC, ["NUC", "hooks", "run", "nuc"].join("-"));
         assert_eq!(
             SUCCESSORS,
             [(HOOKS_RUN_NUC, "NUC-hooks-and-index-run-nuc", 7)]

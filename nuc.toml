@@ -3,8 +3,8 @@
 # it, none of which a project removes, and each rule of the list nuc carries for the template
 # release. The minimum is 0.16.4, the release the shims come from
 # (OPS-nuc-minor-names-its-floor), which takes the identity from the caller's configuration
-# (SEC-branch-driver-and-identity) and cites only nuc's own citations by their successor
-# (API-own-citations-follow-the-successor).
+# (SEC-branch-driver-and-identity) and moves only nuc's own citations, each with a clause, to the
+# successor the tree holds (API-own-citations-follow-the-successor).
 # checks/declared, the project's own, holds each declared check to the step nuc gate --ci of
 # .github/workflows/checks.yml (SEC-gate-jobs-split-declared-checks §8).
 minimum = "0.16.4"
@@ -78,9 +78,11 @@ not_gates = [
 # alone gets no review, and one that touches a risky path gets a review of its design note first.
 # The risky paths are this repository's own, as the maintainer named them on 2026-12-28: the
 # release tooling and its workflow, the git transport of the shell, and the Action with the
-# reference shims it installs beside nuc.
+# reference shims it installs beside nuc. No path is routine: every change gets a review
+# (DEV-one-agent-one-ticket), the lock of the Dev Container's Features among them, as the
+# maintainer chose on 2026-12-29.
 [lanes]
-routine = [".devcontainer/devcontainer-lock.json"]
+routine = []
 risky = [
   "release/",
   ".github/workflows/release.yml",
