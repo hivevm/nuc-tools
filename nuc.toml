@@ -1,13 +1,14 @@
 # The nuc the git hooks hand their work to (NUC-hooks-and-index-run-nuc §3): the minimum release,
 # at least the one the shims under .githooks/ come from, and the rules it runs: every hook/ rule of
 # it, none of which a project removes, and each rule of the list nuc carries for the template
-# release. The minimum is 0.16.4, the release the shims come from
+# release. The minimum is 0.16.5, the release the shims come from
 # (OPS-nuc-minor-names-its-floor), which takes the identity from the caller's configuration
-# (SEC-branch-driver-and-identity) and moves only nuc's own citations, each with a clause, to the
-# successor the tree holds (API-own-citations-follow-the-successor).
+# (SEC-branch-driver-and-identity), moves only nuc's own citations, each with a clause, to the
+# successor the tree holds (API-own-citations-follow-the-successor), and places a tree of template
+# release v0.18.0 at v0.18.0 (API-floor-at-v0-16-0).
 # checks/declared, the project's own, holds each declared check to the step nuc gate --ci of
 # .github/workflows/checks.yml (SEC-gate-jobs-split-declared-checks §8).
-minimum = "0.16.4"
+minimum = "0.16.5"
 rules = [
   "boundary/core",
   "budget/list",
