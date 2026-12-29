@@ -1,9 +1,9 @@
 //! The rule `hooks/pin` of the template's `scripts/check-hooks.sh`: the blob list
-//! `.githooks/nuc.blobs` exists and names a release, it pins each of the hooks and no other
-//! file, each line is an entry, and each hook it pins is a file whose blob, as git would store it,
-//! is the one listed (NUC-hooks-and-index-run-nuc §2). A tree without the shim `merge-adr-index`
-//! pins the four others alone (API-index-driver-is-nuc §2). From template release v0.16.0 on, the
-//! blobs and the rule lines are those of the release the list names, by the table of `crate::pin`
+//! `.githooks/nuc.blobs` exists and names a release, it pins each of the hooks and no other file,
+//! each line is an entry, and each hook it pins is a file whose blob, as git would store it, is the
+//! one listed (NUC-hooks-and-index-run-nuc §2). A tree without the shim `merge-adr-index` pins the
+//! four others alone (API-index-driver-is-nuc §2). From template release v0.16.0 on, the blobs and
+//! the rule lines are those of the release the list names, by the table of `crate::pin`
 //! (API-blob-lists-written-and-pinned).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
@@ -27,15 +27,14 @@ pub const RULE: Rule = Rule {
               unchanged, and the blob list .githooks/nuc.blobs pins them: it names the release, \
               the blob of each hook, and no other file, and each line is 'release v<X.Y.Z>', \
               '<blob> <hook>', 'rule <rule ID>', a comment, or empty. The hooks are five: \
-              pre-commit, pre-merge-commit, pre-push, reference-transaction, and \
-              merge-adr-index; a tree without .githooks/merge-adr-index pins the four others \
-              alone. Each hook it pins is a \
-              file whose blob, as git would store it with its line endings converted, is the one \
-              listed. The blobs and the rule lines must be those of the release the list names: \
-              each hook it lists by a SHA-1 name has that release's blob in its shims/, one \
-              listed by a SHA-256 name is not held to the release, and its 'rule' lines are \
-              that release's hook/ rules, each once; a release before v0.11.0, or one this nuc \
-              does not know, fails as unknown. A hook edited by hand would decide unseen.",
+              pre-commit, pre-merge-commit, pre-push, reference-transaction, and merge-adr-index; \
+              a tree without .githooks/merge-adr-index pins the four others alone. Each hook it \
+              pins is a file whose blob, as git would store it with its line endings converted, is \
+              the one listed. The blobs and the rule lines must be those of the release the list \
+              names: each hook it lists by a SHA-1 name has that release's blob in its shims/, one \
+              listed by a SHA-256 name is not held to the release, and its 'rule' lines are that \
+              release's hook/ rules, each once; a release before v0.11.0, or one this nuc does not \
+              know, fails as unknown. A hook edited by hand would decide unseen.",
     decides: &[
         concat!(crate::explain::hooks_run_nuc!(), " §2"),
         concat!(crate::explain::hooks_run_nuc!(), " §6"),

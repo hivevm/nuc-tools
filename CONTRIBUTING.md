@@ -111,15 +111,13 @@ tests/                # the integration tests, their fixture helpers and the rea
 ```
 
 The git hooks, the scripts of the skills with their library, and a project's own scripts under
-`scripts/` are the core. It needs git and bash, and no host or its CLI. Its hooks hand their work
-to `nuc` where it is installed
+`scripts/` are the core. It needs git and bash, and no host or its CLI. Its hooks hand their work to
+`nuc` where it is installed
 ([NUC-hooks-and-index-run-nuc](docs/adr/NUC-hooks-and-index-run-nuc.md)). The host adapter is what
-the host reads and the scripts that call the host: for GitHub, `.github/`. A
-project on another host deletes that adapter and writes one CI file of its own that installs `nuc`
-and runs `nuc gate --ci`
-([NUC-host-is-an-adapter](docs/adr/NUC-host-is-an-adapter.md)). The rule
-`boundary/core` fails on a core script that calls the host's CLI or
-names the adapter's directory.
+the host reads and the scripts that call the host: for GitHub, `.github/`. A project on another host
+deletes that adapter and writes one CI file of its own that installs `nuc` and runs `nuc gate --ci`
+([NUC-host-is-an-adapter](docs/adr/NUC-host-is-an-adapter.md)). The rule `boundary/core` fails on a
+core script that calls the host's CLI or names the adapter's directory.
 
 A script of a skill, `.agents/skills/<name>/*.sh`, or of the adapter, `.github/scripts/*.sh`,
 does what [NUC-checks-run-by-nuc §6](docs/adr/NUC-checks-run-by-nuc.md) asks. It sources the

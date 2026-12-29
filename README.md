@@ -570,11 +570,10 @@ a tree whose README names an earlier release, and any tree that has `scripts/che
 runner no release from v0.15.0 on ships, with exit 2 and a key whose reason is `floor`, such as
 `[check/run:floor]`, and names `nuc` 0.15.0, which takes the tree up to v0.16.0; the hooks refuse
 such a tree too, under `[hook/run:floor]`. A project before v0.14.2 takes up v0.14.2 with `nuc` 0.8
-first, v0.15.0 with `nuc` 0.14.0 next, and v0.16.0 with `nuc` 0.15.0 then.
-The minor of `nuc` is that of its floor: `nuc` 0.16.x decides template releases from v0.16.0
-on, and a release that keeps the floor is a patch, even where it adds a rule or changes what one
-decides; its notes name what a project acts on
-([OPS-nuc-minor-names-its-floor](docs/adr/OPS-nuc-minor-names-its-floor.md)).
+first, v0.15.0 with `nuc` 0.14.0 next, and v0.16.0 with `nuc` 0.15.0 then. The minor of `nuc` is
+that of its floor: `nuc` 0.16.x decides template releases from v0.16.0 on, and a release that keeps
+the floor is a patch, even where it adds a rule or changes what one decides; its notes name what a
+project acts on ([OPS-nuc-minor-names-its-floor](docs/adr/OPS-nuc-minor-names-its-floor.md)).
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
 `docs/adr-header`, `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`,

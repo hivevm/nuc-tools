@@ -1,6 +1,6 @@
 # OPS-short-lines-sensor-in-toml: A sensor that `nuc.toml` declares as a check names the lines a change adds that end before a word that would fit
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-29
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor of the lines left short under `scripts/` and its self-test with its fixture table, and their tables `[[check]]` in `nuc.toml`
