@@ -4,7 +4,7 @@
 - **Date:** 2026-12-21
 - **Deciders:** Markus Brigl
 - **Applies to:** the `hook/push-fixups` rule of `nuc hook pre-push`, its source in the core and the git state the shell reads for it, the branch prefixes it relies on, its key and its location, and its default state without `nuc.toml`
-- **Extends:** [NUC-main-only-via-pr §6](NUC-main-only-via-pr.md), [NUC-hooks-run-nuc §1](NUC-hooks-run-nuc.md)
+- **Extends:** [NUC-main-only-via-pr §6](NUC-main-only-via-pr.md), [NUC-hooks-and-index-run-nuc §1](NUC-hooks-and-index-run-nuc.md)
 
 ## Context
 
@@ -34,7 +34,8 @@ on branch names would look like a mistake to a reader without this record. So wo
 template's table of the git hooks does not list.
 
 [NUC-main-only-via-pr §6](NUC-main-only-via-pr.md) has the hooks enforce each rule of that ADR a
-file decides. [NUC-hooks-run-nuc §1](NUC-hooks-run-nuc.md) has `nuc hook` refuse and pass as the
+file decides. [NUC-hooks-and-index-run-nuc §1](NUC-hooks-and-index-run-nuc.md) has `nuc hook` refuse
+and pass as the
 table of the git hooks in `CONTRIBUTING.md` says. This rule adds a refusal to both.
 
 API-pre-push-names-uncommitted-paths decides the hand-over, the answers, and the form of a finding.

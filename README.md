@@ -35,7 +35,8 @@ live in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), the vocabulary in
 - Outside the Dev Container: bash 4.4 or later for the template's scripts and their self-tests
   ([NUC-checks-run-by-nuc §6](docs/adr/NUC-checks-run-by-nuc.md)), which macOS does not ship, and
   [`nuc`](https://github.com/hivevm/nuc-tools/releases) for the git hooks, which without it run
-  no check and only guard `main` ([NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md))
+  no check and only guard `main`
+  ([NUC-hooks-and-index-run-nuc](docs/adr/NUC-hooks-and-index-run-nuc.md))
 
 ## Getting Started
 
@@ -558,8 +559,9 @@ risky = [".github/", "src/core/**"]
   `unwritable`, having written nothing.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.16.0 and v0.17.0, the newest it knows. From 0.16.2 on, the
-gate holds v0.17.0 to a list of its own: the list of v0.16.0 without `docs/check-lists`, which
+`nuc` decides the template releases v0.16.0, v0.17.0, and v0.18.0, the newest it knows; v0.18.0
+from 0.16.5 on. From 0.16.2 on, the gate holds v0.17.0 to a list of its own, and v0.18.0 to the
+same: the list of v0.16.0 without `docs/check-lists`, which
 reports nothing on a tree without the runner, so its line no longer names the rule as left off
 whether `nuc.toml` names it or not
 ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md), clause 8). It
@@ -633,8 +635,9 @@ the list of v0.16.0 runs them under `Comment line width`, skipped while all four
 The shims under [`shims/`](shims/), in POSIX sh, are the reference hooks the template copies
 unchanged and pins by their blobs
 ([API-pre-push-names-uncommitted-paths](docs/adr/API-pre-push-names-uncommitted-paths.md),
-[NUC-hooks-run-nuc](docs/adr/NUC-hooks-run-nuc.md)); this repository's `.githooks/` are those of
-the release of `nuc` that `.githooks/nuc.blobs` names, and run `nuc gate`.
+[NUC-hooks-and-index-run-nuc](docs/adr/NUC-hooks-and-index-run-nuc.md)); this repository's
+`.githooks/` are those of the release of `nuc` that `.githooks/nuc.blobs` names, and run
+`nuc gate`.
 Each shim hands its hook to `nuc hook <name>`: `nuc` decides, and where a hook's check is due
 the shim has `nuc gate` run it from the root of the work tree, with git's local variables unset:
 `nuc gate --changed`, the list `nuc` carries for the release the README names, on the commit that
@@ -650,7 +653,8 @@ A red check, or one that cannot run, refuses with the key of the hook's rule, su
 `[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds
 its lock. The shims need a `nuc` that knows `nuc gate` and its `--only`, 0.3.0 or later. A project
 that takes them up names at least the release they come from as the `minimum` of `nuc.toml`
-([NUC-hooks-run-nuc §3](docs/adr/NUC-hooks-run-nuc.md)). An older `nuc` then refuses with
+([NUC-hooks-and-index-run-nuc §3](docs/adr/NUC-hooks-and-index-run-nuc.md)). An older `nuc` then
+refuses with
 `[config/toml:old]` before any check, and without that minimum it refuses `nuc gate` as a command
 it does not know, and the shim refuses red. The shims rely on the same git settings as the
 template's hooks, listed under [Git hooks](CONTRIBUTING.md#git-hooks).
@@ -670,7 +674,7 @@ warning names where to install `nuc`. A fast-forward, a cherry-pick, or a reset 
 
 ## Template
 
-- **Template release:** v0.17.0 — the release of [NUC](https://github.com/hivevm/nuc) this
+- **Template release:** v0.18.0 — the release of [NUC](https://github.com/hivevm/nuc) this
   repository carries; a project moves the line when it takes up a later one
   ([NUC-releases-are-semver-tags §5](docs/adr/NUC-releases-are-semver-tags.md)).
 

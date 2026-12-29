@@ -21,7 +21,7 @@ where it merged, 1 where the merge is a conflict, and 2 where it cannot decide. 
 shim:
 
 - `hooks/pin` asks the blob list `.githooks/nuc.blobs` to pin five hooks, `merge-adr-index` among
-  them. It fails a tree without the file (`NUC-hooks-run-nuc §2`).
+  them. It fails a tree without the file (`NUC-hooks-and-index-run-nuc §2`).
 - `devcontainer/git-settings` asks the Dev Container to set `merge.adr-index.driver` to the shim's
   command, `.githooks/merge-adr-index %O %A %B %S %X %Y`.
 

@@ -21,7 +21,7 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../.agents/lib/selftest.sh"
 CHECK="$ROOT/scripts/check-git-settings.sh"
 TABLE="$ROOT/scripts/fixtures/check-git-settings.txt"
-POST='{ "repository": "git config core.hooksPath .githooks && git config merge.ff false && git config pull.ff only && git config merge.adr-index.driver '"'"'.githooks/merge-adr-index %O %A %B %S %X %Y'"'"'" }'
+POST='{ "repository": "git config core.hooksPath .githooks && git config merge.ff false && git config pull.ff only && git config merge.adr-index.driver '"'"'nuc hook merge-adr-index %O %A %B %S %X %Y'"'"'" }'
 
 # definition <dir> <post> — write the fixture's devcontainer.json with the value as its
 # postStartCommand.

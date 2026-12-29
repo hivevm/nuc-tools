@@ -1,16 +1,21 @@
-# The nuc the git hooks hand their work to (NUC-hooks-run-nuc §3): the minimum release, at least
-# the one the shims under .githooks/ come from, and the rules it runs: every hook/ rule of it, none
-# of which a project removes, and each rule of the list nuc carries for the template release. The
-# minimum is 0.16.2, the release the shims come from (OPS-nuc-minor-names-its-floor); 0.16.1
-# brought the rules of the shell lint and the width of the workflows this tree turns on.
+# The nuc the git hooks hand their work to (NUC-hooks-and-index-run-nuc §3): the minimum release,
+# at least the one the shims under .githooks/ come from, and the rules it runs: every hook/ rule of
+# it, none of which a project removes, and each rule of the list nuc carries for the template
+# release. The minimum is 0.16.4, the release the shims come from
+# (OPS-nuc-minor-names-its-floor), which takes the identity from the caller's configuration
+# (SEC-branch-driver-and-identity) and moves only nuc's own citations, each with a clause, to the
+# successor the tree holds (API-own-citations-follow-the-successor).
 # checks/declared, the project's own, holds each declared check to the step nuc gate --ci of
 # .github/workflows/checks.yml (SEC-gate-jobs-split-declared-checks §8).
-minimum = "0.16.2"
+minimum = "0.16.4"
 rules = [
   "boundary/core",
-  "comments/width",
   "budget/list",
   "budget/size",
+  "checks/declared",
+  "comments/proto",
+  "comments/python",
+  "comments/width",
   "devcontainer/definition",
   "devcontainer/git-settings",
   "devcontainer/lock",
@@ -25,7 +30,6 @@ rules = [
   "docs/adr-refs",
   "docs/adr-supersessions",
   "docs/base-blobs",
-  "docs/check-lists",
   "docs/check-tables",
   "docs/links",
   "docs/opens-no-issue",
@@ -51,15 +55,14 @@ rules = [
   "hook/push-to-main",
   "hooks/pin",
   "hooks/toml",
+  "shell/grep-q-pipefail",
   "shell/mode",
   "shell/sed-in-place",
-  "shell/grep-q-pipefail",
   "traceability/citations",
   "traceability/coverage",
   "traceability/criteria",
   "traceability/sensor-tests",
   "workflows/width",
-  "checks/declared",
 ]
 
 # The workflows that are no gate: their jobs run their scripts themselves, and github/check-lists
@@ -71,13 +74,26 @@ not_gates = [
   ".github/workflows/release.yml",
 ]
 
+# The lanes of a change by its paths (NUC-changes-take-three-lanes §1): a change of routine paths
+# alone gets no review, and one that touches a risky path gets a review of its design note first.
+# The risky paths are this repository's own, as the maintainer named them on 2026-12-28: the
+# release tooling and its workflow, the git transport of the shell, and the Action with the
+# reference shims it installs beside nuc. No path is routine: every change gets a review
+# (DEV-one-agent-one-ticket), the lock of the Dev Container's Features among them, as the
+# maintainer chose on 2026-12-29.
+[lanes]
+routine = []
+risky = [
+  "release/",
+  ".github/workflows/release.yml",
+  "src/shell/git.rs",
+  "action.yml",
+  "shims/",
+]
+
 # The checks the list does not carry, which nuc gate runs beside it: the self-tests of the
 # template's scripts under .agents/ and .github/scripts/, and ShellCheck on those scripts, as
-# template release v0.17.0 has them.
-[[check]]
-label = "Normalize map self-test (skill)"
-run = ["bash", ".agents/skills/normalize/test-remap.sh"]
-
+# template release v0.18.0 has them.
 [[check]]
 label = "Repository settings sensor self-test (adapter)"
 run = ["bash", ".github/scripts/test-sensor-repo-settings.sh"]
@@ -86,8 +102,7 @@ run = ["bash", ".github/scripts/test-sensor-repo-settings.sh"]
 label = "ShellCheck"
 run = [
   "shellcheck", "-x",
-  ".agents/lib/bash.sh", ".agents/lib/pin.sh", ".agents/lib/root.sh", ".agents/lib/selftest.sh",
-  ".agents/skills/normalize/remap.sh", ".agents/skills/normalize/test-remap.sh",
+  ".agents/lib/bash.sh", ".agents/lib/root.sh", ".agents/lib/selftest.sh",
   ".github/scripts/sensor-repo-settings.sh", ".github/scripts/test-sensor-repo-settings.sh",
 ]
 

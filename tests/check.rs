@@ -3916,7 +3916,7 @@ fn edit(fixture: &Fixture, path: &str, change: impl FnOnce(String) -> String) {
     fixture.write(path, &change(text));
 }
 
-/// Verifies: NUC-hooks-run-nuc
+/// Verifies: NUC-hooks-and-index-run-nuc
 #[test]
 fn the_hooks_their_blob_list_and_nuc_toml_pass() {
     // test-check-hooks.sh: the repository's hooks, blob list, and nuc.toml
@@ -3986,7 +3986,7 @@ fn a_tree_without_the_shim_pins_four_hooks_and_names_nuc_as_the_driver() {
 /// A change a case makes to the fixture.
 type Change<'a> = &'a dyn Fn(&Fixture);
 
-/// Verifies: NUC-hooks-run-nuc
+/// Verifies: NUC-hooks-and-index-run-nuc
 #[test]
 fn a_blob_list_that_breaks_the_pin_fails_as_hooks_pin() {
     let cases: [(&str, Change, &str); 8] = [
@@ -4090,7 +4090,7 @@ fn a_blob_list_that_breaks_the_pin_fails_as_hooks_pin() {
     }
 }
 
-/// Verifies: NUC-hooks-run-nuc
+/// Verifies: NUC-hooks-and-index-run-nuc
 #[test]
 fn a_hook_checked_out_with_crlf_under_core_autocrlf_holds_its_blob_as_git_stores_it() {
     // test-check-hooks.sh: a hook checked out with CRLF under core.autocrlf passes as git stores it
@@ -4103,9 +4103,13 @@ fn a_hook_checked_out_with_crlf_under_core_autocrlf_holds_its_blob_as_git_stores
     assert_eq!(
         stdout(&output).lines().next(),
         Some(
-            ".githooks/pre-commit: hooks/pin: differs from the shim of nuc-tools v0.15.0 that \
+            format!(
+                ".githooks/pre-commit: hooks/pin: differs from the shim of nuc-tools v0.15.0 that \
              .githooks/nuc.blobs pins — a hook is the release's file unchanged; take it again \
-             from shims/ of that release (NUC-hooks-run-nuc §1, §2) [hooks/pin:differs]"
+             from shims/ of that release ({} §1, §2) [hooks/pin:differs]",
+                nuc::explain::HOOKS_RUN_NUC
+            )
+            .as_str()
         )
     );
     fixture.git(&["config", "core.autocrlf", "true"]);
@@ -4139,7 +4143,7 @@ fn check_toml(name: &str, toml: Option<&str>) -> std::process::Output {
     fixture.nuc(&["check"])
 }
 
-/// Verifies: NUC-hooks-run-nuc
+/// Verifies: NUC-hooks-and-index-run-nuc
 #[test]
 fn a_nuc_toml_that_breaks_clause_3_fails_as_hooks_toml() {
     let cases = [
@@ -4199,7 +4203,7 @@ fn a_nuc_toml_that_breaks_clause_3_fails_as_hooks_toml() {
 /// A `nuc.toml` the bash's check of clause 3 reads and `nuc` refuses before any rule runs, as it
 /// refuses it for every command: none, one without a minimum, one that requires a newer `nuc`, and
 /// one that names a rule no `nuc` knows.
-/// Verifies: NUC-hooks-run-nuc
+/// Verifies: NUC-hooks-and-index-run-nuc
 #[test]
 fn a_nuc_toml_nuc_cannot_take_is_refused_before_hooks_toml_runs() {
     let cases = [
@@ -4393,7 +4397,7 @@ fn a_tree_without_a_dev_container_is_bound_by_nothing() {
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
 }
 
-/// Verifies: NUC-container-hides-host-daemon NUC-hooks-run-nuc
+/// Verifies: NUC-container-hides-host-daemon NUC-hooks-and-index-run-nuc
 #[test]
 fn a_dev_container_without_its_lock_and_the_nuc_feature_fails_as_each_rule() {
     let fixture = devcontainer("devcontainer-found");
