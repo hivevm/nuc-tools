@@ -441,7 +441,8 @@ fn the_release_decides_which_list_a_run_takes() {
         assert_eq!(held_in(&lists, &placed), None, "{placed:?}");
     }
     // The binary carries the lists of v0.16.0 and v0.17.0: a tree of v0.16.0 and of its patch
-    // takes the first; one of v0.17.0, its patch, one past both, and `unreleased` the second.
+    // takes the first; one of v0.17.0, its patch, v0.18.0, which `nuc` knows and which changes no
+    // check, one past all, and `unreleased`, placed at v0.18.0, the second.
     let carried = |release| LISTS.iter().find(|list| list.release == release).copied();
     let sixteen = carried(RELEASE).expect("the list of v0.16.0");
     let seventeen = carried(SEVENTEEN).expect("the list of v0.17.0");
@@ -451,6 +452,7 @@ fn the_release_decides_which_list_a_run_takes() {
         (Placed::At(patch(RELEASE)), sixteen),
         (Placed::At(SEVENTEEN), seventeen),
         (Placed::At(patch(SEVENTEEN)), seventeen),
+        (Placed::At(EIGHTEEN), seventeen),
         (Placed::At(after(RELEASE)), seventeen),
         (Placed::Unreleased, seventeen),
     ] {
@@ -458,7 +460,11 @@ fn the_release_decides_which_list_a_run_takes() {
         assert_eq!(held_to(&placed), Some(want), "{placed:?}");
     }
     assert_eq!(list_for(patch(RELEASE)), Some(sixteen));
+    assert_eq!(crate::placement::newest(), EIGHTEEN);
 }
+
+/// The newest release `nuc` knows, which carries no list of its own.
+const EIGHTEEN: Version = Version(0, 18, 0);
 
 /// The release of the second list `nuc` carries, the first after the floor.
 const SEVENTEEN: Version = Version(0, 17, 0);

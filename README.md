@@ -558,8 +558,9 @@ risky = [".github/", "src/core/**"]
   `unwritable`, having written nothing.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.16.0 and v0.17.0, the newest it knows. From 0.16.2 on, the
-gate holds v0.17.0 to a list of its own: the list of v0.16.0 without `docs/check-lists`, which
+`nuc` decides the template releases v0.16.0, v0.17.0, and v0.18.0, the newest it knows; v0.18.0
+from 0.16.5 on. From 0.16.2 on, the gate holds v0.17.0 to a list of its own, and v0.18.0 to the
+same: the list of v0.16.0 without `docs/check-lists`, which
 reports nothing on a tree without the runner, so its line no longer names the rule as left off
 whether `nuc.toml` names it or not
 ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md), clause 8). It
