@@ -7,10 +7,10 @@
 
 ## Context
 
-Issue #266 counts what a hand-off costs a session. The session writes the commit by hand from the
-form in `review/handoff.md`. It runs `git rev-parse` twice for the trailers `Reviewed-tree:` and
-`Reviewed-base:`, runs `nuc measure --branch` for the tokens, and finds the gate's seconds in its
-output. Then it runs `nuc branch ready`, and on a refusal it amends and runs it again. On this
+Issue #266 counted what a hand-off cost a session. The session wrote the commit by hand from the
+form in `review/handoff.md`. It ran `git rev-parse` twice for the trailers `Reviewed-tree:` and
+`Reviewed-base:`, ran `nuc measure --branch` for the tokens, and found the gate's seconds in its
+output. Then it ran `nuc branch ready`, and on a refusal it amended and ran it again. On this
 repository, sessions wrote `tokens -` while `nuc measure` could read their tokens. Hand-offs
 missing the trailers went unseen by the sensors that read them.
 
@@ -97,8 +97,8 @@ The exact wording of the refusals' messages, as long as each names what to do ne
 
 ## Alternatives considered
 
-- **The tokens left to the session, `ready` unchanged** — what stands. But sessions wrote `tokens -`
-  where the figure could be read, and the sensors lost it.
+- **The tokens left to the session, `ready` unchanged** — what stood before. But sessions wrote
+  `tokens -` where the figure could be read, and the sensors lost it.
 - **`ready` refusing `tokens -` everywhere** — but CI has no transcripts, and every hand-off would
   fail there.
 - **The gate's seconds from the session, by an option** — one more number copied by hand, which is
@@ -113,7 +113,7 @@ The exact wording of the refusals' messages, as long as each names what to do ne
 
 - hivevm/nuc-tools#266, with the measures of hivevm/nuc#192.
 - The maintainer's decisions of 2026-12-28.
-- `review/handoff.md` and `nuc branch ready` as they stand on 2026-12-28.
+- `review/handoff.md` and `nuc branch ready` as they stood on 2026-12-28.
 
 ## Consequences
 
@@ -121,8 +121,7 @@ The exact wording of the refusals' messages, as long as each names what to do ne
 - Positive: a refusal of `ready` is met before the commit, so no amend follows.
 - Negative: a session must run the full gate on the head before the hand-off, which it does today.
 - Negative: two more commands read outside the repository, through `nuc measure`'s functions.
-  API-reads-outside-measure-alone leaves such reads to other ADRs, but its sentence of one place
-  alone now misleads; the next normalization folds this ADR's reads in.
+  API-reads-outside-measure-alone names these reads beside its own.
 - Follow-ups: the template's `review` skill naming the command.
 
 ## Enforcement

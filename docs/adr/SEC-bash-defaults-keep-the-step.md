@@ -7,27 +7,25 @@
 
 ## Context
 
-A check that `nuc.toml` declares must run in a job of `checks.yml` (SEC-gate-judges-in-ci §8). A
-step runs it where its `run` is the check's own words, or `nuc gate --ci` with three variables. What
-keeps a step from counting for a declared check, such as its own `shell:`, keeps it from counting as
-`nuc gate --ci` as well. The rule `checks/declared` reads every `defaults:` of the workflow or of
-the job as such a key since 37c2e610. A `defaults:` may set the shell or the directory of every
-`run` step, and the step's words then may run elsewhere than from the root, or through another
-shell.
+A check that `nuc.toml` declares must run in a job of `checks.yml`
+(SEC-gate-jobs-split-declared-checks §8). A step runs it where its `run` is the check's own words,
+or `nuc gate --ci` with three variables. What keeps a step from counting for a declared check, such
+as its own `shell:`, keeps it from counting as `nuc gate --ci` as well. The rule `checks/declared`
+reads every `defaults:` of the workflow or of the job as such a key. A `defaults:` may set the shell
+or the directory of every `run` step. The step's words then may run elsewhere than from the root,
+or through another shell.
 
-Template release v0.15.0 has a project replace its runner step with `nuc gate --ci`. NUC took the
-release up in a derived project whose own rule requires a `defaults: run: shell: bash` in its
-checks workflow. Every declared check there failed `[checks/declared:unmatched]`, locally too, and
-NUC reported it on issue #203. The notes of v0.15.0 promise that from `nuc` 0.13.0 on such a
-`defaults:` leaves the step standing.
+A project's gate step is `nuc gate --ci`. NUC took template release v0.15.0 up in a derived project
+whose own rule requires a `defaults: run: shell: bash` in its checks workflow. Every declared check
+there failed `[checks/declared:unmatched]`, locally too, and NUC reported it on issue #203. The
+notes of v0.15.0 promise that from `nuc` 0.13.0 on such a `defaults:` leaves the step standing.
 
 GitHub runs a `run` step on Linux or macOS without a `shell` as `bash -e {0}`, and with
 `shell: bash` as `bash --noprofile --norc -eo pipefail {0}`. Neither reads a profile or an rc file,
 since bash reads them only as a login or an interactive shell. Both read the file `BASH_ENV` names,
-as every bash that runs a script does. The step's directory is the same. A
-`run` of one line of plain words, which is all the rule matches, runs the same program with the same
-arguments under both. `pipefail` only changes the exit of a pipeline, and the rule matches no line
-with a `|`.
+as every bash that runs a script does. The step's directory is the same. A `run` of one line of
+plain words, which is all the rule matches, runs the same program with the same arguments under
+both. `pipefail` only changes the exit of a pipeline, and the rule matches no line with a `|`.
 
 The maintainer decided on 2026-12-25 that only `run: shell: bash` counts, at the workflow or at the
 job. It serves G-11 and Q-1: the gate step stands where it runs the same, and only there.
@@ -57,7 +55,7 @@ declared checks, at the workflow and at the job.
 **Out of scope:**
 
 - what `github/check-lists` reads of a `defaults:`, which its own ADRs decide;
-- a sandbox or a shell of a declared check, which SEC-gate-judges-in-ci decides.
+- a sandbox or a shell of a declared check, which SEC-gate-jobs-split-declared-checks decides.
 
 ## Latitude
 
@@ -65,7 +63,7 @@ None.
 
 ## Alternatives considered
 
-- **Every `defaults:` keeps the step from counting** — what `nuc` 0.12.0 does. Simple, but a
+- **Every `defaults:` keeps the step from counting** — what `nuc` 0.12.0 did. Simple, but a
   project whose own rule requires `shell: bash` cannot run `nuc gate --ci` as its gate.
 - **Any shell of bash counts**, such as `bash -e {0}` or `bash --noprofile --norc {0}` — wider. But
   the rule would have to read GitHub's command templates, and an option such as `-x` or `--login`

@@ -1,41 +1,35 @@
-# DEV-checks-change-here-against-copies: From the first template release without bash, an ADR of this repository decides each change of a check, measured against the copied tables of the last bash
+# DEV-checks-change-here-against-copies: An ADR of this repository decides each change of a check, measured against the copied tables of the last bash
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** every change of a rule, a sensor, a hook, or an entry of a list `nuc` carries that decides a template release which ships no bash, the copied cases such a change moves and their lines in `tests/tables.cases`, and how a change of this repository's checks reaches the template's `NUC-` texts
-- **Supersedes:** [DEV-checks-change-here-after-bash](DEV-checks-change-here-after-bash.md)
 
 ## Context
 
-This ADR carries the decision of DEV-checks-change-here-after-bash over word for word, with one
-change. Its clauses 1 and 2 and its Enforcement hold a check to the last bash by the parity
-harness, and have a change name each row of the harness it moves. From `nuc` 0.16.0 the harness is
-retired, and the copies of the fixture tables of the last runner of v0.15.0 are the record of the
-bash (TEST-copied-tables-record-the-bash). So the reference is the copies, and a change names the
-copied cases it moves. `tests/tables.rs` holds each decided case to an accepted ADR, in place of
-the rows `tests/releases.rs` read. Clauses 1 and 2 and the Enforcement change.
+Up to template release v0.15.0, the template's bash was the reference of every check `nuc` ports.
+The bash of a release decided, and `nuc` followed it byte for byte (G-1, G-9, Q-2). A change of a
+check started in the template, as a change of a script and of its `NUC-` clause, and `nuc` took it
+up.
 
-The maintainer decided on 2026-12-27 that a change of a clause of an ADR in force of this
-repository is a supersession, not a narrowing (NUC-decisions-are-proposed-then-accepted §6).
-
-The rest of this section is the context of DEV-checks-change-here-after-bash, as it stood.
-
-Until now, the template's bash is the reference of every check `nuc` ports. The bash of a release
-decides, and `nuc` follows it byte for byte (G-1, G-9, Q-2). A change of a check starts in the
-template, as a change of a script and of its `NUC-` clause, and `nuc` takes it up.
-
-Template release v0.15.0 ships no `scripts/` (issue #203). From then on, no bash exists to follow.
-API-gate-runs-runner-lists §13 holds the list of such a release to the last runner. It says nothing
-about a later change of a check. Two places could decide one:
+No template release from v0.16.0 on ships `scripts/` (issue #203), and `nuc` refuses a tree of an
+earlier one (API-floor-at-v0-16-0). So no bash exists to follow.
+API-gate-runs-lists-per-release holds the list of each release to the last runner. It says
+nothing about a later change of a check. Two places could decide one:
 
 - this repository, where the only code of the check lives;
 - the template, by a `NUC-` clause that `nuc` follows.
 
 The maintainer decided on 2026-12-23 that this repository decides. The specification moved with it
 on the same day. Its non-goal *No rules in the tool* and Q-2 name an ADR of this repository as the
-place where a check changes after the last release with bash. G-1 and G-9 hold such a release as
-Q-2 says.
+place where a check changes. G-1 and G-9 hold each release as Q-2 says.
+
+The copies of the fixture tables of the last runner of v0.15.0 are the record of the bash
+(TEST-copied-tables-record-the-bash). So the reference is the copies, and a change names the copied
+cases it moves. `tests/tables.rs` holds each decided case to an ADR of this repository in force.
+
+The maintainer decided on 2026-12-27 that a change of a clause of an ADR in force of this
+repository is a supersession, not a narrowing (NUC-decisions-are-proposed-then-accepted §6).
 
 ## Decision
 
@@ -63,7 +57,8 @@ this repository.
 **Out of scope:**
 
 - the template's own text, which the template's maintainer writes;
-- the releases with bash, which their bash still decides;
+- the releases with bash, which their bash decided; they lie below the floor, and `nuc` refuses
+  them (API-floor-at-v0-16-0);
 - how a change is tested, which TEST-copied-tables-record-the-bash decides.
 
 ## Latitude
@@ -72,8 +67,10 @@ None.
 
 ## Alternatives considered
 
-- **Keep the parity harness as the reference** — what DEV-checks-change-here-after-bash decided.
-  But from v0.16.0 the harness has no bash left to run, and the copies record it already.
+- **Hold each check to the last bash by the parity harness** — what
+  an earlier ADR decided. A change named each row of the harness
+  it moved. But from `nuc` 0.16.0 the harness has no bash left to run, and the copies record it
+  already.
 - **The template's `NUC-` clauses decide, and `nuc` follows them** — the template stays the one
   source of rules, as before. But a clause written in prose decides no edge case, and the bash that
   did is gone. Every change would cross two repositories, with no code in the one that decides.
@@ -92,11 +89,11 @@ None.
 ## Consequences
 
 - Positive: one place decides each check, the place that holds its code and its tests (Q-2).
-- Positive: the template loses its bash without losing a reference: the copies of the last bash
+- Positive: the template lost its bash without losing a reference: the copies of the last bash
   release stay the reference until an ADR here moves away from them.
 - Negative: the template's `NUC-` texts can drift from what `nuc` decides. Clause 3 resolves a
   disagreement for `nuc`, and the maintainer must close it in the template.
-- Negative: a change of a check now costs an ADR here, where it cost a change of a script there.
+- Negative: a change of a check costs an ADR here, where it cost a change of a script there.
 - Follow-ups: how the template's `NUC-` texts cite a rule of `nuc` by its key, decided in the
   template.
 

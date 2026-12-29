@@ -1,34 +1,34 @@
-# API-boundary-core-reads-unicode-blanks: From template release v0.16.0, `boundary/core` reads every Unicode white space character as a blank, and a byte of no UTF-8 as it reads it today
+# API-boundary-core-reads-unicode-blanks: `boundary/core` reads every Unicode white space character as a blank, and a byte of no UTF-8 as it reads it today
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
-- **Applies to:** the rule `boundary/core`, in `src/rules/boundary_core.rs`, what it reads as a blank in its patterns, in its skip of a comment line, and in its cut of a trailing comment, its unit cases of characters outside ASCII, its `nuc explain` text, and the backlog entry `ported-checks-decide-in-the-c-locale.md`
+- **Applies to:** the rule `boundary/core`, in `src/rules/boundary_core.rs`, what it reads as a blank in its patterns, in its skip of a comment line, and in its cut of a trailing comment, its unit cases of characters outside ASCII, and its `nuc explain` text
 
 ## Context
 
-`boundary/core` ports the template's `scripts/check-boundary.sh`. No code line of a core script may
-call `gh`, the host's CLI, or name the adapter's directory `.github/`. `nuc` decides the rule as the
-bash decided it with GNU tools under `LC_ALL=C`, as the parity harness ran it. There a blank is one
-of the six bytes of the POSIX space class, as `is_space` in `src/bash.rs` reads it.
+`boundary/core` decides that no code line of a core script calls `gh`, the host's CLI, or names
+the adapter's directory `.github/`. It was ported from the template's `scripts/check-boundary.sh`.
+The bash decided the rule with GNU tools under `LC_ALL=C`, and `nuc` first decided it the same way.
+There a blank is one of the six bytes of the POSIX space class, as `is_space` in `src/bash.rs`
+reads it.
 
-The template's CI ran the bash under `C.UTF-8`, as the backlog entry
-`docs/backlog/ported-checks-decide-in-the-c-locale.md` records. There glibc's `[[:space:]]` matches
-a Unicode space such as U+2003. So `gh<U+2003>api` and `<U+2003>gh api` are calls of `gh` for CI and
-none for `nuc`. `nuc` passes what CI failed: fail-open. GNU grep there leaves out a matched line
-with a byte of no UTF-8. So `\xffx=gh` fails `nuc` and passed CI: fail-closed.
+The template's CI ran the bash under `C.UTF-8`. There glibc's `[[:space:]]` matches a Unicode
+space such as U+2003. So `gh<U+2003>api` and `<U+2003>gh api` were calls of `gh` for CI and none
+for `nuc`. `nuc` passed what CI failed: fail-open. GNU grep there leaves out a matched line with a
+byte of no UTF-8. So `\xffx=gh` fails `nuc` and passed CI: fail-closed.
 
-From the floor v0.16.0 on, the template ships no bash. `nuc` alone decides the rule. The spec of
-the plan nuc-0-16-1 promises for 0.16.2 a verdict of `boundary/core` that a Unicode space cannot
-pass.
+No template release from the floor v0.16.0 on ships bash (API-floor-at-v0-16-0). `nuc` alone
+decides the rule. A Unicode space must not pass `boundary/core` (Q-1).
 
 DEV-checks-change-here-against-copies §2 has an ADR of this repository decide each change that
-makes a check decide otherwise than the last bash. The ADR names the rule ID, the first release it
-decides, and each case of the copies it moves. The copy `check-boundary` of `tests/tables/` holds no
-byte outside ASCII.
+makes a check decide otherwise than the last bash. The ADR names the rule ID, the releases it
+decides, and each case of the copies it moves. The copy `check-boundary` of `tests/tables/` holds
+no byte outside ASCII.
 
-The gap of `budget/size` lies on template releases v0.13.1 to v0.13.3. From v0.14.0 on the template
-counts words by bytes, as `nuc` does. That is below the floor, so nothing is left to decide there.
+The same gap of `budget/size` lay on template releases v0.13.1 to v0.13.3. From v0.14.0 on the
+template counts words by bytes, as `nuc` does. That is below the floor, so nothing is left to
+decide there.
 
 The maintainer decided on 2026-12-28: a blank is every Unicode white space character, and a byte of
 no UTF-8 keeps today's reading.
@@ -38,36 +38,36 @@ no UTF-8 keeps today's reading.
 We will have `boundary/core` read every Unicode white space character as a blank, and a byte of no
 UTF-8 as it reads it today.
 
-1. **The rule and the release.** The rule is `boundary/core`. The change decides every tree from
-   the floor v0.16.0 on.
+1. **The rule and the releases.** The rule is `boundary/core`. The reading decides every tree
+   `nuc` decides, from the floor v0.16.0 on.
    - The rule stays blind to the release: it decides every release it decides alike.
    - Its row in `tests/releases.tsv` stays, with no release of change.
 2. **A blank.** A blank is every character of the Unicode property White_Space, as Rust's
    `char::is_whitespace` decides it. U+2003, U+00A0, U+0085, and the six bytes of the POSIX space
    class are blanks among them.
-3. **Where a blank counts.** The rule reads a blank so in each place where it reads one today:
+3. **Where a blank counts.** The rule reads a blank so in each place where it reads one:
    - in the patterns of a call, the default, and the assignment, the words that may stand before a
      command among them;
    - in the skip of a comment line, whose first character that is no blank is `#`;
    - in the cut of a trailing comment, before the first blank followed by `#`.
-4. **What stays.** Every other reading of the rule stays as today.
+4. **What stays.** Every other reading of the rule stays as it was under `LC_ALL=C`.
    - A letter, a digit, and `_` of a name are ASCII only.
    - A line is split at a newline alone.
    - A file with a NUL byte and `gh` or `.github/` is not decided.
    - Each reason and each message stays.
-5. **A byte of no UTF-8.** A byte that is no part of a UTF-8 character keeps today's byte reading.
+5. **A byte of no UTF-8.** A byte that is no part of a UTF-8 character keeps the byte reading.
    It is no blank, and it is no letter, digit, or `_`. So `\xffx=gh` stays a call, fail-closed. A
    lone `\xa0` stays no blank.
 6. **The copies.** No case of `tests/tables*.cases` moves. The copy `check-boundary` holds no byte
    outside ASCII.
-7. **The unit cases.** The unit cases of the rule that record the reading under `LC_ALL=C` move:
-   - `gh<U+2003>api`, `<U+2003>gh api`, and `<U+0085>gh api` become calls, with the reason `cli`;
+7. **The unit cases.** The unit cases of the rule that recorded the reading under `LC_ALL=C` move:
+   - `gh<U+2003>api`, `<U+2003>gh api`, and `<U+0085>gh api` are calls, with the reason `cli`;
    - `gh\xa0api`, `a=\xff gh`, and `\xffx=gh` keep their reasons.
 8. **The texts.** The `nuc explain` text of `boundary/core` says that a blank is any Unicode white
-   space character. The release notes of the `nuc` that carries the change name this ADR and
+   space character. The release notes of the `nuc` that carried the change name this ADR and
    `boundary/core` (DEV-checks-change-here-against-copies §4).
-9. **The backlog.** The change deletes the entry `ported-checks-decide-in-the-c-locale.md` of
-   `docs/backlog/`.
+9. **The backlog.** The backlog keeps no entry for this gap. The change deleted the entry
+   `ported-checks-decide-in-the-c-locale.md` of `docs/backlog/`.
 
 **Out of scope:**
 
@@ -83,13 +83,13 @@ None.
 
 ## Alternatives considered
 
-- **Keep the reading of `LC_ALL=C`** — no case moves. But `gh<U+2003>api` passes, which the
-  spec of the plan promises it cannot, and no bash of the template decides otherwise any more.
-- **Refuse a line where the locales decide otherwise** — the fix the backlog entry names beside
-  this one. But a refusal stops the run on a line that a reading can decide, and the user must
-  rewrite a line that may be harmless.
+- **Keep the reading of `LC_ALL=C`** — no case moves. But `gh<U+2003>api` passes, and no bash of
+  the template decides otherwise any more.
+- **Refuse a line where the locales decide otherwise** — the other fix the backlog entry named.
+  But a refusal stops the run on a line that a reading can decide. The user must rewrite a line
+  that may be harmless.
 - **Read the whole line as text, and a line of no UTF-8 not at all** — Rust's patterns in Unicode
-  mode. But `\xffx=gh` would then pass, which is fail-open where today's reading is fail-closed.
+  mode. But `\xffx=gh` would then pass, which is fail-open where the byte reading is fail-closed.
 - **Read a blank as glibc's `[[:space:]]` under `C.UTF-8`** — the template's CI as it ran. But
   that set is glibc's, and `nuc` links no C library to read it. Unicode's property is one set on
   every machine.
@@ -98,8 +98,9 @@ None.
 
 ## Sources / Prior art
 
-- `docs/backlog/ported-checks-decide-in-the-c-locale.md`, drafted on 2026-12-17.
-- `src/rules/boundary_core.rs` and `is_space` of `src/bash.rs` as they stand on 2026-12-28.
+- The backlog entry `ported-checks-decide-in-the-c-locale.md`, drafted on 2026-12-17 and deleted
+  with the change.
+- `src/rules/boundary_core.rs` and `is_space` of `src/bash.rs` as they stood on 2026-12-28.
 - The copy `tests/tables/check-boundary.txt`, read for bytes outside ASCII on 2026-12-28.
 - The Unicode Character Database, the property White_Space in `PropList.txt` —
   <https://www.unicode.org/Public/UCD/latest/ucd/PropList.txt>.
@@ -110,11 +111,11 @@ None.
 - Positive: a Unicode space cannot hide a call of `gh` in a core script (Q-1).
 - Positive: the rule decides one way on every machine, whatever the locale.
 - Negative: `boundary/core` no longer decides as the bash did under `LC_ALL=C`. A core script that
-  holds such a space beside `gh` turns red on update. Bash splits words at ASCII blanks alone, so
-  for bash such a line may be no call. The rule fails it all the same: it fails closed.
+  holds such a space beside `gh` turns red. Bash splits words at ASCII blanks alone, so for bash
+  such a line may be no call. The rule fails it all the same: it fails closed.
 - Negative: the rule reads a blank otherwise than `is_space` of `src/bash.rs`, which the other
   ported rules read.
-- Follow-ups: the template's text of the boundary, which may name the reading at its next release.
+- Follow-ups: the template's text of the boundary, which may name the reading at a later release.
 
 ## Enforcement
 

@@ -132,7 +132,7 @@ pub fn not_gate(
 }
 
 /// The workflows `nuc.toml` names under `not_gates`, each checked as a `# Not a gate:` line is,
-/// at `nuc.toml` (API-toml-names-no-gate-workflows §2); a finding is the `rule`'s.
+/// at `nuc.toml` (API-toml-minimum-rules-workflows §12); a finding is the `rule`'s.
 pub fn not_gates_declared(
     rule: &'static str,
     names: &[String],

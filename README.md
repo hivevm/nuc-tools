@@ -107,7 +107,7 @@ The targets are `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`,
 
 `nuc.toml`, at the root of the repository, names the minimum version of `nuc` and the rules it
 turns on: the rules `nuc check` runs, and the `hook/` rules `nuc hook` decides
-([API-toml-rules-and-hooks](docs/adr/API-toml-rules-and-hooks.md)):
+([API-toml-minimum-rules-workflows](docs/adr/API-toml-minimum-rules-workflows.md)):
 
 ```toml
 minimum = "0.2.2"
@@ -129,7 +129,7 @@ its `Cargo.toml`, which the minimum holds like a release's.
 
 From template release v0.15.0, which ships no runner, `nuc.toml` names the workflows that are no
 gate, such as a release or a benchmark, where the runner's `# Not a gate:` lines named them
-([API-toml-names-no-gate-workflows](docs/adr/API-toml-names-no-gate-workflows.md)):
+([API-toml-minimum-rules-workflows](docs/adr/API-toml-minimum-rules-workflows.md)):
 
 ```toml
 minimum = "0.13.0"
@@ -141,7 +141,8 @@ not_gates = [".github/workflows/release.yml"]
 such a workflow runs by a `run: bash scripts/….sh` step is one that a `run` of a `[[check]]` table
 names, or that an entry of the list `nuc` carries ports. Any other fails at `nuc.toml` with
 `[github/check-lists:unrun]`, since CI would run what the local gate does not
-([API-not-gates-scripts-held](docs/adr/API-not-gates-scripts-held.md)). An entry that names
+([API-check-lists-hold-every-gate](docs/adr/API-check-lists-hold-every-gate.md)). An entry that
+names
 `checks.yml` fails `[github/check-lists:gate]`, and one that names no file of `.github/workflows/`
 fails `[github/check-lists:nonworkflow]`. A `nuc` before 0.13.0 refuses the key.
 
@@ -264,7 +265,7 @@ risky = [".github/", "src/core/**"]
   could not decide, as without a readable `nuc.toml`; then nothing is written on the standard
   output in any format. A refusal of `nuc.toml` ends in its key, `[config/toml:missing]`,
   `[config/toml:unreadable]`, `[config/toml:old]`, or `[config/toml:unknown]`
-  ([API-toml-refusals-keyed](docs/adr/API-toml-refusals-keyed.md)).
+  ([API-toml-minimum-rules-workflows](docs/adr/API-toml-minimum-rules-workflows.md)).
 - `nuc explain <rule ID>` gives the reason of a rule. `nuc explain branch/ready` gives the
   refusals of a hand-off by `nuc branch ready`: its five sections, its lane, and `tokens -`.
   `nuc explain <name>` for a sensor `nuc sense` ports, such as `plain-rules`, says what it reads
@@ -534,7 +535,8 @@ risky = [".github/", "src/core/**"]
   standard error, and with `--check` where a reference would move. It reads no `nuc.toml`, takes
   `--repo <path>`, which the script does not, and a panic exits 101; `nuc gate` never runs it.
 - `nuc blobs <list>` writes a blob list from the files of the working tree
-  ([API-nuc-blobs-writes-lists](docs/adr/API-nuc-blobs-writes-lists.md)). `docs/adr/NUC.blobs`
+  ([API-blob-lists-written-and-pinned](docs/adr/API-blob-lists-written-and-pinned.md)).
+  `docs/adr/NUC.blobs`
   gets one line `<blob> <name>` for each `NUC-` ADR, in the byte order of the names, and then
   `AGENTS.md`; it is the template's to rewrite, since a derived project keeps the list of its
   release. In `.githooks/nuc.blobs` only the blob of each hook line changes. It hashes each file
@@ -545,7 +547,8 @@ risky = [".github/", "src/core/**"]
   `hash`.
 - `nuc budget --lower` lowers each line of `docs/budget.txt` whose item now counts fewer words,
   and deletes the line of an item that is gone, a deleted file or a superseded or rejected `NUC-`
-  ADR ([API-budget-lowers-cuts](docs/adr/API-budget-lowers-cuts.md)). It counts as `budget/size`
+  ADR ([API-budget-counts-and-lowers](docs/adr/API-budget-counts-and-lowers.md)). It counts as
+  `budget/size`
   does and never raises or adds a line: each rise is a finding on the standard output,
   `[budget/size:over]` or `[budget/list:missing]`, and the run exits 1, the cuts written all the
   same. A malformed line, a line of an item two lines name, and a count with a leading zero stay
@@ -594,7 +597,7 @@ rule the list names. From 0.16.0, `hooks/pin` also holds the list to the release
 table of the shims and the `hook/` rules of each release from v0.11.0 on: a hook pinned by another
 release's SHA-1 blob fails as `blob`, while a SHA-256 name is not held to the table; a rule line
 missing, extra, or twice fails as `rule`, and a release the table lacks as `unknown`
-([API-hooks-pin-matches-sha1-blobs](docs/adr/API-hooks-pin-matches-sha1-blobs.md)). The rules of
+([API-blob-lists-written-and-pinned](docs/adr/API-blob-lists-written-and-pinned.md)). The rules of
 the area `devcontainer` port every rule of `check-devcontainer.sh`: `devcontainer/definition`,
 `devcontainer/socket`, `devcontainer/lock`, `devcontainer/settings`, `devcontainer/git-settings`,
 `devcontainer/mount-path`, and `devcontainer/nuc`, which also holds the version the lock pins for

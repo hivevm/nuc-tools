@@ -7,24 +7,19 @@
 
 ## Context
 
-An earlier record let `nuc` read outside the
-repository in two places: `nuc measure` the transcripts of one directory, and
-`nuc sense review-binding` the hand-off file its caller names with `--hand-off`. The second held on
-a tree before template release v0.13.1 alone. From that release on, the hand-off is a commit, and
-`nuc` refused the option.
+Q-12 keeps every read of `nuc` inside the repository, but for what an ADR in force names. One such
+read is the transcripts of a harness in one directory, which `nuc measure` reads. The hand-off
+commands read them too, through the same functions (API-branch-handoff-fills-measures §7). Other
+ADRs decide reads of their own, such as the map file of `nuc remap`
+(API-remap-names-its-differences §3).
 
-`nuc` 0.9.0 decides template releases from v0.14.2 on only
-([API-releases-nuc-knows](API-releases-nuc-knows.md)). No tree it decides has a hand-off
-file, so #184 removed the function that read one, and `--hand-off` is a usage error on every tree.
-The specification followed on 2026-12-21: Q-12 names the transcripts of `nuc measure` as the one
-read outside the repository. The record of the hand-off's read, its way through links, and its
-alternatives now binds no code, and the docs check would keep it in force. The maintainer chose
-on 2026-12-21 to restate the decision without it, over leaving the old record in force.
+An earlier record let `nuc` read a second thing outside the repository: the hand-off file that
+`nuc sense review-binding --hand-off` named. Since template release v0.13.1 a hand-off is a commit.
+No tree `nuc` decides has a hand-off file, so #184 removed the function that read one, and
+`--hand-off` is a usage error on every tree.
 
-The rest of the context is that of the record it supersedes, unchanged.
-
-Before this decision, `nuc measure` read of a tool call only its name and the size of its output. It
-printed no name of a skill.
+An earlier record had `nuc measure` read of a tool call only its name and the size of its output.
+It printed no name of a skill.
 
 Issue #148 asks what fills the context. On one branch of the template, cache reads were 22.6 of 24.6
 million tokens, and the breakdown could not say which rule or habit caused them. It asks for three
@@ -66,12 +61,16 @@ The forces:
   from a reader of Claude Code alone, but a second adapter has no user yet.
 
 The maintainer gave the decisions of the spec `nuc-measure` on 2026-11-16, and those on its
-transcripts in the same session.
+transcripts in the same session. The maintainer chose on 2026-12-21 to restate the decision without
+the read of the hand-off file, over leaving the old record in force.
 
 ## Decision
 
 We will have `nuc` read outside the repository in one place alone, read-only: `nuc measure` the
 transcripts of one directory.
+
+Of the reads outside the repository, this ADR decides that one. The reads another ADR decides stand
+beside it, as *Out of scope* names them.
 
 `nuc measure` reads a harness's transcripts through a pure adapter per harness. It fails closed on
 what it cannot read, and prints numbers and names only.
@@ -89,7 +88,9 @@ what it cannot read, and prints numbers and names only.
   link among the entries of that directory or of a `subagents/` directory stops the command. So
   does a file that is not regular where one is read. Nothing outside that directory is read, and
   nothing is written anywhere. Two functions of the shell read outside the repository for
-  `nuc measure`, one that lists and one that reads.
+  `nuc measure`, one that lists and one that reads. `nuc branch handoff` and `nuc branch ready`
+  read the transcripts through the same two functions and the same adapter, as
+  API-branch-handoff-fills-measures §7 decides.
 - **The adapter.** For each harness, a pure function of the library turns the bytes of its
   transcripts into requests. A request carries its identifier, its usage, its branch, and its time.
   It also carries its session, its subagent, and its tool calls with the sizes of their outputs.
@@ -136,10 +137,16 @@ what it cannot read, and prints numbers and names only.
 - **Nothing sent.** `nuc measure` uses no network and sends nothing. The human posts the figure and
   any finding (NUC-template-learns-from-projects §4).
 
-**Out of scope:** the form of the command's output and its exit codes, which
-API-command-line-and-exits decides. The summary across the projects of a machine, a harness
-other than Claude Code, and prices. Any argument of `nuc` that names a file outside the
-repository, and the reads outside it that other ADRs decide, such as the lock of `nuc gate`.
+**Out of scope:**
+
+- the form of the command's output and its exit codes, which API-command-line-explains-clauses
+  decides;
+- the summary across the projects of a machine, a harness other than Claude Code, and prices;
+- any argument of `nuc` that names a file outside the repository;
+- the reads outside it that other ADRs decide, such as the lock of `nuc gate` and the map file of
+  `nuc remap`;
+- when the hand-off commands read the transcripts, which API-branch-handoff-fills-measures
+  decides.
 
 ## Latitude
 
@@ -183,6 +190,10 @@ None.
 - **Finding a `feat/` branch's tickets in git.** A `feat/` branch integrates its tickets by rebase
   and fast-forward, so no ticket branch's name stays in git. Each ticket is measured at its own
   hand-off, and the `feat/` pull request sums the lines, as its template asks.
+- **A second read outside the repository, the hand-off file of
+  `nuc sense review-binding --hand-off`** — what an earlier record decided, for a tree before
+  template release v0.13.1. From that release on the hand-off is a commit, and `nuc` decides no
+  tree before the floor v0.16.0 (API-floor-at-v0-16-0). The read binds no code.
 - **Keep the record before this one in force.** No new record. But it decides a read that no
   code makes, and Q-12 no longer names it.
 - **A successor for the hand-off's part alone.** The record of `nuc measure` would stay as it is.
@@ -231,7 +242,7 @@ None.
   - A skill the human invoked counts twice where a copy of its line has another `uuid`.
   - A plugin's skill is named without the plugin where the human invoked it.
   - `nuc` reads outside the repository. The structural test holds those reads of this decision to
-    two functions and one command.
+    two functions, which `nuc measure` and the hand-off commands call.
   - The format is the harness's and will change. Each change stops `nuc measure` until an adapter
     follows it.
   - A JSON crate joins the supply chain.

@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::bash::{awk_lines, byte_words, is_space};
 
 /// The list of the counts, under the root: from template release v0.15.0, which ships no
-/// `scripts/`, it stands in `docs/` (API-rules-read-the-carried-list §4).
+/// `scripts/`, it stands in `docs/` (API-check-lists-hold-every-gate §4).
 pub const LIST: &str = "docs/budget.txt";
 
 /// The ADR the check's messages cite, the template's, which this repository does not carry. It is
@@ -16,8 +16,8 @@ pub const LIST: &str = "docs/budget.txt";
 /// record (TEST-copies-keep-foreign-identifiers §2).
 pub const ADR: &str = concat!("NUC-", "rule-text-is-budgeted");
 
-/// The ID of the refusals of `nuc budget --lower`, `[budget/run:<reason>]` (API-budget-lowers-cuts
-/// §10).
+/// The ID of the refusals of `nuc budget --lower`, `[budget/run:<reason>]`
+/// (API-budget-counts-and-lowers §16).
 pub const RUN: &str = "budget/run";
 
 /// The reasons of those refusals, each as stable as the reason of a finding.
@@ -110,7 +110,7 @@ pub fn is_base_item(name: &str) -> bool {
 
 /// The `NUC-` ADRs of the tree that are no item of the rule text: an ADR is one only while its
 /// status reads neither superseded nor rejected, as `docs/adr-refs` reads a status
-/// (API-budget-counts-adrs-in-force §2). The status is read from the text the shell read, which it
+/// (API-budget-counts-and-lowers §2). The status is read from the text the shell read, which it
 /// reads wherever the budget counts the ADR; an ADR it did not read is counted by no rule.
 pub fn no_items(budget: &Budget) -> BTreeSet<String> {
     let record: crate::adr::Dir = budget
@@ -152,7 +152,8 @@ pub fn words(name: &str, text: Option<&[u8]>) -> Result<u64, String> {
     })
 }
 
-/// What `nuc budget --lower` makes of the list (API-budget-lowers-cuts): its new bytes, and the
+/// What `nuc budget --lower` makes of the list (API-budget-counts-and-lowers): its new bytes, and
+/// the
 /// lines it lowered and deleted, each by its item, for the shell to name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lowered {
@@ -165,7 +166,8 @@ pub struct Lowered {
 }
 
 /// The list of `budget` with each line lowered whose item counts fewer words than it records, and
-/// each line of a gone item deleted; never a line raised or added (API-budget-lowers-cuts §5–§8).
+/// each line of a gone item deleted; never a line raised or added
+/// (API-budget-counts-and-lowers §11–§14).
 /// A line that is no entry, a line of an item two lines name, and a count with a leading zero stay
 /// byte for byte. Counted as `budget/size` counts, for the template, where every item counts; or
 /// why `nuc` does not decide the count. None where the tree has no list.

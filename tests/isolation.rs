@@ -1015,7 +1015,7 @@ const ROWS: &[Row] = &[
     // `nuc remap` lists and reads the tree through git and runs nothing of it.
     row(&["remap", "remap.map"], remappable, &[], 0, ""),
     // `nuc blobs` hashes the base through git, refusing a file under the bait's filter, and runs
-    // nothing of it (API-nuc-blobs-writes-lists).
+    // nothing of it (API-blob-lists-written-and-pinned).
     row(
         &["blobs", "docs/adr/NUC.blobs"],
         based,
@@ -1025,7 +1025,7 @@ const ROWS: &[Row] = &[
     ),
     // `nuc budget --lower` reads the README and nuc.toml as `nuc check` does and runs nothing of
     // the tree; the bait has no TEMPLATE-SETUP.md, so it refuses before it reads the list
-    // (API-budget-lowers-cuts).
+    // (API-budget-counts-and-lowers).
     row(
         &["budget", "--lower"],
         on_main,

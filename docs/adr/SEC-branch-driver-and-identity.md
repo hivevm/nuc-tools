@@ -4,78 +4,62 @@
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** every step of `nuc branch` that merges the content of a path, such as the rebase of `nuc branch ready`, the merge drivers the repository's attributes and configuration name for it, the driver `nuc` passes in their place, the refusal `:driver`, and their tests; every step of `nuc branch` that writes the working tree, for where it reads its attributes; the commit and the push of `nuc branch claim`, for the push's signer and the commit's committer; the commit of `nuc branch handoff`, for its author and committer; the refusal `:identity`
-- **Supersedes:** [SEC-branch-merges-through-either-driver](SEC-branch-merges-through-either-driver.md)
 
 ## Context
 
-This ADR carries the decision of SEC-branch-merges-through-either-driver over word for word, but
-for its bullet on the committer. Issue #275 found that `nuc branch handoff` refuses with
-`[branch/handoff:identity]` in a Dev Container where `git commit` works. There the identity comes
-from a system file that `GIT_CONFIG_SYSTEM` names. `nuc` runs every git call under a cleared
-environment, which drops that variable (SEC-repository-commands-neutralized-in-submodules). So
-the configuration `nuc`'s git reads holds no `user.name` and no `user.email`. The same holds for
-`nuc branch claim` and the rebase of `nuc branch ready`. The refusal told the user to set what was
-already set.
+[API-command-line-explains-clauses](API-command-line-explains-clauses.md) decides
+`nuc branch ready`, which rebases the branch onto `origin/main`. A rebase merges each path that
+both sides changed. Where the attributes name a merge driver that the configuration gives a
+command, git runs that command.
 
-The old bullet said that `nuc` passes no identity of the environment. An identity is no command:
-git runs nothing for a name and an address. The variables that move where git reads its
-configuration are what `nuc` keeps from its own calls, since a filter or a driver they name would
-run. `nuc` already reads the configuration under them once, to compare its drivers
-(SEC-repository-commands-neutralized-in-submodules). The maintainer chose on 2026-12-28 that the
-steps read the identity the same way, and that `GIT_AUTHOR_*` and `GIT_COMMITTER_*` of the
-caller's environment still count for nothing. The rebase takes only the committer, so that each
-commit it writes keeps its author.
-
-The rest of this section is the context of SEC-branch-merges-through-either-driver, as it stood.
-
-This ADR carries the decision of SEC-branch-merges-through-own-driver over word for word, with one
-addition. The template's `NUC-hooks-and-index-run-nuc`, whose text its maintainer confirmed on
-2026-12-27, has `merge.adr-index.driver` name the command of `nuc` that merges the index, with no
-shim between, and template release v0.18.0 deletes the shim `.githooks/merge-adr-index`
-(clause 8). That command is `nuc hook merge-adr-index %O %A %B %S %X %Y`, as
-API-index-driver-is-nuc decides. The old decision passed `nuc`'s own driver only where the
-configuration named the shim. A clone that names `nuc` directly would have every rebase of
-`nuc branch ready` that merges the index refused as another driver, exit 2 and
-`[branch/ready:driver]`. So the first bullet of the decision now names both commands. Where the old
-text cited an ADR since superseded as deciding, this one cites its successor in force,
-API-shims-cite-one-adr, and decides the same.
-
-The rest of this section is the context of SEC-branch-merges-through-own-driver, as it stood.
-
-[API-branch-commands-keep-remote-hooks](API-branch-commands-keep-remote-hooks.md) ports the
-readiness script as `nuc branch ready`. From v0.11.0 on it rebases the branch onto `origin/main`. A
-rebase merges each path that both sides changed. Where the attributes name a merge driver that the
-configuration gives a command, git runs that command.
-
-The template names one: `docs/adr/README.md merge=adr-index` in `.gitattributes`, and its
-contributing guide has each clone set `merge.adr-index.driver` to `.githooks/merge-adr-index %O %A
-%B %S %X %Y`. Nearly every branch that adds an ADR changes the index, and so does `main` meanwhile.
-The main case of the readiness script's self-test merges the index through that driver.
+The template names one: `docs/adr/README.md merge=adr-index` in `.gitattributes`. Its contributing
+guide has each clone set `merge.adr-index.driver`. Up to template release v0.17.0 the guide named
+the shim `.githooks/merge-adr-index %O %A %B %S %X %Y`, which calls `nuc hook merge-adr-index`.
+The template's `NUC-hooks-and-index-run-nuc`, at its main on 2026-12-27, has the driver name
+`nuc hook merge-adr-index %O %A %B %S %X %Y` itself, with no shim between. Template release
+v0.18.0 deletes the shim (its clause 8), as API-index-driver-is-nuc decides for `nuc`. Trees of
+both forms stand above the floor. Nearly every branch that adds an ADR changes the index, and so
+does `main` meanwhile.
 
 Three forces bear on it:
 
 - **Q-7.** `nuc` runs no command of the repository's content or configuration. The hooks are off,
-  and a filter is refused (API-branch-commands-check-the-handoff). No ADR decides merge drivers.
-- **Parity.** A rebase that merges the index as text conflicts where the script's rebase merges it
-  cleanly. Refusing every driver refuses the main case.
-- **The driver is `nuc`'s.** The template's driver is a shim that calls `nuc hook
-  merge-adr-index` from v0.12.0 on. In v0.11 it was a bash driver, which that hook ports. The hook
-  scenarios of [TEST-hook-scenarios-on-bash-hooks](TEST-hook-scenarios-on-bash-hooks.md) compare
-  them.
+  and a filter is refused (API-command-line-explains-clauses). No other ADR decides merge drivers.
+- **The index merges cleanly.** A rebase that merges the index as text conflicts where the
+  driver merges it cleanly. Refusing every driver refuses the most common rebase.
+- **The driver is `nuc`'s.** Both commands end in `nuc hook merge-adr-index`, which
+  API-pre-push-names-uncommitted-paths decides. The template's bash driver of v0.11 was ported
+  to that hook.
 
-The maintainer chose on 2026-12-12 that `nuc` runs itself in the driver's place.
+The maintainer chose on 2026-12-12 that `nuc` runs itself in the driver's place. On 2026-12-27 the
+maintainer had it run for either command.
+
+Issue #275 found that `nuc branch handoff` refused with `[branch/handoff:identity]` in a Dev
+Container where `git commit` works. There the identity comes from a system file that
+`GIT_CONFIG_SYSTEM` names. `nuc` runs every git call under a cleared environment, which drops that
+variable (SEC-git-transport-on-users-route). So the configuration `nuc`'s git read held no
+`user.name` and no `user.email`. The same held for `nuc branch claim` and the rebase of
+`nuc branch ready`. The refusal told the user to set what was already set.
+
+An identity is no command: git runs nothing for a name and an address. The variables that move
+where git reads its configuration are what `nuc` keeps from its own calls, since a filter or a
+driver they name would run. `nuc` already reads the configuration under them, to compare its
+drivers (SEC-repository-commands-neutralized-in-submodules). The maintainer chose on 2026-12-28
+that the steps read the identity the same way. `GIT_AUTHOR_*` and `GIT_COMMITTER_*` of the
+caller's environment still count for nothing. The rebase takes only the committer, so that each
+commit it writes keeps its author.
 
 ## Decision
 
-We will run every merge of `nuc branch` with `nuc` itself as the template's ADR-index driver, and
-refuse every other merge driver a path it merges would run.
+We will run each merge of `nuc branch` with `nuc` as the ADR-index driver, refuse other merge
+drivers, and take its commits' identity from the configuration.
 
 - **The ADR-index driver:** the configuration may set `merge.adr-index.driver` to the command the
-  template's guide gives, `.githooks/merge-adr-index %O %A %B %S %X %Y`, or to the command of
-  `nuc` itself, `nuc hook merge-adr-index %O %A %B %S %X %Y`. Then the step sets it with `-c` to the
-  running `nuc`'s own path, `hook merge-adr-index`, and the same placeholders. The path is quoted
-  for the shell git runs it in. Neither the file under `.githooks/` nor the `nuc` on the `PATH`
-  runs.
+  template's guide gives up to v0.17.0, `.githooks/merge-adr-index %O %A %B %S %X %Y`. It may also
+  set it to the command of `nuc` itself, `nuc hook merge-adr-index %O %A %B %S %X %Y`. Then the step
+  sets it with `-c` to the running `nuc`'s own path, `hook merge-adr-index`, and the same
+  placeholders. The path is quoted for the shell git runs it in. Neither the file under
+  `.githooks/` nor the `nuc` on the `PATH` runs.
 - **One source of attributes:** git reads the attributes of a path from the index and from the
   working tree. A file there may be untracked or ignored. A merge reads them from the trees it
   builds on its way too. `nuc` reads none of these. So every step of `nuc branch` that writes the
@@ -89,7 +73,7 @@ refuse every other merge driver a path it merges would run.
 - **No filter runs:** the step empties the command of every filter driver the configuration names
   with `-c`. A merge may write a path no check asks, such as the path merge-ort moves a side of a
   conflict to. A path the checks ask is refused before the step where a filter covers it
-  (API-branch-commands-check-the-handoff).
+  (API-command-line-explains-clauses).
 - **Every other driver:** before the step, `nuc` asks which driver the attributes of that commit
   name for every path the step may merge. Those are the paths of `HEAD` and of the tree it merges
   onto, and each path a commit of the branch changes since the merge base. A rename counts with
@@ -103,9 +87,9 @@ refuse every other merge driver a path it merges would run.
 - **The signer:** a step that writes commits, or pushes them under a certificate, would run the
   program that signs them. Where the repository's own configuration names it, `gpg.program`,
   `gpg.<format>.program`, or `gpg.ssh.defaultKeyCommand`, the step is not decided: exit 2, key
-  `[branch/<name>:sign]`. The claim, whose commit git signs by no configuration, is not decided
-  only where `push.gpgSign` asks git to sign its push, `if-asked` included. The system's and the
-  user's global configuration stay in effect.
+  `[branch/<name>:sign]`. Git signs the claim's commit by no configuration. So the claim is not
+  decided only where `push.gpgSign` asks git to sign its push, `if-asked` included. The system's
+  and the user's global configuration stay in effect.
 - **The committer:** before a step writes a commit, `nuc` asks git for the committer, `git var
   GIT_COMMITTER_IDENT`. It asks under its cleared environment and the variables the caller set
   that move where git reads its configuration: `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` and its
@@ -116,15 +100,17 @@ refuse every other merge driver a path it merges would run.
   `author.email`. It sets them on the calls that write commits alone, `commit-tree` and `rebase`.
   The rebase gets no author, so that each commit keeps its own. The environment of every call
   stays the allowlist of SEC-git-transport-on-users-route. The caller's variables that move the
-  configuration stay out of every other call, and its identity variables count for nothing.
+  configuration reach two kinds of read alone: these reads of the identity, and the reads of
+  SEC-repository-commands-neutralized-in-submodules. Both run no command. The caller's identity
+  variables count for nothing.
 - **No identity:** where git tells none, the step is not decided before it writes: exit 2, key
   `[branch/<name>:identity]`. The message names each of those variables the caller set, under
   which git told none. It also says that `nuc` takes no `GIT_AUTHOR_*` or `GIT_COMMITTER_*` of the
   environment.
 
 **Out of scope:** the hook `nuc hook merge-adr-index` itself, which
-[API-shims-cite-one-adr](API-shims-cite-one-adr.md) decides; a merge of `nuc`
-outside `nuc branch`, which makes none.
+[API-pre-push-names-uncommitted-paths](API-pre-push-names-uncommitted-paths.md) decides; a merge of
+`nuc` outside `nuc branch`, which makes none.
 
 ## Latitude
 
@@ -132,8 +118,10 @@ None.
 
 ## Alternatives considered
 
-- **Pass no identity, as the old decision did** — a setup whose identity comes through one of
-  those variables is refused where `git commit` works, and is told to set what is set (#275).
+- **Pass no identity** — what two earlier
+  ADRs decided. A setup whose identity comes
+  through one of those variables is refused where `git commit` works. It is told to set what is set
+  (#275).
 - **Pass `GIT_AUTHOR_*` and `GIT_COMMITTER_*` of the environment** — the second way of #275. It
   helps only a user who sets them, and the Dev Container of the issue sets none. The maintainer
   kept the identity to the configuration.
@@ -146,20 +134,19 @@ None.
   refusal. Alone it leaves the Dev Container of the issue refused.
 - **Pass the author to the rebase too** — every commit the rebase writes would take the caller as
   its author, which git's own rebase never does.
-
-- **Pass `nuc`'s driver only for the shim's command** — what the old decision did. A clone on
-  v0.18.0 or later names `nuc` directly, and every rebase that merges the index would be refused.
+- **Pass `nuc`'s driver only for the shim's command** — what an earlier ADR
+  decided. A clone on v0.18.0 or later names `nuc` directly, and every rebase that
+  merges the index would be refused.
 - **Run the `nuc` the configuration names** — a command of the configuration again, against Q-7,
   and maybe another `nuc` than the one that runs.
-
 - **Refuse every driver** — the simplest, and no command runs. A template project gets refused
-  whenever both sides add an ADR, the most common case, and keeps the bash.
-- **Neutralize every driver** — the rebase merges the index as text. Where the script's rebase
-  merges cleanly, `nuc` stops on a conflict: no parity, and a stop the user cannot explain.
-- **Run the configured driver** — the bash's behaviour. It runs whatever the clone's configuration
-  and the committed `.githooks/` name, against Q-7.
+  whenever both sides add an ADR, the most common case.
+- **Neutralize every driver** — the rebase merges the index as text. Where the driver merges
+  cleanly, `nuc` stops on a conflict the user cannot explain.
+- **Run the configured driver** — what the template's bash did up to v0.15.0. It runs whatever the
+  clone's configuration and the committed `.githooks/` name, against Q-7.
 - **Run `nuc`'s driver for every `merge=adr-index`, whatever the configuration says** — a clone
-  that names no driver gets a text merge from git, so the result would differ from the script's.
+  that names no driver gets a text merge from git's own rebase. `nuc` would merge otherwise.
 - **Check every place git reads attributes from** — keeps the attributes git applies by default.
   Those places are open-ended: a tree a merge builds from both sides, an ignored file, one in a
   nested repository, a flag of the index, a spelling a file system folds, a file git hashes again.
@@ -174,7 +161,8 @@ None.
   whose merge e95bafc52f (`jc/merge-ort-attr-index-fix`) fixed merge-ort under it.
   <https://git-scm.com/docs/git>
 - The template's `.gitattributes` and its contributing guide, which set the driver.
-- `scripts/test-ready-for-main.sh`, whose main case merges the index through the driver.
+- The template's `scripts/test-ready-for-main.sh` up to v0.15.0, whose main case merged the index
+  through the driver.
 - The template's `NUC-hooks-and-index-run-nuc`, at its main on 2026-12-27, clause 8.
 - Issue #275 of nuc-tools, and git-var(1) and git-commit-tree(1), *Commit information*: the
   variables and the configuration keys an identity comes from.
@@ -182,19 +170,19 @@ None.
 
 ## Consequences
 
-- Positive: `nuc branch ready` merges the ADR index as the script does, and runs no command of the
-  repository (Q-7). The merge it runs is the one the hook scenarios hold to the bash's.
-- Negative: a project that sets its own driver, or the ADR-index driver to another command, keeps
-  the bash for `ready`. `nuc` trusts its own hook to merge as the committed driver would; a project
+- Positive: `nuc branch ready` merges the ADR index through `nuc`'s own hook, and runs no command
+  of the repository (Q-7).
+- Negative: a project that sets its own driver, or the ADR-index driver to another command, is
+  refused by `ready`. `nuc` trusts its own hook to merge as the committed driver would. A project
   that changed `.githooks/merge-adr-index` gets the template's merge. A git before 2.43.0, such as
-  Apple's, keeps the bash for `ready` and `drop`.
-- Negative: the steps apply other attributes than the script's do, so a file they write may differ
-  in its line endings, or in a filter no driver ran:
+  Apple's, is refused by `ready` and `drop`.
+- Negative: the steps apply other attributes than git's own rebase and switch do. So a file they
+  write may differ in its line endings, or in a filter no driver ran:
   - the rebase ignores the attributes a branch changes itself;
   - the switch of `drop` writes the paths of the local `main` by those of `origin/main`;
   - neither applies a `.gitattributes` the index lacks, such as an ignored one.
 
-  Where the script's rebase stops on a directory rename, `nuc` rebases the file at its own path.
+  Where git's own rebase stops on a directory rename, `nuc` rebases the file at its own path.
 - Negative: after a rebase that stopped, the `git rebase --continue` the user runs is git's own.
   It reads the attributes of the index and the working tree and runs the drivers the configuration
   names.

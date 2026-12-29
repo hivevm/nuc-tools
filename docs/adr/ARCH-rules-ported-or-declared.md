@@ -1,77 +1,47 @@
-# ARCH-rules-ported-or-declared: `nuc` ports the shell rules that read text, `shell/sed-in-place` and `shell/grep-q-pipefail` among them off by default, ports no rule that needs a process other than git and leaves such a rule to a check a project declares, and besides git only `nuc gate` starts a process, the resolved program of a declared check
+# ARCH-rules-ported-or-declared: `nuc` ports the shell rules that read text, `shell/sed-in-place` and `shell/grep-q-pipefail` off by default, leaves each rule that needs a process other than git to a check a project declares, and besides git only `nuc gate` starts a process, the resolved program of a declared check
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** which rules of the template's checks `nuc` ports, the rule IDs it knows, the rules `shell/sed-in-place` and `shell/grep-q-pipefail` and their entry in the list `nuc` carries, the processes `src/shell/` spawns, `unsafe` and foreign functions in `src/`, and the cases `tests/tables.cases` lists as not ported
-- **Supersedes:** [ARCH-rules-git-gate-runs-bash](ARCH-rules-git-gate-runs-bash.md)
 
 ## Context
 
-This ADR carries the decision of ARCH-rules-git-gate-runs-bash, with four changes:
+`nuc` ported the template's bash scripts one by one (*Strategy*). The constraints name the git CLI
+as the runtime dependency of `nuc`, and the programs of the declared checks for `nuc gate` alone
+(*Constraints*). Q-7 forbids every command of `nuc` but `nuc gate` to execute repository content.
+`nuc gate` executes only the checks `nuc.toml` declares, each spawned directly (G-11,
+SEC-gate-jobs-split-declared-checks). Q-4 asks the suite to pass with no bash on the `PATH` of the
+process under test, but for the tests of the checks `nuc.toml` declares.
 
-- **Two rules ported.** The out of scope of that ADR left the two rules of `check-shell.sh` that
-  read text, `sed -i` and the pipe into `grep -q`, waiting on a key. Clause 1 ports them now, as
-  `shell/sed-in-place` and `shell/grep-q-pipefail`.
-- **The template's bash.** Clause 2 had the template keep the rules left to the bash in its bash.
-  No release from the floor, v0.16.0, on ships `scripts/check-shell.sh`, the bash that decided them.
-  A project that wants them declares a check of its own.
-- **The runner.** Clause 6 let `src/shell/gate.rs` start bash for each line of
-  `scripts/check-all.sh` it does not run in-process. No tree from the floor on carries that runner
-  (API-floor-at-v0-16-0 §1), and `src/shell/gate.rs` starts only the programs of declared checks.
-- **The citations.** Clause 6 cited SEC-gate-judges-in-ci §3 and clause 4
-  TEST-template-tables-copied. Both are superseded. This ADR cites
-  SEC-gate-jobs-split-declared-checks §3 and TEST-copied-tables-record-the-bash in their place.
+From template release v0.10.0, the template's `scripts/check-shell.sh` keyed three rules.
+`shell/mode` reads the mode of each script in git's index. `shell/bash-floor` runs each script that
+sources the bash floor under a stand-in version of 3.2 and expects it to stop with its name.
+`shell/root` runs each script with a stand-in root and options and reads what it prints. The same
+script ran ShellCheck, an external tool, over every script. It refused `sed -i` and a pipe into
+`grep -q`, without a key.
 
-Template release v0.15.0 removed `scripts/check-shell.sh`, and `nuc` ported none of its checks
-beyond the mode (hivevm/nuc-tools#218). A derived project that adds `sed -i` to a script of its own
-passes every gate on Linux. BSD sed on macOS reads the next word as a suffix, so the script fails
-there, in a workflow that is no gate. A pipe into `grep -q` under `pipefail` fails at random under
-load: grep exits at its first match, and a producer that writes on dies of SIGPIPE.
+What the two run-based rules decide is how a script behaves when bash runs it. No reading of its
+text gives that in every case. A script may source the floor through another file, or set its root
+in a function of its own. Their decision needs bash, which only `nuc gate` may start, and only as a
+check `nuc.toml` declares (Q-7). A reader of `nuc`'s rule list who finds `shell/mode` and not its
+two siblings would take the gap for unfinished work.
+
+Template release v0.15.0 removed `scripts/check-shell.sh`, and no release from the floor v0.16.0
+on ships it (API-floor-at-v0-16-0). `nuc` had ported none of its checks beyond the mode
+(hivevm/nuc-tools#218). A derived project that adds `sed -i` to a script of its own passes every
+gate on Linux. BSD sed on macOS reads the next word as a suffix, so the script fails there, in a
+workflow that is no gate. A pipe into `grep -q` under `pipefail` fails at random under load: grep
+exits at its first match, and a producer that writes on dies of SIGPIPE.
 
 The bash of v0.14.5 decided both by text. `nuc` reads text in-process with git alone, so the two
-rules need no process. `shell/root` and `shell/bash-floor` run a project's scripts, under a
-stand-in root and a stand-in bash version. Their decision needs bash, which only `nuc gate` may
-start, and only as a check `nuc.toml` declares (Q-7). The releases from the floor on still ship
-`.agents/lib/root.sh` and `.agents/lib/bash.sh`, the library the two rules ask a script to use. No
-release ships the check that holds a script to it.
+rules need no process. The releases from the floor on still ship `.agents/lib/root.sh` and
+`.agents/lib/bash.sh`, the library the two run-based rules ask a script to use. No release ships
+the check that holds a script to it.
 
 The maintainer decided on 2026-12-28 to port the two text rules off by default, and to drop the two
 that run scripts. They run from the entry `Script modes`, which runs `shell/mode`. A pipe into
 `grep -q` fails only in a script that sets `pipefail`.
-
-The rest of this section is the context of ARCH-rules-git-gate-runs-bash, as it stood.
-
-The strategy ports the template's bash scripts one by one, each proved by the parity harness
-(*Strategy*, Q-2). The constraints name the git CLI as the runtime dependency of `nuc`. They name
-bash and the programs of the declared checks for `nuc gate` alone (*Constraints*).
-
-Q-7 forbids every command of `nuc` but `nuc gate` to execute repository content. `nuc gate` runs
-the list of the runner the tree carries (G-11). It executes the scripts of that list it does not
-run in-process, and the checks `nuc.toml` declares (SEC-gate-judges-in-ci). Q-4 asks the suite to
-pass with no bash on the `PATH` of the process under test. It makes one exception: the tests of the
-scripts `nuc gate` runs as bash.
-
-From template release v0.10.0, `scripts/check-shell.sh` keys three rules. `shell/mode` reads the
-mode of each script in git's index. `shell/bash-floor` runs each script that sources the bash floor
-under a stand-in version of 3.2 and expects it to stop with its name. `shell/root` runs each script
-with a stand-in root and options and reads what it prints. The same script runs ShellCheck, an
-external tool, over every script, and refuses `sed -i` and a pipe into `grep -q`, without a key.
-What the two run-based rules decide is how a script behaves when bash runs it. No reading of its
-text gives that in every case. A script may source the floor through another file, or set its root
-in a function of its own. A reader of `nuc`'s rule list who finds `shell/mode` and not its two
-siblings would take the gap for unfinished work.
-
-The choice to leave these rules to the bash was made before `nuc gate`. It still holds, since a
-script that `nuc gate` runs whole as bash ports no rule. Three statements of this record's first
-form no longer do:
-
-- its *Context* said that `nuc` spawns no process but git;
-- its *Enforcement* said that the one place `src/` starts a process is the spawn of git;
-- its rejected alternative of running the scripts from `nuc` weighed against Q-7 and Q-4 as they
-  stood before G-11.
-
-So this ADR keeps the decision unchanged and adds the one exception that `nuc gate` makes.
 
 ## Decision
 
@@ -107,7 +77,7 @@ a declared check.
    that needs such a process joins them.
 5. **Unknown to `nuc`.** A rule not ported has no rule ID in `nuc`.
    - `nuc` must refuse a `nuc.toml` that lists one as naming an unknown rule
-     ([API-toml-rules-and-hooks](API-toml-rules-and-hooks.md)).
+     (API-toml-minimum-rules-workflows).
    - A project that wants such a rule declares a check in `nuc.toml` that runs it, as
      SEC-gate-jobs-split-declared-checks §3 decides.
 6. **No approximation.** `nuc` must not read a script's text in place of running it, under the name
@@ -141,6 +111,11 @@ a declared check.
 
 ## Alternatives considered
 
+- **Leave the rules that need a process to the template's bash** — what this record first decided,
+  on 2026-12-14, before the floor. The template kept such rules in its bash, and `nuc gate` started
+  bash for each line of the runner `scripts/check-all.sh` it did not run in-process. The text rules
+  waited on a key. No release from the floor on ships that bash or that runner, so a project
+  declares a check of its own, and the gate starts only the programs of declared checks.
 - **Port `shell/root` and `shell/bash-floor` into `nuc gate`** — the gate may start bash. But it
   would decide a rule in `nuc` by running a script, which `nuc check` cannot do under Q-7, and the
   rule would decide differently in the two commands.
@@ -151,15 +126,15 @@ a declared check.
 - **A new entry `Shell lint` for the two rules** — the bash's own name. But one more label for the
   gate jobs to count, and `Script modes` already runs the one shell rule.
 - **Read every bash script, as the bash of v0.14.5 did** — it catches a `pipefail` set by a
-  sourced library. But it fails a pipe that is safe in every script that sets no `pipefail`, and
-  the maintainer chose on 2026-12-28 to fail only where the script sets it.
-- **Running the scripts from `nuc` for every rule, as the bash does** — parity by construction.
+  sourced library. But it fails a pipe that is safe in every script that sets no `pipefail`. The
+  maintainer chose on 2026-12-28 to fail only where the script sets it.
+- **Running the scripts from `nuc` for every rule, as the bash did** — parity by construction.
   Every command that decides such a rule would execute repository content and need bash. Q-7 allows
-  that for `nuc gate` alone, and Q-4 for the scripts `nuc gate` runs as bash.
+  that for `nuc gate` alone, and Q-4 for the checks `nuc.toml` declares.
 - **A static approximation** — read a script for the line that sources the floor and for a call of
-  `enter_root`, run nothing. It would decide otherwise than the bash where a script sources the
-  floor through another file, or sets its root by its own means (Q-2). A finding of `nuc`
-  would then be one the bash does not report.
+  `enter_root`, run nothing. It would decide otherwise than running the script where a script
+  sources the floor through another file, or sets its root by its own means (Q-2). A finding of
+  `nuc` would then be one the bash did not report.
 - **ShellCheck spawned from a rule of `nuc`** — one tool for the whole check, but a process beside
   git that no rule of `nuc` may start. Its findings move with its version, which `nuc` does not pin.
   A project may still declare `shellcheck` as a check in `nuc.toml`. That runs it as a check, not as

@@ -3,40 +3,33 @@
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
-- **Applies to:** every `uses:` line under `.github/workflows/`, `.github/dependabot.yml`, the table of `nuc.toml` that declares `nuc sense action-refs --require sha` as a check, and `.github/scripts/check-action-refs.sh`, its self-test, and their two `[[check]]` tables, which go
-- **Supersedes:** [SEC-action-shas-checked-by-nuc](SEC-action-shas-checked-by-nuc.md)
+- **Applies to:** every `uses:` line under `.github/workflows/`, `.github/dependabot.yml`, and the table of `nuc.toml` that declares `nuc sense action-refs --require sha` as a check
 
 ## Context
-
-This ADR carries every clause of SEC-action-shas-checked-by-nuc and changes only the program
-behind its gate. That ADR had `.github/scripts/check-action-refs.sh` run
-`nuc sense action-refs --require sha`. Besides its bash floor and its root handling, the script
-does nothing else, and its self-test runs fixtures through that one command. The tests of `nuc`
-already decide the command's exits on such fixtures. The wrapper, its self-test, and their two
-declared checks cost two bash scripts and a self-test on every run of the gate
-(hivevm/nuc-tools#248).
-mbrigl/imedge declares the command in its `nuc.toml` directly.
-
-SEC-action-shas-checked-by-nuc rejected a declared check without the script: the self-test and
-the `Verifies:` marker lived in the script, and the ADR would have lost its one citation. A
-marker may stand in any file git does not ignore that is not Markdown, `nuc.toml` among them. So
-the comment above the table carries it, beside the test of `nuc` that decides the exit of the
-command.
-
-The rest of this section is the context of SEC-action-shas-checked-by-nuc, as it stood.
 
 A compromised release pipeline is a threat to every derived project (*Threats*). The release
 workflow of this repository holds a token that publishes releases, pushes the release commit and
 its tags, and writes attestations
-([OPS-feature-in-hivevm-features](OPS-feature-in-hivevm-features.md)). Every `uses:` line runs
-third-party code with it. Q-3 puts the supply chain third among the quality goals. The template
-ships its workflows with first-party actions by major version tag and Dependabot configured.
+([OPS-release-tag-on-pinned-commit](OPS-release-tag-on-pinned-commit.md)). Every `uses:` line
+runs third-party code with it. Q-3 puts the supply chain third among the quality goals. The
+template ships its workflows with first-party actions by major version tag and Dependabot
+configured.
 
 The catalogue entry *Action references* fits a major tag to first-party actions and few
 maintainers. It fits a full commit SHA to a release pipeline or a token with write access. A tag
 can be repointed and runs in CI before anyone sees a diff, as the tags of
 `tj-actions/changed-files` were. SHA pins without a tool that updates them freeze security fixes
 out.
+
+No template release from v0.16.0 on ships a sensor under `scripts/`. `nuc sense action-refs` is
+the port of the template's sensor of the action references. The tests of `nuc` decide its exits on
+fixtures. A wrapper script around it would add only its bash floor and its root handling, and its
+self-test would repeat those tests (hivevm/nuc-tools#248). mbrigl/imedge declares the command in
+its `nuc.toml` directly.
+
+A `Verifies:` marker may stand in any file git does not ignore that is not Markdown, `nuc.toml`
+among them. So the comment above the table carries it, beside the test of `nuc` that decides the
+exit of the command.
 
 ## Decision
 
@@ -53,8 +46,8 @@ current by Dependabot and gated by `nuc sense action-refs`.
   runs it, locally and in the job `checks`. No script wraps it.
 
 **Out of scope:** how derived projects reference the Action of this repository and the Feature of
-`nuc`, which [OPS-feature-in-hivevm-features](OPS-feature-in-hivevm-features.md) decides. Workflow
-audits beyond the form of the reference, such as zizmor's, are out of scope too.
+`nuc`, which [OPS-release-tag-on-pinned-commit](OPS-release-tag-on-pinned-commit.md) decides.
+Workflow audits beyond the form of the reference, such as zizmor's, are out of scope too.
 
 ## Latitude
 
@@ -62,9 +55,13 @@ None.
 
 ## Alternatives considered
 
-- **Keep the wrapper script and its self-test** — what SEC-action-shas-checked-by-nuc decided.
-  The marker lives in the script. But the script adds nothing to the command, and its self-test
-  repeats the tests of `nuc`.
+- **A sensor script of this repository's own, run by the runner** — what
+  an earlier ADR decided. Template release v0.15.0 dropped the runner and
+  the template's sensor under `scripts/`.
+- **A wrapper script that runs `nuc sense action-refs --require sha`, with its self-test** — what
+  an earlier ADR decided. The script and its self-test carried the
+  `Verifies:` marker. But the script added nothing to the command, and its self-test repeated the
+  tests of `nuc`. Two bash scripts and a self-test ran on every run of the gate.
 - **Major version tag with Dependabot** — what the template ships. Fixes arrive without a pull
   request, but a repointed tag runs with the release token before anyone sees it.
 - **Tags for `actions/*`, SHAs for every other owner** — the check needs a list of trusted owners,
@@ -85,7 +82,7 @@ None.
 ## Consequences
 
 - Positive: every change of the code that runs with the release token is a reviewed diff (Q-3).
-  Two bash scripts and a self-test per run of the gate go.
+  The gate runs no bash for the check.
 - Negative / trade-offs: fixes within a major arrive as Dependabot pull requests to review, not by
   themselves. The workflows read less easily, which the version comment offsets. The check needs
   `nuc` on the path, as every hook does. No self-test of this repository runs the command on

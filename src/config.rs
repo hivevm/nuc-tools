@@ -1,10 +1,10 @@
 //! `nuc.toml`: the minimum version of `nuc` a project requires, the rule IDs it turns on
-//! (API-toml-rules-and-hooks), and the checks it declares for `nuc gate`
+//! (API-toml-minimum-rules-workflows), and the checks it declares for `nuc gate`
 //! (API-command-line-explains-clauses, SEC-gate-jobs-split-declared-checks).
 //!
 //! The file is a subset of TOML, read without a TOML crate: comments, blank lines, the keys
 //! `minimum`, a string `"X.Y.Z"`, `rules`, an array of strings that may span lines, and
-//! `not_gates`, an array of the same form (API-toml-names-no-gate-workflows), and after them the
+//! `not_gates`, an array of the same form (API-toml-minimum-rules-workflows), and after them the
 //! `[[check]]` tables, each with a `label`, a string, and a `run`, an array of strings, and
 //! optionally `files`, an array of git pathspecs, and `sensor` and `alone`, each `true` or
 //! `false` (API-command-line-explains-clauses §9), and before or after them one table `[lanes]`,
@@ -50,7 +50,7 @@ pub struct Config {
     pub minimum_text: String,
     pub rules: Vec<String>,
     /// The workflows that are no gate, by their paths, in the file's order; empty without the key
-    /// (API-toml-names-no-gate-workflows §1).
+    /// (API-toml-minimum-rules-workflows §11).
     pub not_gates: Vec<String>,
     /// The checks the file declares, in its order.
     pub checks: Vec<Declared>,
@@ -113,11 +113,11 @@ pub fn is_plain(c: char) -> bool {
 }
 
 /// The ID in the key every refusal of `nuc.toml` ends in, `[config/toml:<reason>]`; it names no
-/// rule, so no `nuc.toml` turns it off (API-toml-refusals-keyed).
+/// rule, so no `nuc.toml` turns it off (API-toml-minimum-rules-workflows).
 pub const KEY: &str = "config/toml";
 
 /// The refusal of a `nuc.toml` that cannot be read at all, such as one that is no UTF-8 text or no
-/// file: `why` and the key of an unreadable file (API-toml-refusals-keyed).
+/// file: `why` and the key of an unreadable file (API-toml-minimum-rules-workflows).
 pub fn unreadable(why: String) -> String {
     format!("{why} [{KEY}:{}]", Refusal::REASONS[1])
 }
@@ -203,7 +203,7 @@ impl fmt::Display for Refusal {
 
 /// The rules of `all` that the configuration in `text` turns on, in the order of `all`, for a `nuc`
 /// of version `running`; a rule not listed stays off. It refuses as [`load`] and then [`known`]
-/// refuse, so no caller turns on less than the file names (API-toml-rules-and-hooks).
+/// refuse, so no caller turns on less than the file names (API-toml-minimum-rules-workflows).
 pub fn turned_on<'a, R: Named>(
     text: &str,
     running: Version,
@@ -856,7 +856,7 @@ pub fn explanation(id: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// The first rule ID the configuration names that this `nuc` does not know, which `nuc check`
-/// and `nuc hook` refuse alike (API-toml-rules-and-hooks).
+/// and `nuc hook` refuse alike (API-toml-minimum-rules-workflows).
 pub fn known(config: &Config) -> Result<(), Refusal> {
     match config.rules.iter().find(|id| explanation(id).is_none()) {
         Some(unknown) => Err(Refusal::UnknownRule(unknown.clone())),
@@ -879,7 +879,7 @@ mod tests {
         assert_eq!(config.rules, ["docs/a", "docs/b"]);
     }
 
-    /// Verifies: API-toml-names-no-gate-workflows
+    /// Verifies: API-toml-minimum-rules-workflows
     #[test]
     fn the_workflows_that_are_no_gate_read_as_rules_does_and_default_to_none() {
         let base = "minimum = \"0.13.0\"\nrules = []\n";

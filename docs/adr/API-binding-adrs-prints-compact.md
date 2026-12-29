@@ -1,4 +1,4 @@
-# API-binding-adrs-prints-compact: `nuc sense binding-adrs --compact` prints each binding ADR as its decision and its clause headings, each ADR of prose as its title, and `--adr <ID>` prints an ADR's sections
+# API-binding-adrs-prints-compact: `nuc sense binding-adrs --compact` prints each binding ADR as its decision and clause headings and each ADR of prose as its title; `--adr <ID>` prints an ADR's sections
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-12-28
@@ -7,22 +7,22 @@
 
 ## Context
 
-Issue #265 measures what the binding ADRs sensor costs a session. A ticket reads the ADRs that bind
+Issue #265 measured what the binding ADRs sensor costs a session. A ticket reads the ADRs that bind
 its paths through `nuc sense binding-adrs --sections --path <p>`. On this repository on 2026-12-28,
 two paths gave 651 lines and 61 KB. Two thirds were the header, the Decision, and the Enforcement
 of the six ADRs that name a path. One third was the list of the ADRs whose *Applies to* is prose,
 one long line each, read whether the work touches them or not. A session reads all of it once
 fresh and then from the cache on every later turn.
 
-API-sensors-ported-or-own decides that `nuc sense` takes the arguments the bash sensor takes and
-writes its report byte for byte as the bash does. The rule-load sensor takes the report of
+API-sensors-ported-or-own decides that `nuc sense` takes the arguments the bash sensor took and
+writes its report byte for byte as the bash did. The rule-load sensor takes the report of
 `--sections` as a value. The template's skills name `--sections`. So the default and `--sections`
-stay. That ADR holds no option the bash lacks, and the maintainer ruled on 2026-12-28 that such an
-option needs no successor of it: this ADR states the exception for its two options.
+stay. That ADR names the two options of this one as the exception, `nuc`'s own.
 
 The maintainer decided on 2026-12-28 that the short form is an option, `--compact`, with a
-repeatable `--adr <ID>` that prints the sections of the ADRs a session picks. He decided that it
-shortens both parts of the report: the ADRs that name a path and the list of prose.
+repeatable `--adr <ID>` that prints the sections of the ADRs a session picks. The maintainer
+decided that it shortens both parts of the report: the ADRs that name a path and the list of
+prose.
 
 ## Decision
 
@@ -94,8 +94,6 @@ None.
   its ADR.
 - Negative: an ADR whose Decision opens no line with bold words shows its sentence alone; 2 of the
   67 accepted ADRs on 2026-12-28.
-- Negative: API-sensors-ported-or-own reads as if every output of `nuc sense` were the bash's.
-  The next normalization folds the exception in.
 - Follow-ups: the template's `work-tickets` and `review` skills naming `--compact`.
 
 ## Enforcement

@@ -1,5 +1,6 @@
 //! `nuc budget --lower`: the shell of the writer of the template's list of counts
-//! (API-budget-lowers-cuts). It finds the root of the working tree and refuses it where `nuc check`
+//! (API-budget-counts-and-lowers). It finds the root of the working tree and refuses it where `nuc
+//! check`
 //! refuses it, and a tree without `TEMPLATE-SETUP.md`; reads the list and its items as the budget
 //! rules read them; and writes the one file the core gives, through no symbolic link. The standard
 //! output carries the rises, each as the rule that names it gives it; the standard error names the

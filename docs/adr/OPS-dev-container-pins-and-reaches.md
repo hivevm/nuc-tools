@@ -4,31 +4,22 @@
 - **Date:** 2026-12-25
 - **Deciders:** Markus Brigl
 - **Applies to:** `.devcontainer/devcontainer.json`, `.devcontainer/devcontainer-lock.json`, `.devcontainer/install-shellcheck.sh`, `.devcontainer/compose.yaml`, every Compose file of a development tool run on the host, every tool the container installs, and the steps of `.github/workflows/checks.yml` that install the same tools
-- **Supersedes:** [OPS-dev-container-carries-and-reaches](OPS-dev-container-carries-and-reaches.md)
 
 ## Context
-
-This ADR carries every clause of OPS-dev-container-carries-and-reaches. It changes only the names
-of the checks its context and enforcement read. The project takes up template release v0.15.0,
-which drops `scripts/check-shell.sh` and `scripts/check-devcontainer.sh`. ShellCheck runs in the
-checks that `nuc.toml` declares. The rules `devcontainer/*` of `nuc check` hold the Features.
-
-The rest of this section is the context of OPS-dev-container-carries-and-reaches, with those
-names moved.
 
 The work runs in the Dev Container the template ships, under
 [NUC-container-hides-host-daemon](NUC-container-hides-host-daemon.md). That ADR keeps the host's
 socket out of reach and leaves the base image, the Features, and the way to any container to the
 project. The toolchain is Rust, pinned in `rust-toolchain.toml`
-([OPS-toolchain-checks-declared-for-gate](OPS-toolchain-checks-declared-for-gate.md)). The parity
-harness needs bash 4.4 or later and the GNU tools, which the Debian base image carries
-([TEST-parity-runs-as-declared-check](TEST-parity-runs-as-declared-check.md)). The tests need git
-and no other container ([TEST-fixtures-keep-own-home](TEST-fixtures-keep-own-home.md)).
+([OPS-toolchain-checks-held-without-parity](OPS-toolchain-checks-held-without-parity.md)). The
+bash scripts of the checks `nuc.toml` declares need bash and the GNU tools, which the Debian base
+image carries. The tests need git and no other container
+([TEST-fixtures-keep-own-home](TEST-fixtures-keep-own-home.md)).
 
 The local gate and CI decide the same way only where they run the same tools (Q-1 of
 [`docs/SPECIFICATION.md`](../SPECIFICATION.md)). Three kinds of tool the checks run come from
 neither the base image nor a Feature. cargo-llvm-cov, the third, is pinned by
-[OPS-unrun-lines-as-declared-check](OPS-unrun-lines-as-declared-check.md). The other two are:
+[OPS-unrun-lines-sensor-in-toml](OPS-unrun-lines-sensor-in-toml.md). The other two are:
 
 - **ShellCheck.** The checks `nuc.toml` declares lint the bash scripts with it. The container once
   took it from the base image's Debian archive and CI from the runner image. The two reported one
@@ -86,8 +77,17 @@ The Dev Container starts no container. A tool that needs containers runs on the 
 - the GitHub CLI and its wrapper, a Feature and a file of the project that no check runs;
 - what the telemetry stack stores and shows, which `.devcontainer/README.md` describes.
 
+## Latitude
+
+None.
+
 ## Alternatives considered
 
+- **The same clauses, held by `scripts/check-shell.sh` and `scripts/check-devcontainer.sh`** —
+  the record of 2026-12-25 before the take-up of template release v0.15.0, which dropped both
+  scripts. It decided what this ADR decides. It did not stand only in the names of its checks:
+  ShellCheck now runs in the checks `nuc.toml` declares, and the rules `devcontainer/*` of
+  `nuc check` hold the Features.
 - **The base image and the Rust Feature alone, reaching no containers, the check tools out of
   scope** — the record of 2026-10-31. It decided the base, the Feature, and "no container engine
   and no Compose services", and left the cargo tools to the toolchain's job. It did not stand:
@@ -136,8 +136,8 @@ The Dev Container starts no container. A tool that needs containers runs on the 
 ## Consequences
 
 - Positive: the pre-push hook and CI lint and audit with the same versions (Q-1); the container
-  carries what the toolchain, the parity oracle, and the local gate need; the telemetry stack has a
-  record that says where it runs and how the container reaches it.
+  carries what the toolchain, the declared checks, and the local gate need; the telemetry stack has
+  a record that says where it runs and how the container reaches it.
 - Negative / trade-offs: ShellCheck's source is trusted on first use, not signed; the pins age
   until someone moves them; a container built before a change of a pin keeps the old version until
   it is rebuilt; the container is Linux, so macOS and Windows are tested in CI only (Q-4).

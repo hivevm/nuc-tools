@@ -1,4 +1,4 @@
-# OPS-crates-pass-deny-and-audit: `nuc` may depend on a crate from crates.io that widens what it reads or how fast it reads it, under MIT where it can choose and under a permissive license compatible with MIT otherwise, and that passes `cargo deny` and `cargo audit`
+# OPS-crates-pass-deny-and-audit: `nuc` may depend on a crate from crates.io that widens what it reads or how fast, under MIT or a permissive license compatible with it, where `cargo deny` and `cargo audit` pass
 
 - **Status:** 🟢 accepted
 - **Date:** 2026-11-15
@@ -7,23 +7,22 @@
 
 ## Context
 
-Up to the port of template release v0.10.0, `nuc` depended on no crate: its readers of TOML,
-JSON, SARIF, and the bash's patterns were written by hand, and the Context of several ADRs said so.
-The writers of JSON and SARIF still are
-([API-output-formats-carry-reason](API-output-formats-carry-reason.md)). Template release v0.10.0
-adds checks whose bash is a set of extended regular expressions run by awk: the five forms of
+`nuc` reads TOML, JSON, SARIF, and the template's patterns. Its writers of JSON and SARIF are
+written by hand ([API-output-formats-carry-reason](API-output-formats-carry-reason.md)). Some
+checks of the template are sets of extended regular expressions: the five forms of
 `docs/opens-no-issue` and the paths an *Applies to* names for `docs/adr-refs`. Written by hand,
-each pattern becomes a matcher of its own, and a mistake in one goes unseen where no case of the
-template's tables reaches it.
+each pattern becomes a matcher of its own. A mistake in one goes unseen where no case of the
+copied tables reaches it.
 
-The supply chain is a threat the specification names.
-[OPS-rust-through-the-runner](OPS-rust-through-the-runner.md) audits the dependencies through
-`scripts/check-deps.sh`, on every pull request. It runs `cargo deny` against `deny.toml`, with its
-licenses, sources, and bans, and `cargo audit` against `Cargo.lock`. Before this decision,
-`deny.toml` allowed the MIT license alone. It allows crates.io as the one registry, and bans `git2`
-and `gix`, since git is reached only through its CLI
-([SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md)). The maintainer allowed
-the `regex` crate for the patterns of v0.10.0 in the session that ported it.
+The supply chain is a threat the specification names, and Q-3 asks that `cargo deny check` and
+`cargo audit` pass on every pull request. `scripts/check-deps.sh` runs both, as a check
+`nuc.toml` declares
+([OPS-toolchain-checks-held-without-parity](OPS-toolchain-checks-held-without-parity.md)).
+It runs `cargo deny` against `deny.toml`, with its licenses, sources, and bans, and `cargo audit`
+against `Cargo.lock`. `deny.toml` allows crates.io as the one registry. It bans `git2` and `gix`,
+since git is reached only through its CLI
+([SEC-git-transport-on-users-route](SEC-git-transport-on-users-route.md)). Before this decision,
+`deny.toml` allowed the MIT license alone.
 
 ## Decision
 
@@ -33,22 +32,26 @@ otherwise, where `cargo deny` and `cargo audit` pass.
 
 1. **What a crate is for:** performance or flexibility, such as a reader or a writer `nuc` would
    otherwise write by hand, or a faster one. Review refuses a crate that reaches git, the network,
-   or a process; `deny.toml` bans `git2` and `gix` by name.
+   or a process. `deny.toml` bans `git2` and `gix` by name.
 2. **The licenses:** `deny.toml` allows MIT and the permissive licenses compatible with it: MIT-0,
    Apache-2.0, Apache-2.0 with the LLVM exception, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, 0BSD,
    Unlicense, CC0-1.0, BSL-1.0, and Unicode-3.0. A crate that offers MIT among its licenses is
    taken under MIT. A copyleft license, GPL, LGPL, MPL, or EPL among them, is not allowed.
 3. **The first crate:** `regex`, with the feature `std` alone. It brings `regex-automata` and
-   `regex-syntax`, and its byte API reads the bash's patterns with the ASCII classes. `Cargo.lock`
-   also holds `aho-corasick`, which only its other features build, and which `cargo deny` and `cargo
-   audit` check as well. A feature that makes it faster may follow where it pays.
+   `regex-syntax`. Its byte API reads the template's patterns with the ASCII classes.
+   `Cargo.lock` also holds `aho-corasick`, which only its other features build. `cargo deny` and
+   `cargo audit` check it as well. A feature that makes `regex` faster may follow where it pays.
 
 **Out of scope:** the tools of this repository, such as `cargo deny` and `cargo audit` themselves,
 and the crates of the release tooling under `release/`.
 
+## Latitude
+
+None.
+
 ## Alternatives considered
 
-- **No crate, every pattern written by hand** — no supply chain at all, but each of the bash's
+- **No crate, every pattern written by hand** — no supply chain at all, but each of the template's
   patterns becomes a matcher of its own, and the template adds more with each release.
 - **MIT alone** — one license to read, but it leaves out crates under Apache-2.0 or BSD alone, and
   the Unicode data many text crates carry.
@@ -57,8 +60,8 @@ and the crates of the release tooling under `release/`.
   its users.
 - **Only the crates a decision names one by one** — each crate weighed, but an ADR per crate for
   what `cargo deny` and `cargo audit` already decide.
-- **`regex-lite`** — fewer lines and no dependency of its own, but slower on long inputs and
-  without the byte API that reads a line that is no UTF-8 as the bash does.
+- **`regex-lite`** — fewer lines and no dependency of its own, but slower on long inputs. It lacks
+  the byte API that reads a line that is no UTF-8 as the bash did.
 - **Crates vendored into the repository** — no registry at build time, but every update is a
   change of thousands of lines to review, and `cargo audit` still has to read them.
 
@@ -69,11 +72,11 @@ and the crates of the release tooling under `release/`.
 
 ## Consequences
 
-- Positive: the bash's patterns are read by one engine, as the bash reads them by one, and the
-  ported rules stay short. A crate that makes `nuc` faster or reads more can be taken without a
-  decision of its own. Every crate passes the same audit as before, on every pull request.
-- Negative / trade-offs: the build fetches crates from crates.io, and an advisory against one of
-  them fails `scripts/check-deps.sh` until it is updated.
+- Positive: the template's patterns are read by one engine, and the ported rules stay short. A
+  crate that makes `nuc` faster or reads more can be taken without a decision of its own. Every
+  crate passes the same audit, on every pull request.
+- Negative / trade-offs: the build fetches crates from crates.io. An advisory against one of them
+  fails `scripts/check-deps.sh` until it is updated.
 - Follow-ups: none.
 
 ## Enforcement
