@@ -41,7 +41,7 @@ chmod +x "$work/real-gh"
 # a wrapper without its guard.
 cat > "$work/bin/git" <<'EOF'
 #!/bin/sh
-echo "$* prompt=${GIT_TERMINAL_PROMPT-<unset>} askpass=${GIT_ASKPASS-<unset>}" >> "$STUB_LOG"
+echo "$* prompt=${GIT_TERMINAL_PROMPT-<unset>} askpass=${GIT_ASKPASS-<unset>} cwd=$(pwd) gitdir=${GIT_DIR-<unset>}" >> "$STUB_LOG"
 if [ -n "${STUB_GIT_RECURSE:-}" ] && [ "$(wc -l < "$STUB_LOG")" -lt 5 ]; then
   gh auth git-credential >/dev/null
 fi
@@ -72,8 +72,15 @@ check "the host's login reaches gh, with its arguments" output_is "token=from-ho
 check "git is asked once" calls_are 1
 check "git is asked for the credential" log_has "credential fill"
 check "git has no terminal to prompt on" log_has "prompt=0"
-askpass_empty() { grep -qE 'askpass=$' "$STUB_LOG"; }
+askpass_empty() { grep -qE 'askpass= ' "$STUB_LOG"; }
 check "git has no askpass to prompt with" askpass_empty
+
+mkdir -p "$work/repo"
+asked_outside() {
+  (cd "$work/repo" && run_gh GIT_DIR="$work/repo/.git" STUB_PASSWORD=x -- api user \
+    && log_has "cwd=/ gitdir=<unset>")
+}
+check "git is asked outside the repository gh runs in, without its GIT_DIR" asked_outside
 
 run_gh -- auth status
 check "no login leaves GH_TOKEN unset" output_is "token=<unset> args=auth status"
