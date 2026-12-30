@@ -16,7 +16,7 @@ pub const SENSOR: Sensor = Sensor {
                   since `--since <tag>`, and the hand-off commit of each merge's branch. It \
                   reports for each merge, the oldest first, the field `A derived project acts on` \
                   and where it came from, the hand-off or the merge message.",
-    decides: &[],
+    decides: &["NUC-handoff-has-five-sections"],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

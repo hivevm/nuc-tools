@@ -12586,16 +12586,18 @@ fn a_finding_quotes_the_old_citation_the_tree_holds() {
 /// The pairs of a `NUC-` ADR and a rule whose `decides` need not name it, each with its reason.
 const NUC_DECIDES: &str = include_str!("contract.nuc-decides");
 
-/// Each rule a `NUC-` ADR in force names in a code span of its Applies to, its Decision, or its
-/// Enforcement carries that ADR in its `decides`, so `nuc explain` of the ADR lists it, unless
-/// `contract.nuc-decides` names the pair with its reason (#270). A mention in another section is
-/// no claim and is not held.
+/// Each rule and each sensor a `NUC-` ADR in force names in a code span of its Applies to, its
+/// Decision, or its Enforcement, a sensor as `nuc sense <name>`, carries that ADR in its `decides`,
+/// so `nuc explain` of the ADR lists it, unless `contract.nuc-decides` names the pair with its
+/// reason (#270). A mention in another section is no claim and is not held.
 /// Verifies: API-command-line-explains-clauses
 #[test]
 fn each_rule_a_nuc_adr_names_decides_that_adr() {
     let span = regex::Regex::new(r"`([a-z0-9-]+/[a-z0-9-]+)`").expect("pattern");
     // `the rules docs/adr-` or `the rules devcontainer/` names each rule the span starts.
     let prefix = regex::Regex::new(r"rules `([a-z0-9-]+/(?:[a-z0-9-]*-)?)`").expect("pattern");
+    // `nuc sense <name>` names a sensor, held as a rule is.
+    let sensor = regex::Regex::new(r"`nuc sense ([a-z-]+)").expect("pattern");
     let excepted: Vec<(&str, &str)> = NUC_DECIDES
         .lines()
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
@@ -12647,11 +12649,17 @@ fn each_rule_a_nuc_adr_names_decides_that_adr() {
         let starts = prefix
             .captures_iter(&read)
             .map(|found| (found[1].to_owned(), true));
-        let named = exact.chain(starts).flat_map(|(span, starts)| {
-            deciders
-                .iter()
-                .filter(move |d| d.id == span || (starts && d.id.starts_with(span.as_str())))
-        });
+        let sensed = sensor
+            .captures_iter(&read)
+            .map(|found| (found[1].to_owned(), false));
+        let named = exact
+            .chain(starts)
+            .chain(sensed)
+            .flat_map(|(span, starts)| {
+                deciders
+                    .iter()
+                    .filter(move |d| d.id == span || (starts && d.id.starts_with(span.as_str())))
+            });
         for decider in named {
             let rule = decider.id;
             if excepted.contains(&(id, rule)) {
@@ -12671,6 +12679,22 @@ fn each_rule_a_nuc_adr_names_decides_that_adr() {
     missing.dedup();
     assert!(held > 0, "no rule named by a NUC- ADR in docs/adr/");
     assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
+/// An ADR that only a sensor decides lists that sensor, and its clause does too, instead of exiting
+/// 2 as one no rule decides.
+/// Verifies: API-command-line-explains-clauses
+#[test]
+fn nuc_explain_lists_the_sensor_that_decides_an_adr() {
+    let fixture = Fixture::new("contract-explain-sensor");
+    for args in [
+        &["explain", "NUC-design-is-revised"][..],
+        &["explain", "NUC-design-is-revised", "§4"],
+    ] {
+        let output = fixture.nuc(args);
+        assert_eq!(code(&output), Some(0), "{args:?}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "revision-due\n", "{args:?}");
+    }
 }
 
 /// `nuc explain <ADR> §n` and `nuc explain <ADR> n` list the same lines, each a rule of that
