@@ -224,8 +224,9 @@ golden path and the test pattern an agent copies from are named here.
   `decides` the ADRs and clauses it decides; `src/explain.rs` gathers them all, so that `nuc
   explain <ADR> [§n]` lists the rules with their keys and the sensors whose `decides` names it
   ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)). A contract
-  test holds each rule a `NUC-` ADR names in its Applies to, Decision, or Enforcement to name
-  that ADR, but for the pairs `tests/contract.nuc-decides` lists with their reasons. Where a tree
+  test holds each rule and each sensor a `NUC-` ADR names in its Applies to, Decision, or
+  Enforcement, a sensor as `nuc sense <name>`, to name that ADR, but for the pairs
+  `tests/contract.nuc-decides` lists with their reasons. Where a tree
   holds the file of a successor `explain::SUCCESSORS` lists, the shell's `cited` moves `nuc`'s own
   citations of the old ADR in the rules' findings and refusals to it, each the identifier followed
   by a clause; the identifier alone, as a finding quotes it from the tree, stays. `nuc explain`

@@ -16,7 +16,7 @@ pub const SENSOR: Sensor = Sensor {
                   Measures line of each merge's hand-off commit. It reports for each the branch, \
                   the whole hours from its first commit to its merge, the rounds of review, the \
                   repeats, and the tokens.",
-    decides: &[],
+    decides: &["NUC-main-only-via-pr §8"],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &["git", super::ENVIRONMENT, super::RELEASE, super::FLOOR],

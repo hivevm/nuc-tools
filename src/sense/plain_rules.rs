@@ -26,7 +26,7 @@ pub const SENSOR: Sensor = Sensor {
               `--require`, it fails on a soft modal verb or an avoided word in a project \
               ADR, and on a long sentence in a project ADR that is proposed at the change, \
               at its base, or at a commit of it.",
-    decides: &[],
+    decides: &["NUC-documents-are-fixed §5"],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

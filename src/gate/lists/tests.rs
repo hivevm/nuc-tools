@@ -488,8 +488,8 @@ fn the_list_of_v0_17_0_is_that_of_v0_16_0_without_docs_check_lists() {
     for (old, new) in sixteen.iter().zip(seventeen) {
         assert_eq!(old.label, new.label);
         assert_eq!(
-            (old.args, old.range),
-            (new.args, new.range),
+            (old.script, old.args, old.range),
+            (new.script, new.args, new.range),
             "{}",
             new.label
         );
@@ -512,6 +512,41 @@ fn the_list_of_v0_17_0_is_that_of_v0_16_0_without_docs_check_lists() {
     let mut without = every_rule(sixteen);
     without.retain(|id| id != dropped);
     assert_eq!(every_rule(seventeen), without);
+}
+
+/// Each entry of each list that names a script of [`PORTED`] runs that script's port, or a part of
+/// its rules and no other rule; an entry that names none runs no port of that table whole. So the
+/// scripts a list ports are those its entries name, which `github/check-lists` reads.
+/// Verifies: API-gate-runs-lists-per-release
+#[test]
+fn each_entry_names_the_script_it_ports() {
+    for list in LISTS {
+        for entry in list.entries {
+            let port = entry.script.map(|script| (script, ported(script)));
+            match (port, entry.port) {
+                (Some((script, Some(Port::Rules(all)))), Port::Rules(runs)) => {
+                    assert!(!runs.is_empty(), "{}", entry.label);
+                    for id in runs {
+                        assert!(
+                            all.contains(id),
+                            "{}: {id} is no rule of {script}",
+                            entry.label
+                        );
+                    }
+                }
+                (Some((script, port)), _) => {
+                    assert_eq!(port, Some(entry.port), "{}: {script}", entry.label);
+                }
+                (None, port) => {
+                    assert!(
+                        PORTED.iter().all(|(_, ported)| *ported != port),
+                        "{}: names no script, though it runs one whole",
+                        entry.label
+                    );
+                }
+            }
+        }
+    }
 }
 
 /// `--only` finds an entry by its label, and a declared check that carries the label of one is not

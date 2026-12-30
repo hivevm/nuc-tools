@@ -20,7 +20,10 @@ pub const SENSOR: Sensor = Sensor {
                   mode, the claimed, and the blocked. A ticket it cannot read, by a name the \
                   claim refuses, a missing *Blocked by* or *Mode*, or a blocker that is no path, \
                   refuses the report and is named.",
-    decides: &[],
+    decides: &[
+        "NUC-large-work-is-planned §3",
+        "NUC-large-work-is-planned §4",
+    ],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

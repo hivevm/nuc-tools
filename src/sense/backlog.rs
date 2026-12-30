@@ -12,7 +12,7 @@ pub const SENSOR: Sensor = Sensor {
     explain: "It reads the entries under `docs/backlog/`, on `main` and on each local branch \
                   that adds entries `main` lacks. It reports each entry by its title, those on \
                   `main` apart from those a branch adds.",
-    decides: &[],
+    decides: &["NUC-large-work-is-planned §7"],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

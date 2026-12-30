@@ -1015,6 +1015,7 @@ mod tests {
     #[test]
     fn a_carried_list_is_planned_under_what_nuc_toml_says() {
         let entry = |label, port| lists::Entry {
+            script: None,
             label,
             port,
             args: &[],
@@ -1139,6 +1140,7 @@ mod tests {
         assert!(read_options(&["--only", "a", "--ci", "", "", ""]).is_ok());
         assert!(read_options(&["--changed", "--ci", "", "", ""]).is_err());
         let entry = |label, port| lists::Entry {
+            script: None,
             label,
             port,
             args: &[],

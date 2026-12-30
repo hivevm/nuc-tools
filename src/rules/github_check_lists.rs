@@ -222,26 +222,19 @@ fn held_to_jobs(inputs: &Inputs, workflows: &Workflows, found: &mut Vec<Finding>
     }
 }
 
-/// The scripts an entry of the list of `release` ports, by the table of the scripts `nuc gate`
-/// ports; none for a release without a list. An entry of rules ports a script whose rules it runs
-/// some of and no other, as the entry of the documentation rules of v0.17.0 runs those of
-/// `scripts/check-docs.sh` but `docs/check-lists` (API-gate-runs-lists-per-release §8).
+/// The scripts an entry of the list of `release` ports, each by the script the entry names; none
+/// for a release without a list. The entry of the documentation rules of v0.17.0 names
+/// `scripts/check-docs.sh`, whose rules it runs but `docs/check-lists`
+/// (API-gate-runs-lists-per-release §8); an entry that runs a few rules of another script names
+/// none of it.
 fn ported_by(release: Version) -> Vec<&'static [u8]> {
-    use crate::gate::Port;
-    let Some(list) = crate::gate::lists::list_for(release) else {
-        return Vec::new();
-    };
-    let ports = |entry: Port, port: Port| match (entry, port) {
-        (Port::Rules(runs), Port::Rules(table)) => {
-            !runs.is_empty() && runs.iter().all(|rule| table.contains(rule))
-        }
-        _ => entry == port,
-    };
-    crate::gate::PORTED
-        .iter()
-        .filter(|(_, port)| list.entries.iter().any(|entry| ports(entry.port, *port)))
-        .map(|(script, _)| script.as_bytes())
-        .collect()
+    crate::gate::lists::list_for(release).map_or_else(Vec::new, |list| {
+        list.entries
+            .iter()
+            .filter_map(|entry| entry.script)
+            .map(str::as_bytes)
+            .collect()
+    })
 }
 
 /// What the workflows say: the jobs of `checks.yml`, those with a matrix, and every script a step
@@ -565,6 +558,19 @@ fn item(line: &[u8]) -> Option<(usize, &[u8])> {
 mod tests {
     use super::*;
     use crate::check_lists::CheckLists;
+
+    /// The scripts a list ports are those its entries name: the documentation check on every list,
+    /// though the list of v0.17.0 runs it without `docs/check-lists`, and no script of the shell
+    /// lint, whose rules an entry of their own runs.
+    #[test]
+    fn a_list_ports_the_scripts_its_entries_name() {
+        for at in [EARLIEST, crate::config::Version(0, 17, 0)] {
+            let ported = ported_by(at);
+            assert!(ported.contains(&&b"scripts/check-docs.sh"[..]), "{at:?}");
+            assert!(ported.contains(&&b"scripts/check-hooks.sh"[..]), "{at:?}");
+            assert!(!ported.contains(&&b"scripts/check-shell.sh"[..]), "{at:?}");
+        }
+    }
 
     const CHECKS_YML: &str =
         "jobs:\n  docs:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";

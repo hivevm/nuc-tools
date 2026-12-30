@@ -17,7 +17,10 @@ pub const SENSOR: Sensor = Sensor {
                   test files the change deletes or moves out of the tests, and each skip or focus \
                   marker on an added line. No path under docs/plan/ or docs/backlog/ is a test's: \
                   the plan and the backlog delete files by design.",
-    decides: &[],
+    decides: &[
+        "API-tests-kept-reads-every-ignore",
+        "API-tests-kept-skips-the-plan",
+    ],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[
