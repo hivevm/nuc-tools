@@ -25,13 +25,14 @@ library file nothing else sources.
 
 ## Existing behaviour
 
-- `nuc sense repo-settings` exits 2 today with the key `[sense/unknown:name]`
-  (API-sensors-ported-or-own). A contract test pins it in a loop beside `red-commits` and an unknown
-  name; the port takes `repo-settings` alone out of that loop.
+- `nuc sense repo-settings` exits 2 today with the key `[sense/unknown:name]`, by a clause that
+  API-sensors-ported-settings-read-inside replaced with the port. A contract test pins it in a loop
+  beside `red-commits` and an unknown name; the port takes `repo-settings` alone out of that loop.
 - `nuc` starts no process but git, and in `nuc gate` the program of a declared check
-  (ARCH-rules-ported-or-declared, SEC-gate-jobs-split-declared-checks). A functional test holds the
-  places in the source that start a process to those two. The sensor is the first command that
-  starts `gh`.
+  (ARCH-rules-ported-or-declared, now ARCH-rules-ported-gh-for-settings, and
+  SEC-gate-jobs-split-declared-checks, now SEC-checks-and-gh-spawned-directly). A functional test
+  holds the places in the source that start a process to those two. The sensor is the first command
+  that starts `gh`.
 - `nuc` has no `setup` command; the name is free.
 - This repository carries the template's copy of the sensor with its self-test, which its `nuc.toml`
   runs. It stays until this repository takes up the template release that deletes it.
@@ -45,9 +46,8 @@ library file nothing else sources.
 
 ## Goals served
 
-- No criterion of the specification names these commands. G-9 covers the sensors that need only git,
-  and no criterion covers a setup. Ticket 01 drafts a criterion for the human, as
-  NUC-documents-are-fixed §2 asks.
+- G-12: `nuc sense repo-settings` reports as the template's script did (maintainer, 2026-12-30).
+  The criterion of the setup comes with the ADR of ticket 06.
 - Q-1: each command stops with exit 2 where it cannot decide, as the scripts do.
 - Q-8 and Q-12: the close writes and removes inside the repository alone.
 - Q-10: `nuc` holds no token; what `gh` prints reaches no output beyond the report the script
@@ -128,17 +128,19 @@ library file nothing else sources.
 
 ## ADR impact
 
-Bound by ARCH-rules-ported-or-declared, SEC-gate-jobs-split-declared-checks,
-API-sensors-ported-or-own, API-command-line-explains-clauses, API-remap-names-its-differences,
-API-tree-without-adapter-reports-nothing, ARCH-branch-cores-act-through-shell,
-SEC-git-transport-on-users-route, and the template's NUC-template-bash-moves-into-nuc,
-NUC-host-is-an-adapter, NUC-checks-run-by-nuc, and NUC-main-only-via-pr.
+Bound by ARCH-rules-ported-gh-for-settings, SEC-checks-and-gh-spawned-directly,
+API-sensors-ported-settings-read-inside, API-command-line-explains-clauses,
+API-remap-names-its-differences, API-tree-without-adapter-reports-nothing,
+ARCH-branch-cores-act-through-shell, SEC-git-transport-on-users-route, and the template's
+NUC-template-bash-moves-into-nuc, NUC-host-is-an-adapter, NUC-checks-run-by-nuc, and
+NUC-main-only-via-pr.
 
 New ADRs are due before the work starts:
 
 - for the sensor: `nuc` starts `gh` for it, which supersedes the clause of
-  ARCH-rules-ported-or-declared on the processes and the clause of API-sensors-ported-or-own that
-  leaves `repo-settings` unported; how `nuc` finds `gh` and what of the environment reaches it, a
-  decision of security; and the command with its interface and its differences;
+  ARCH-rules-ported-or-declared, now ARCH-rules-ported-gh-for-settings, on the processes and the
+  clause that leaves `repo-settings` unported, which API-sensors-ported-settings-read-inside
+  replaced with the port; how `nuc` finds `gh` and what of the environment reaches it, a decision of
+  security; and the command with its interface and its differences;
 - for the setup: the command, its split into the core's and the adapter's part, and its differences
   from the two scripts.

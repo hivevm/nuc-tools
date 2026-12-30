@@ -193,10 +193,10 @@ golden path and the test pattern an agent copies from are named here.
   step `nuc gate --ci` with three quoted variables counts for every declared check, and one with
   `--only` for those of its labels, so that several jobs may each run a subset, but where it or
   its job has an `if:` or a `continue-on-error:`, or its job a `needs:`
-  ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)). `nuc gate`
+  ([SEC-checks-and-gh-spawned-directly](adr/SEC-checks-and-gh-spawned-directly.md)). `nuc gate`
   decides the same through `checks_declared::unmatched`, which `gate::declared` calls before a
   declared check runs
-  ([SEC-gate-jobs-split-declared-checks §8](adr/SEC-gate-jobs-split-declared-checks.md)).
+  ([SEC-checks-and-gh-spawned-directly §8](adr/SEC-checks-and-gh-spawned-directly.md)).
   `src/adr.rs` reads the record named by category, for the rules of the record and of
   `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
   the numbered names only to refuse a numbered file. `tests/releases.tsv` names the releases
@@ -299,75 +299,74 @@ golden path and the test pattern an agent copies from are named here.
   review-binding` is given outside the repository, in a third function that list names
   ([API-reads-outside-measure-alone](adr/API-reads-outside-measure-alone.md)).
 - **Sensors** — `src/sense.rs` lists the sensors of the template `nuc sense` ports, `sense::ALL`,
-  the GitHub adapter's `scripts/host/github/sensor-action-refs.sh` among them as action-refs,
-  each a module beside it, as `src/sense/revision_due.rs`: a function to the report the bash sensor
-  of the tree's release writes on the standard output, byte for byte, or a refusal keyed
-  `sense/<name>:<reason>`. Beside them stands citations, a sensor of `nuc`'s own that
-  `sense::OWN` names: no bash, no parity row, and from the floor on; `sense::citations::report`
-  takes the markers, the record, and the base as values, and reads them as traceability/coverage
-  does ([API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md)). Six of the ported take
-  only the values the shell gathered: binding-adrs
-  takes the file and the diff of each path `binding_adrs::checked_paths` names, and the file of
-  each ADR `binding_adrs::superseded` names, which the shell reads before the report, and for its
-  own `--adr` the files of the ADRs named
-  ([API-binding-adrs-prints-compact](adr/API-binding-adrs-prints-compact.md)); rule-load
-  takes the text of `AGENTS.md`, the report of the port of binding-adrs, and the skills.
-  review-binding asks git through a trait, below, since each of its questions depends on the
-  answer before, and so does plain-rules through `plain_rules::History` for the history of a
-  project ADR, which its bash reads commit by commit until one has the ADR proposed, and
-  revision-due through `revision_due::History` for the history of the closed specs, which its bash
-  reads spec by spec, each read named by the answer before, and work-measures and release-notes
-  through `work_measures::History` and `release_notes::History`, which extend `change::Merges`,
-  since they find the hand-off commit of each merge's branch commit by commit; their cores read no
-  file and run no process. `shell::sense` answers each of these traits with one adapter,
-  `SensorGit`. It holds the tree and the name of the sensor it refuses for, and the inputs only
-  some sensors need: the change for plain-rules and the hand-off for review-binding. It keeps one
-  helper for each way a bash sensor reads git's exit: refused on any exit but 0; read by the exit
-  alone; its output read where git exits 0, none on any other exit; its output read whatever git
-  exits with, refused where git failed after it wrote; and `merge-base` read as none where it
-  exits 1 without output, refused on any other failure. The *Core* of
-  [API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md) allows that
-  where gathering up front would read more than the bash and no value of the core can tell the shell
-  what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
+  the GitHub adapter's `scripts/host/github/sensor-action-refs.sh` among them as action-refs, each a
+  module beside it, as `src/sense/revision_due.rs`: a function to the report the bash sensor of the
+  tree's release writes on the standard output, byte for byte, or a refusal keyed
+  `sense/<name>:<reason>`. `src/sense/repo_settings.rs` takes as values what `gh` answered to the
+  script's calls and the text of `CONTRIBUTING.md`, and reads no JSON; `shell::sense` asks `gh`
+  through `shell::gh`, and no list of `nuc gate` runs it. Beside them stands citations, a sensor of
+  `nuc`'s own that `sense::OWN` names: no bash, no parity row, and from the floor on;
+  `sense::citations::report` takes the markers, the record, and the base as values, and reads them
+  as traceability/coverage does
+  ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)). Six
+  of the ported take only the values the shell gathered: binding-adrs takes the file and the diff of
+  each path `binding_adrs::checked_paths` names, and the file of each ADR `binding_adrs::superseded`
+  names, which the shell reads before the report, and for its own `--adr` the files of the ADRs
+  named ([API-binding-adrs-prints-compact](adr/API-binding-adrs-prints-compact.md)); rule-load takes
+  the text of `AGENTS.md`, the report of the port of binding-adrs, and the skills. review-binding
+  asks git through a trait, below, since each of its questions depends on the answer before, and so
+  does plain-rules through `plain_rules::History` for the history of a project ADR, which its bash
+  reads commit by commit until one has the ADR proposed, and revision-due through
+  `revision_due::History` for the history of the closed specs, which its bash reads spec by spec,
+  each read named by the answer before, and work-measures and release-notes through
+  `work_measures::History` and `release_notes::History`, which extend `change::Merges`, since they
+  find the hand-off commit of each merge's branch commit by commit; their cores read no file and run
+  no process. `shell::sense` answers each of these traits with one adapter, `SensorGit`. It holds
+  the tree and the name of the sensor it refuses for, and the inputs only some sensors need: the
+  change for plain-rules and the hand-off for review-binding. It keeps one helper for each way a
+  bash sensor reads git's exit: refused on any exit but 0; read by the exit alone; its output read
+  where git exits 0, none on any other exit; its output read whatever git exits with, refused where
+  git failed after it wrote; and `merge-base` read as none where it exits 1 without output, refused
+  on any other failure. The *Core* of
+  [API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md) allows
+  that where gathering up front would read more than the bash and no value of the core can tell the
+  shell what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
-  `resolve_change`: `src/sense/change.rs` reads the base and the head they
-  were given, and `resolve_change` in `shell::sense` asks git for the commits; a change without a
-  head ends in the working tree, its untracked files included. Their diffs against the working tree
-  run with every filter driver of the repository neutralized and look into no submodule's working
-  tree (Q-7,
+  `resolve_change`: `src/sense/change.rs` reads the base and the head they were given, and
+  `resolve_change` in `shell::sense` asks git for the commits; a change without a head ends in the
+  working tree, its untracked files included. Their diffs against the working tree run with every
+  filter driver of the repository neutralized and look into no submodule's working tree (Q-7,
   [SEC-repository-commands-neutralized-in-submodules](adr/SEC-repository-commands-neutralized-in-submodules.md)).
   Where that could change what they report, they refuse: plain-rules a file of rules under a filter
   and a rename a filter could pair otherwise, binding-adrs a path under a filter whose stat differs
   from the index or that is racily clean, its modification time no older than the index's in whole
   seconds, in the repository or in a submodule checked out, whose status git asks with every filter
-  of each neutralized. A path whose hunks decide a report and that the
-  bash's git reads through a textconv driver or a diff command the configuration sets, or through
-  `diff.external`, is refused as well: in tests-kept every path its diff does not leave out, in
-  plain-rules a file of rules and the path it was renamed from, in binding-adrs a path named with
-  checks, and in revision-due the overview under a textconv driver, the one driver its `log -G`
-  runs. A submodule the change moves where `diff.submodule` reads `diff` or `log` is refused in
-  tests-kept and, where checks name it, in binding-adrs.
-  review-binding asks git what each answer leads it to, as its bash does, so its core asks through
-  the trait `review_binding::Repo`, which `shell::sense` answers with git; its diffs compare commits
-  and read no working tree, and its hand-off is a file named from where `nuc` runs. One named in the
-  repository, or by way of a link the repository carries, is read through the tree, which refuses a
-  link that leads outside; one named elsewhere is read where it lies. The hand-off is a commit,
-  and no file is read: `change::handoff` asks for the merge base and the commits of
-  the range through the trait `change::Merges`, which `review_binding::Repo` extends, and
+  of each neutralized. A path whose hunks decide a report and that the bash's git reads through a
+  textconv driver or a diff command the configuration sets, or through `diff.external`, is refused
+  as well: in tests-kept every path its diff does not leave out, in plain-rules a file of rules and
+  the path it was renamed from, in binding-adrs a path named with checks, and in revision-due the
+  overview under a textconv driver, the one driver its `log -G` runs. A submodule the change moves
+  where `diff.submodule` reads `diff` or `log` is refused in tests-kept and, where checks name it,
+  in binding-adrs. review-binding asks git what each answer leads it to, as its bash does, so its
+  core asks through the trait `review_binding::Repo`, which `shell::sense` answers with git; its
+  diffs compare commits and read no working tree, and its hand-off is a file named from where `nuc`
+  runs. One named in the repository, or by way of a link the repository carries, is read through the
+  tree, which refuses a link that leads outside; one named elsewhere is read where it lies. The
+  hand-off is a commit, and no file is read: `change::handoff` asks for the merge base and the
+  commits of the range through the trait `change::Merges`, which `review_binding::Repo` extends, and
   `change::find_handoff` finds the hand-off by its trailers through `change::Log`, which `Merges`
   extends and which asks `git log` commit by commit, as `find_handoff` of the template's
   `scripts/lib/git.sh` does. `change::merge_name` names a merge as `merge_name` does, and
-  `change::merged_handoff` finds the hand-off commit of the branch a merge merged, for
-  work-measures and release-notes. `shell::sense` reads `nuc.toml` as
-  `nuc check` does, the README's release line, the files of the tree, and git as the bash asks it,
-  and writes the report. A tree below the floor is refused through
-  `placement::below_floor`, with the key `sense/<name>:floor`; every sensor reports alike from the
-  floor on ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)). For rule-load,
-  `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and the shell
-  runs no script of the tree and compares no blob. It exits 2 where the port refuses
-  ([API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md)). The
+  `change::merged_handoff` finds the hand-off commit of the branch a merge merged, for work-measures
+  and release-notes. `shell::sense` reads `nuc.toml` as `nuc check` does, the README's release line,
+  the files of the tree, and git as the bash asks it, and writes the report. A tree below the floor
+  is refused through `placement::below_floor`, with the key `sense/<name>:floor`; every sensor
+  reports alike from the floor on ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)). For
+  rule-load, `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and
+  the shell runs no script of the tree and compares no blob. It exits 2 where the port refuses
+  ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)). The
   template's sensors that need a process other than git or the network are none of them
-  ([API-sensors-ported-or-own](adr/API-sensors-ported-or-own.md)).
+  ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
   ([API-upgrade-merges-rules-and-setup](adr/API-upgrade-merges-rules-and-setup.md)): from the
   README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of
@@ -469,8 +468,7 @@ golden path and the test pattern an agent copies from are named here.
   ([API-branch-handoff-fills-measures](adr/API-branch-handoff-fills-measures.md)).
 - **Gate** — `src/gate.rs` decides `nuc gate`
   ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)): its plan and its
-  report, its
-  unit tests in `src/gate/tests.rs`. Which list a run takes is `lists::source` of
+  report, its unit tests in `src/gate/tests.rs`. Which list a run takes is `lists::source` of
   `src/gate/lists.rs`, once `placement::refused` kept the tree: the list of the release the README
   names, read as the latest `nuc` carries at or before it, or for `unreleased` the newest; a tree
   whose README names no release `nuc` can place is not decided. An entry of a list is a label and a
@@ -486,31 +484,31 @@ golden path and the test pattern an agent copies from are named here.
   choose what the gate runs. The table `PORTED` maps each check to its rules: the documentation,
   traceability, Dev Container, hooks pin, budget, and boundary checks and the GitHub adapter's
   check; each sensor to its name in `nuc sense`, whose arguments `sense::takes` accepts; and the
-  fixups check to `gate::fixups`, on the commits of a pull request into `main` that
-  `git::subjects` lists, as it does for `hook/push-fixups`, each fixup a finding `history/fixups`
-  that no `nuc.toml` lists, and to a pass that runs no process without one
+  fixups check to `gate::fixups`, on the commits of a pull request into `main` that `git::subjects`
+  lists, as it does for `hook/push-fixups`, each fixup a finding `history/fixups` that no `nuc.toml`
+  lists, and to a pass that runs no process without one
   ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)), the table naming no
-  release by
-  a literal. The report of a run on the standard error is worded as the last runner worded it;
-  under `--findings`, `gate::Report` leaves out a check that passed and skipped nothing, and a
-  sensor that did not fail and reports no finding
+  release by a literal. The report of a run on the standard error is worded as the last runner
+  worded it; under `--findings`, `gate::Report` leaves out a check that passed and skipped nothing,
+  and a sensor that did not fail and reports no finding
   ([API-gate-findings-shows-sensor-findings](adr/API-gate-findings-shows-sensor-findings.md)).
-  `shell::gate` reads `nuc.toml` through the `Tree` and runs the checks of the plan side by side,
-  as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a thread each, through
-  the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc sense`, or as the
-  program of a declared check; the findings and the report follow the order of the list, each
-  check's written through `gate::Report` once it and every check before it
-  have ended. While it runs, it holds a lock, a directory in the common git directory or where
-  `NUC_GATE_LOCK` names, whose file the platform locks and releases when the process ends, with the
-  holder's process id beside it; a run beneath the holder takes none. It installs no signal handler:
-  Ctrl-C reaches its programs through the foreground process group, and the next run takes over the
-  `pid` file a killed run leaves. A program that has exited takes no place while the run awaits the
-  rest of its output. No module of `src/` uses `unsafe` or declares a foreign function
-  ([ARCH-rules-ported-or-declared](adr/ARCH-rules-ported-or-declared.md)). It is the one module of
+  `shell::gate` reads `nuc.toml` through the `Tree` and runs the checks of the plan side by side, as
+  many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a thread each, through the
+  run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc sense`, or as the program
+  of a declared check; the findings and the report follow the order of the list, each check's
+  written through `gate::Report` once it and every check before it have ended. While it runs, it
+  holds a lock, a directory in the common git directory or where `NUC_GATE_LOCK` names, whose file
+  the platform locks and releases when the process ends, with the holder's process id beside it; a
+  run beneath the holder takes none. It installs no signal handler: Ctrl-C reaches its programs
+  through the foreground process group, and the next run takes over the `pid` file a killed run
+  leaves. A program that has exited takes no place while the run awaits the rest of its output. No
+  module of `src/` uses `unsafe` or declares a foreign function
+  ([ARCH-rules-ported-gh-for-settings](adr/ARCH-rules-ported-gh-for-settings.md)). Beside
+  `shell/gh.rs`, which starts `gh` for `nuc sense repo-settings` alone, it is the one module of
   `nuc` that spawns a process other than git
-  ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)):
-  after the list, the program of each check `nuc.toml` declares, found on the first absolute entry
-  of the `PATH` that holds it, `.exe` appended on Windows, spawned directly from the root with its
+  ([SEC-checks-and-gh-spawned-directly](adr/SEC-checks-and-gh-spawned-directly.md)): after the
+  list, the program of each check `nuc.toml` declares, found on the first absolute entry of the
+  `PATH` that holds it, `.exe` appended on Windows, spawned directly from the root with its
   arguments, without the variables `git rev-parse --local-env-vars` names, its output kept in one
   pipe and passed on as bytes. `src/config.rs` reads the `[[check]]` tables, refuses a program or an
   argument the ADR refuses, and alone builds a `config::Declared`, whose program is the one name
@@ -519,17 +517,16 @@ golden path and the test pattern an agent copies from are named here.
   of run, and `gate::clash` refuses one with the label of an entry of the list, or with the label
   `split_check_lists` gives. Both rules decide a gate step by `check_lists::gate_run`, which reads
   the `run:` in YAML quotes or as a block of one line and holds the one reader of the `--only`
-  grammar. With `--only`,
-  `gate::only` refuses a label no check or two checks carry, and the shell keeps the checks of the
-  plan of the whole list it names. Without `--ci` it leaves out each declared check but the one
-  selected; beside `--ci`, where `--only` may stand once or more, `gate::held` still holds each
-  declared check it leaves out to `checks.yml`, and `gate::lists::split_check_lists` adds
-  `github/check-lists`, so that each gate job of a split finds a check no job runs. On a tree
-  without `.github/`, which `Tree::has_adapter` tests for and `CheckLists::without_adapter`
-  carries, `gate::unheld` runs each declared check held to no step, the rules of
-  `check_lists::WITHOUT_ADAPTER_RULES` report nothing, and `nuc check` and `nuc gate` write the note
-  of `check_lists::without_adapter_note` once. `--changed`, and `--ci` without `--only`, select no
-  check: every entry and every declared check runs.
+  grammar. With `--only`, `gate::only` refuses a label no check or two checks carry, and the shell
+  keeps the checks of the plan of the whole list it names. Without `--ci` it leaves out each
+  declared check but the one selected; beside `--ci`, where `--only` may stand once or more,
+  `gate::held` still holds each declared check it leaves out to `checks.yml`, and
+  `gate::lists::split_check_lists` adds `github/check-lists`, so that each gate job of a split finds
+  a check no job runs. On a tree without `.github/`, which `Tree::has_adapter` tests for and
+  `CheckLists::without_adapter` carries, `gate::unheld` runs each declared check held to no step,
+  the rules of `check_lists::WITHOUT_ADAPTER_RULES` report nothing, and `nuc check` and `nuc gate`
+  write the note of `check_lists::without_adapter_note` once. `--changed`, and `--ci` without
+  `--only`, select no check: every entry and every declared check runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Table runner** — `tests/tables.rs` builds the tree of each case of the template's fixture
   tables, copied under `tests/tables/` from the last runner of v0.15.0 and pinned by their blobs in

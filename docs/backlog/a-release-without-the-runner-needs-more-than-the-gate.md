@@ -8,8 +8,8 @@ Its Out of scope leaves these, each open after the cut:
 - the release of `nuc` 0.12.0, its Feature, and the pin of this repository; the maintainer tags
   v0.15.0 in the template;
 - a port of the shell lint, `sensor-repo-settings.sh`, the map script of the normalization,
-  `scripts/lib/`, and the sensor of red commits, which API-sensors-ported-or-own leaves
-  unported;
+  `scripts/lib/`, and the sensor of red commits, which API-sensors-ported-settings-read-inside
+  leaves unported;
 - a list for any release after v0.15.0.
 
 The fix: each as its own piece of work once the template's next release asks for it; none of this
@@ -23,4 +23,4 @@ commits.
 
 Narrowed on 2026-12-28 by ticket 10 of `nuc-0-16-1`: `nuc` 0.16.1 ports `shell/sed-in-place` and
 `shell/grep-q-pipefail`, and leaves ShellCheck, `shell/root`, and `shell/bash-floor` to declared
-checks (ARCH-rules-ported-or-declared).
+checks (ARCH-rules-ported-gh-for-settings).

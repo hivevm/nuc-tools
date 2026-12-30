@@ -2,9 +2,13 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are those the bash sensors printed on twins of the fixtures.
-//! Verifies: API-command-line-explains-clauses, API-sensors-ported-or-own, G-9
+//! Verifies: API-command-line-explains-clauses, API-sensors-ported-settings-read-inside, G-9
 
 mod support;
+
+/// `nuc sense repo-settings` against a stand-in of `gh` (API-sensors-ported-settings-read-inside).
+#[path = "contract/repo_settings.rs"]
+mod repo_settings;
 
 use support::gate::{docs_rules, gate_fixture, stub};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
@@ -552,7 +556,7 @@ fn branch_keys() -> Vec<(String, String)> {
 }
 
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
-/// Verifies: API-toml-minimum-rules-workflows, API-sensors-ported-or-own
+/// Verifies: API-toml-minimum-rules-workflows, API-sensors-ported-settings-read-inside
 /// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
@@ -904,7 +908,7 @@ fn no_rule_id_is_held_twice_by_the_rules_the_hooks_and_the_take_up() {
     }
 }
 
-/// Verifies: ARCH-rules-ported-or-declared
+/// Verifies: ARCH-rules-ported-gh-for-settings
 #[test]
 fn a_rule_left_to_the_bash_is_refused_as_one_this_nuc_does_not_know() {
     for rule in ["shell/bash-floor", "shell/root"] {
@@ -934,9 +938,9 @@ fn project(name: &str, readme: &str, overview: &str) -> Fixture {
 }
 
 #[test]
-fn the_sensors_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key() {
+fn the_sensor_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key() {
     let fixture = project("sense-unknown", README, LINE);
-    for name in ["red-commits", "repo-settings", "no-such-sensor"] {
+    for name in ["red-commits", "no-such-sensor"] {
         let output = fixture.nuc(&["sense", name]);
         assert_eq!(code(&output), Some(2), "{name}");
         assert_eq!(stdout(&output), "", "{name}");
@@ -1023,7 +1027,7 @@ fn rule_load_refused(result: Result<String, String>, key: &str) -> String {
 /// drops of a proposed successor and the prose of an ADR in force among it; the skills follow,
 /// largest first, a hidden one, one without `SKILL.md`, and one whose `SKILL.md` is a directory
 /// left out.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s() {
     let fixture = rule_load_fixture("rule-load-report");
@@ -1066,7 +1070,7 @@ fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s
     );
 }
 
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     let fixture = rule_load_fixture("rule-load-bare");
@@ -1082,7 +1086,7 @@ fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
 /// On a tree of v0.16.0 or later, or of `unreleased`, the sensor compares no blob and runs no
 /// script of the tree: it reports with `nuc`'s port, whether the binding ADRs sensor is another
 /// file or none. A tree with the runner is refused at the floor, and runs nothing either.
-/// Verifies: API-sensors-ported-or-own, API-floor-at-v0-16-0, Q-7
+/// Verifies: API-sensors-ported-settings-read-inside, API-floor-at-v0-16-0, Q-7
 #[test]
 fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
     let fixture = rule_load_fixture("rule-load-list");
@@ -1121,7 +1125,7 @@ fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
 
 /// The bash reports 56 words on both trees, its binding ADRs sensor 53; `nuc`'s port refuses each,
 /// and the sensor exits 2 with its own key, the port's in its message.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
     for (name, file, text, key) in [
@@ -1152,7 +1156,7 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
 }
 
 /// The bash's awk prints `a` of a skill named `a b`.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn rule_load_refuses_a_skill_whose_name_awk_splits() {
     let fixture = rule_load_fixture("rule-load-skill-name");
@@ -1162,7 +1166,7 @@ fn rule_load_refuses_a_skill_whose_name_awk_splits() {
 
 /// What the bash reads through a link outside the repository, or as 0 words since it cannot read
 /// it, is not decided.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[cfg(unix)]
 #[test]
 fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
@@ -1207,7 +1211,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
 
 /// A skill's name that is no UTF-8 is not decided. On Linux alone, whose file systems take such a
 /// name, where APFS refuses it.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[cfg(target_os = "linux")]
 #[test]
 fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
@@ -1236,7 +1240,7 @@ fn sensor_refused(fixture: &Fixture, key: &str, args: &[&str]) -> String {
 
 /// A base that resolves to no commit is not decided by a sensor that reads a change, where the
 /// bash exits 2.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn a_base_that_resolves_to_no_commit_is_not_decided() {
     let fixture = project("sense-ref", RELEASE_LINE, LINE);
@@ -1257,7 +1261,7 @@ fn a_base_that_resolves_to_no_commit_is_not_decided() {
 /// A file a sensor reads that holds a NUL byte, which the bash's awk and grep do not read as they
 /// read the other bytes, is not decided: the overview of `revision-due`, a ticket of
 /// `plan-frontier`, and a file of rules of `plain-rules` that the working tree adds.
-/// Verifies: API-sensors-ported-or-own, Q-1
+/// Verifies: API-sensors-ported-settings-read-inside, Q-1
 #[test]
 fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
     let fixture = project("sense-nul-overview", RELEASE_LINE, "\0");
@@ -1273,7 +1277,7 @@ fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
 
 /// The directory of the workflows that resolves outside the repository is not listed, and
 /// `action-refs` is not decided.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[cfg(unix)]
 #[test]
 fn action_refs_refuses_workflows_outside_the_repository() {
@@ -1289,7 +1293,7 @@ fn action_refs_refuses_workflows_outside_the_repository() {
 /// A name git gives that is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// the sensor would read by it: a branch `backlog` reads the entries of, and a file of rules. On
 /// Linux alone, whose file systems take such a name.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[cfg(target_os = "linux")]
 #[test]
 fn a_path_git_names_that_is_no_utf_8_is_not_decided() {
@@ -1516,7 +1520,7 @@ tokens 120 + 3400 cached
 /// as the bash of v0.15.0, the repeats and the tokens of each merge, and alike where the README
 /// says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the same
 /// under two time zones, since git gives the times in seconds since the epoch.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn work_measures_reports_the_merges_as_the_bash() {
     for release in ["v0.16.0", "unreleased"] {
@@ -1538,7 +1542,7 @@ fn work_measures_reports_the_merges_as_the_bash() {
 /// hand-off commit of its branch, else from the merge message, and says where neither has it; the
 /// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
 /// `--since` a name that is no tag exits 2.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
     let fixture = merges_fixture("sense-notes", "v0.16.0");
@@ -1587,7 +1591,7 @@ fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
 /// A tag whose name is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// release-notes would read the merges since it: exit 2 with `[sense/release-notes:name]`, where
 /// the bash reports.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[cfg(unix)]
 #[test]
 fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
@@ -1630,7 +1634,7 @@ fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
 /// The hand-off commit of review-binding is no merge: a merge with a
 /// `Reviewed-tree:` trailer between the base and the head binds nothing, as the bash's
 /// `git rev-list --no-merges` leaves it out.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn review_binding_reads_no_merge_as_the_hand_off_commit() {
     let fixture = Fixture::project("sense-rb-merge", CONFIG, RELEASE_LINE);
@@ -1663,7 +1667,7 @@ fn review_binding_reads_no_merge_as_the_hand_off_commit() {
 
 /// Without main, `nuc sense work-measures` reads no merge, and without a tag `v*` that `HEAD`
 /// holds, `nuc sense release-notes` reads none, as their bash says.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
     let fixture = merges_fixture("sense-nothing", "v0.16.0");
@@ -4092,10 +4096,10 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     );
 }
 
-/// The eleven sensors API-sensors-ported-or-own ports, and `citations`, its sensor of `nuc`'s own,
-/// are known to `nuc sense`: none is refused as unknown, and the two it leaves to the bash are
-/// refused as unknown by
-/// `the_sensors_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
+/// The twelve sensors API-sensors-ported-settings-read-inside ports, and `citations`, its sensor of
+/// `nuc`'s own, are known to `nuc sense`: none is refused as unknown, and the one it leaves to the
+/// bash is refused as unknown by
+/// `the_sensor_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
 #[test]
 fn every_sensor_the_adr_ports_is_known() {
     let ported = [
@@ -4106,6 +4110,7 @@ fn every_sensor_the_adr_ports_is_known() {
         "plain-rules",
         "plan-frontier",
         "release-notes",
+        "repo-settings",
         "review-binding",
         "revision-due",
         "rule-load",
@@ -4122,6 +4127,15 @@ fn every_sensor_the_adr_ports_is_known() {
             "{name}: {}",
             stderr(&output)
         );
+        // The repository settings sensor reports nothing on a tree without `.github/`, as this
+        // one is, and says so (API-sensors-ported-settings-read-inside).
+        if name == "repo-settings" {
+            assert!(
+                stderr(&output).contains("the tree has no .github/"),
+                "{name}"
+            );
+            continue;
+        }
         assert_ne!(stdout(&output), "", "{name}: {}", stderr(&output));
     }
 }
@@ -4656,7 +4670,7 @@ fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given() {
 
 /// `--hand-off <file>` is an argument the sensor does not read, and `nuc sense` exits 2 before it
 /// tests the file, as the bash does.
-/// Verifies: API-sensors-ported-or-own, Q-12
+/// Verifies: API-sensors-ported-settings-read-inside, Q-12
 #[test]
 fn review_binding_refuses_a_hand_off_file() {
     let fixture = review_project("sense-review-commit-file");
@@ -6203,6 +6217,7 @@ fn every_command_refuses_a_tree_below_the_floor() {
             "[sense/plain-rules:floor]",
             "[sense/plan-frontier:floor]",
             "[sense/release-notes:floor]",
+            "[sense/repo-settings:floor]",
             "[sense/review-binding:floor]",
             "[sense/revision-due:floor]",
             "[sense/rule-load:floor]",
@@ -9541,7 +9556,7 @@ fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
 /// exactly the arguments `nuc sense` takes: for each sensor and each shape of arguments,
 /// `nuc sense` exits 2 where `takes` refuses them, and otherwise decides. `--repo`, which
 /// `nuc sense` takes for every command and no runner's line passes, is left out.
-/// Verifies: API-gate-runs-lists-per-release, API-sensors-ported-or-own
+/// Verifies: API-gate-runs-lists-per-release, API-sensors-ported-settings-read-inside
 #[test]
 fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
     let fixture = project("sense-takes", README, LINE);
@@ -9710,7 +9725,7 @@ fn gate_passes_on_what_a_script_prints_unchanged_bytes_that_are_no_utf8_among_th
 /// `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`, which `git rev-parse --local-env-vars` does not
 /// name, stay, and are inert without the count: the git the script runs sees neither decoy's
 /// configuration. It runs from the root, with the arguments of its line.
-/// Verifies: SEC-gate-jobs-split-declared-checks, Q-9
+/// Verifies: SEC-checks-and-gh-spawned-directly, Q-9
 #[test]
 fn gate_runs_a_script_without_git_s_local_variables_from_the_root() {
     let fixture = bash_tree(
@@ -10256,7 +10271,7 @@ fn gate_with_an_empty_lock_variable_takes_the_default_lock() {
 /// Without `NUC_GATE_LOCK`, a run of `nuc gate` writes no file outside the repository and its git
 /// directory: its lock lies in the common git directory, and the home and the temporary directory
 /// it gets stay empty (Q-8). The usage line names `NUC_GATE_LOCK` as the user's own choice.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release, Q-8
+/// Verifies: SEC-checks-and-gh-spawned-directly, API-gate-runs-lists-per-release, Q-8
 #[test]
 fn gate_writes_nothing_outside_the_repository_without_a_lock_named() {
     let fixture = bash_tree("gate-q8", &[("Stub", "stub", "exit 0\n")]);
@@ -10395,7 +10410,7 @@ fn gate_with_programs(
 /// A declared argument with a space, `$HOME`, `;`, or `*` makes `nuc.toml` unreadable: `nuc gate`
 /// refuses it naming the check and the character, and exits 2 before anything runs, the runner's
 /// script and the declared program alike.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-explains-clauses, Q-1
+/// Verifies: SEC-checks-and-gh-spawned-directly, API-command-line-explains-clauses, Q-1
 #[test]
 fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs() {
     for (arg, named) in [
@@ -10428,7 +10443,7 @@ fn gate_refuses_a_declared_argument_a_shell_reads_otherwise_before_anything_runs
 /// runs it, so a gate that started a shell by that name would trip; that no shell runs between is
 /// decided by the structural test `the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves`
 /// in `tests/functional_core.rs`, since every plain argument reads alike through `sh -c`.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release
+/// Verifies: SEC-checks-and-gh-spawned-directly, API-gate-runs-lists-per-release
 #[cfg(unix)]
 #[test]
 fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
@@ -10461,7 +10476,7 @@ fn gate_runs_a_declared_check_with_its_arguments_as_declared_and_no_shell() {
 /// is kept. A pathspec
 /// that matches nothing runs the check with `run` alone. A table of `label` and `run` alone runs as
 /// before (a pin).
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-explains-clauses, Q-7
+/// Verifies: SEC-checks-and-gh-spawned-directly, API-command-line-explains-clauses, Q-7
 #[cfg(unix)]
 #[test]
 fn gate_appends_the_files_git_lists_to_a_declared_check_each_as_one_argument() {
@@ -10722,7 +10737,7 @@ fn a_files_of_another_type_or_an_empty_one_is_refused_before_anything_runs() {
 /// in, and a relative one each hold a `cargo` that would write a canary, or on Windows a
 /// `cargo.exe` that is no program. On Windows `nuc` refuses a program `tool.cmd` before anything
 /// runs.
-/// Verifies: SEC-gate-jobs-split-declared-checks, Q-7
+/// Verifies: SEC-checks-and-gh-spawned-directly, Q-7
 #[test]
 fn gate_spawns_a_declared_program_from_an_absolute_entry_of_the_path_alone() {
     let fixture = declared_tree(
@@ -10780,7 +10795,7 @@ fn gate_spawns_a_declared_program_from_an_absolute_entry_of_the_path_alone() {
 
 /// A declared program that names a path, a script of the repository or one in the current
 /// directory, makes `nuc.toml` unreadable, and `nuc gate` exits 2 before anything runs.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-explains-clauses
+/// Verifies: SEC-checks-and-gh-spawned-directly, API-command-line-explains-clauses
 #[test]
 fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
     for program in ["scripts/x.sh", "./tool", "C:tool.exe"] {
@@ -10806,7 +10821,7 @@ fn gate_refuses_a_declared_program_named_by_a_path_before_anything_runs() {
 /// A declared check that fails fails the run: `nuc gate` exits 1 and names its label among the
 /// failed, with what it printed; one whose program no absolute entry of the `PATH` holds fails
 /// as a check that cannot run.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release, Q-1
+/// Verifies: SEC-checks-and-gh-spawned-directly, API-gate-runs-lists-per-release, Q-1
 #[test]
 fn gate_fails_a_declared_check_that_fails_and_names_its_label() {
     let tables = format!(
@@ -11061,7 +11076,7 @@ fn every_command_refuses_a_check_table_no_nuc_reads() {
 /// of one line; a `run` whose words hold a quote, a backslash, or a `$` matches no declared
 /// check, and neither does one over more lines, one of a step with its own `shell:` or
 /// `working-directory:`, nor a workflow other than `checks.yml`.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-command-line-explains-clauses
+/// Verifies: SEC-checks-and-gh-spawned-directly, API-command-line-explains-clauses
 #[test]
 fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() {
     let toml = declaring(
@@ -11126,7 +11141,7 @@ fn checks_declared_holds_each_declared_check_to_a_step_of_the_checks_workflow() 
 /// Only `nuc gate` executes a declared check (Q-7): on a tree that declares one whose program
 /// writes a canary, `nuc check`, `nuc hook`, `nuc sense`, and `nuc upgrade` each run with the
 /// program on the `PATH`, and the canary is not created; `nuc gate` then creates it.
-/// Verifies: SEC-gate-jobs-split-declared-checks, Q-7
+/// Verifies: SEC-checks-and-gh-spawned-directly, Q-7
 #[cfg(unix)]
 #[test]
 fn no_command_but_gate_runs_a_declared_check() {
@@ -11214,8 +11229,8 @@ fn gate_fails_the_declared_checks_of_a_nuc_toml_it_cannot_read() {
 /// whatever `nuc.toml` turns on: a declared check no step runs as one line of its words fails with
 /// the rule's finding, on the standard output and in its block, and does not run; one with its
 /// step runs. A gate that ran it first would let the local gate pass what CI never runs
-/// (SEC-gate-jobs-split-declared-checks §8).
-/// Verifies: SEC-gate-jobs-split-declared-checks, Q-1
+/// (SEC-checks-and-gh-spawned-directly §8).
+/// Verifies: SEC-checks-and-gh-spawned-directly, Q-1
 #[cfg(unix)]
 #[test]
 fn gate_fails_a_declared_check_no_step_of_ci_runs_instead_of_running_it() {
@@ -11309,7 +11324,7 @@ fn a_defaults_of_bash_alone_leaves_the_gate_step_standing() {
 /// One step `nuc gate --ci` of `checks.yml` runs every declared check: `nuc check` reports none of
 /// the two, and `nuc gate` runs both. With an `if:` on the step, or as `nuc gate` alone, it counts
 /// for neither, and none runs.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release
+/// Verifies: SEC-checks-and-gh-spawned-directly, API-gate-runs-lists-per-release
 #[cfg(unix)]
 #[test]
 fn one_step_of_nuc_gate_ci_counts_for_every_declared_check() {
@@ -11669,7 +11684,7 @@ fn gate_does_not_decide_ci_without_its_values_twice_or_beside_changed() {
 /// `nuc gate --ci` with `--only`, once or more, in either order with `--ci`, runs exactly the
 /// checks of its labels and names on the standard error the checks it leaves to other jobs. A
 /// label given twice is not decided, and so is `--only` given twice without `--ci`.
-/// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release
+/// Verifies: SEC-checks-and-gh-spawned-directly, API-gate-runs-lists-per-release
 #[test]
 fn gate_ci_only_runs_its_subset_and_names_what_it_leaves() {
     let fixture = only_tree("gate-ci-only");
@@ -11719,7 +11734,7 @@ fn gate_ci_only_runs_its_subset_and_names_what_it_leaves() {
 /// `checks.yml`: where no job runs it, by its words or its label, the run fails it with the
 /// finding of `checks/declared`, and runs it not. A split whose jobs together name every declared
 /// check passes.
-/// Verifies: SEC-gate-jobs-split-declared-checks
+/// Verifies: SEC-checks-and-gh-spawned-directly
 #[test]
 fn gate_ci_only_holds_every_declared_check_to_some_job() {
     let fixture = only_tree("gate-ci-only-held");
@@ -11833,7 +11848,7 @@ fn gate_on_a_tree_without_the_adapter_runs_every_declared_check_and_notes_it_onc
 /// an entry of the list fails the run with `[github/check-lists:missed]`, and a label of `--only`
 /// in `checks.yml` that names no check fails it with `[github/check-lists:label]`, once though two
 /// jobs name it. `nuc check` on the same tree reports both rules, `checks/declared` among them.
-/// Verifies: API-check-lists-hold-every-gate, SEC-gate-jobs-split-declared-checks
+/// Verifies: API-check-lists-hold-every-gate, SEC-checks-and-gh-spawned-directly
 #[test]
 fn gate_ci_only_fails_an_entry_of_the_list_no_job_runs() {
     let fixture = only_tree("gate-ci-only-missed");
@@ -12329,7 +12344,7 @@ fn accepted_adr(fixture: &Fixture, id: &str, enforcement: &str) {
 /// one file marked `(1 file)`, and no file that mentions the ADR without a marker. An exempt ADR is
 /// shown as not mechanically decidable, and one no file cites still has its line; it exits 0 and
 /// writes nothing but the report on the standard output.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn nuc_sense_citations_names_the_files_that_cite_each_accepted_adr() {
     let fixture = Fixture::project("sense-citations", CONFIG, RELEASE_LINE);
@@ -12379,7 +12394,7 @@ fn nuc_sense_citations_names_the_files_that_cite_each_accepted_adr() {
 /// On a derived tree, a `NUC-` ADR that traceability/coverage counts as cited by the tests of nuc,
 /// whose file is the blob `docs/adr/NUC.blobs` lists, is shown as cited by nuc, though no file of
 /// the tree cites it; markers nuc cannot read refuse the run with their key.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn nuc_sense_citations_shows_an_adr_cited_by_nuc_and_refuses_unread_markers() {
     let fixture = Fixture::project("sense-citations-nuc", CONFIG, RELEASE_LINE);

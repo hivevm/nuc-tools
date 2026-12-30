@@ -1,4 +1,4 @@
-//! The fourth list (SEC-gate-jobs-split-declared-checks §8): each check `nuc.toml` declares stands
+//! The fourth list (SEC-checks-and-gh-spawned-directly §8): each check `nuc.toml` declares stands
 //! as the `run` of a step of a job of `.github/workflows/checks.yml`, with the same program and
 //! arguments, so that what `nuc gate` runs locally runs in CI as well. A `run` matches where it is
 //! one line whose words, split at spaces, equal the check's program and arguments, each word plain
@@ -6,7 +6,7 @@
 //! a shell reads specially matches no check: the rule reads no shell syntax. One step runs every
 //! declared check: `nuc gate --ci` with three variables in double quotes, where neither the step
 //! nor its job has an `if:` or a `continue-on-error:`, and its job no `needs:`
-//! (SEC-gate-jobs-split-declared-checks §8).
+//! (SEC-checks-and-gh-spawned-directly §8).
 //!
 //! It reads the YAML by its lines and their columns, not as YAML. A job is a key under `jobs:`,
 //! its keys stand at the column of its first line, and `steps:` counts only at that column. A step
@@ -83,7 +83,7 @@ fn check(inputs: &Inputs) -> Outcome {
 /// their order: a step runs one as one line of its words, or as `nuc gate --ci`, every one without
 /// `--only` and those its labels name with it. Several jobs may each run a subset. A check with
 /// `files` runs only in a step `nuc gate --ci`, since its files are known only when the gate runs
-/// (SEC-gate-jobs-split-declared-checks §8, §10).
+/// (SEC-checks-and-gh-spawned-directly §8, §10).
 pub fn unmatched<'a>(checks: &'a [Declared], workflow: Option<&[u8]>) -> Vec<&'a Declared> {
     let workflow = workflow.map(read).unwrap_or_default();
     let steps = steps_at_root(&workflow);
@@ -116,7 +116,7 @@ pub fn finding(check: &Declared) -> Finding {
             message: format!(
                 "the check '{}' holds 'files', which only a step of {CHECKS} that runs nuc gate \
                  --ci runs, and no step there runs it — a check nuc gate runs and no job runs \
-                 holds locally and nowhere in CI (SEC-gate-jobs-split-declared-checks §8)",
+                 holds locally and nowhere in CI (SEC-checks-and-gh-spawned-directly §8)",
                 check.label
             ),
         };
@@ -129,7 +129,7 @@ pub fn finding(check: &Declared) -> Finding {
         message: format!(
             "the check '{}' stands as no step of {CHECKS} whose run is '{}', and no step \
              there runs nuc gate --ci for every check or by its label — a check nuc gate runs \
-             and no job runs holds locally and nowhere in CI (SEC-gate-jobs-split-declared-checks \
+             and no job runs holds locally and nowhere in CI (SEC-checks-and-gh-spawned-directly \
              §8)",
             check.label,
             check.words().collect::<Vec<_>>().join(" ")
@@ -235,7 +235,7 @@ impl Key {
 impl Step {
     /// The value of its last `run:` where it is one line, as [`check_lists::run_value`] reads it:
     /// a plain scalar with no line below it that goes on, a quoted string, or a block scalar of
-    /// one line (SEC-gate-jobs-split-declared-checks §8).
+    /// one line (SEC-checks-and-gh-spawned-directly §8).
     pub fn run(&self) -> Option<String> {
         let (value, below) = self.last_run()?;
         let below: Vec<&[u8]> = below.iter().map(String::as_bytes).collect();
@@ -536,7 +536,7 @@ fn step_runs(steps: &[(&Job, &Step)]) -> Vec<Vec<String>> {
 /// The labels of `--only` of each step of the workflow that runs `nuc gate --ci`, none for a step
 /// that runs every declared check: neither the step nor its job has an `if:`, which may skip it,
 /// or a `continue-on-error:`, which hides its failure, and its job has no `needs:`, since it is
-/// skipped with a job it needs (SEC-gate-jobs-split-declared-checks §8). Since a step may stand for
+/// skipped with a job it needs (SEC-checks-and-gh-spawned-directly §8). Since a step may stand for
 /// every check, each key of the step, its job, and the workflow has a plain name: YAML reads
 /// `"if":` and `if :` as `if:`, and this reading does not.
 fn gate_steps(workflow: &Workflow, steps: &[(&Job, &Step)]) -> Vec<Vec<String>> {
@@ -942,7 +942,7 @@ mod tests {
     /// letters, digits, and `_`, and the value plain, in YAML quotes, or a block of one line, as
     /// `github/check-lists` reads it; every other `run` that names `nuc gate`, and a step through
     /// the Action, runs none.
-    /// Verifies: SEC-gate-jobs-split-declared-checks
+    /// Verifies: SEC-checks-and-gh-spawned-directly
     #[test]
     fn a_step_nuc_gate_ci_of_three_quoted_variables_runs_every_declared_check() {
         let step = |keys: &str| left(&format!("jobs:\n  a:\n    steps:\n      - {keys}\n"));
@@ -1001,7 +1001,7 @@ mod tests {
     /// other. Two jobs that each run a subset run every check, a check no job names is left, and a
     /// step that may be skipped counts for none. A label in a form a shell reads otherwise, or an
     /// option `--only` before `--ci`, makes the step none.
-    /// Verifies: SEC-gate-jobs-split-declared-checks
+    /// Verifies: SEC-checks-and-gh-spawned-directly
     #[test]
     fn gate_steps_with_only_run_the_declared_checks_of_their_labels() {
         let jobs = |steps: &[&str]| {
@@ -1048,7 +1048,7 @@ mod tests {
     /// A declared check whose own words name `nuc gate` is run by a step of the same words, as
     /// any declared check is; such a step runs no other. The rule reads no `on:`: a step of a
     /// workflow that only `workflow_dispatch` triggers counts as well.
-    /// Verifies: SEC-gate-jobs-split-declared-checks
+    /// Verifies: SEC-checks-and-gh-spawned-directly
     #[test]
     fn a_declared_nuc_gate_matches_its_own_words_and_no_trigger_is_read() {
         let toml = "minimum = \"0.3.0\"\nrules = []\n\n[[check]]\nlabel = \"g\"\nrun = [\"nuc\", \
@@ -1070,7 +1070,7 @@ mod tests {
 
     /// A declared check with `files` runs only in a step `nuc gate --ci`: a step of its own words
     /// does not run it, since its files are known only when the gate runs.
-    /// Verifies: SEC-gate-jobs-split-declared-checks
+    /// Verifies: SEC-checks-and-gh-spawned-directly
     #[test]
     fn a_declared_check_with_files_is_run_by_a_step_nuc_gate_ci_alone() {
         let toml = "minimum = \"0.14.0\"\nrules = []\n\n[[check]]\nlabel = \"f\"\nrun = [\"lint\"]\n\
@@ -1098,7 +1098,7 @@ mod tests {
     /// What may keep the step from running, from failing the job, or from running as `nuc` alone
     /// from the root keeps it from counting; a check beside it with a step of its own is judged by
     /// that step, an `if:` on it as before.
-    /// Verifies: SEC-gate-jobs-split-declared-checks
+    /// Verifies: SEC-checks-and-gh-spawned-directly
     #[test]
     fn a_step_nuc_gate_ci_that_may_not_run_or_not_fail_runs_no_declared_check() {
         for (workflow, job, step) in [

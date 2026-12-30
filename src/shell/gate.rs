@@ -10,7 +10,7 @@
 //! (API-gate-runs-lists-per-release §3).
 //! It is the one module of `nuc` that spawns a process other than git: the program of each check
 //! `nuc.toml` declares, found on an absolute entry of the `PATH`, with its arguments, never through
-//! a shell (SEC-gate-jobs-split-declared-checks).
+//! a shell (SEC-checks-and-gh-spawned-directly).
 
 use std::env;
 use std::ffi::OsString;
@@ -171,7 +171,7 @@ fn write_record(root: &std::path::Path, record: &str) -> Result<(), String> {
 /// The checks of the list as planned, those `--only` leaves out dropped, and the checks `nuc.toml`
 /// declares that the run holds to the workflow, or why they cannot be read. Under `--ci` with
 /// `--only`, the declared checks it leaves out are `held` to the workflow all the same, and `left`
-/// names every check it leaves to other jobs (SEC-gate-jobs-split-declared-checks §10).
+/// names every check it leaves to other jobs (SEC-checks-and-gh-spawned-directly §10).
 struct Planned {
     plan: Vec<gate::Check>,
     declared: Result<Vec<config::Declared>, String>,
@@ -209,7 +209,7 @@ fn own(
 /// selects from the plan of the whole list, by each of its labels. Without `--ci`, a declared
 /// check it leaves out is neither held to the workflow nor run. Under `--ci`, every declared check
 /// is held to the workflow all the same, and `github/check-lists` runs where `nuc.toml` turns it
-/// on, so that each gate job finds a check no job runs (SEC-gate-jobs-split-declared-checks §10).
+/// on, so that each gate job finds a check no job runs (SEC-checks-and-gh-spawned-directly §10).
 /// A label of the list that a declared check carries, one of `--only` that names no one check, and
 /// one given twice are not decided.
 fn selected(
@@ -298,7 +298,7 @@ struct Options<'a> {
 /// values as the next arguments, whatever they are, and not beside `--changed`; anything else is
 /// not decided, with the usage. `--changed` selects no check; the shims still pass it, and it is
 /// read only to refuse it beside `--ci` (API-gate-runs-lists-per-release §2,
-/// SEC-gate-jobs-split-declared-checks §10). `--findings` is taken once, and not beside `--verbose`
+/// SEC-checks-and-gh-spawned-directly §10). `--findings` is taken once, and not beside `--verbose`
 /// (API-gate-findings-shows-sensor-findings §1).
 fn read_options<'a>(options: &[&'a str]) -> Result<Options<'a>, String> {
     let (mut verbose, mut findings) = (false, false);
@@ -667,7 +667,7 @@ struct Processes {
 
 /// The files of a declared check's `files`, none without the key: the paths git lists for its
 /// pathspecs, tracked and untracked but not ignored, that the work tree has as a file, in git's
-/// order, each one argument that no shell reads (SEC-gate-jobs-split-declared-checks §9). Where git
+/// order, each one argument that no shell reads (SEC-checks-and-gh-spawned-directly §9). Where git
 /// fails, the check fails, as one whose program is found nowhere does.
 fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString>, Verdict> {
     if declared.files.is_empty() {
@@ -700,7 +700,7 @@ fn listed_files(root: &Path, declared: &config::Declared) -> Result<Vec<OsString
 
 /// Whether the work tree has the path as a file: a file, or a symbolic link, which is not
 /// followed; a path it lacks, or holds as a directory, is left out
-/// (SEC-gate-jobs-split-declared-checks §9).
+/// (SEC-checks-and-gh-spawned-directly §9).
 fn in_work_tree(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| !meta.is_dir())
 }
@@ -797,7 +797,7 @@ impl Processes {
     /// environment `nuc gate` got, git's local variables removed, the holder of the lock set, and
     /// no input, its standard output and error kept together in their order and as bytes. It runs
     /// as its program, found on the `PATH` as `resolve` finds it, with its arguments, never
-    /// through a shell (SEC-gate-jobs-split-declared-checks §4). A program found nowhere, or one
+    /// through a shell (SEC-checks-and-gh-spawned-directly §4). A program found nowhere, or one
     /// that cannot be started, fails the check.
     fn start(&self, declared: &config::Declared) -> Result<Started, Verdict> {
         let Some(resolved) = resolve(&declared.program) else {
@@ -857,11 +857,11 @@ impl Processes {
 
 /// The program `name` on the first absolute entry of the `PATH` that holds it as an executable
 /// file, as a path the spawn takes without a search of its own; an empty entry, which names the
-/// current directory, and a relative one are skipped (SEC-gate-jobs-split-declared-checks §3). On
+/// current directory, and a relative one are skipped (SEC-checks-and-gh-spawned-directly §3). On
 /// Windows a name without an ending is looked up with `.exe` appended. A candidate that does not
 /// lie directly in its entry, as a name with a drive such as `C:tool.exe` would join, is skipped
 /// too, though `nuc.toml` refuses such a name first. None where no entry holds it.
-fn resolve(name: &str) -> Option<PathBuf> {
+pub(super) fn resolve(name: &str) -> Option<PathBuf> {
     let file = if cfg!(windows) && Path::new(name).extension().is_none() {
         format!("{name}.exe")
     } else {
@@ -898,7 +898,7 @@ const HOLDER: &str = "NUC_GATE_LOCK_HOLDER";
 const LOCK: &str = "NUC_GATE_LOCK";
 
 /// The lock's directory in the common git directory, where `NUC_GATE_LOCK` names none: one for
-/// every worktree of the repository (SEC-gate-jobs-split-declared-checks §6, Q-8).
+/// every worktree of the repository (SEC-checks-and-gh-spawned-directly §6, Q-8).
 const LOCK_DIR: &str = "nuc-gate.lock";
 
 /// How often a run that waits for the lock tries it again.
@@ -1131,7 +1131,7 @@ mod tests {
     /// every declared check it leaves out is held to the workflow and `github/check-lists` runs
     /// where `nuc.toml` turns it on; the checks left to other jobs are named. Without `--ci`, one
     /// `--only` alone is decided, and a label given twice is not.
-    /// Verifies: SEC-gate-jobs-split-declared-checks, API-gate-runs-lists-per-release
+    /// Verifies: SEC-checks-and-gh-spawned-directly, API-gate-runs-lists-per-release
     #[test]
     fn beside_ci_only_selects_each_label_and_holds_every_declared_check() {
         assert!(read_options(&["--only", "a", "--only", "b"]).is_err());

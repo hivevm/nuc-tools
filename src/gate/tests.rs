@@ -358,7 +358,7 @@ fn the_table_names_no_release_by_a_literal() {
 /// of its script under `scripts/` or a host's directory, its entries one after another; every
 /// rule that table places in a script of the table, and every sensor, stands in it; and the
 /// shell lint is none of them.
-/// Verifies: API-gate-runs-lists-per-release, ARCH-rules-ported-or-declared
+/// Verifies: API-gate-runs-lists-per-release, ARCH-rules-ported-gh-for-settings
 #[test]
 fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
     let rows: Vec<Vec<&str>> = include_str!("../../tests/releases.tsv")
@@ -418,7 +418,10 @@ fn the_table_names_rules_nuc_knows_and_sensors_nuc_sense_knows() {
         "not in the table"
     );
     for sensor in sense::ALL {
-        let own = usize::from(!sense::OWN.contains(&sensor.name));
+        // A sensor of nuc's own has no script, and no list runs the repository settings sensor,
+        // which starts gh on instruction alone (ARCH-rules-ported-gh-for-settings §12).
+        let on_instruction = sensor.name == sense::repo_settings::SENSOR.name;
+        let own = usize::from(!sense::OWN.contains(&sensor.name) && !on_instruction);
         let entries = PORTED
             .iter()
             .filter(|(_, port)| *port == Port::Sensor { name: sensor.name })

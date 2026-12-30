@@ -3,63 +3,60 @@
 //!
 //! `tests/tables/` holds the tables of the template's checks `nuc` ports, and the table of its
 //! sensor `plain-rules`, copied byte for byte from the newest release it ports, and
-//! `tests/tables.blobs` the blob of each at that release's tag. For each case, this test builds
-//! the tree its table's header and its steps describe through the real git CLI, as the template's
+//! `tests/tables.blobs` the blob of each at that release's tag. For each case, this test builds the
+//! tree its table's header and its steps describe through the real git CLI, as the template's
 //! self-test of the check builds it, runs `nuc check`, or `nuc sense plain-rules` for the table of
 //! that sensor, and compares the exit and the expected key and subjects as the header reads them.
 //! Every case that does not agree stands in `tests/tables.cases`, pending on the ticket that ports
-//! it, not ported (ARCH-rules-ported-or-declared), or decided by an ADR in force. A line of a table
-//! that is no case, blank line, or comment stops the read and names the line.
+//! it, not ported (ARCH-rules-ported-gh-for-settings), or decided by an ADR in force. A line of a
+//! table that is no case, blank line, or comment stops the read and names the line.
 //!
 //! The trees of the record and the GitHub tables are built without the runner
 //! `scripts/check-all.sh` their headers name, which `nuc` refuses on any tree
-//! (API-floor-at-v0-16-0), and a step that removes it removes nothing; a case whose steps
-//! write the runner stands in the list as decided by that ADR, and must still exit 2 with the key
-//! `check/run:floor`.
-//! Beside what the tables describe, a case's tree gets what `nuc` needs and the bash does not: a
-//! `nuc.toml`, which `.git/info/exclude` keeps from git's list of files as the parity harness did,
-//! and, in the tables whose tree has no README, one naming the release `unreleased`, staged where
-//! the table stages its files; and, in the record table's tree, a stand-in `scripts/check-docs.sh`
-//! that holds only the rule keys of the header of the copies' release, which the bash reads from
-//! its own script and `docs/adr-refs` from the tree's. `nuc.toml` turns on the case's rule, or, for
-//! a case of every check and in the tables that name no rule, every rule of the table's area `nuc`
-//! knows; a rule `nuc` does not know is refused, and the case does not agree. The rules run as
-//! `unreleased`, the newest release `nuc` knows, which is the release of the copies once the port
-//! reaches it; until then, a case that release changed stands as pending. The scripts the steps of
-//! `check-shell.txt` write are stand-ins with the kind's name, and the copy of the template's
-//! `scripts/lib/` that table's tree holds is left out: `nuc` runs no script and reads no file below
-//! `scripts/lib/` (ARCH-rules-ported-or-declared). In that table `nuc` runs the three rules of the
-//! area it ports, `shell/mode`, `shell/sed-in-place`, and `shell/grep-q-pipefail`. The tree of
-//! `check-devcontainer.txt` is written as its header describes it and staged nowhere, since the
-//! bash's tree is not under git; a case that passes expects the key of the bash's line of a
-//! passing check, which `nuc` does not print, and stands in the list as decided, where it must
-//! still exit 0 without a finding of its area.
-//! The tree of `check-hooks.txt` holds the five hooks as the shims of a release of nuc-tools the
-//! table of `hooks/pin` carries, a blob list of that release pinning them with its `hook/` rules,
-//! which are those of the template's list of the copies' release, and its `nuc.toml`,
-//! staged nowhere; its `nuc.toml` and the placeholder `<rules>` name `hooks/pin` and `hooks/toml`
-//! beside the `hook/` rules, since `nuc` runs only the rules the file names. Its passing cases
-//! stand in the list as the Dev Container table's do, and a case whose `nuc.toml` `nuc` refuses
-//! stands as decided by the ADR on those refusals.
-//! The tree of `check-budget.txt` is written as its header describes it, with the stand-in README
-//! and a `nuc.toml` that turns on `budget/list` and `budget/size`, but its list, the header's
-//! `scripts/budget.txt`, lies at `docs/budget.txt`, where a tree without the runner holds it, and
-//! the case's subjects name it there (API-check-lists-hold-every-gate). It is staged nowhere,
-//! since the bash's tree is not under git; its passing cases stand in the list as the Dev
-//! Container table's do.
-//! The tree of `check-boundary.txt` is written as its header describes it, with the stand-in
-//! README, which replaces the README a step writes, and a `nuc.toml` that turns on
-//! `boundary/core`, and staged nowhere, since the bash's tree is not under git; its passing cases
-//! stand in the list as the Dev Container table's do.
-//! The tree of `check-github.txt`, the table of the GitHub adapter, whose lines open with their
-//! rule as the record table's do, is written as its header describes it, with the stand-in README,
-//! and staged, since the bash's tree is.
-//! The tree of `plain-rules.txt` gets a `nuc.toml` that turns on no rule and no README, so that the
-//! sensor reports as the newest release `nuc` knows; its step `takeup` copies the `NUC-` ADRs and
-//! `AGENTS.md` of this repository, as the template's self-test copies its own. Every tree
-//! starts on the branch `main`, which the bash of the traceability, the shell, and the Dev
-//! Container tables leaves to git's default and no case reads. The trees hold
-//! symbolic links, so the cases run on Unix; the pins and the list are held on every platform.
+//! (API-floor-at-v0-16-0), and a step that removes it removes nothing; a case whose steps write the
+//! runner stands in the list as decided by that ADR, and must still exit 2 with the key
+//! `check/run:floor`. Beside what the tables describe, a case's tree gets what `nuc` needs and the
+//! bash does not: a `nuc.toml`, which `.git/info/exclude` keeps from git's list of files as the
+//! parity harness did, and, in the tables whose tree has no README, one naming the release
+//! `unreleased`, staged where the table stages its files; and, in the record table's tree, a
+//! stand-in `scripts/check-docs.sh` that holds only the rule keys of the header of the copies'
+//! release, which the bash reads from its own script and `docs/adr-refs` from the tree's.
+//! `nuc.toml` turns on the case's rule, or, for a case of every check and in the tables that name
+//! no rule, every rule of the table's area `nuc` knows; a rule `nuc` does not know is refused, and
+//! the case does not agree. The rules run as `unreleased`, the newest release `nuc` knows, which is
+//! the release of the copies once the port reaches it; until then, a case that release changed
+//! stands as pending. The scripts the steps of `check-shell.txt` write are stand-ins with the
+//! kind's name, and the copy of the template's `scripts/lib/` that table's tree holds is left out:
+//! `nuc` runs no script and reads no file below `scripts/lib/` (ARCH-rules-ported-gh-for-settings).
+//! In that table `nuc` runs the three rules of the area it ports, `shell/mode`,
+//! `shell/sed-in-place`, and `shell/grep-q-pipefail`. The tree of `check-devcontainer.txt` is
+//! written as its header describes it and staged nowhere, since the bash's tree is not under git; a
+//! case that passes expects the key of the bash's line of a passing check, which `nuc` does not
+//! print, and stands in the list as decided, where it must still exit 0 without a finding of its
+//! area. The tree of `check-hooks.txt` holds the five hooks as the shims of a release of nuc-tools
+//! the table of `hooks/pin` carries, a blob list of that release pinning them with its `hook/`
+//! rules, which are those of the template's list of the copies' release, and its `nuc.toml`, staged
+//! nowhere; its `nuc.toml` and the placeholder `<rules>` name `hooks/pin` and `hooks/toml` beside
+//! the `hook/` rules, since `nuc` runs only the rules the file names. Its passing cases stand in
+//! the list as the Dev Container table's do, and a case whose `nuc.toml` `nuc` refuses stands as
+//! decided by the ADR on those refusals. The tree of `check-budget.txt` is written as its header
+//! describes it, with the stand-in README and a `nuc.toml` that turns on `budget/list` and
+//! `budget/size`, but its list, the header's `scripts/budget.txt`, lies at `docs/budget.txt`, where
+//! a tree without the runner holds it, and the case's subjects name it there
+//! (API-check-lists-hold-every-gate). It is staged nowhere, since the bash's tree is not under git;
+//! its passing cases stand in the list as the Dev Container table's do. The tree of
+//! `check-boundary.txt` is written as its header describes it, with the stand-in README, which
+//! replaces the README a step writes, and a `nuc.toml` that turns on `boundary/core`, and staged
+//! nowhere, since the bash's tree is not under git; its passing cases stand in the list as the Dev
+//! Container table's do. The tree of `check-github.txt`, the table of the GitHub adapter, whose
+//! lines open with their rule as the record table's do, is written as its header describes it, with
+//! the stand-in README, and staged, since the bash's tree is. The tree of `plain-rules.txt` gets a
+//! `nuc.toml` that turns on no rule and no README, so that the sensor reports as the newest release
+//! `nuc` knows; its step `takeup` copies the `NUC-` ADRs and `AGENTS.md` of this repository, as the
+//! template's self-test copies its own. Every tree starts on the branch `main`, which the bash of
+//! the traceability, the shell, and the Dev Container tables leaves to git's default and no case
+//! reads. The trees hold symbolic links, so the cases run on Unix; the pins and the list are held
+//! on every platform.
 
 // The runner and its helpers serve the cases alone, which run on Unix only; elsewhere they stand
 // unused, and the pins and the judgement still compile and run.
@@ -1834,7 +1831,7 @@ fn decided_floor(status: Option<&str>, code: Option<i32>, err: &str) -> Option<S
     })
 }
 
-/// The rules `nuc` leaves to the bash (ARCH-rules-ported-or-declared).
+/// The rules `nuc` leaves to the bash (ARCH-rules-ported-gh-for-settings).
 const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 
 /// Each case of the copies agrees with `nuc` or stands in `tests/tables.cases`, and each case

@@ -21,7 +21,7 @@ carries the sensor, so that its release can delete the script.
 
 ## Blocked by
 
-- docs/plan/port-template-bash/04-the-sensor-reads-the-rulesets-and-secret-scanning.md
+- None (can start immediately)
 
 ## Mode
 

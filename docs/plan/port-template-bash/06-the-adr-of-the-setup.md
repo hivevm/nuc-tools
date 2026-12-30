@@ -19,6 +19,9 @@ its reason:
 - the command refuses, with exit 2 and the script's name, on a tree that still ships the core's
   setup script.
 
+With the ADR comes the draft of the setup's criterion, G-13 of `docs/SPECIFICATION.md`, for the
+human to land beside G-12, which ticket 01 landed for the sensor.
+
 ## Acceptance criteria
 
 - [ ] Given the draft, when `nuc gate` runs, then the plain rules sensor names no long sentence in
@@ -28,7 +31,7 @@ its reason:
 
 ## Read first
 
-- Touches: `docs/adr/`
+- Touches: `docs/adr/`, `docs/SPECIFICATION.md` (the human's)
 - The scripts and self-tests at template release v0.18.0: `.agents/skills/setup-project/setup.sh`,
   its `test-setup.sh`, `.github/scripts/setup.sh`, and its `test-setup.sh`; `TEMPLATE-SETUP.md`.
 - The template's NUC-host-is-an-adapter §2, §5, NUC-checks-run-by-nuc §5; this repository's

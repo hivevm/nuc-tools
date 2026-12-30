@@ -52,8 +52,13 @@ sense/binding-adrs:release | reported only for a release without the sensor, bef
 sense/plain-rules:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
 sense/plan-frontier:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
 sense/release-notes:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+sense/repo-settings:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
 sense/review-binding:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
 sense/revision-due:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
 sense/rule-load:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
 sense/tests-kept:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
 sense/work-measures:release | reported only for a release without the sensor, before v0.15.0, which nuc refuses
+
+# git names its local variables for the start of gh once it resolved the root: it fails there only
+# where git itself fails after an answer, which no fixture brings about.
+sense/repo-settings:git | git rev-parse --local-env-vars fails only where git fails after resolving the root

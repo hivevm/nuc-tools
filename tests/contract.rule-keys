@@ -3,7 +3,7 @@
 # every key a refusal of nuc.toml ends in (API-toml-minimum-rules-workflows). A key stays once listed: a
 # reader or a test branches on it in place of a message's wording, so no reason is renamed,
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
-# (API-sensors-ported-or-own),
+# (API-sensors-ported-settings-read-inside),
 # and every key of `nuc upgrade`, its judgments and its refusals
 # (API-upgrade-merges-rules-and-setup), and the key of the floor of `nuc check`, `nuc gate`, and
 # every `nuc hook` (API-floor-at-v0-16-0). Of `nuc branch`, the keys of the refusals of the
@@ -276,6 +276,12 @@ sense/release-notes:git
 sense/release-notes:name
 sense/release-notes:release
 sense/release-notes:tag
+sense/repo-settings:file
+sense/repo-settings:floor
+sense/repo-settings:gh
+sense/repo-settings:git
+sense/repo-settings:release
+sense/repo-settings:repo
 sense/review-binding:environment
 sense/review-binding:file
 sense/review-binding:floor

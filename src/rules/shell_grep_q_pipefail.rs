@@ -1,5 +1,5 @@
 //! The rule `shell/grep-q-pipefail` of the template's `scripts/check-shell.sh` of v0.14.5, ported
-//! as ARCH-rules-ported-or-declared decides: it reads the scripts as `shell/sed-in-place` does,
+//! as ARCH-rules-ported-gh-for-settings decides: it reads the scripts as `shell/sed-in-place` does,
 //! and only one that sets `pipefail`, and is off until `nuc.toml` names it.
 
 use super::shell_sed_in_place::{lines, script, words};
@@ -18,14 +18,14 @@ pub const RULE: Rule = Rule {
               pipefail before a comment. A line fails where a single |, not ||, is followed by grep \
               and option words -<letters> among which is --quiet, --silent, or one of letters \
               with a q, as -q, -Fq, and -qE. The rule is off until the rules of nuc.toml name it \
-              (ARCH-rules-ported-or-declared §3).",
-    decides: &["ARCH-rules-ported-or-declared §3"],
+              (ARCH-rules-ported-gh-for-settings §3).",
+    decides: &["ARCH-rules-ported-gh-for-settings §3"],
     reads: &[Input::TextFiles],
     since: EARLIEST,
     check,
 };
 
-/// Whether the line pipes into `grep -q` (ARCH-rules-ported-or-declared §3).
+/// Whether the line pipes into `grep -q` (ARCH-rules-ported-gh-for-settings §3).
 pub fn quiet_pipe(line: &str) -> bool {
     line.match_indices('|').any(|(at, _)| {
         if line[..at].ends_with('|') {
@@ -48,7 +48,7 @@ pub fn quiet_pipe(line: &str) -> bool {
 }
 
 /// Whether the text sets `pipefail`: a line holds the word before a `#` that starts a comment,
-/// one at the line's start or after a blank (ARCH-rules-ported-or-declared §3).
+/// one at the line's start or after a blank (ARCH-rules-ported-gh-for-settings §3).
 pub fn sets_pipefail(text: &[u8]) -> bool {
     text.split(|&b| b == b'\n').any(|line| {
         let line = String::from_utf8_lossy(line);
@@ -85,7 +85,7 @@ fn check(inputs: &Inputs) -> Outcome {
 
 #[cfg(test)]
 mod tests {
-    //! Verifies: ARCH-rules-ported-or-declared
+    //! Verifies: ARCH-rules-ported-gh-for-settings
     use super::*;
 
     #[test]

@@ -164,7 +164,7 @@ A file with a table names `minimum` 0.3.0 or later, the first `nuc` that reads o
 name on the `PATH`, never a path, and on Windows ends in `.exe` or in nothing. Each argument holds
 ASCII letters, digits, and `._-/=:,+@%` alone: no space, no `$`, and no other character a shell
 reads specially
-([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)).
+([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)).
 Every command refuses a table it cannot read, `[config/toml:unreadable]`. The rule
 `checks/declared` holds each
 declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
@@ -186,7 +186,7 @@ job, or the workflow that is no plain lower-case name, such as `"if":`; only `on
 job needs a POSIX shell: leave Windows out of a `runs-on:` that an expression decides, since the
 rule does not see it there. Any other `run` of `nuc gate`, and a step that runs it through the
 Action, counts for none
-([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)).
+([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)).
 `nuc gate` holds each declared check to it whatever `rules` turns on: one without its step fails
 with that finding and does not run.
 
@@ -220,7 +220,7 @@ alone. From 0.15.0, a path the work tree lacks or holds as a directory is left o
 tracked file deleted and not yet staged. Write the `--` the program needs before its files at the
 end of `run`. A file with the key names `minimum` 0.14.0 or later, and a `files` that is no array
 of strings, or an empty one, is refused. A check with `files` stands only in a step `nuc gate --ci`
-([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)):
+([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)):
 
 ```toml
 [[check]]
@@ -294,7 +294,7 @@ risky = [".github/", "src/core/**"]
   finding of `checks/declared`, on the standard output, instead of running; where `checks.yml`
   cannot be read, each declared check fails. It finds each program on an absolute entry of the
   `PATH` alone, `<name>.exe` on Windows, and spawns it with no shell between
-  ([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md));
+  ([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md));
   a program it cannot start fails. `--changed` selects no check: every entry and every declared
   check runs. With
   `--only <label>` it runs the one check whose label is `<label>`, byte for byte, an entry of the
@@ -315,7 +315,7 @@ risky = [".github/", "src/core/**"]
   declared check is still held to `checks.yml`, and `github/check-lists` runs where `nuc.toml`
   turns it on, so each job finds a check that no job runs. A CI job may run `nuc gate --ci` as the
   gate of a change under these conditions alone
-  ([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)), since
+  ([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)), since
   it executes what the change brings: the job runs a released `nuc`, verified against the checksums
   of its release, never one built from the change; it holds no secret and no token with write
   access; and on GitHub it does not run on `pull_request_target`. The findings stand on the
@@ -353,22 +353,28 @@ risky = [".github/", "src/core/**"]
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-ported-or-own](docs/adr/API-sensors-ported-or-own.md)):
-  `action-refs`,
-  `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`, `review-binding`,
-  `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the words a session
-  starts from through `nuc`'s port of `binding-adrs` where the tree's script and its libraries are
-  the template's
-  ([API-sensors-ported-or-own](docs/adr/API-sensors-ported-or-own.md)). `binding-adrs` takes two
-  options of `nuc`'s own, which no bash parity holds: `--compact`, in place of `--sections`,
-  prints each ADR that names a path as its `We will` sentence and the headings of its clauses,
-  and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the header, the
-  Decision, and the Enforcement of `docs/adr/<ID>.md`
-  ([API-binding-adrs-prints-compact](docs/adr/API-binding-adrs-prints-compact.md)). `citations`
-  is a sensor of `nuc`'s own: one line for each accepted ADR with the files whose `Verifies:`
-  markers cite it, `(1 file)` where one file alone does, and the ADRs not mechanically decidable
-  or cited by `nuc`; it fails nothing and exits 0. `nuc sense` exits 2 where it cannot decide,
-  and on a tree below the floor, each refusal ending in a key `[sense/<name>:<reason>]`.
+  ([API-sensors-ported-settings-read-inside](docs/adr/API-sensors-ported-settings-read-inside.md)):
+  `action-refs`, `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`,
+  `review-binding`, `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the
+  words a session starts from through `nuc`'s port of `binding-adrs` where the tree's script and its
+  libraries are the template's
+  ([API-sensors-ported-settings-read-inside](docs/adr/API-sensors-ported-settings-read-inside.md)).
+  `binding-adrs` takes two options of `nuc`'s own, which no bash parity holds: `--compact`, in place
+  of `--sections`, prints each ADR that names a path as its `We will` sentence and the headings of
+  its clauses, and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the
+  header, the Decision, and the Enforcement of `docs/adr/<ID>.md`
+  ([API-binding-adrs-prints-compact](docs/adr/API-binding-adrs-prints-compact.md)). `repo-settings`,
+  run on a maintainer's instruction alone, reports each setting of the host's repository that
+  differs from *Repository settings* of `CONTRIBUTING.md`, as the template's
+  `.github/scripts/sensor-repo-settings.sh` of v0.18.0 does: it asks `gh`, found on the `PATH` alone
+  and run from the root without git's repository variables, the script's calls with their
+  expressions for `--jq`, and exits 0 whatever differs, 2 where the `PATH` holds no `gh` or `gh`
+  resolves no repository; a tree without `.github/` asks nothing and reports nothing
+  ([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)).
+  `citations` is a sensor of `nuc`'s own: one line for each accepted ADR with the files whose
+  `Verifies:` markers cite it, `(1 file)` where one file alone does, and the ADRs not mechanically
+  decidable or cited by `nuc`; it fails nothing and exits 0. `nuc sense` exits 2 where it cannot
+  decide, and on a tree below the floor, each refusal ending in a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding] [--split]` prints, as its last line without
   `--split`, `tokens <fresh> + <cache reads> cached`, the part of a hand-off's Measures line the
@@ -589,7 +595,7 @@ the summary on standard error, and `traceability/sensor-tests`.
 `shell/grep-q-pipefail` a pipe into `grep -q` in a script that sets `pipefail`, each in the `.sh`
 files git lists and the files under `.githooks/`, off until `nuc.toml` names it; the list runs them
 under `Script modes` beside `shell/mode`
-([ARCH-rules-ported-or-declared](docs/adr/ARCH-rules-ported-or-declared.md)).
+([ARCH-rules-ported-gh-for-settings](docs/adr/ARCH-rules-ported-gh-for-settings.md)).
 `hooks/pin` and `hooks/toml` port `check-hooks.sh`: the blob list `.githooks/nuc.blobs` pins each
 hook unchanged, and `nuc.toml` names a minimum no older than the hooks' release and every `hook/`
 rule the list names. From 0.16.0, `hooks/pin` also holds the list to the release it names, by a

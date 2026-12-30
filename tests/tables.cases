@@ -1,7 +1,7 @@
 # The cases of the copies under tests/tables/ that do not agree with nuc, read by tests/tables.rs
 # (TEST-copied-tables-record-the-bash): '<table> | <case name> | <rule> | <status>' a line, the table without
 # '.txt', the status 'pending <ticket>', the ticket under docs/plan/ that ports the case, 'not
-# ported <reason>', for a rule nuc leaves to the bash (ARCH-rules-ported-or-declared), or 'decided
+# ported <reason>', for a rule nuc leaves to the bash (ARCH-rules-ported-gh-for-settings), or 'decided
 # by <ADR> <reason>', for a case an ADR in force decides otherwise for nuc.
 
 check-boundary | a comment names the CLI and the directory | boundary/check | decided by API-command-line-explains-clauses — nuc writes only findings on the standard output, so its pass is the exit 0 and a summary on the standard error, and no line ends in the bash's key of a passing check
@@ -146,21 +146,21 @@ check-hooks | a hook/ rule only in another list whose name ends in 'rules' | hoo
 check-hooks | a rule whose name only starts with that of the hook/ rule | hooks/toml | decided by API-toml-minimum-rules-workflows — nuc refuses a nuc.toml that turns on a rule it does not know, here 'hook/push-to-main-x', as config/toml:unknown, with exit 2 before any rule runs
 check-hooks | a rules list without a blank around its '=' | hooks/check | decided by API-command-line-explains-clauses — nuc writes only findings on the standard output, so its pass is the exit 0 and a summary on the standard error, and no line ends in the bash's key of a passing check
 check-hooks | a nuc.toml checked out with CRLF | hooks/check | decided by API-command-line-explains-clauses — nuc writes only findings on the standard output, so its pass is the exit 0 and a summary on the standard error, and no line ends in the bash's key of a passing check
-check-shell | a host's script that calls no enter_root | shell/root | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a host's script without rest_args, which takes --verbose | shell/root | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a host's self-test whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a project's script that calls no enter_root | shell/root | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a quoted case label with an alternative reads a value | shell/root | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a script whose enter_root is its own reads a missing root | shell/root | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a script without rest_args, which takes --verbose | shell/root | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a self-test whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a skill script whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | an option a test reads a value after, written without one in the usage | shell/root | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | an option whose branch reads a value, written without one in the usage | shell/root | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a self-test that sources selftest.sh, whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a floor that stops with exit 2 and says nothing | shell/bash-floor | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | an option whose value stands on the line of its label, written without one in the usage | shell/root | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
-check-shell | a script that refuses --verbose with exit 2 and without its name | shell/root | not ported under ARCH-rules-ported-or-declared, since it runs the project's scripts
+check-shell | a host's script that calls no enter_root | shell/root | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a host's script without rest_args, which takes --verbose | shell/root | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a host's self-test whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a project's script that calls no enter_root | shell/root | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a quoted case label with an alternative reads a value | shell/root | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a script whose enter_root is its own reads a missing root | shell/root | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a script without rest_args, which takes --verbose | shell/root | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a self-test whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a skill script whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | an option a test reads a value after, written without one in the usage | shell/root | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | an option whose branch reads a value, written without one in the usage | shell/root | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a self-test that sources selftest.sh, whose floor does not stop it | shell/bash-floor | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a floor that stops with exit 2 and says nothing | shell/bash-floor | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | an option whose value stands on the line of its label, written without one in the usage | shell/root | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
+check-shell | a script that refuses --verbose with exit 2 and without its name | shell/root | not ported under ARCH-rules-ported-gh-for-settings, since it runs the project's scripts
 check-shell | check-all.sh is not held to the root | shell | decided by API-floor-at-v0-16-0 — the case's tree holds the runner, which no release from v0.15.0 on ships, so nuc refuses it as check/run:floor
 check-traceability | a sensor without its self-test | traceability/sensor-tests | decided by API-sensor-tests-cite-checks-adr — the case's tree has no file of NUC-checks-run-by-nuc, which nuc asks of every sensor's self-test on every tree it decides, where the bash of v0.15.0 asked the ADR the tree's record held
 check-traceability | a self-test of a sensor that cites another ADR only | traceability/sensor-tests | decided by API-sensor-tests-cite-checks-adr — the case's tree has no file of NUC-checks-run-by-nuc, which nuc asks of every sensor's self-test on every tree it decides, where the bash of v0.15.0 asked the ADR the tree's record held

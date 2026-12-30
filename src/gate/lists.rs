@@ -113,7 +113,8 @@ pub fn carried_since(release: Version) -> Option<Version> {
 }
 
 /// The label of the entry that runs `shell/mode`, which the last runner ran in its shell lint, and
-/// beside it `shell/sed-in-place` and `shell/grep-q-pipefail` (ARCH-rules-ported-or-declared §11).
+/// beside it `shell/sed-in-place` and `shell/grep-q-pipefail` (ARCH-rules-ported-gh-for-settings
+/// §11).
 pub const MODES: &str = "Script modes";
 
 /// The label of the entry that runs `comments/width` and the other rules of the width, which no
@@ -139,13 +140,13 @@ const fn ranged(label: &'static str, script: &'static str, word: Word) -> Entry 
     }
 }
 
-/// The list of template release v0.16.0, the earliest `nuc` decides, as `nuc` 0.15.0 carried it
-/// for v0.15.0, the first that ships no `scripts/`: the checks of the last runner, the one of the
+/// The list of template release v0.16.0, the earliest `nuc` decides, as `nuc` 0.15.0 carried it for
+/// v0.15.0, the first that ships no `scripts/`: the checks of the last runner, the one of the
 /// template's `main` at the commit of the copies, ebf7c7a7, each under that runner's label and in
 /// its order, `shell/mode` with the two other rules of the shell lint in an entry of its own
-/// (API-gate-runs-lists-per-release §1, ARCH-rules-ported-or-declared §11), and `comments/width`
-/// with the other rules of the width, which port no check of the runner, in one of its own
-/// (API-comment-width-rules-per-kind §8). The two entries of the GitHub adapter are
+/// (API-gate-runs-lists-per-release §1, ARCH-rules-ported-gh-for-settings §11), and
+/// `comments/width` with the other rules of the width, which port no check of the runner, in one of
+/// its own (API-comment-width-rules-per-kind §8). The two entries of the GitHub adapter are
 /// labelled by what they run (API-gate-runs-lists-per-release §7).
 const V0_16_0: &[Entry] = &[
     entry(DOCS, "scripts/check-docs.sh"),
@@ -381,7 +382,7 @@ pub const SPLIT_CHECK_LISTS: &str = "github/check-lists of the split";
 
 /// The check of `github/check-lists` a run under `--ci` with `--only` adds to its `plan`, where
 /// `nuc.toml` turns the rule on and no check of the plan runs it already, so that each gate job
-/// finds an entry of the list that no job runs (SEC-gate-jobs-split-declared-checks §10).
+/// finds an entry of the list that no job runs (SEC-checks-and-gh-spawned-directly §10).
 pub fn split_check_lists(plan: &[Check], turned_on: Option<&[String]>) -> Option<Check> {
     let rule = crate::rules::github_check_lists::RULE_ID;
     let runs = |how: &How| match how {

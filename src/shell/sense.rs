@@ -1,5 +1,5 @@
 //! `nuc sense <name>`: the report of a sensor of the template, as the bash sensor of the tree's
-//! release writes it (API-sensors-ported-or-own). The shell reads `nuc.toml` as `nuc
+//! release writes it (API-sensors-ported-settings-read-inside). The shell reads `nuc.toml` as `nuc
 //! check` does, the README's release line, and what the sensor needs from the tree and from git;
 //! the sensor decides; the shell writes the report on the standard output and exits 0, or ends the
 //! run not decided with the sensor's key (API-command-line-explains-clauses).
@@ -11,9 +11,11 @@ use std::path::{Path, PathBuf};
 use crate::config;
 use crate::sense::{
     self, Refusal, action_refs, backlog, binding_adrs, change, plain_rules, plan_frontier,
-    release_notes, review_binding, revision_due, rule_load, tests_kept, work_measures,
+    release_notes, repo_settings, review_binding, revision_due, rule_load, tests_kept,
+    work_measures,
 };
 
+use super::gh::Gh;
 use super::tree::Tree;
 use super::{FOUND, PASSED, git};
 
@@ -102,11 +104,14 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
         ));
     };
     sense::release(sensor, &placed, runner).map_err(|refusal| refusal.to_string())?;
-    refuse_environment(sensor.name, &tree.root)?;
     let passed = |report| Sensed {
         report,
         failed: None,
     };
+    if sensor.name == repo_settings::SENSOR.name {
+        return repo_settings(&tree, args).map(passed);
+    }
+    refuse_environment(sensor.name, &tree.root)?;
     if sensor.name == action_refs::SENSOR.name {
         let require = match args {
             [] => None,
@@ -1233,9 +1238,9 @@ fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, R
 }
 
 /// git as the core of a sensor asks it, as the bash of that sensor asks it, for every core that
-/// asks (API-sensors-ported-or-own), each refusal keyed `git` for the sensor it answers.
-/// Its diffs never run a textconv driver or an external diff of the repository (Q-7); they compare
-/// commits and read no working tree, so no filter runs. The diffstat keeps the colour the
+/// asks (API-sensors-ported-settings-read-inside), each refusal keyed `git` for the sensor it
+/// answers. Its diffs never run a textconv driver or an external diff of the repository (Q-7); they
+/// compare commits and read no working tree, so no filter runs. The diffstat keeps the colour the
 /// repository's configuration gives it, since review-binding shows it as the bash's git writes it.
 ///
 /// Each reading of git's exit stands in one helper, whatever sensor asks: [`Self::output`] refuses
@@ -1573,7 +1578,7 @@ impl release_notes::History for SensorGit<'_> {
 
 /// What `citations` needs: the markers of the tree, as `traceability/coverage` reads them, the
 /// record, and the base, whose blob list tells the `NUC-` ADRs the tests of `nuc` cite
-/// (API-sensors-ported-or-own).
+/// (API-sensors-ported-settings-read-inside).
 fn citations(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     let refused = |reason: &'static str| {
         move |message: String| Refusal {
@@ -1591,6 +1596,57 @@ fn citations(tree: &Tree) -> Result<Vec<u8>, Refusal> {
         .map_err(refused("file"))?;
     let base = tree.read_base().map_err(refused("file"))?;
     Ok(crate::sense::citations::report(&markers, &record, &base))
+}
+
+/// The report of the repository settings sensor, which takes no argument: nothing, and a note on
+/// the standard error, on a tree without `.github/`; otherwise the script's calls of `gh`, the
+/// repository first, and the text of `CONTRIBUTING.md`, handed to the core. It asks gh, not git's
+/// diffs, so the caller's environment that names a command git would run on a diff refuses
+/// nothing of it, as the script reported under it (API-sensors-ported-settings-read-inside).
+fn repo_settings(tree: &Tree, args: &[&str]) -> Result<Vec<u8>, String> {
+    if !args.is_empty() {
+        return Err(super::usage());
+    }
+    reported_settings(tree).map_err(|refusal| refusal.to_string())
+}
+
+/// The report of [`repo_settings`], or its refusal.
+fn reported_settings(tree: &Tree) -> Result<Vec<u8>, Refusal> {
+    let refused = |reason: &'static str| {
+        move |message: String| Refusal {
+            sensor: repo_settings::SENSOR.name,
+            reason,
+            message: unwrapped(message),
+        }
+    };
+    if !tree.has_adapter() {
+        eprint!("{}", repo_settings::without_adapter_note());
+        return Ok(Vec::new());
+    }
+    let not_installed = || refused(repo_settings::GH)(repo_settings::not_installed());
+    let gh = Gh::new(&tree.root)
+        .ok_or_else(not_installed)?
+        .map_err(refused("git"))?;
+    let root = tree.root.display().to_string();
+    let view = gh
+        .ask(&repo_settings::REPO_VIEW)
+        .ok_or_else(not_installed)?;
+    let repo = repo_settings::resolved(&view)
+        .ok_or_else(|| refused(repo_settings::REPO)(repo_settings::unresolved(&root)))?;
+    // The script's `sed` names nothing of a guide it cannot read, a directory or a file without
+    // the right to read it; one that resolves outside the repository is not decided.
+    let guide = tree.root.join("CONTRIBUTING.md");
+    let contributing = if tree.is_file_inside(&guide).map_err(refused("file"))? {
+        tree.read_bytes(&guide).ok().flatten()
+    } else {
+        None
+    };
+    let expected = repo_settings::expected(contributing.as_deref());
+    let [rules, push, pvr] = repo_settings::calls(&repo).map(|call| {
+        let args: Vec<&str> = call.iter().map(String::as_str).collect();
+        gh.ask(&args).unwrap_or_default()
+    });
+    Ok(repo_settings::report(&repo, &expected, &rules, &push, &pvr))
 }
 
 /// What `backlog` needs: main, the first of the candidates that names a commit; the entries of
@@ -1761,13 +1817,13 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 }
 
 /// What `rule-load` needs, on a tree whose list `nuc` carries, without a comparison of any script
-/// of the tree (API-sensors-ported-or-own, API-floor-at-v0-16-0 §7): `AGENTS.md`
+/// of the tree (API-sensors-ported-settings-read-inside, API-floor-at-v0-16-0 §7): `AGENTS.md`
 /// where it is a file, as `-f` finds it; the report of `nuc`'s port of the binding ADRs sensor,
 /// given the bash's arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name
 /// that starts with no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where
 /// the port refuses, the sensor exits 2 with its own key; it runs no script of the tree
-/// (API-sensors-ported-or-own). A file the bash counts as 0 words since it cannot read
-/// it, one that resolves outside the repository, and a skill whose name is no UTF-8 are not
+/// (API-sensors-ported-settings-read-inside). A file the bash counts as 0 words since it cannot
+/// read it, one that resolves outside the repository, and a skill whose name is no UTF-8 are not
 /// decided.
 fn rule_load(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     let refused = |message: String| Refusal {

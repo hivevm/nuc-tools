@@ -369,7 +369,7 @@ impl Workflows {
 
 /// The labels of a gate step whose `run:` on line `at` is a block scalar, `|` or `>`, of one line
 /// of content deeper than the `run:`, and the index of that line; `None` for any other line. Its
-/// command is read as a one-line `run:` is (SEC-gate-jobs-split-declared-checks §8).
+/// command is read as a one-line `run:` is (SEC-checks-and-gh-spawned-directly §8).
 fn block_gate(lines: &[&[u8]], at: usize) -> Option<(Vec<String>, usize)> {
     let line = lines[at];
     let value = run_key(line)?;
@@ -843,7 +843,7 @@ mod tests {
     /// nothing missed; an entry whose rules `nuc.toml` all leaves off needs no job; and each such
     /// job is named as a required check. A label holds `: `, so the step that names it stands in
     /// YAML quotes or as a block scalar, each read as its one line.
-    /// Verifies: API-check-lists-hold-every-gate, SEC-gate-jobs-split-declared-checks
+    /// Verifies: API-check-lists-hold-every-gate, SEC-checks-and-gh-spawned-directly
     #[test]
     fn gate_jobs_that_split_the_list_run_every_entry_by_its_label() {
         let list = crate::gate::lists::list_for(EARLIEST).expect("a list");
