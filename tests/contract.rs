@@ -12687,13 +12687,17 @@ fn each_rule_a_nuc_adr_names_decides_that_adr() {
 #[test]
 fn nuc_explain_lists_the_sensor_that_decides_an_adr() {
     let fixture = Fixture::new("contract-explain-sensor");
-    for args in [
-        &["explain", "NUC-design-is-revised"][..],
-        &["explain", "NUC-design-is-revised", "§4"],
+    for (args, sensor) in [
+        (&["explain", "NUC-design-is-revised"][..], "revision-due"),
+        (&["explain", "NUC-design-is-revised", "§4"], "revision-due"),
+        (
+            &["explain", "SEC-action-shas-declared-in-toml"],
+            "action-refs",
+        ),
     ] {
         let output = fixture.nuc(args);
         assert_eq!(code(&output), Some(0), "{args:?}: {}", stderr(&output));
-        assert_eq!(stdout(&output), "revision-due\n", "{args:?}");
+        assert_eq!(stdout(&output), format!("{sensor}\n"), "{args:?}");
     }
 }
 

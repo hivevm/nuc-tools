@@ -14,7 +14,7 @@ pub const SENSOR: Sensor = Sensor {
     explain: "It reads `AGENTS.md`, what the binding ADRs sensor prints with `--sections` for \
                   a path no ADR names, and each skill's `SKILL.md`. It reports the words of rule \
                   text a session reads before it works, as `wc -w` counts them.",
-    decides: &[],
+    decides: &["API-sensors-ported-or-own"],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

@@ -21,7 +21,7 @@ pub const SENSOR: Sensor = Sensor {
                   `--require major-tag`, on one that is not on a major tag, and on a \
                   `.github/dependabot.yml` without a `github-actions` entry; both fail on a full \
                   version tag and on a reference it cannot read.",
-    decides: &[],
+    decides: &["SEC-action-shas-declared-in-toml"],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[
