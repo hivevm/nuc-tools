@@ -1,6 +1,6 @@
 # API-tests-kept-skips-the-plan: `nuc sense tests-kept` reads no path of the plan or the backlog as a test
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-30
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor `tests-kept` of `nuc sense`, the paths it reads as a test's, and its tests
