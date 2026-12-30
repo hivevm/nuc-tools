@@ -34,16 +34,19 @@ gate.rs write_record fs::create_dir_all fs::write
 # which is no symbolic link and was read inside the repository (API-remap-names-its-differences
 # §4).
 remap.rs write_file fs::write
-# Writes the blob list nuc blobs names, docs/adr/NUC.blobs or .githooks/nuc.blobs, or the list of
-# counts nuc budget --lower writes, docs/budget.txt, whole, where neither it nor a directory above
-# it is a symbolic link: through a temporary file beside it that it renames over the list or
-# removes (API-blob-lists-written-and-pinned, API-budget-counts-and-lowers).
-blobs.rs write fs::write fs::rename fs::remove_file
 # Writes the plan of nuc setup --close into the working tree, each path of it found inside the
 # repository first: removes the setup file, the template's plan and backlog files and the
 # directories they leave empty, the setup skill with its pointer, and the adapter's issue template
 # for findings, and writes the README, CONTRIBUTING.md, and nuc.toml whole, each where it
-# resolves, keeping its mode
+# resolves, keeping its mode, through whole.rs write
 # (API-setup-close-names-side-effects §9).
 setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
-setup.rs write_file fs::set_permissions fs::rename fs::remove_file
+# The one writer of a file of the working tree whole, at a path inside the repository its caller
+# found and read, as no symbolic link where nuc blobs and nuc budget --lower write their lists:
+# the file beside it, which it made anew, takes the caller's mode where one is given, and is
+# renamed over the file, or made writable and removed where a step fails. nuc blobs writes
+# docs/adr/NUC.blobs or .githooks/nuc.blobs, nuc budget --lower docs/budget.txt, and nuc setup
+# --close the files its plan edits (API-blob-lists-written-and-pinned,
+# API-budget-counts-and-lowers, API-setup-close-names-side-effects §9). It alone renames a file of
+# the working tree; tests/functional_core.rs fails on a second function that does.
+whole.rs write fs::set_permissions fs::rename fs::remove_file

@@ -1012,6 +1012,48 @@ fn a_write_outside_the_listed_functions_is_found_by_its_function() {
     );
 }
 
+/// The functions the list `allowed` lets call `call`, each as `<file> <function>`.
+fn allowed_to(allowed: &str, call: &str) -> Vec<String> {
+    guarded_entries(allowed)
+        .into_iter()
+        .filter(|(_, _, calls)| calls.contains(&call))
+        .map(|(file, name, _)| format!("{file} {name}"))
+        .collect()
+}
+
+/// One function of the shell writes a file of the working tree whole: it makes the file beside
+/// it anew, as `OpenOptions` may, and renames it over the file. `nuc blobs`, `nuc budget --lower`,
+/// and `nuc setup --close` share it, so that no second writer follows a link standing beside the
+/// file out of the repository (Q-8). `hook.rs record_pending` renames in the git directory; the
+/// lock of `nuc gate` opens its file there. A second function that renames is found by its name.
+/// Verifies: Q-8, API-blob-lists-written-and-pinned, API-budget-counts-and-lowers
+/// Verifies: API-setup-close-names-side-effects
+#[test]
+fn one_function_alone_renames_a_file_beside_another_over_it() {
+    assert_eq!(
+        allowed_to(WRITERS, "fs::rename"),
+        ["hook.rs record_pending", "whole.rs write"],
+        "functional_core.writers lets a second function rename a file"
+    );
+    assert_eq!(
+        allowed_to(GUARDED, "OpenOptions"),
+        ["gate.rs Lock::take", "whole.rs write"],
+        "functional_core.guarded lets a second function open a file to write it"
+    );
+    assert_eq!(
+        outside(
+            "blobs.rs",
+            "fn write(p: &Path, b: &[u8]) { fs::write(q, b).and_then(|()| fs::rename(q, p)); }",
+            WRITERS,
+            WRITES
+        ),
+        [
+            "blobs.rs: write calls 'fs::write'",
+            "blobs.rs: write calls 'fs::rename'"
+        ]
+    );
+}
+
 /// Verifies: Q-8
 #[test]
 fn no_source_names_the_system_temporary_directory() {

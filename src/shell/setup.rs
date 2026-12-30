@@ -9,14 +9,14 @@
 use std::env;
 use std::fs;
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::format::Format;
 use crate::setup::close::{self, Kind, Step};
 use crate::setup::{self, Mode, github};
 
 use super::tree::Tree;
-use super::{PASSED, git};
+use super::{PASSED, git, whole};
 
 /// `nuc setup`: the run, or why it refuses, which the caller prints with exit 2.
 pub(super) fn run(args: &[&str]) -> Result<u8, String> {
@@ -117,16 +117,15 @@ fn close(root: PathBuf) -> Result<u8, String> {
         });
     }
     // A path already standing beside a file the close edits refuses the close before its first
-    // write; write_file makes the file anew all the same, against a path that comes meanwhile.
+    // write; whole::write makes the file anew all the same, against a path that comes meanwhile.
     for (step, target) in plan.steps.iter().zip(&targets) {
-        let beside = beside(target);
-        if matches!(step, Step::Write(..)) && fs::symlink_metadata(&beside).is_ok() {
+        if matches!(step, Step::Write(..)) && whole::stands_beside(target) {
             return Err(close::refusal(
                 close::WRITE_REASON,
                 &format!(
                     "{}: stands beside {}, where the close writes it anew; remove it and run the \
                      close again",
-                    tree.named(&beside),
+                    tree.named(&whole::beside(target)),
                     step_path(step)
                 ),
             ));
@@ -272,7 +271,9 @@ fn write_plan(steps: &[Step], targets: &[PathBuf]) -> Result<(), String> {
                 Ok(meta) if !meta.is_dir() => fs::remove_file(target).map(|()| true),
                 _ => Ok(false),
             },
-            Step::Write(_, bytes) => write_file(target, bytes).map(|()| true),
+            Step::Write(_, bytes) => found
+                .and_then(|meta| whole::write(target, bytes, Some(meta.permissions())))
+                .map(|()| true),
             Step::RemoveDir(_) => fs::remove_dir(target).map(|()| true),
             Step::RemoveTree(_) => match found {
                 Ok(meta) if meta.is_dir() => fs::remove_dir_all(target).map(|()| true),
@@ -308,42 +309,4 @@ fn write_plan(steps: &[Step], targets: &[PathBuf]) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-/// The file written whole with the bytes, keeping its mode: written into a file beside it with
-/// that mode, then renamed over it, so that a hard link to a file outside the tree carries no byte
-/// out (Q-8), and a write that fails leaves the file as it was.
-fn write_file(target: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mode = fs::symlink_metadata(target)?.permissions();
-    let beside = beside(target);
-    // Made anew, so that a file or a link already standing there is neither written through nor
-    // removed (Q-8, Q-12): the write is refused instead.
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&beside)?;
-    let written = file
-        .write_all(bytes)
-        .and_then(|()| file.sync_all())
-        .and_then(|()| fs::set_permissions(&beside, mode))
-        .and_then(|()| fs::rename(&beside, target));
-    drop(file);
-    if written.is_err() {
-        // Windows removes no file that is read-only, as the mode just set may make it.
-        if let Ok(meta) = fs::symlink_metadata(&beside) {
-            let mut writable = meta.permissions();
-            #[allow(clippy::permissions_set_readonly_false)]
-            writable.set_readonly(false);
-            let _ = fs::set_permissions(&beside, writable);
-        }
-        let _ = fs::remove_file(&beside);
-    }
-    written
-}
-
-/// The file beside `target` that the close writes before it renames it over `target`.
-fn beside(target: &Path) -> PathBuf {
-    let mut beside = target.as_os_str().to_owned();
-    beside.push(".nuc-tmp");
-    PathBuf::from(beside)
 }

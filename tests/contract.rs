@@ -12133,6 +12133,108 @@ fn nuc_blobs_writes_through_no_link_and_lists_no_empty_base() {
     assert!(!empty.root().join("docs/adr/NUC.blobs").exists());
 }
 
+/// What stands beside a list where `nuc blobs` or `nuc budget --lower` would write its file beside
+/// it: a symbolic link out of the repository, a regular file, or a directory.
+#[cfg(unix)]
+#[derive(Clone, Copy, Debug)]
+enum Beside {
+    Link,
+    File,
+    Dir,
+}
+
+/// Puts `what` at `beside`, a link to `victim`; runs `run`, which must refuse with exit 2 ending
+/// in `key` and naming the path that stands beside; and checks that neither the list at `list`,
+/// still a file of its own, nor the path beside, nor the link's target changed (Q-8).
+#[cfg(unix)]
+fn refused_beside(
+    what: Beside,
+    list: &std::path::Path,
+    victim: &std::path::Path,
+    key: &str,
+    run: &dyn Fn() -> std::process::Output,
+) {
+    let mut beside = list.as_os_str().to_owned();
+    beside.push(".nuc-tmp");
+    let beside = std::path::PathBuf::from(beside);
+    std::fs::write(victim, "outside\n").expect("the outside file");
+    match what {
+        Beside::Link => std::os::unix::fs::symlink(victim, &beside).expect("the link"),
+        Beside::File => std::fs::write(&beside, "standing\n").expect("the file"),
+        Beside::Dir => std::fs::create_dir_all(beside.join("in")).expect("the directory"),
+    }
+    let before = std::fs::read(list).expect("the list");
+    let output = run();
+    let err = stderr(&output);
+    assert_eq!(
+        std::fs::read_to_string(victim).expect("the outside file"),
+        "outside\n",
+        "{what:?}: written outside the repository, exit {:?}: {err}",
+        code(&output)
+    );
+    assert_eq!(code(&output), Some(2), "{what:?}: {err}");
+    assert!(err.contains(".nuc-tmp: stands beside"), "{what:?}: {err}");
+    assert!(err.trim_end().ends_with(key), "{what:?}: {err}");
+    let meta = std::fs::symlink_metadata(list).expect("the list");
+    assert!(meta.is_file(), "{what:?}: the list is no file of its own");
+    assert_eq!(std::fs::read(list).expect("the list"), before, "{what:?}");
+    match what {
+        Beside::Link => {
+            assert!(std::fs::symlink_metadata(&beside).is_ok_and(|meta| meta.is_symlink()));
+            std::fs::remove_file(&beside).expect("the link removed");
+        }
+        Beside::File => {
+            assert_eq!(
+                std::fs::read_to_string(&beside).expect("the file"),
+                "standing\n"
+            );
+            std::fs::remove_file(&beside).expect("the file removed");
+        }
+        Beside::Dir => {
+            assert!(beside.join("in").is_dir(), "{what:?}");
+            std::fs::remove_dir_all(&beside).expect("the directory removed");
+        }
+    }
+}
+
+/// `nuc blobs` writes through no path that stands beside its list, where it makes the file it
+/// renames over the list: a link there out of the repository, a file, or a directory refuses the
+/// run before it writes, keyed `unreadable`, and nothing changes, neither the list nor the link's
+/// target (Q-8). Once the path is gone, the list is written.
+/// Verifies: API-blob-lists-written-and-pinned, Q-8
+#[cfg(unix)]
+#[test]
+fn nuc_blobs_writes_through_no_path_that_stands_beside_its_list() {
+    let zero = "0".repeat(40);
+    let outside = Fixture::new("blobs-beside-outside");
+    let victim = outside.root().join("victim");
+    let fixture = base_tree("blobs-beside");
+    fixture.write(".githooks/pre-push", "#!/bin/sh\n").write(
+        ".githooks/nuc.blobs",
+        &format!("release v0.16.0\n{zero} pre-push\n"),
+    );
+    for (list, what) in [
+        ("docs/adr/NUC.blobs", Beside::Link),
+        (".githooks/nuc.blobs", Beside::Link),
+        ("docs/adr/NUC.blobs", Beside::File),
+        ("docs/adr/NUC.blobs", Beside::Dir),
+    ] {
+        refused_beside(
+            what,
+            &fixture.root().join(list),
+            &victim,
+            "[blobs/run:unreadable]",
+            &|| fixture.nuc(&["blobs", list]),
+        );
+    }
+    for list in ["docs/adr/NUC.blobs", ".githooks/nuc.blobs"] {
+        let output = fixture.nuc(&["blobs", list]);
+        assert_eq!(code(&output), Some(0), "{list}: {}", stderr(&output));
+        assert!(stderr(&output).contains("written"), "{}", stderr(&output));
+        assert!(!fixture.root().join(format!("{list}.nuc-tmp")).exists());
+    }
+}
+
 /// A template tree for `nuc budget --lower`: `TEMPLATE-SETUP.md`, the two budget rules on,
 /// `AGENTS.md` of two words, and the `NUC-` ADRs `nuc` reads the rule text of, each with a Decision
 /// of `decision` words and an Enforcement of one.
@@ -12336,6 +12438,40 @@ fn nuc_budget_refuses_with_its_key_and_writes_nothing() {
         );
         assert_eq!(budget_list(&fixture), list);
     }
+}
+
+/// `nuc budget --lower` writes through no path that stands beside `docs/budget.txt`, where it
+/// makes the file it renames over the list: a link there out of the repository, a file, or a
+/// directory refuses the run before it writes, keyed `unwritable`, with nothing on the standard
+/// output, and nothing changes, neither the list nor the link's target (Q-8). Once the path is
+/// gone, the list is written.
+/// Verifies: API-budget-counts-and-lowers, Q-8
+#[cfg(unix)]
+#[test]
+fn nuc_budget_lower_writes_through_no_path_that_stands_beside_its_list() {
+    let outside = Fixture::new("budget-beside-outside");
+    let victim = outside.root().join("victim");
+    let fixture = budget_tree("budget-beside", &[("a-rule", "🟢 accepted".to_owned(), 3)]);
+    let a = cat_id("NUC", "a-rule");
+    fixture.write(
+        "docs/budget.txt",
+        &format!("2 AGENTS.md\n9 docs/adr/{a}.md\n"),
+    );
+    let list = fixture.root().join("docs/budget.txt");
+    for what in [Beside::Link, Beside::File, Beside::Dir] {
+        refused_beside(what, &list, &victim, "[budget/run:unwritable]", &|| {
+            let output = fixture.nuc(&["budget", "--lower"]);
+            assert_eq!(stdout(&output), "", "{what:?}");
+            output
+        });
+    }
+    let output = fixture.nuc(&["budget", "--lower"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        budget_list(&fixture),
+        format!("2 AGENTS.md\n4 docs/adr/{a}.md\n")
+    );
+    assert!(!fixture.root().join("docs/budget.txt.nuc-tmp").exists());
 }
 
 /// An accepted ADR of the tree, its Enforcement given.

@@ -289,7 +289,10 @@ golden path and the test pattern an agent copies from are named here.
   the sides of a merge, at the paths git gives, it reads in the two functions
   `tests/functional_core.guarded` names for them. It writes, renames, creates, and removes only in
   the functions `tests/functional_core.writers` names, each inside the repository or its git
-  directory (Q-8); `git merge-file` writes ours for the merge driver.
+  directory (Q-8); `git merge-file` writes ours for the merge driver. `shell::whole` is the one
+  writer of a file of the working tree whole, which `nuc blobs`, `nuc budget --lower`, and `nuc
+  setup --close` share: it makes the file beside anew, never through a link or over a path that
+  stands there, and renames it over the file.
 - **Measure** — `src/measure.rs` counts the tokens of `nuc measure` from the requests an adapter per
   harness reads out of its transcripts, `src/measure/claude_code.rs` the one for Claude Code, each
   request once at the largest usage its lines report, selected by branch and time, and breaks them
@@ -405,7 +408,8 @@ golden path and the test pattern an agent copies from are named here.
   finds the
   root, reads the list and the files it names through the tree, has git hash them as
   `docs/base-blobs` and `hooks/pin` do, refusing one under a filter, and writes the one file in
-  `write`, which `shell::budget` shares.
+  `write`, which `shell::budget` shares. It refuses a path that stands beside the list, and
+  writes through `shell::whole`.
 - **Budget** — `src/budget.rs` reads the list of counts and the items of the rule text for the
   rules `budget/list` and `budget/size`, and `budget::lower` turns them into the new bytes of
   `docs/budget.txt` with no effect

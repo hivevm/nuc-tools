@@ -13,7 +13,7 @@ use std::path::Path;
 use crate::blobs::{self, List, Refusal};
 
 use super::tree::Tree;
-use super::{PASSED, git};
+use super::{PASSED, git, whole};
 
 /// The refusal for `reason` with the message `why`, which may end in the words of a refusal
 /// itself, dropped so that the key's words stand once.
@@ -95,7 +95,7 @@ fn written(args: &[&str]) -> Result<u8, Refusal> {
         eprintln!("nuc blobs: {} is already right", list.path());
         return Ok(PASSED);
     }
-    write(&path, &new).map_err(|why| Refusal::new("unreadable", why))?;
+    write(&path, list.path(), "nuc blobs", &new).map_err(|why| Refusal::new("unreadable", why))?;
     eprintln!("nuc blobs: {} written", list.path());
     Ok(PASSED)
 }
@@ -130,16 +130,22 @@ pub(super) fn link_on(root: &Path, relative: &str) -> Option<std::path::PathBuf>
     None
 }
 
-/// The list written whole at `path`: into a file beside it, then renamed over it, so that a write
-/// that fails leaves the list as it was. `nuc blobs` and `nuc budget` write their lists so.
-pub(super) fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let unwritable = |e: std::io::Error| format!("{}: unwritable — {e}", path.display());
-    let mut beside = path.as_os_str().to_owned();
-    beside.push(".nuc-tmp");
-    let beside = std::path::PathBuf::from(beside);
-    let written = fs::write(&beside, bytes).and_then(|()| fs::rename(&beside, path));
-    if written.is_err() {
-        let _ = fs::remove_file(&beside);
+/// The list at `relative`, `path` from the root, written whole by the shell's one writer, made
+/// beside it anew and renamed over it, so that a write that fails leaves the list as it was. A
+/// path already standing beside the list, a link out of the repository among them, refuses the
+/// write before it, named, and is neither written through nor removed (Q-8). `nuc blobs` and
+/// `nuc budget`, named `command`, write their lists so.
+pub(super) fn write(
+    path: &Path,
+    relative: &str,
+    command: &str,
+    bytes: &[u8],
+) -> Result<(), String> {
+    if whole::stands_beside(path) {
+        return Err(format!(
+            "{relative}.nuc-tmp: stands beside {relative}, where {command} writes the list anew; \
+             remove it and run {command} again"
+        ));
     }
-    written.map_err(unwritable)
+    whole::write(path, bytes, None).map_err(|e| format!("{}: unwritable — {e}", path.display()))
 }
