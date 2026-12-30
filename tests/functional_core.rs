@@ -567,13 +567,13 @@ fn uncommented(source: &str) -> String {
 }
 
 /// The core of `nuc setup` has no effect, and its core's part names no path of the host: no
-/// string of `src/setup.rs` holds `.github`, and its code calls nothing of the adapter's module,
-/// which the shell runs after it (NUC-host-is-an-adapter §5).
+/// string of `src/setup.rs` or of `src/setup/close.rs` holds `.github`, and their code calls
+/// nothing of the adapter's module, which the shell runs after it (NUC-host-is-an-adapter §5).
 /// Verifies: API-setup-reads-the-repository-itself, G-13
 #[test]
 fn the_core_of_setup_has_no_effect_and_its_core_s_part_names_no_host() {
     let src = root().join("src");
-    for file in ["setup.rs", "setup/github.rs"] {
+    for file in ["setup.rs", "setup/close.rs", "setup/github.rs"] {
         let source = fs::read_to_string(src.join(file)).expect("a source is readable");
         assert_eq!(
             violations(&source, FORBIDDEN),
@@ -581,15 +581,17 @@ fn the_core_of_setup_has_no_effect_and_its_core_s_part_names_no_host() {
             "{file}"
         );
     }
-    let core = fs::read_to_string(src.join("setup.rs")).expect("src/setup.rs is readable");
-    assert!(
-        !uncommented(&core).contains(".github"),
-        "src/setup.rs names a path of the host"
-    );
-    assert!(
-        !code(&core).contains("github::"),
-        "src/setup.rs calls into the adapter's part"
-    );
+    for file in ["setup.rs", "setup/close.rs"] {
+        let core = fs::read_to_string(src.join(file)).expect("the core's part is readable");
+        assert!(
+            !uncommented(&core).contains(".github"),
+            "{file} names a path of the host"
+        );
+        assert!(
+            !code(&core).contains("github::"),
+            "{file} calls into the adapter's part"
+        );
+    }
     let adapter = fs::read_to_string(src.join("setup/github.rs")).expect("the adapter's part");
     assert!(uncommented(&adapter).contains(".github/scripts/setup.sh"));
 }

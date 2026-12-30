@@ -43,7 +43,8 @@ runs as a hook, or CI. What crosses its boundary:
   rewrites files of the working tree that git lists, and nothing else, and prints what its script
   prints, with its exit codes. `nuc blobs` writes the one blob list it names, and
   `nuc budget --lower` the list of counts, `docs/budget.txt`, and nothing else. `nuc setup --open`
-  writes nothing. `nuc branch` prints
+  writes nothing, and `nuc setup --close` removes and rewrites files of the working tree, and
+  nothing else. `nuc branch` prints
   on the standard output what the script it ports prints there, and changes the refs,
   `HEAD`, the index, and the working tree as that script does; its fetch writes the remote-tracking
   refs. `nuc branch handoff` ports no script: it writes one empty commit on `HEAD` and moves the
@@ -434,7 +435,13 @@ golden path and the test pattern an agent copies from are named here.
   in-process on `Tree::without`, a view whose reads, tests, and git listings answer the setup file
   as missing, and a link to it as dangling, as on a copy without it, so that nothing is copied or
   written (Q-8), and prints the core's lines, then the adapter's where the tree holds `.github/`.
-  The close is not built yet.
+  `src/setup/close.rs` plans the core's part of `--close` from values: the README,
+  `CONTRIBUTING.md`, `nuc.toml`, the listing of `docs/plan/` and `docs/backlog/`, and the paths the
+  commit of the setup file added. It returns the removals and the rewritten files as a plan, as
+  the core of `nuc upgrade` does. `src/setup/github.rs` plans the adapter's part, the removal of
+  the issue template for findings. `shell::setup` reads those values and adds the adapter's plan
+  where the tree holds `.github/`. It refuses each path of either that resolves outside the
+  repository, and then writes both in order, so a refusal of either part writes nothing.
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
   ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)).

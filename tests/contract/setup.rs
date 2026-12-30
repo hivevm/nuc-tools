@@ -6,6 +6,11 @@
 //! `nuc` of the scripts' `nuc check` being this one, but for the Project Layout's finding on
 //! `.agents`, a top-level part only the scripts brought.
 //!
+//! The close's cases expect the tree and the output the core's script and then the adapter's left
+//! and printed with `--close` on a copy of the same fixture that held them, but for the core's last
+//! line, which names no adapter's script to run, and the two scripts, which removed the adapter's
+//! (API-setup-reads-the-repository-itself §7, §10, §12).
+//!
 //! The core's case 2 on the template's own copy is not shown: it runs `nuc check` on the whole
 //! tree of the release, whose findings depend on each of its files, its ADRs, skills, and scripts
 //! among them, and CI fetches no tag of the template. A copy of that tree in the tests would be a
@@ -255,15 +260,6 @@ fn an_argument_other_than_one_mode_exits_two_and_changes_nothing() {
         );
         assert_eq!(stdout(&output), "", "{args:?}");
     }
-    // Until ticket 08 of port-template-bash builds the close, a close past the refusal of the
-    // scripts is the usage error too.
-    let output = unchanged(&fixture, &["--close"]);
-    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
-    assert!(
-        stderr(&output).contains("usage: nuc setup"),
-        "{}",
-        stderr(&output)
-    );
 }
 
 // A tree that still ships either script, or both, is refused in both modes before anything is
@@ -574,4 +570,651 @@ fn open_refuses_a_file_of_its_own_that_leads_outside_the_repository() {
         "{}",
         stderr(&output)
     );
+}
+
+/// The README of a project after step 1: its own title, the setup's note, the paragraph for the
+/// first setup, both as the template words them, and a note of the project's own.
+const CLOSE_README: &str = "# Fixture
+
+- **Template release:** v0.18.0
+
+> [!NOTE]
+> **This project still carries its template setup.** The one-time steps that turn the scaffold
+> into your own project are in [`TEMPLATE-SETUP.md`](TEMPLATE-SETUP.md); ask your agent to run the
+> `setup-project` skill to be walked through them, one question at a time.
+
+## Getting Started
+
+> Setting the project up for the first time? Create the repository from the template.
+> The one-time steps are in [`TEMPLATE-SETUP.md`](TEMPLATE-SETUP.md); the close of the setup
+> removes this paragraph with that file.
+
+Run it.
+
+> [!NOTE]
+> **Fixture keeps this note.**
+";
+
+/// [`CLOSE_README`] as the close leaves it.
+const CLOSED_README: &str = "# Fixture
+
+- **Template release:** v0.18.0
+
+## Getting Started
+
+Run it.
+
+> [!NOTE]
+> **Fixture keeps this note.**
+";
+
+/// The Project Layout with the setup file's row.
+const CLOSE_CONTRIBUTING: &str = "# Contributing
+
+## Project Layout
+
+```
+TEMPLATE-SETUP.md     # one-time template setup; delete it when the project is yours
+README.md             # overview & setup for those who use the project
+docs/                 # the documents
+```
+";
+
+/// The `nuc.toml` of the core's case 3: the setup's two tables among tables of the project's own,
+/// one between them, a `run` array that spans lines, and a label that only starts like theirs.
+const CLOSE_TOML: &str = "minimum = \"0.11.0\"
+rules = [
+  \"docs/links\",
+]
+
+[[check]]
+label = \"Own lint\"
+run = [\"bash\", \"lint.sh\"]
+
+# The self-test of the setup skill.
+[[check]]
+label = \"Setup self-test\"
+run = [\"bash\", \".agents/skills/setup-project/test-setup.sh\"]
+
+# The project's own test, between the setup's.
+[[check]]
+label = \"Own test\"
+run = [
+  \"bash\",
+  \"test.sh\",
+]
+
+[[check]]
+label = \"Setup ShellCheck\"
+run = [\"shellcheck\", \"-x\", \".agents/skills/setup-project/setup.sh\",
+       \".agents/skills/setup-project/test-setup.sh\"]
+
+[[check]]
+label = \"Setup-like but own\"
+run = [\"true\"]
+";
+
+/// [`CLOSE_TOML`] as the close leaves it, the setup's tables gone and every other line kept.
+const CLOSED_TOML: &str = "minimum = \"0.11.0\"
+rules = [
+  \"docs/links\",
+]
+
+[[check]]
+label = \"Own lint\"
+run = [\"bash\", \"lint.sh\"]
+
+# The project's own test, between the setup's.
+[[check]]
+label = \"Own test\"
+run = [
+  \"bash\",
+  \"test.sh\",
+]
+
+[[check]]
+label = \"Setup-like but own\"
+run = [\"true\"]
+";
+
+/// A ticket and a backlog entry of the template's, and a ticket of the project's.
+const TEMPLATE_TICKET: &str = "docs/plan/template-work/01-the-templates.md";
+const TEMPLATE_ENTRY: &str = "docs/backlog/the-templates-entry.md";
+const OWN_TICKET: &str = "docs/plan/own/01-the-projects.md";
+
+/// What the close prints where it removes the template's ticket and entry and keeps the project's
+/// ticket: the core's part, then the adapter's line.
+const CLOSED: &str = "The template's plan and backlog, under docs/plan/ and docs/backlog/:
+  removed: docs/backlog/the-templates-entry.md
+  removed: docs/plan/template-work/01-the-templates.md
+  kept: docs/plan/own/01-the-projects.md
+Template setup closed. Run the checks: the rule docs/template-identity names what the setup left open.
+The GitHub adapter's part of the setup closed.
+";
+
+/// The issue template for findings about the template, which the adapter's part removes.
+const FINDING_FORM: &str = ".github/ISSUE_TEMPLATE/template-finding.md";
+
+/// A tree of a project after step 1 without either script, uncommitted: the setup file, the
+/// README's notes, the Project Layout's row, the setup's checks, the skill with its pointer where
+/// the platform makes links, the adapter's files, and a ticket and an entry of the template's.
+fn closable(name: &str) -> Fixture {
+    let fixture = Fixture::new(name);
+    fixture
+        .write("README.md", CLOSE_README)
+        .write("CONTRIBUTING.md", CLOSE_CONTRIBUTING)
+        .write("nuc.toml", CLOSE_TOML)
+        .write("TEMPLATE-SETUP.md", "# Template setup\n")
+        .write(".agents/skills/setup-project/SKILL.md", "# Setup\n")
+        .write(".agents/skills/setup-project/test-setup.sh", "echo test\n")
+        .write(".agents/skills/other/SKILL.md", "# Other\n")
+        .write(FINDING_FORM, "## What\n")
+        .write(".github/ISSUE_TEMPLATE/bug.md", "## Bug\n")
+        .write(".github/workflows/checks.yml", GATE_JOB)
+        .write(TEMPLATE_TICKET, "# Ticket: the template's\n")
+        .write(TEMPLATE_ENTRY, "# The template's entry\n");
+    #[cfg(unix)]
+    {
+        std::fs::create_dir_all(fixture.root().join(".claude/skills")).expect("the directory");
+        std::os::unix::fs::symlink(
+            "../../.agents/skills/setup-project",
+            fixture.root().join(".claude/skills/setup-project"),
+        )
+        .expect("the pointer");
+    }
+    fixture
+}
+
+/// Every file of the working tree, `.git/` aside, no link followed, from the root, with its bytes
+/// or, for a link, its target; and every directory, with no bytes.
+fn worktree(fixture: &Fixture) -> Vec<(String, Option<Vec<u8>>)> {
+    fn walk(dir: &std::path::Path, from: &str, found: &mut Vec<(String, Option<Vec<u8>>)>) {
+        for entry in std::fs::read_dir(dir).expect("a directory") {
+            let entry = entry.expect("an entry");
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = format!("{from}{name}");
+            let kind = entry.file_type().expect("a type");
+            if path == ".git" {
+                continue;
+            } else if kind.is_dir() {
+                found.push((format!("{path}/"), None));
+                walk(&entry.path(), &format!("{path}/"), found);
+            } else if kind.is_symlink() {
+                let target = std::fs::read_link(entry.path()).expect("a link");
+                found.push((path, Some(target.to_string_lossy().as_bytes().to_vec())));
+            } else {
+                found.push((path, Some(std::fs::read(entry.path()).expect("a file"))));
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(fixture.root(), "", &mut found);
+    found.sort();
+    found
+}
+
+/// The tree as the close leaves [`closable`] and `own`, the files written after it: without what
+/// the setup brought, the issue template for findings among it, the README, the layout, and
+/// `nuc.toml` edited. The directory of the issue template stays, as the script's `rm -f` left it.
+fn closed_tree(own: &[&str]) -> Vec<(String, Option<Vec<u8>>)> {
+    let file = |path: &str, text: &str| (path.to_owned(), Some(text.as_bytes().to_vec()));
+    let dir = |path: &str| (path.to_owned(), None);
+    let mut tree = vec![
+        file("README.md", CLOSED_README),
+        file(
+            "CONTRIBUTING.md",
+            &CLOSE_CONTRIBUTING.replace(
+                "TEMPLATE-SETUP.md     # one-time template setup; delete it when the project is \
+                 yours\n",
+                "",
+            ),
+        ),
+        file("nuc.toml", CLOSED_TOML),
+        dir(".agents/"),
+        dir(".agents/skills/"),
+        dir(".agents/skills/other/"),
+        file(".agents/skills/other/SKILL.md", "# Other\n"),
+        dir(".github/"),
+        dir(".github/ISSUE_TEMPLATE/"),
+        file(".github/ISSUE_TEMPLATE/bug.md", "## Bug\n"),
+        dir(".github/workflows/"),
+        file(".github/workflows/checks.yml", GATE_JOB),
+        dir("docs/"),
+    ];
+    if cfg!(unix) {
+        tree.extend([dir(".claude/"), dir(".claude/skills/")]);
+    }
+    for path in own {
+        let mut at = String::new();
+        for part in path.split('/') {
+            at.push_str(part);
+            if at.len() < path.len() {
+                at.push('/');
+                tree.push(dir(&at));
+            }
+        }
+        tree.push(file(path, "# Ticket: the project's\n"));
+    }
+    tree.sort();
+    tree.dedup();
+    tree
+}
+
+// The core's case 3 after step 1, a 'Use this template' commit, and a ticket the project wrote
+// after it: the close removes the setup file, the setup's note and paragraph of the README, its
+// row in the Project Layout, its checks of nuc.toml and nothing else there, the skill with its
+// pointer, and the template's ticket and entry with the directories they leave empty; then the
+// adapter's part removes the issue template for findings. It keeps a NOTE block of the project's
+// own, the rest of .github/, and the project's ticket, and names each file it removed there and
+// kept. Tree and output are those the two scripts left and printed, the adapter's case 3 'alone'.
+#[test]
+fn close_removes_what_the_core_s_script_removed_and_keeps_the_project_s_own() {
+    let fixture = closable("setup-close");
+    fixture.commit("template");
+    fixture.write(OWN_TICKET, "# Ticket: the project's\n");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), CLOSED);
+    assert_eq!(stderr(&output), "");
+    assert_eq!(worktree(&fixture), closed_tree(&[OWN_TICKET]));
+    for file in [
+        "README.md",
+        "CONTRIBUTING.md",
+        ".github/workflows/checks.yml",
+    ] {
+        let text = std::fs::read_to_string(fixture.root().join(file)).expect("a file");
+        assert!(
+            !text.contains("TEMPLATE-SETUP.md") && !text.contains(CORE_SCRIPT),
+            "{file}: {text}"
+        );
+    }
+}
+
+// The core's case 3 on a setup file deleted by hand after the commit: the close removes the rest.
+// It is the adapter's case 3 'after-core' too, whose core's close removed the setup file first:
+// the adapter's part does not refuse without it, and ends the output.
+#[test]
+fn close_after_the_setup_file_was_deleted_by_hand_removes_the_rest() {
+    let fixture = closable("setup-close-by-hand");
+    fixture.commit("template");
+    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("the setup file");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(worktree(&fixture), closed_tree(&[]));
+    let last = CLOSED.lines().last().expect("the last line");
+    assert!(
+        stdout(&output).ends_with(&format!("{last}\n")),
+        "{}",
+        stdout(&output)
+    );
+}
+
+// A path of the template's plan the user deleted by hand after the commit is not there for the
+// script's '-e': the close names no removal of it.
+#[test]
+fn close_names_no_removal_of_a_template_s_file_deleted_by_hand() {
+    let fixture = closable("setup-close-ticket-by-hand");
+    fixture.commit("template");
+    fixture.write(OWN_TICKET, "# Ticket: the project's\n");
+    std::fs::remove_file(fixture.root().join(TEMPLATE_TICKET)).expect("the ticket");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let removed = format!("  removed: {TEMPLATE_TICKET}\n");
+    assert_eq!(stdout(&output), CLOSED.replace(&removed, ""));
+    assert_eq!(worktree(&fixture), closed_tree(&[OWN_TICKET]));
+}
+
+// A setup file that is a directory, which the script's 'rm -f' could not remove, stays, and the
+// close goes on.
+#[test]
+fn close_leaves_a_setup_file_that_is_a_directory() {
+    let fixture = closable("setup-close-setup-dir");
+    fixture.commit("template");
+    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("the setup file");
+    fixture.write("TEMPLATE-SETUP.md/in.md", "# In\n");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(fixture.root().join("TEMPLATE-SETUP.md/in.md").is_file());
+    assert!(!fixture.root().join(TEMPLATE_TICKET).exists());
+}
+
+// A README that is a directory is no file for the script's '-f': the close reads none, edits
+// none, and closes the rest.
+#[test]
+fn close_reads_no_readme_that_is_a_directory() {
+    let fixture = closable("setup-close-readme-dir");
+    std::fs::remove_file(fixture.root().join("README.md")).expect("the README");
+    fixture.write("README.md/in.md", "# In\n");
+    fixture.commit("template");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(fixture.root().join("README.md/in.md").is_file());
+    assert!(!fixture.root().join("TEMPLATE-SETUP.md").exists());
+}
+
+// A README that is a link inside the repository is edited at its target, as the script's 'cat >'
+// wrote through the link; the link stays.
+#[cfg(unix)]
+#[test]
+fn close_edits_a_linked_readme_at_its_target() {
+    let fixture = closable("setup-close-linked-readme");
+    fixture.write("docs/readme.md", CLOSE_README);
+    std::fs::remove_file(fixture.root().join("README.md")).expect("the README");
+    std::os::unix::fs::symlink("docs/readme.md", fixture.root().join("README.md")).expect("link");
+    fixture.commit("template");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let link = std::fs::read_link(fixture.root().join("README.md")).expect("the link stays");
+    assert_eq!(link, std::path::PathBuf::from("docs/readme.md"));
+    let text = std::fs::read_to_string(fixture.root().join("docs/readme.md")).expect("the target");
+    assert_eq!(text, CLOSED_README);
+}
+
+// A tree without .github/ runs no adapter's part of the close: the core's part closes alone, and
+// the output ends with its line, the adapter's line not printed.
+#[test]
+fn close_without_the_adapter_runs_the_core_s_part_alone() {
+    let fixture = closable("setup-close-no-adapter");
+    std::fs::remove_dir_all(fixture.root().join(".github")).expect("the adapter removed");
+    fixture.commit("template");
+    fixture.write(OWN_TICKET, "# Ticket: the project's\n");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let core = CLOSED
+        .strip_suffix("The GitHub adapter's part of the setup closed.\n")
+        .expect("the adapter's line ends the output");
+    assert_eq!(stdout(&output), core);
+    let mut tree = closed_tree(&[OWN_TICKET]);
+    tree.retain(|(path, _)| !path.starts_with(".github/"));
+    assert_eq!(worktree(&fixture), tree);
+}
+
+// The core's case 3 in an adoption: the project's ticket and a backlog entry of its own are in
+// an earlier commit and stay, named as kept; the template's ticket arrives with the setup file
+// and goes. A file the project commits after the template's commit stays too.
+#[test]
+fn close_in_an_adoption_keeps_what_the_project_wrote_before_and_after() {
+    let fixture = closable("setup-close-adoption");
+    let own_entry = "docs/backlog/own-entry.md";
+    let later = "docs/plan/later/01-later.md";
+    let template = [
+        "README.md",
+        "CONTRIBUTING.md",
+        "nuc.toml",
+        "TEMPLATE-SETUP.md",
+        TEMPLATE_TICKET,
+        TEMPLATE_ENTRY,
+    ];
+    let saved: Vec<(&str, Vec<u8>)> = template
+        .iter()
+        .map(|path| {
+            (
+                *path,
+                std::fs::read(fixture.root().join(path)).expect("a file"),
+            )
+        })
+        .collect();
+    for path in template {
+        std::fs::remove_file(fixture.root().join(path)).expect("removed for the first commit");
+    }
+    fixture
+        .write(OWN_TICKET, "# Ticket: the project's\n")
+        .write(own_entry, "# Ticket: the project's\n")
+        .commit("project");
+    for (path, bytes) in saved {
+        std::fs::write(fixture.root().join(path), bytes).expect("written back");
+    }
+    fixture.commit("adoption");
+    fixture
+        .write(later, "# Ticket: the project's\n")
+        .commit("later");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "The template's plan and backlog, under docs/plan/ and docs/backlog/:
+  removed: docs/backlog/the-templates-entry.md
+  removed: docs/plan/template-work/01-the-templates.md
+  kept: docs/backlog/own-entry.md
+  kept: docs/plan/later/01-later.md
+  kept: docs/plan/own/01-the-projects.md
+Template setup closed. Run the checks: the rule docs/template-identity names what the setup left open.
+The GitHub adapter's part of the setup closed.
+"
+    );
+    assert_eq!(
+        worktree(&fixture),
+        closed_tree(&[OWN_TICKET, own_entry, later])
+    );
+}
+
+// The core's case 3 and the adapter's: on a README that carries the template's title, and on a
+// copy no commit holds, or whose commits hold no setup file, the close exits 2 with the script's
+// words and its key, and changes nothing. The core's part refuses each before the adapter's part
+// writes: the issue template for findings stays, though the adapter's script refused no commit.
+#[test]
+fn close_refuses_the_template_s_title_and_a_copy_no_commit_holds() {
+    let title = closable("setup-close-title");
+    title.write(
+        "README.md",
+        &CLOSE_README.replace(
+            "# Fixture\n",
+            "# NUC — an Agentic, Specification-Oriented Starter Template\n",
+        ),
+    );
+    title.commit("template");
+    let uncommitted = closable("setup-close-uncommitted");
+    let unheld = closable("setup-close-unheld");
+    std::fs::remove_file(unheld.root().join("TEMPLATE-SETUP.md")).expect("the setup file");
+    unheld.commit("without the setup file");
+    unheld.write("TEMPLATE-SETUP.md", "# Template setup\n");
+    let commit = "nuc: no commit holds the copy of the template — commit it first, so the close \
+                  can tell the template's plan and backlog from the project's. \
+                  [setup/close:commit]\n";
+    for (fixture, want) in [
+        (
+            &title,
+            "nuc: the README still carries the template's title — close the setup after step 1. \
+             [setup/close:title]\n",
+        ),
+        (&uncommitted, commit),
+        (&unheld, commit),
+    ] {
+        let before = worktree(fixture);
+        let output = unchanged(fixture, &["--close"]);
+        assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+        assert_eq!(stderr(&output), want);
+        assert_eq!(stdout(&output), "");
+        assert_eq!(worktree(fixture), before, "the directories stay");
+    }
+}
+
+// A path the close would read or remove that resolves outside the repository refuses the close,
+// naming it, and nothing is changed, inside the repository or outside it (Q-12): a ticket of the
+// template's that links outside, the skill below a directory that does, the README, and the
+// adapter's issue template for findings below a directory that does.
+/// Verifies: Q-12
+#[cfg(unix)]
+#[test]
+fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
+    for (case, named) in [
+        ("ticket", TEMPLATE_TICKET),
+        ("skill", ".agents/skills/setup-project"),
+        ("readme", "README.md"),
+        ("adapter", FINDING_FORM),
+        ("setup", "TEMPLATE-SETUP.md"),
+        ("pointer", ".claude/skills/setup-project"),
+    ] {
+        let fixture = closable(&format!("setup-close-outside-{case}"));
+        fixture.commit("template");
+        let outside = fixture.beside("outside");
+        let _ = std::fs::remove_dir_all(&outside);
+        std::fs::create_dir_all(outside.join("skills/setup-project")).expect("outside");
+        std::fs::write(outside.join("file.md"), CLOSE_README).expect("outside");
+        std::fs::write(outside.join("skills/setup-project/SKILL.md"), "# Setup\n")
+            .expect("outside");
+        std::fs::write(outside.join("template-finding.md"), "## What\n").expect("outside");
+        let link = |path: &str, target: std::path::PathBuf| {
+            let at = fixture.root().join(path);
+            match std::fs::symlink_metadata(&at) {
+                Ok(meta) if meta.is_dir() => std::fs::remove_dir_all(&at).expect("removed"),
+                Ok(_) => std::fs::remove_file(&at).expect("removed"),
+                Err(_) => {}
+            }
+            std::os::unix::fs::symlink(target, at).expect("the link");
+        };
+        match case {
+            "ticket" => link(TEMPLATE_TICKET, outside.join("file.md")),
+            "skill" => link(".agents", outside.clone()),
+            "adapter" => link(".github/ISSUE_TEMPLATE", outside.clone()),
+            "setup" => link("TEMPLATE-SETUP.md", outside.join("file.md")),
+            "pointer" => link(
+                ".claude/skills/setup-project",
+                outside.join("skills/setup-project"),
+            ),
+            _ => link("README.md", outside.join("file.md")),
+        }
+        let before_outside = support::snapshot(&outside);
+        let before = worktree(&fixture);
+        let output = unchanged(&fixture, &["--close"]);
+        let after_outside = support::snapshot(&outside);
+        let _ = std::fs::remove_dir_all(&outside);
+        let err = stderr(&output);
+        assert_eq!(code(&output), Some(2), "{case}: {err}");
+        assert_eq!(stdout(&output), "", "{case}");
+        assert!(
+            err.starts_with(&format!("nuc: {named}: resolves outside the repository"))
+                && err.trim_end().ends_with("[setup/close:outside]"),
+            "{case}: {err}"
+        );
+        assert_eq!(worktree(&fixture), before, "{case}");
+        assert_eq!(after_outside, before_outside, "{case}");
+    }
+}
+
+// A write of the plan that fails once the close has written refuses it, `write`, and names what
+// it wrote before and what is left, and restores nothing: here a directory of the template's plan
+// the user may not write to.
+#[cfg(unix)]
+#[test]
+fn a_write_that_fails_refuses_the_close_and_names_what_was_written() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = closable("setup-close-write");
+    fixture.commit("template");
+    let dir = fixture.root().join("docs/plan/template-work");
+    let mode = std::fs::metadata(&dir).expect("a directory").permissions();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).expect("chmod");
+    // Where the user writes the directory all the same, as root does, the case decides nothing.
+    let probe = dir.join("probe");
+    if std::fs::write(&probe, "").is_ok() {
+        std::fs::remove_file(&probe).expect("the probe is removed");
+        std::fs::set_permissions(&dir, mode).expect("chmod");
+        return;
+    }
+    let output = setup(&fixture, &["--close"]);
+    std::fs::set_permissions(&dir, mode).expect("chmod");
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert_eq!(stdout(&output), "");
+    assert!(
+        err.starts_with(&format!("nuc: {TEMPLATE_TICKET}: "))
+            && err.contains(&format!(
+                "; written before it: TEMPLATE-SETUP.md, README.md, CONTRIBUTING.md, nuc.toml, \
+                 {TEMPLATE_ENTRY}; left: {TEMPLATE_TICKET}, docs/plan/template-work, docs/plan, \
+                 docs/backlog, .agents/skills/setup-project, .claude/skills/setup-project, \
+                 {FINDING_FORM};"
+            ))
+            && err.trim_end().ends_with("[setup/close:write]"),
+        "{err}"
+    );
+    assert!(!fixture.root().join("TEMPLATE-SETUP.md").exists());
+    assert!(fixture.root().join(TEMPLATE_TICKET).exists());
+}
+
+// A link at a path of the template's plan whose target outside the repository is missing is not
+// there for the script's '-e': the close leaves the link, refuses nothing, and makes nothing
+// outside.
+#[cfg(unix)]
+#[test]
+fn close_leaves_a_dangling_link_as_the_script_s_test_did_and_touches_nothing_outside() {
+    let fixture = closable("setup-close-dangling");
+    fixture.commit("template");
+    let outside = fixture.beside("outside-dangling");
+    let _ = std::fs::remove_dir_all(&outside);
+    std::fs::create_dir_all(&outside).expect("outside");
+    let ticket = fixture.root().join(TEMPLATE_TICKET);
+    std::fs::remove_file(&ticket).expect("removed");
+    std::os::unix::fs::symlink(outside.join("gone.md"), &ticket).expect("the link");
+    let output = setup(&fixture, &["--close"]);
+    let made = std::fs::read_dir(&outside).expect("outside").count();
+    let _ = std::fs::remove_dir_all(&outside);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(made, 0);
+    assert!(std::fs::symlink_metadata(&ticket).is_ok_and(|meta| meta.is_symlink()));
+    assert!(!fixture.root().join("TEMPLATE-SETUP.md").exists());
+}
+
+// A file the close edits is written beside it and renamed over it, keeping its mode: a hard link
+// to it from outside the repository keeps its bytes (Q-8), and a write that fails leaves the file
+// as it was and names it as left. Here a directory stands where the file beside the README goes.
+#[cfg(unix)]
+#[test]
+fn an_edited_file_is_replaced_keeping_its_mode_and_left_whole_where_its_write_fails() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = closable("setup-close-replace");
+    let readme = fixture.root().join("README.md");
+    std::fs::set_permissions(&readme, std::fs::Permissions::from_mode(0o640)).expect("chmod");
+    fixture.commit("template");
+    let outside = fixture.beside("outside-link");
+    let _ = std::fs::remove_file(&outside);
+    std::fs::hard_link(&readme, &outside).expect("the hard link");
+    let output = setup(&fixture, &["--close"]);
+    let kept = std::fs::read_to_string(&outside).expect("the outside file");
+    let _ = std::fs::remove_file(&outside);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(kept, CLOSE_README);
+    assert_eq!(
+        std::fs::read_to_string(&readme).expect("the README"),
+        CLOSED_README
+    );
+    let mode = std::fs::metadata(&readme)
+        .expect("the README")
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o640);
+
+    let fixture = closable("setup-close-unwritten");
+    fixture.commit("template");
+    std::fs::create_dir_all(fixture.root().join("README.md.nuc-tmp/in")).expect("the directory");
+    let output = setup(&fixture, &["--close"]);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(
+        err.starts_with("nuc: README.md: ")
+            && err.contains("; written before it: TEMPLATE-SETUP.md; left: README.md, ")
+            && err.contains("'git restore -- <path>' brings back each path written")
+            && err.trim_end().ends_with("[setup/close:write]"),
+        "{err}"
+    );
+    let readme = std::fs::read_to_string(fixture.root().join("README.md")).expect("the README");
+    assert_eq!(readme, CLOSE_README);
+}
+
+// A name under docs/plan/ that is no UTF-8, which the script's find printed as bytes, is not
+// decided: the close exits 2 and changes nothing. A file system that refuses such a name, as
+// APFS does, decides nothing here.
+#[cfg(unix)]
+#[test]
+fn close_refuses_a_name_of_no_utf_8_under_the_plan() {
+    use std::os::unix::ffi::OsStrExt;
+    let fixture = closable("setup-close-bytes");
+    fixture.commit("template");
+    let name = std::ffi::OsStr::from_bytes(b"own-\xff.md");
+    if std::fs::write(fixture.root().join("docs/plan").join(name), "x\n").is_err() {
+        return;
+    }
+    let output = unchanged(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(stderr(&output).contains("no UTF-8"), "{}", stderr(&output));
 }

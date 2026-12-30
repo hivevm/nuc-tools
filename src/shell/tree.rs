@@ -115,6 +115,26 @@ impl Tree {
         }
     }
 
+    /// Where the path resolves, which must lie inside the repository, else the refusal `outside`
+    /// words; none where nothing stands there. A link that resolves to nothing resolves as its
+    /// directory joined with its name, as removing it touches nothing beyond that directory.
+    pub(super) fn resolve_inside(
+        &self,
+        path: &Path,
+        outside: &dyn Fn() -> String,
+    ) -> Result<Option<PathBuf>, String> {
+        if let Ok(real) = self.resolve(path, outside)? {
+            return Ok(Some(real));
+        }
+        if fs::symlink_metadata(path).is_err() {
+            return Ok(None);
+        }
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+            return Ok(None);
+        };
+        Ok(self.resolve(dir, outside)?.ok().map(|dir| dir.join(name)))
+    }
+
     /// The text of a file `nuc` itself reads, which must be UTF-8.
     pub(super) fn read(&self, path: &Path) -> Result<Option<String>, String> {
         self.read_bytes(path)?

@@ -551,8 +551,15 @@ risky = [".github/", "src/core/**"]
   area of a `<area>/template-identity` rule that the rules of `nuc check` give on a view of the tree
   without `TEMPLATE-SETUP.md`, those about the setup file aside; each section of the specification
   that still reads `…`; step 7; and the adapter's step 6. Once the setup file is gone it prints that
-  the setup is done. This `nuc` does not close a setup yet: `--close` on a tree without the scripts
-  is a usage error. It exits 0 once the listing is printed and 2 on a usage error and each refusal.
+  the setup is done. `--close` removes, of the core's part, the setup file, the README's note and
+  paragraph that point at it, its row in the Project Layout, each `[[check]]` table of `nuc.toml`
+  labelled `Setup `, the setup skill with its pointer, and the files under `docs/plan/` and
+  `docs/backlog/` that the commit of the setup file added. It prints each file removed and kept
+  there. Of the adapter's part, it removes `.github/ISSUE_TEMPLATE/template-finding.md` and prints
+  that the adapter's part closed. It refuses the template's title, a setup file no commit holds,
+  and a path outside the repository, each before its first write. A write that fails names what
+  was written and what is left. It exits 0 once the listing is printed or the setup is closed, and
+  2 on a usage error and each refusal.
 - `nuc blobs <list>` writes a blob list from the files of the working tree
   ([API-blob-lists-written-and-pinned](docs/adr/API-blob-lists-written-and-pinned.md)).
   `docs/adr/NUC.blobs`

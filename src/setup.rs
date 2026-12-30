@@ -2,12 +2,14 @@
 //! v0.18.0 did, the core's `.agents/skills/setup-project/setup.sh` and then the GitHub adapter's
 //! (API-setup-reads-the-repository-itself, G-13). This module is the core's part: the arguments,
 //! the refusal of a tree that still ships a script, and what `--open` lists of the core's steps,
-//! read from values the shell hands it. It names no file of the host (NUC-host-is-an-adapter §5);
-//! the adapter's part is [`github`], which the shell runs after this one.
+//! read from values the shell hands it; [`close`] plans the core's part of `--close`. It names no
+//! file of the host (NUC-host-is-an-adapter §5); the adapter's part is [`github`], which the shell
+//! runs after this one.
 //!
 //! The script's awk, grep, and sed read bytes, so every reading here is of bytes, as in the C
 //! locale: a byte of no UTF-8 passes through as it was.
 
+pub mod close;
 pub mod github;
 
 use crate::bash::{awk_lines, sed_lines};
@@ -32,9 +34,6 @@ pub const USAGE: &str = "usage: nuc setup --open|--close [--repo <path>]";
 
 /// The reason of the refusal of a tree that still ships a setup script.
 pub const SCRIPT_REASON: &str = "script";
-
-/// The reasons of the refusals of `nuc setup`, each under `setup/<mode>`.
-pub const REASONS: &[&str] = &[SCRIPT_REASON];
 
 /// The line `--open` prints once the setup file is gone, the script's.
 pub const DONE: &str =
@@ -65,6 +64,20 @@ impl Mode {
     /// The rule ID of the keys of the mode's refusals, `setup/<mode>`.
     pub fn key(self) -> String {
         format!("setup/{}", self.name())
+    }
+
+    /// The reasons of the mode's refusals, each under [`Mode::key`].
+    pub fn reasons(self) -> &'static [&'static str] {
+        match self {
+            Self::Open => &[SCRIPT_REASON],
+            Self::Close => &[
+                SCRIPT_REASON,
+                close::TITLE_REASON,
+                close::COMMIT_REASON,
+                close::OUTSIDE_REASON,
+                close::WRITE_REASON,
+            ],
+        }
     }
 }
 

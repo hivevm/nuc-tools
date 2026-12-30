@@ -19,7 +19,7 @@ setup.
 
 ## Blocked by
 
-- docs/plan/port-template-bash/09-setup-close-of-the-adapter.md
+- None (can start immediately)
 
 ## Mode
 

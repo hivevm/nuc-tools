@@ -301,6 +301,17 @@ fn in_setup_unfiltered(bait: &Bait) {
     in_setup(bait);
 }
 
+/// The checkout on `main` with the setup file and a backlog entry committed, and a signed commit on
+/// top, so that `nuc setup --close` finds the commit of the setup file through a log that meets a
+/// signature, lists what it added, and closes the setup.
+fn closable(bait: &Bait) {
+    bait.checkout
+        .write("TEMPLATE-SETUP.md", "# Setup\n")
+        .write("docs/backlog/entry.md", "# Entry\n")
+        .commit("Template");
+    signed_commit(bait);
+}
+
 /// [`on_release`] v0.16.0, from which every sensor reports.
 fn on_floor(bait: &Bait) {
     on_release(bait, "v0.16.0");
@@ -1078,6 +1089,15 @@ const ROWS: &[Row] = &[
         &["attributes"],
         0,
         "\n  - docs/wide.md:",
+    ),
+    // `nuc setup --close` reads the commit of the setup file and what it added through git, and
+    // runs nothing of the tree (API-setup-reads-the-repository-itself).
+    row(
+        &["setup", "--close"],
+        closable,
+        &[],
+        0,
+        "  removed: docs/backlog/entry.md\n",
     ),
     row(
         &["explain", "docs/template-release"],

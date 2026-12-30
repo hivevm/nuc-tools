@@ -537,7 +537,7 @@ fn run_keys() -> Vec<(String, String)> {
     keys.extend(keyed(nuc::blobs::RUN, nuc::blobs::RUN_REASONS));
     keys.extend(keyed(nuc::budget::RUN, nuc::budget::RUN_REASONS));
     for mode in [nuc::setup::Mode::Open, nuc::setup::Mode::Close] {
-        keys.extend(keyed(&mode.key(), nuc::setup::REASONS));
+        keys.extend(keyed(&mode.key(), mode.reasons()));
     }
     keys
 }

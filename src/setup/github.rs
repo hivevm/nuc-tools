@@ -1,13 +1,16 @@
 //! The GitHub adapter's part of `nuc setup`, as the template's `.github/scripts/setup.sh` of
 //! v0.18.0 did it, run after the core's part where the tree holds `.github/`
 //! (API-setup-reads-the-repository-itself §3, NUC-host-is-an-adapter §2). Its `--open` lists step 6
-//! while the setup file exists.
+//! while the setup file exists; its `--close` plans the removal of the issue template for findings
+//! about the template (§7), which the shell writes after the core's plan.
 
 use std::sync::OnceLock;
 
 use regex::bytes::Regex;
 
 use crate::bash::awk_lines;
+
+use super::close::{Plan, Step};
 
 /// The adapter's setup script, which a tree `nuc setup` runs on no longer ships.
 pub const SCRIPT: &str = ".github/scripts/setup.sh";
@@ -17,6 +20,14 @@ pub const WORKFLOW: &str = ".github/workflows/checks.yml";
 
 /// The README, whose commands step 6 reads.
 pub const README: &str = "README.md";
+
+/// The issue template for findings about the template, which the close removes: a finding goes
+/// to the template's repository, not to the project's (NUC-template-learns-from-projects §6).
+pub use crate::identity::FINDING_FORM;
+
+/// The line the adapter's part of the close ends with, the script's
+/// (API-setup-reads-the-repository-itself §10).
+pub const CLOSED: &str = "The GitHub adapter's part of the setup closed.";
 
 /// The line of step 6, the script's.
 pub const STEP_6: &str =
@@ -31,6 +42,18 @@ pub fn open(readme: Option<&[u8]>, workflow: Option<&[u8]>) -> Vec<Vec<u8>> {
             vec![STEP_6.as_bytes().to_vec()]
         }
         _ => Vec::new(),
+    }
+}
+
+/// The adapter's part of `--close` planned: the issue template for findings about the template
+/// removed, and the script's last line (API-setup-reads-the-repository-itself §7). It runs only
+/// after the core's part has planned, whose refusals stand for the command, the template's title
+/// among them (§8). The script removed itself and its self-test too; a tree `nuc setup` runs on
+/// ships neither (§2).
+pub fn close() -> Plan {
+    Plan {
+        steps: vec![Step::Remove(FINDING_FORM.to_owned())],
+        lines: vec![CLOSED.as_bytes().to_vec()],
     }
 }
 
@@ -209,6 +232,14 @@ mod tests {
             open(None, Some(JOB.as_bytes())),
             [STEP_6.as_bytes().to_vec()]
         );
+    }
+
+    // The close removes the issue template for findings and ends with the script's line.
+    #[test]
+    fn the_close_removes_the_form_for_findings() {
+        let plan = close();
+        assert_eq!(plan.steps, [Step::Remove(FINDING_FORM.to_owned())]);
+        assert_eq!(plan.lines, [CLOSED.as_bytes().to_vec()]);
     }
 
     // The gate step needs a blank after `gate`, which a step of one line ending there lacks; a
