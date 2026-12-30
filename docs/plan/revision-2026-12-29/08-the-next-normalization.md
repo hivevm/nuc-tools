@@ -3,9 +3,9 @@
 ## What to build
 
 Accepted ADRs change only by a successor or a normalization
-(NUC-decisions-are-proposed-then-accepted §6, §8). The take-up of v0.18.0 (#283) left these texts
-for the next normalization, each named in its hand-off or found by the design revision of
-take-up-v0-18-0. Line numbers are those of `main` at 2095467c.
+(NUC-decisions-are-proposed-then-accepted §6, §8). The take-up of v0.18.0 (#283) and the port of the
+template's bash (port-template-bash) left these texts for the next normalization, each named in
+its hand-off or found by a design revision. Line numbers are those of `main` at 2095467c.
 
 - **SEC-gates-run-a-released-nuc**, *Enforcement*, line 176: `check-gates.sh` skips the pinned
   hooks "through `.agents/lib/pin.sh`". Template release v0.18.0 deleted that library, and the
@@ -25,14 +25,24 @@ take-up-v0-18-0. Line numbers are those of `main` at 2095467c.
   name the coverage of the successor, which #283 landed, and the wording of `hooks/pin`
   (ticket 04). A restatement states the ADR as it stands in force.
 
+- **API-sensors-ported-settings-read-inside**: its title repeats word for word the title of
+  API-sensors-ported-settings-through-gh, superseded by API-sensors-ported-settings-read-inside.
+  So its index row does not say what it adds: the two differences from the script its review named
+  (hand-off 557817ce, #296, *Unsure*). The design revision of port-template-bash took this entry
+  over.
+- **API-setup-close-names-side-effects**, line 21: its *Context* says "The plan is
+  `docs/plan/port-template-bash/`.", a plan its design revision closed on 2026-12-30. The fix
+  reads "The plan was …, closed by its design revision".
+
 A normalization runs only on the human's instruction, through the skill `normalize`. This ticket
 holds the list until then; the normalization deletes it.
 
 ## Acceptance criteria
 
 - [ ] Given the human's instruction to normalize, when the new series lands, then none of the texts
-      above names a deleted file as read, names the successor where history meant the old ADR, or
-      leaves a line short in the middle of a paragraph.
+      above names a deleted file as read, names the successor where history meant the old ADR,
+      leaves a line short in the middle of a paragraph, or carries a title that says nothing of
+      what it adds to its predecessor.
 
 ## Read first
 

@@ -26,11 +26,12 @@ runs as a hook, or CI. What crosses its boundary:
   directory; for `nuc upgrade`, the template's release tags a maintainer
   fetched into `refs/template/`; for `nuc remap`, its map, read from the working directory, inside
   the repository or outside it; for `nuc branch`, the refs and objects its fetch brings from the
-  remote `origin`, or from the remote the claim names; and for `nuc gate`, the range `--ci` hands
+  remote `origin`, or from the remote the claim names; for `nuc sense repo-settings`, the lines
+  and the exit of each call it hands `gh`; and for `nuc gate`, the range `--ci` hands
   it, `nuc.toml` with its declared checks, `checks.yml`, the README's release, the list `nuc`
   carries, `NUC_GATE_JOBS`, `NUC_GATE_LOCK` and `NUC_GATE_LOCK_HOLDER` for its lock, the commits and
   changed paths of the range, and the output and exit code of each declared program. The tree, the
-  tags, the fetched refs, and the transcripts are untrusted input.
+  tags, the fetched refs, the transcripts, and what `gh` prints are untrusted input.
 - **Out:** the findings on the standard output, or the measures of `nuc measure`; the summary, the
   notices of a hook, and every refusal on the standard error; and the exit code. `nuc check` and
   `nuc measure` write no file and keep no state; `nuc hook pre-push` keeps the record of green trees
@@ -54,9 +55,10 @@ runs as a hook, or CI. What crosses its boundary:
   the bash of the last runner of v0.15.0, which the rules are held to; the reference shims, which
   have `nuc gate` run the project's checks where `nuc hook` answers that they run; the release
   workflow, which publishes the binaries the Action installs; the remote `origin` that `nuc branch`
-  fetches from, and the remote a claim pushes to; and `hivevm/features`, which is to take each
-  release into a Dev Container Feature under `ghcr.io/hivevm/features`, by its own record, and to
-  which nothing here writes.
+  fetches from, and the remote a claim pushes to; the GitHub CLI `gh`, which `nuc sense
+  repo-settings` starts on instruction and which alone asks the host's API; and `hivevm/features`,
+  which is to take each release into a Dev Container Feature under `ghcr.io/hivevm/features`, by
+  its own record, and to which nothing here writes.
 
 The host crosses the boundary through its adapter alone: what the host reads and the scripts
 that call it, on GitHub under `.github/`. The core of the template, the git hooks and the scripts
@@ -370,7 +372,9 @@ golden path and the test pattern an agent copies from are named here.
   rule-load, `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and
   the shell runs no script of the tree and compares no blob. It exits 2 where the port refuses
   ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)). The
-  template's sensors that need a process other than git or the network are none of them
+  one ported sensor that needs a process other than git, and the network with it, is
+  repo-settings, through `shell::gh`; red-commits, which runs the checks of each commit, is not
+  ported
   ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
   ([API-upgrade-merges-rules-and-setup](adr/API-upgrade-merges-rules-and-setup.md)): from the
@@ -445,7 +449,8 @@ golden path and the test pattern an agent copies from are named here.
   the core of `nuc upgrade` does. `src/setup/github.rs` plans the adapter's part, the removal of
   the issue template for findings. `shell::setup` reads those values and adds the adapter's plan
   where the tree holds `.github/`. It refuses each path of either that resolves outside the
-  repository, and then writes both in order, so a refusal of either part writes nothing.
+  repository, and each path that stands beside a file it edits, and then writes both in order, so
+  a refusal of either part writes nothing. It writes each file through `shell::whole`.
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
   ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)).
@@ -675,7 +680,10 @@ golden path and the test pattern an agent copies from are named here.
   without the network (Q-7 to Q-12); the fixtures of `nuc upgrade`, a template repository with an
   annotated tag per release and a project derived from it, are built by
   `tests/support/upgrade.rs`; and `tests/contract.rs` holds the command line's contract and the
-  rule IDs that stay (G-6). `tests/formats.rs` and `tests/measure.rs` run `--format` and
+  rule IDs that stay (G-6), with the cases of the template's self-tests of the repository
+  settings sensor, against the stand-in of `gh` that `examples/gh_stand_in.rs` builds on every
+  platform of Q-4, and of the two setup scripts, in `tests/contract/repo_settings.rs` and
+  `tests/contract/setup.rs`. `tests/formats.rs` and `tests/measure.rs` run `--format` and
   `nuc measure` end to end, `tests/remap.rs` runs each case of the template's `test-remap.sh` of
   v0.17.0 against `nuc remap`, and `tests/git_cli.rs` runs git under the cleared environment against
   the keys `tests/git_cli.neutralized` lists; `tests/fixtures.rs` runs the fixture helpers under a
