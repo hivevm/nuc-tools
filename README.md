@@ -353,12 +353,12 @@ risky = [".github/", "src/core/**"]
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-ported-settings-through-gh](docs/adr/API-sensors-ported-settings-through-gh.md)):
+  ([API-sensors-ported-settings-read-inside](docs/adr/API-sensors-ported-settings-read-inside.md)):
   `action-refs`, `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`,
   `review-binding`, `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the
   words a session starts from through `nuc`'s port of `binding-adrs` where the tree's script and its
   libraries are the template's
-  ([API-sensors-ported-settings-through-gh](docs/adr/API-sensors-ported-settings-through-gh.md)).
+  ([API-sensors-ported-settings-read-inside](docs/adr/API-sensors-ported-settings-read-inside.md)).
   `binding-adrs` takes two options of `nuc`'s own, which no bash parity holds: `--compact`, in place
   of `--sections`, prints each ADR that names a path as its `We will` sentence and the headings of
   its clauses, and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the

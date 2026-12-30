@@ -1,4 +1,4 @@
-//! Verifies: API-sensors-ported-settings-through-gh
+//! Verifies: API-sensors-ported-settings-read-inside
 
 use super::*;
 

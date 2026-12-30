@@ -2,7 +2,7 @@
 //! template script's self-test of v0.18.0, with the answers its stand-in gave, and the calls, the
 //! working directory, and the environment the stand-in sees. The stand-in is the example
 //! `gh_stand_in`, which `cargo test` builds on every platform.
-//! Verifies: API-sensors-ported-settings-through-gh, SEC-checks-and-gh-spawned-directly, G-12
+//! Verifies: API-sensors-ported-settings-read-inside, SEC-checks-and-gh-spawned-directly, G-12
 
 use std::path::{Path, PathBuf};
 use std::process::Output;

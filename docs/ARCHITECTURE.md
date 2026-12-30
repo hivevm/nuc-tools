@@ -308,8 +308,8 @@ golden path and the test pattern an agent copies from are named here.
   `nuc`'s own that `sense::OWN` names: no bash, no parity row, and from the floor on;
   `sense::citations::report` takes the markers, the record, and the base as values, and reads them
   as traceability/coverage does
-  ([API-sensors-ported-settings-through-gh](adr/API-sensors-ported-settings-through-gh.md)). Six of
-  the ported take only the values the shell gathered: binding-adrs takes the file and the diff of
+  ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)). Six
+  of the ported take only the values the shell gathered: binding-adrs takes the file and the diff of
   each path `binding_adrs::checked_paths` names, and the file of each ADR `binding_adrs::superseded`
   names, which the shell reads before the report, and for its own `--adr` the files of the ADRs
   named ([API-binding-adrs-prints-compact](adr/API-binding-adrs-prints-compact.md)); rule-load takes
@@ -328,7 +328,7 @@ golden path and the test pattern an agent copies from are named here.
   where git exits 0, none on any other exit; its output read whatever git exits with, refused where
   git failed after it wrote; and `merge-base` read as none where it exits 1 without output, refused
   on any other failure. The *Core* of
-  [API-sensors-ported-settings-through-gh](adr/API-sensors-ported-settings-through-gh.md) allows
+  [API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md) allows
   that where gathering up front would read more than the bash and no value of the core can tell the
   shell what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
@@ -364,9 +364,9 @@ golden path and the test pattern an agent copies from are named here.
   reports alike from the floor on ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)). For
   rule-load, `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and
   the shell runs no script of the tree and compares no blob. It exits 2 where the port refuses
-  ([API-sensors-ported-settings-through-gh](adr/API-sensors-ported-settings-through-gh.md)). The
+  ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)). The
   template's sensors that need a process other than git or the network are none of them
-  ([API-sensors-ported-settings-through-gh](adr/API-sensors-ported-settings-through-gh.md)).
+  ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
   ([API-upgrade-merges-rules-and-setup](adr/API-upgrade-merges-rules-and-setup.md)): from the
   README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of

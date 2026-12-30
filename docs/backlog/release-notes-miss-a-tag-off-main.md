@@ -10,4 +10,4 @@ merge since 0.16.0.
 The fix: a choice for the maintainer. `--since source/vX.Y.Z` names the last release by hand. The
 sensor could also take the newest tag whose commit, or whose commit's parent, `HEAD` holds, which a
 derived project with the same release form would want too; that changes a ported sensor of
-API-sensors-ported-settings-through-gh and so asks for its own decision.
+API-sensors-ported-settings-read-inside and so asks for its own decision.

@@ -2,11 +2,11 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are those the bash sensors printed on twins of the fixtures.
-//! Verifies: API-command-line-explains-clauses, API-sensors-ported-settings-through-gh, G-9
+//! Verifies: API-command-line-explains-clauses, API-sensors-ported-settings-read-inside, G-9
 
 mod support;
 
-/// `nuc sense repo-settings` against a stand-in of `gh` (API-sensors-ported-settings-through-gh).
+/// `nuc sense repo-settings` against a stand-in of `gh` (API-sensors-ported-settings-read-inside).
 #[path = "contract/repo_settings.rs"]
 mod repo_settings;
 
@@ -556,7 +556,7 @@ fn branch_keys() -> Vec<(String, String)> {
 }
 
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
-/// Verifies: API-toml-minimum-rules-workflows, API-sensors-ported-settings-through-gh
+/// Verifies: API-toml-minimum-rules-workflows, API-sensors-ported-settings-read-inside
 /// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
@@ -1027,7 +1027,7 @@ fn rule_load_refused(result: Result<String, String>, key: &str) -> String {
 /// drops of a proposed successor and the prose of an ADR in force among it; the skills follow,
 /// largest first, a hidden one, one without `SKILL.md`, and one whose `SKILL.md` is a directory
 /// left out.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s() {
     let fixture = rule_load_fixture("rule-load-report");
@@ -1070,7 +1070,7 @@ fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s
     );
 }
 
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     let fixture = rule_load_fixture("rule-load-bare");
@@ -1086,7 +1086,7 @@ fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
 /// On a tree of v0.16.0 or later, or of `unreleased`, the sensor compares no blob and runs no
 /// script of the tree: it reports with `nuc`'s port, whether the binding ADRs sensor is another
 /// file or none. A tree with the runner is refused at the floor, and runs nothing either.
-/// Verifies: API-sensors-ported-settings-through-gh, API-floor-at-v0-16-0, Q-7
+/// Verifies: API-sensors-ported-settings-read-inside, API-floor-at-v0-16-0, Q-7
 #[test]
 fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
     let fixture = rule_load_fixture("rule-load-list");
@@ -1125,7 +1125,7 @@ fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
 
 /// The bash reports 56 words on both trees, its binding ADRs sensor 53; `nuc`'s port refuses each,
 /// and the sensor exits 2 with its own key, the port's in its message.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
     for (name, file, text, key) in [
@@ -1156,7 +1156,7 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
 }
 
 /// The bash's awk prints `a` of a skill named `a b`.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn rule_load_refuses_a_skill_whose_name_awk_splits() {
     let fixture = rule_load_fixture("rule-load-skill-name");
@@ -1166,7 +1166,7 @@ fn rule_load_refuses_a_skill_whose_name_awk_splits() {
 
 /// What the bash reads through a link outside the repository, or as 0 words since it cannot read
 /// it, is not decided.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[cfg(unix)]
 #[test]
 fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
@@ -1211,7 +1211,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
 
 /// A skill's name that is no UTF-8 is not decided. On Linux alone, whose file systems take such a
 /// name, where APFS refuses it.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[cfg(target_os = "linux")]
 #[test]
 fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
@@ -1240,7 +1240,7 @@ fn sensor_refused(fixture: &Fixture, key: &str, args: &[&str]) -> String {
 
 /// A base that resolves to no commit is not decided by a sensor that reads a change, where the
 /// bash exits 2.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn a_base_that_resolves_to_no_commit_is_not_decided() {
     let fixture = project("sense-ref", RELEASE_LINE, LINE);
@@ -1261,7 +1261,7 @@ fn a_base_that_resolves_to_no_commit_is_not_decided() {
 /// A file a sensor reads that holds a NUL byte, which the bash's awk and grep do not read as they
 /// read the other bytes, is not decided: the overview of `revision-due`, a ticket of
 /// `plan-frontier`, and a file of rules of `plain-rules` that the working tree adds.
-/// Verifies: API-sensors-ported-settings-through-gh, Q-1
+/// Verifies: API-sensors-ported-settings-read-inside, Q-1
 #[test]
 fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
     let fixture = project("sense-nul-overview", RELEASE_LINE, "\0");
@@ -1277,7 +1277,7 @@ fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
 
 /// The directory of the workflows that resolves outside the repository is not listed, and
 /// `action-refs` is not decided.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[cfg(unix)]
 #[test]
 fn action_refs_refuses_workflows_outside_the_repository() {
@@ -1293,7 +1293,7 @@ fn action_refs_refuses_workflows_outside_the_repository() {
 /// A name git gives that is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// the sensor would read by it: a branch `backlog` reads the entries of, and a file of rules. On
 /// Linux alone, whose file systems take such a name.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[cfg(target_os = "linux")]
 #[test]
 fn a_path_git_names_that_is_no_utf_8_is_not_decided() {
@@ -1520,7 +1520,7 @@ tokens 120 + 3400 cached
 /// as the bash of v0.15.0, the repeats and the tokens of each merge, and alike where the README
 /// says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the same
 /// under two time zones, since git gives the times in seconds since the epoch.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn work_measures_reports_the_merges_as_the_bash() {
     for release in ["v0.16.0", "unreleased"] {
@@ -1542,7 +1542,7 @@ fn work_measures_reports_the_merges_as_the_bash() {
 /// hand-off commit of its branch, else from the merge message, and says where neither has it; the
 /// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
 /// `--since` a name that is no tag exits 2.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
     let fixture = merges_fixture("sense-notes", "v0.16.0");
@@ -1591,7 +1591,7 @@ fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
 /// A tag whose name is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// release-notes would read the merges since it: exit 2 with `[sense/release-notes:name]`, where
 /// the bash reports.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[cfg(unix)]
 #[test]
 fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
@@ -1634,7 +1634,7 @@ fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
 /// The hand-off commit of review-binding is no merge: a merge with a
 /// `Reviewed-tree:` trailer between the base and the head binds nothing, as the bash's
 /// `git rev-list --no-merges` leaves it out.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn review_binding_reads_no_merge_as_the_hand_off_commit() {
     let fixture = Fixture::project("sense-rb-merge", CONFIG, RELEASE_LINE);
@@ -1667,7 +1667,7 @@ fn review_binding_reads_no_merge_as_the_hand_off_commit() {
 
 /// Without main, `nuc sense work-measures` reads no merge, and without a tag `v*` that `HEAD`
 /// holds, `nuc sense release-notes` reads none, as their bash says.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
     let fixture = merges_fixture("sense-nothing", "v0.16.0");
@@ -4096,7 +4096,7 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     );
 }
 
-/// The twelve sensors API-sensors-ported-settings-through-gh ports, and `citations`, its sensor of
+/// The twelve sensors API-sensors-ported-settings-read-inside ports, and `citations`, its sensor of
 /// `nuc`'s own, are known to `nuc sense`: none is refused as unknown, and the one it leaves to the
 /// bash is refused as unknown by
 /// `the_sensor_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
@@ -4128,7 +4128,7 @@ fn every_sensor_the_adr_ports_is_known() {
             stderr(&output)
         );
         // The repository settings sensor reports nothing on a tree without `.github/`, as this
-        // one is, and says so (API-sensors-ported-settings-through-gh).
+        // one is, and says so (API-sensors-ported-settings-read-inside).
         if name == "repo-settings" {
             assert!(
                 stderr(&output).contains("the tree has no .github/"),
@@ -4670,7 +4670,7 @@ fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given() {
 
 /// `--hand-off <file>` is an argument the sensor does not read, and `nuc sense` exits 2 before it
 /// tests the file, as the bash does.
-/// Verifies: API-sensors-ported-settings-through-gh, Q-12
+/// Verifies: API-sensors-ported-settings-read-inside, Q-12
 #[test]
 fn review_binding_refuses_a_hand_off_file() {
     let fixture = review_project("sense-review-commit-file");
@@ -9556,7 +9556,7 @@ fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
 /// exactly the arguments `nuc sense` takes: for each sensor and each shape of arguments,
 /// `nuc sense` exits 2 where `takes` refuses them, and otherwise decides. `--repo`, which
 /// `nuc sense` takes for every command and no runner's line passes, is left out.
-/// Verifies: API-gate-runs-lists-per-release, API-sensors-ported-settings-through-gh
+/// Verifies: API-gate-runs-lists-per-release, API-sensors-ported-settings-read-inside
 #[test]
 fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
     let fixture = project("sense-takes", README, LINE);
@@ -12344,7 +12344,7 @@ fn accepted_adr(fixture: &Fixture, id: &str, enforcement: &str) {
 /// one file marked `(1 file)`, and no file that mentions the ADR without a marker. An exempt ADR is
 /// shown as not mechanically decidable, and one no file cites still has its line; it exits 0 and
 /// writes nothing but the report on the standard output.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn nuc_sense_citations_names_the_files_that_cite_each_accepted_adr() {
     let fixture = Fixture::project("sense-citations", CONFIG, RELEASE_LINE);
@@ -12394,7 +12394,7 @@ fn nuc_sense_citations_names_the_files_that_cite_each_accepted_adr() {
 /// On a derived tree, a `NUC-` ADR that traceability/coverage counts as cited by the tests of nuc,
 /// whose file is the blob `docs/adr/NUC.blobs` lists, is shown as cited by nuc, though no file of
 /// the tree cites it; markers nuc cannot read refuse the run with their key.
-/// Verifies: API-sensors-ported-settings-through-gh
+/// Verifies: API-sensors-ported-settings-read-inside
 #[test]
 fn nuc_sense_citations_shows_an_adr_cited_by_nuc_and_refuses_unread_markers() {
     let fixture = Fixture::project("sense-citations-nuc", CONFIG, RELEASE_LINE);

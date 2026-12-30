@@ -1,6 +1,6 @@
 //! `nuc sense repo-settings`: the settings of the host's repository that differ from *Repository
 //! settings* of `CONTRIBUTING.md`, as the template's `.github/scripts/sensor-repo-settings.sh` of
-//! v0.18.0 reports them (API-sensors-ported-settings-through-gh, G-12). The shell asks `gh` the
+//! v0.18.0 reports them (API-sensors-ported-settings-read-inside, G-12). The shell asks `gh` the
 //! script's calls, each with the script's expression for `--jq`, and hands the core the lines `gh`
 //! printed and whether it succeeded; the core reads no JSON and writes the script's report.
 
@@ -17,7 +17,7 @@ pub const SENSOR: Sensor = Sensor {
               from Repository settings of CONTRIBUTING.md, and exits 0 whatever differs. \
               Without gh on the PATH, or where gh resolves no repository, it is not decided. A \
               tree without .github/ reports nothing. It takes no --require.",
-    decides: &["API-sensors-ported-settings-through-gh"],
+    decides: &["API-sensors-ported-settings-read-inside"],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[GH, REPO, "file", "git", super::RELEASE, super::FLOOR],
@@ -109,7 +109,7 @@ pub fn resolved(view: &Answer) -> Option<String> {
 /// reports nothing.
 pub fn without_adapter_note() -> String {
     "nuc sense repo-settings: the tree has no .github/, so no repository of GitHub is asked and \
-     nothing is reported (API-sensors-ported-settings-through-gh)\n"
+     nothing is reported (API-sensors-ported-settings-read-inside)\n"
         .to_owned()
 }
 
