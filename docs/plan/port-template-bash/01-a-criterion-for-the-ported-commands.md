@@ -12,8 +12,8 @@ chooses. It names the accepted ADRs the change would move.
 
 - [ ] Given the draft, when the human reads it, then it names the criterion text, where it stands,
       and each accepted ADR whose basis it moves.
-- [ ] Given the human's answer, when it is to land, then the human lands it, and the tests of
-      tickets 03, 04, 07, and 08 cite the criterion with their `Verifies:` markers.
+- [ ] Given the human's answer, when it is to land, then the human lands it, and the spec of this
+      plan names the criterion under *Goals served* in place of the note that none does.
 
 ## Read first
 

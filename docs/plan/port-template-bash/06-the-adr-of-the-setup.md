@@ -8,6 +8,17 @@ core's part names no file of the host. It decides the options, what each mode pr
 the refusals, the exit codes, which repository the command acts on, and each way it differs from the
 two scripts.
 
+The template's comment on nuc-tools#288 proposes points the ADR decides, each taken or rejected with
+its reason:
+
+- the adapter's part runs where the tree carries `.github/`;
+- `--open` reads the rules in-process on a view of the tree without the setup file, with no copy;
+- the close's core asks and acts through a trait, as ARCH-branch-cores-act-through-shell decides for
+  `nuc branch`, and refuses before its first write;
+- Q-8 and Q-12 hold for every path the close removes;
+- the command refuses, with exit 2 and the script's name, on a tree that still ships the core's
+  setup script.
+
 ## Acceptance criteria
 
 - [ ] Given the draft, when `nuc gate` runs, then the plain rules sensor names no long sentence in
@@ -21,7 +32,7 @@ two scripts.
 - The scripts and self-tests at template release v0.18.0: `.agents/skills/setup-project/setup.sh`,
   its `test-setup.sh`, `.github/scripts/setup.sh`, and its `test-setup.sh`; `TEMPLATE-SETUP.md`.
 - The template's NUC-host-is-an-adapter §2, §5, NUC-checks-run-by-nuc §5; this repository's
-  API-remap-names-its-differences.
+  API-remap-names-its-differences and ARCH-branch-cores-act-through-shell.
 - Skill: `propose-adr`.
 
 ## Blocked by

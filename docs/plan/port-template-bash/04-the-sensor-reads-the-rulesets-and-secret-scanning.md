@@ -11,7 +11,8 @@ hold, each named by what it decides.
 ## Acceptance criteria
 
 - [ ] Given each case of the script's self-test at template release v0.18.0, when the sensor runs on
-      its fixture answers, then it prints the line and exits with the code the case expects.
+      the lines its stand-in of `gh` answers, then it prints the line and exits with the code the
+      case expects.
 - [ ] Given a list of required checks longer than a pipe holds, when the sensor compares it, then it
       reports nothing that does not differ.
 - [ ] Given a token that cannot read secret scanning, when the sensor runs, then the report says it
@@ -32,5 +33,5 @@ hold, each named by what it decides.
 
 ## Mode
 
-with the human: the reading of rulesets is the part the script's self-test could not run, since it
-needs gh's `--jq`; its JSON is new ground.
+with the human: what the `--jq` expressions make of GitHub's JSON is the part the script's self-test
+could not run; the human reviews them against a real repository.

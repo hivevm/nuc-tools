@@ -18,7 +18,8 @@ is gone it lists nothing. The cases of `--open` of both self-tests hold.
 
 ## Read first
 
-- Touches: `src/`, `tests/contract.rs`
+- Touches: `src/main.rs`, `src/shell/mod.rs`, `src/host.rs`, `src/rules/`, a new core module of the
+  setup under `src/`, `tests/contract.rs`
 - The ADR of ticket 06.
 - The seam: the contract tests of `nuc branch claim`, against fixture repositories with real git.
 

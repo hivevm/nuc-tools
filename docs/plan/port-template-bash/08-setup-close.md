@@ -1,28 +1,30 @@
-# Ticket: nuc setup --close closes the setup
+# Ticket: nuc setup --close closes the core's part of the setup
 
 ## What to build
 
-`nuc setup --close`, which removes the setup file and what exists only for it: `TEMPLATE-SETUP.md`,
-the README's notes that point at it, its row in the Project Layout, the `[[check]]` tables of the
-skill, the skill and its pointer, the template's plan and backlog that the commit of the setup file
-added, and the GitHub adapter's issue template for findings about the template. It refuses, and
-removes nothing, on the template's title and on a copy no commit holds. The cases of `--close` of
-both self-tests hold.
+The core's part of `nuc setup --close`, which removes the setup file and what exists only for it:
+`TEMPLATE-SETUP.md`, the README's notes that point at it, its row in the Project Layout, the
+`[[check]]` tables of the skill, the skill and its pointer, and the template's plan and backlog that
+the commit of the setup file added. It refuses, and removes nothing, on the template's title and on
+a copy no commit holds. Its core asks and acts through a trait, as the ADR of ticket 06 decides. The
+cases of `--close` of the core's self-test hold; the adapter's part is ticket 09.
 
 ## Acceptance criteria
 
-- [ ] Given each case of `--close` of the two self-tests at template release v0.18.0, when the
+- [ ] Given each case of `--close` of the core's self-test at template release v0.18.0, when the
       command runs on its fixture repository, then the tree and the output are those the case
       expects.
 - [ ] Given a file the project wrote under `docs/plan/` or `docs/backlog/`, when the close runs,
       then the file stays and the output names it as kept.
 - [ ] Given the template's title in the README, or a setup file no commit holds, when the close
       runs, then it exits 2 and changes nothing.
+- [ ] Given a path the close would remove that resolves outside the repository, when the close runs,
+      then it exits 2 and names it (Q-12).
 
 ## Read first
 
-- Touches: `src/`, `tests/contract.rs`
-- The ADR of ticket 06; the seam of ticket 07.
+- Touches: the core module of the setup under `src/`, `src/shell/`, `tests/contract.rs`
+- The ADR of ticket 06; ARCH-branch-cores-act-through-shell; the seam of ticket 07.
 
 ## Blocked by
 

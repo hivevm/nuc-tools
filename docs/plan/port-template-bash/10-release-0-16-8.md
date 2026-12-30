@@ -19,8 +19,7 @@ setup.
 
 ## Blocked by
 
-- docs/plan/port-template-bash/08-setup-close.md
-- docs/plan/port-template-bash/09-upgrade-keeps-a-sourced-library.md
+- docs/plan/port-template-bash/09-setup-close-of-the-adapter.md
 
 ## Mode
 

@@ -9,9 +9,12 @@ before ticket 03 starts:
   ARCH-rules-ported-or-declared whose clause on the processes names `gh` beside git and the program
   of a declared check, and of the clause of API-sensors-ported-or-own that leaves `repo-settings`
   unported;
-- the command: its name, its option `--root`, how it finds `gh` and the stand-in its tests use,
-  whether it hands `gh` the `--jq` expressions of the script or reads the JSON itself, what it
-  prints, its exit codes, and each way it differs from the script.
+- how `nuc` finds `gh`, what of the environment and of the git configuration reaches it, and who may
+  name another program, as a decision of security: the template proposed a stand-in first on the
+  `PATH` of the tests and no variable that names a program;
+- the command: its name, its option `--root`, that it hands `gh` the script's `--jq` expressions and
+  reads only what `gh` prints, as the template proposed, its report on a tree without the GitHub
+  adapter, what it prints, its exit codes, and each way it differs from the script.
 
 ## Acceptance criteria
 
@@ -26,11 +29,13 @@ before ticket 03 starts:
 ## Read first
 
 - Touches: `docs/adr/`
-- ARCH-rules-ported-or-declared, API-sensors-ported-or-own, API-remap-names-its-differences,
+- ARCH-rules-ported-or-declared, SEC-gate-jobs-split-declared-checks, API-sensors-ported-or-own,
+  API-remap-names-its-differences, API-tree-without-adapter-reports-nothing,
   API-command-line-explains-clauses; the template's NUC-template-bash-moves-into-nuc §1, §2 and
   NUC-checks-run-by-nuc §5.
 - The script and its self-test at template release v0.18.0:
   `.github/scripts/sensor-repo-settings.sh`, `.github/scripts/test-sensor-repo-settings.sh`.
+- The template's proposal in its comment on nuc-tools#288 of 2026-12-30.
 - Skill: `propose-adr`.
 
 ## Blocked by
