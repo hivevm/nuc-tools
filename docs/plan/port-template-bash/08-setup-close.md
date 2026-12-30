@@ -6,8 +6,16 @@ The core's part of `nuc setup --close`, which removes the setup file and what ex
 `TEMPLATE-SETUP.md`, the README's notes that point at it, its row in the Project Layout, the
 `[[check]]` tables of the skill, the skill and its pointer, and the template's plan and backlog that
 the commit of the setup file added. It refuses, and removes nothing, on the template's title and on
-a copy no commit holds. Its core asks and acts through a trait, as the ADR of ticket 06 decides. The
-cases of `--close` of the core's self-test hold; the adapter's part is ticket 09.
+a copy no commit holds. Its core takes the files it edits, the listings of `docs/plan/` and
+`docs/backlog/`, and the paths the commit of the setup file added, as values, and returns the edits
+and removals as a plan, which the shell writes, as the core of `nuc upgrade` does
+(API-setup-runs-core-then-adapter §9). The cases of `--close` of the core's self-test hold; the
+adapter's part is ticket 09.
+
+It removes the interim texts of ticket 07 that say the close is not built: the sentence of the
+README's entry of `nuc setup` that starts "This `nuc` does not close a setup yet", the sentence
+"The close is not built yet." of the building block Setup in `docs/ARCHITECTURE.md`, and the usage
+error of `Mode::Close` in `src/shell/setup.rs` with its comment.
 
 ## Acceptance criteria
 
@@ -24,7 +32,8 @@ cases of `--close` of the core's self-test hold; the adapter's part is ticket 09
 ## Read first
 
 - Touches: the core module of the setup under `src/`, `src/shell/`, `tests/contract.rs`
-- The ADR of ticket 06; ARCH-branch-cores-act-through-shell; the seam of ticket 07.
+- The ADR of ticket 06, its clause 9 above all; API-upgrade-merges-rules-and-setup for the plan;
+  the seam of ticket 07.
 
 ## Blocked by
 
