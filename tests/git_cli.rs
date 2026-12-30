@@ -486,6 +486,8 @@ mod stand_in {
             ("release-notes", &[], &[]),
             ("citations", &[], &[]),
             ("rule-load", &[], &[]),
+            // It reports nothing on a tree without .github/, and starts neither gh nor git.
+            ("repo-settings", &[], &[]),
         ];
         for sensor in sensors(&fixture) {
             assert!(
@@ -505,6 +507,8 @@ mod stand_in {
                 if refused {
                     output.status.code() == Some(2)
                         && stderr(&output).ends_with("[sense/binding-adrs:filter]\n")
+                } else if *sensor == "repo-settings" {
+                    output.status.code() == Some(0) && output.stdout.is_empty()
                 } else {
                     matches!(output.status.code(), Some(0 | 1))
                 },

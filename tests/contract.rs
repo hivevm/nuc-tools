@@ -6,6 +6,10 @@
 
 mod support;
 
+/// `nuc sense repo-settings` against a stand-in of `gh` (API-sensors-ported-settings-through-gh).
+#[path = "contract/repo_settings.rs"]
+mod repo_settings;
+
 use support::gate::{docs_rules, gate_fixture, stub};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
 use support::{CONFIG, Fixture, README, cat_id, sensor_of, stderr, stdout};
@@ -934,9 +938,9 @@ fn project(name: &str, readme: &str, overview: &str) -> Fixture {
 }
 
 #[test]
-fn the_sensors_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key() {
+fn the_sensor_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key() {
     let fixture = project("sense-unknown", README, LINE);
-    for name in ["red-commits", "repo-settings", "no-such-sensor"] {
+    for name in ["red-commits", "no-such-sensor"] {
         let output = fixture.nuc(&["sense", name]);
         assert_eq!(code(&output), Some(2), "{name}");
         assert_eq!(stdout(&output), "", "{name}");
@@ -4092,10 +4096,10 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     );
 }
 
-/// The eleven sensors API-sensors-ported-settings-through-gh ports, and `citations`, its sensor of
-/// `nuc`'s own, are known to `nuc sense`: none is refused as unknown, and the two it leaves to the
-/// bash are refused as unknown by
-/// `the_sensors_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
+/// The twelve sensors API-sensors-ported-settings-through-gh ports, and `citations`, its sensor of
+/// `nuc`'s own, are known to `nuc sense`: none is refused as unknown, and the one it leaves to the
+/// bash is refused as unknown by
+/// `the_sensor_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
 #[test]
 fn every_sensor_the_adr_ports_is_known() {
     let ported = [
@@ -4106,6 +4110,7 @@ fn every_sensor_the_adr_ports_is_known() {
         "plain-rules",
         "plan-frontier",
         "release-notes",
+        "repo-settings",
         "review-binding",
         "revision-due",
         "rule-load",
@@ -4122,6 +4127,15 @@ fn every_sensor_the_adr_ports_is_known() {
             "{name}: {}",
             stderr(&output)
         );
+        // The repository settings sensor reports nothing on a tree without `.github/`, as this
+        // one is, and says so (API-sensors-ported-settings-through-gh).
+        if name == "repo-settings" {
+            assert!(
+                stderr(&output).contains("the tree has no .github/"),
+                "{name}"
+            );
+            continue;
+        }
         assert_ne!(stdout(&output), "", "{name}: {}", stderr(&output));
     }
 }
@@ -6203,6 +6217,7 @@ fn every_command_refuses_a_tree_below_the_floor() {
             "[sense/plain-rules:floor]",
             "[sense/plan-frontier:floor]",
             "[sense/release-notes:floor]",
+            "[sense/repo-settings:floor]",
             "[sense/review-binding:floor]",
             "[sense/revision-due:floor]",
             "[sense/rule-load:floor]",

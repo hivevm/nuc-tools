@@ -6,6 +6,7 @@ mod blobs;
 mod branch;
 mod budget;
 mod gate;
+mod gh;
 pub mod git;
 mod hook;
 mod measure;

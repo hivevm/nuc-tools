@@ -12,6 +12,7 @@ pub mod citations;
 pub mod plain_rules;
 pub mod plan_frontier;
 pub mod release_notes;
+pub mod repo_settings;
 pub mod review_binding;
 pub mod revision_due;
 pub mod rule_load;
@@ -42,8 +43,9 @@ pub struct Sensor {
     pub reasons: &'static [&'static str],
 }
 
-/// Every sensor `nuc sense` knows. The template's sensors that need a process other than git, or
-/// the network, are none of them (API-sensors-ported-settings-through-gh).
+/// Every sensor `nuc sense` knows. Of the template's sensors that need a process other than git,
+/// or the network, only the repository settings sensor is one of them, which asks `gh`
+/// (API-sensors-ported-settings-through-gh).
 pub const ALL: &[Sensor] = &[
     action_refs::SENSOR,
     backlog::SENSOR,
@@ -52,6 +54,7 @@ pub const ALL: &[Sensor] = &[
     plain_rules::SENSOR,
     plan_frontier::SENSOR,
     release_notes::SENSOR,
+    repo_settings::SENSOR,
     review_binding::SENSOR,
     revision_due::SENSOR,
     rule_load::SENSOR,
@@ -159,8 +162,8 @@ pub fn takes(name: &str, args: &[&str]) -> bool {
         "review-binding" => review_binding::parse(args).is_some(),
         "tests-kept" => positional(args, 2).is_some(),
         "release-notes" => release_notes::parse(args).is_some(),
-        "backlog" | "citations" | "plan-frontier" | "revision-due" | "rule-load"
-        | "work-measures" => args.is_empty(),
+        "backlog" | "citations" | "plan-frontier" | "repo-settings" | "revision-due"
+        | "rule-load" | "work-measures" => args.is_empty(),
         _ => false,
     }
 }
@@ -296,7 +299,15 @@ mod tests {
                 "{}",
                 sensor.name
             );
-            assert!(sensor.reasons.contains(&ENVIRONMENT), "{}", sensor.name);
+            // The repository settings sensor reads no diff of git, so the environment refuses
+            // nothing of it (API-sensors-ported-settings-through-gh).
+            let diffs = sensor.name != repo_settings::SENSOR.name;
+            assert_eq!(
+                sensor.reasons.contains(&ENVIRONMENT),
+                diffs,
+                "{}",
+                sensor.name
+            );
             for reason in sensor.reasons {
                 assert!(reason.bytes().all(|b| b.is_ascii_lowercase()), "{reason}");
             }
@@ -341,7 +352,8 @@ mod tests {
             ("rule-load", &["--sections"], false),
             ("release-notes", &["--since", "v1"], true),
             ("release-notes", &["--since"], false),
-            ("repo-settings", &[], false),
+            ("repo-settings", &[], true),
+            ("repo-settings", &["--require"], false),
         ] {
             assert_eq!(super::takes(name, args), takes, "{name} {args:?}");
         }

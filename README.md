@@ -363,11 +363,18 @@ risky = [".github/", "src/core/**"]
   of `--sections`, prints each ADR that names a path as its `We will` sentence and the headings of
   its clauses, and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the
   header, the Decision, and the Enforcement of `docs/adr/<ID>.md`
-  ([API-binding-adrs-prints-compact](docs/adr/API-binding-adrs-prints-compact.md)). `citations` is a
-  sensor of `nuc`'s own: one line for each accepted ADR with the files whose `Verifies:` markers
-  cite it, `(1 file)` where one file alone does, and the ADRs not mechanically decidable or cited by
-  `nuc`; it fails nothing and exits 0. `nuc sense` exits 2 where it cannot decide, and on a tree
-  below the floor, each refusal ending in a key `[sense/<name>:<reason>]`.
+  ([API-binding-adrs-prints-compact](docs/adr/API-binding-adrs-prints-compact.md)). `repo-settings`,
+  run on a maintainer's instruction alone, reports each setting of the host's repository that
+  differs from *Repository settings* of `CONTRIBUTING.md`, as the template's
+  `.github/scripts/sensor-repo-settings.sh` of v0.18.0 does: it asks `gh`, found on the `PATH` alone
+  and run from the root without git's repository variables, the script's calls with their
+  expressions for `--jq`, and exits 0 whatever differs, 2 where the `PATH` holds no `gh` or `gh`
+  resolves no repository; a tree without `.github/` asks nothing and reports nothing
+  ([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)).
+  `citations` is a sensor of `nuc`'s own: one line for each accepted ADR with the files whose
+  `Verifies:` markers cite it, `(1 file)` where one file alone does, and the ADRs not mechanically
+  decidable or cited by `nuc`; it fails nothing and exits 0. `nuc sense` exits 2 where it cannot
+  decide, and on a tree below the floor, each refusal ending in a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding] [--split]` prints, as its last line without
   `--split`, `tokens <fresh> + <cache reads> cached`, the part of a hand-off's Measures line the

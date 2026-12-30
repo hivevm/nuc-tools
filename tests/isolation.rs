@@ -693,6 +693,16 @@ const ROWS: &[Row] = &[
         0,
         "2 of 9 changes outside docs/",
     ),
+    // Where the PATH holds a gh, it resolves no repository of the bait, whose remote is no host of
+    // GitHub, and the git it asks runs no bait; where it holds none, the row decides nothing of
+    // gh (SEC-checks-and-gh-spawned-directly §12).
+    row(
+        &["sense", "repo-settings"],
+        on_branch,
+        &[],
+        2,
+        "[sense/repo-settings:",
+    ),
     row(
         &["sense", "rule-load"],
         on_floor,

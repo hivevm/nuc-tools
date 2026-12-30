@@ -11,9 +11,11 @@ use std::path::{Path, PathBuf};
 use crate::config;
 use crate::sense::{
     self, Refusal, action_refs, backlog, binding_adrs, change, plain_rules, plan_frontier,
-    release_notes, review_binding, revision_due, rule_load, tests_kept, work_measures,
+    release_notes, repo_settings, review_binding, revision_due, rule_load, tests_kept,
+    work_measures,
 };
 
+use super::gh::Gh;
 use super::tree::Tree;
 use super::{FOUND, PASSED, git};
 
@@ -102,11 +104,14 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
         ));
     };
     sense::release(sensor, &placed, runner).map_err(|refusal| refusal.to_string())?;
-    refuse_environment(sensor.name, &tree.root)?;
     let passed = |report| Sensed {
         report,
         failed: None,
     };
+    if sensor.name == repo_settings::SENSOR.name {
+        return repo_settings(&tree, args).map(passed);
+    }
+    refuse_environment(sensor.name, &tree.root)?;
     if sensor.name == action_refs::SENSOR.name {
         let require = match args {
             [] => None,
@@ -1591,6 +1596,57 @@ fn citations(tree: &Tree) -> Result<Vec<u8>, Refusal> {
         .map_err(refused("file"))?;
     let base = tree.read_base().map_err(refused("file"))?;
     Ok(crate::sense::citations::report(&markers, &record, &base))
+}
+
+/// The report of the repository settings sensor, which takes no argument: nothing, and a note on
+/// the standard error, on a tree without `.github/`; otherwise the script's calls of `gh`, the
+/// repository first, and the text of `CONTRIBUTING.md`, handed to the core. It asks gh, not git's
+/// diffs, so the caller's environment that names a command git would run on a diff refuses
+/// nothing of it, as the script reported under it (API-sensors-ported-settings-through-gh).
+fn repo_settings(tree: &Tree, args: &[&str]) -> Result<Vec<u8>, String> {
+    if !args.is_empty() {
+        return Err(super::usage());
+    }
+    reported_settings(tree).map_err(|refusal| refusal.to_string())
+}
+
+/// The report of [`repo_settings`], or its refusal.
+fn reported_settings(tree: &Tree) -> Result<Vec<u8>, Refusal> {
+    let refused = |reason: &'static str| {
+        move |message: String| Refusal {
+            sensor: repo_settings::SENSOR.name,
+            reason,
+            message: unwrapped(message),
+        }
+    };
+    if !tree.has_adapter() {
+        eprint!("{}", repo_settings::without_adapter_note());
+        return Ok(Vec::new());
+    }
+    let not_installed = || refused(repo_settings::GH)(repo_settings::not_installed());
+    let gh = Gh::new(&tree.root)
+        .ok_or_else(not_installed)?
+        .map_err(refused("git"))?;
+    let root = tree.root.display().to_string();
+    let view = gh
+        .ask(&repo_settings::REPO_VIEW)
+        .ok_or_else(not_installed)?;
+    let repo = repo_settings::resolved(&view)
+        .ok_or_else(|| refused(repo_settings::REPO)(repo_settings::unresolved(&root)))?;
+    // The script's `sed` names nothing of a guide it cannot read, a directory or a file without
+    // the right to read it; one that resolves outside the repository is not decided.
+    let guide = tree.root.join("CONTRIBUTING.md");
+    let contributing = if tree.is_file_inside(&guide).map_err(refused("file"))? {
+        tree.read_bytes(&guide).ok().flatten()
+    } else {
+        None
+    };
+    let expected = repo_settings::expected(contributing.as_deref());
+    let [rules, push, pvr] = repo_settings::calls(&repo).map(|call| {
+        let args: Vec<&str> = call.iter().map(String::as_str).collect();
+        gh.ask(&args).unwrap_or_default()
+    });
+    Ok(repo_settings::report(&repo, &expected, &rules, &push, &pvr))
 }
 
 /// What `backlog` needs: main, the first of the candidates that names a commit; the entries of

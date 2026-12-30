@@ -276,6 +276,12 @@ sense/release-notes:git
 sense/release-notes:name
 sense/release-notes:release
 sense/release-notes:tag
+sense/repo-settings:file
+sense/repo-settings:floor
+sense/repo-settings:gh
+sense/repo-settings:git
+sense/repo-settings:release
+sense/repo-settings:repo
 sense/review-binding:environment
 sense/review-binding:file
 sense/review-binding:floor

@@ -861,7 +861,7 @@ impl Processes {
 /// Windows a name without an ending is looked up with `.exe` appended. A candidate that does not
 /// lie directly in its entry, as a name with a drive such as `C:tool.exe` would join, is skipped
 /// too, though `nuc.toml` refuses such a name first. None where no entry holds it.
-fn resolve(name: &str) -> Option<PathBuf> {
+pub(super) fn resolve(name: &str) -> Option<PathBuf> {
     let file = if cfg!(windows) && Path::new(name).extension().is_none() {
         format!("{name}.exe")
     } else {

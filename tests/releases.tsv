@@ -72,3 +72,4 @@ sense/review-binding	scripts/sensor-review-binding.sh	-	-
 sense/work-measures	scripts/sensor-work-measures.sh	-	-
 sense/release-notes	scripts/sensor-release-notes.sh	-	-
 sense/rule-load	scripts/sensor-rule-load.sh	-	-
+sense/repo-settings	.github/scripts/sensor-repo-settings.sh	-	-

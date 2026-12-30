@@ -102,6 +102,8 @@ tests/                # the integration tests, their fixture helpers and the rea
                       # crate's sources in tests/support/, the copies of the template's tables,
                       # the releases a rule's check changed at in releases.tsv, and the benchmark
                       # of Q-5 in tests/bench/
+examples/             # programs the tests run and no release ships: gh_stand_in, the stand-in of
+                      # gh that cargo test builds on every platform
 .agents/skills/       # the procedures of AGENTS.md as Agent Skills, one directory each,
                       # with their scripts and templates (ticket.md)
 .agents/lib/          # the library the scripts of the skills and of .github/scripts/ source

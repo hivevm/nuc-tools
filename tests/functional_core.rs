@@ -1240,15 +1240,19 @@ fn spawns(source: &str) -> Vec<String> {
     violations(source, "std::process::Command\n")
 }
 
-/// Only two modules of `src/` start a process: `src/shell/git.rs`, which starts git alone, and the
-/// module of `nuc gate` in the shell, `src/shell/gate.rs`. The test reads their text, not a syntax
-/// tree. It holds the rule against a slip, and proves nothing against a start written to evade it.
+/// Only three modules of `src/` start a process: `src/shell/git.rs`, which starts git alone, the
+/// module of `nuc gate` in the shell, `src/shell/gate.rs`, and `src/shell/gh.rs`, which starts `gh`
+/// for `nuc sense repo-settings` alone. The test reads their text, not a syntax tree. It holds the
+/// rule against a slip, and proves nothing against a start written to evade it.
 /// In the gate's module it decides what `resolved_only` names:
 /// - `Command` stands only in a `use` or as `Command::new(`;
 /// - each start takes a name bound to what `resolve(&<name>.program)` returned, the program of a
 ///   check `nuc.toml` declares; it starts no bash, since no tree it decides has the runner whose
 ///   scripts it ran (API-floor-at-v0-16-0);
 /// - no string literal is a shell's command option, such as `-c`, `-ec`, or `/c`.
+///
+/// In the module of `gh` it decides the same, but that its one start takes a name bound to what
+/// `resolve(GH)` returned, `GH` the constant `"gh"`, and that it resolves no other name.
 ///
 /// It does not see a start or an option the text does not spell. A macro, a function of another
 /// module, or an option built by `concat!` or an escape passes it.
@@ -1257,10 +1261,14 @@ fn spawns(source: &str) -> Vec<String> {
 fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
     let src = root().join("src");
     let shell = src.join("shell");
-    let (git_rs, gate_rs) = (shell.join("git.rs"), shell.join("gate.rs"));
+    let (git_rs, gate_rs, gh_rs) = (
+        shell.join("git.rs"),
+        shell.join("gate.rs"),
+        shell.join("gh.rs"),
+    );
     let found: Vec<String> = rust_files(&src, None)
         .into_iter()
-        .filter(|path| path != &git_rs && path != &gate_rs)
+        .filter(|path| ![&git_rs, &gate_rs, &gh_rs].contains(&path))
         .flat_map(|path| {
             let source = fs::read_to_string(&path).expect("a source is readable");
             spawns(&source)
@@ -1270,7 +1278,7 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
         .collect();
     assert!(
         found.is_empty(),
-        "only src/shell/git.rs and src/shell/gate.rs start a process \
+        "only src/shell/git.rs, src/shell/gate.rs, and src/shell/gh.rs start a process \
          (ARCH-rules-ported-gh-for-settings, SEC-checks-and-gh-spawned-directly):\n{}",
         found.join("\n")
     );
@@ -1285,7 +1293,40 @@ fn the_processes_src_starts_are_git_and_the_one_nuc_gate_resolves() {
         "src/shell/git.rs starts another program than git"
     );
     let gate = fs::read_to_string(&gate_rs).expect("readable");
-    assert_eq!(resolved_only(&gate), Ok(1), "src/shell/gate.rs");
+    assert_eq!(
+        resolved_only(&gate, Module::Gate),
+        Ok(1),
+        "src/shell/gate.rs"
+    );
+    let gh = fs::read_to_string(&gh_rs).expect("readable");
+    assert!(
+        gh.contains("const GH: &str = \"gh\";"),
+        "src/shell/gh.rs no longer names gh as its constant"
+    );
+    assert_eq!(resolved_only(&gh, Module::Gh), Ok(1), "src/shell/gh.rs");
+}
+
+/// The module whose starts `resolved_only` reads: the gate's, which starts the declared checks,
+/// or the one of `gh`, which imports `resolve` and starts `gh` alone.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Module {
+    Gate,
+    Gh,
+}
+
+impl Module {
+    /// Whether the code starts with what the module may resolve.
+    fn resolves(self, code: &str) -> bool {
+        match self {
+            Self::Gate => declared_program(code),
+            Self::Gh => asks_gh(code),
+        }
+    }
+}
+
+/// Whether the code starts with `resolve(GH)`: `gh`, the one program of `src/shell/gh.rs`.
+fn asks_gh(code: &str) -> bool {
+    code.starts_with("resolve(GH)")
 }
 
 /// The program `nuc gate` resolves for a declared check comes from `nuc.toml` as `src/config.rs`
@@ -1394,16 +1435,20 @@ fn unsafe_and_extern_are_found_in_code_alone() {
 /// - `Command::new` takes something other than a name, or `&` and a name, such as a literal, a
 ///   constant, or a path built in place;
 /// - the function that starts the name binds it otherwise than once, by
-///   `let Some(<name>) = resolve(..) else`, before the start: every other mention there is a use,
-///   followed by `.`, so a shadowing `let`, an assignment, or a closure's parameter is refused;
+///   `let Some(<name>) = resolve(..) else`, or in the module of `gh` also
+///   `let <name> = resolve(..)?;`, before the start:
+///   every other mention there is a use, followed by `.`, so a shadowing `let`, an assignment, or a
+///   closure's parameter is refused;
 /// - `Command` stands other than as `Command::new(` or in a line that starts with `use`, followed
 ///   by `,`, `}`, or `;`: a path passed as a function, such as `map(Command::new)`, or an alias by
 ///   `as` or `type` is refused;
-/// - `resolve` stands other than as its definition or as `resolve(&<name>.program)`, the program
-///   of a declared check: `resolve("sh")`, `resolve(BASH)`, and `resolve(&name)` are refused;
+/// - `resolve` stands other than as its definition, the start of what the module resolves, or,
+///   in the module of `gh`, a line that starts with `use`: in the gate's, the program of a
+///   declared check, `resolve(&<name>.program)`, so `resolve("sh")`, `resolve(BASH)`, and
+///   `resolve(&name)` are refused;
 /// - a string literal is a shell's command option: `/c`, `/C`, or `-` and letters among them `c`,
 ///   such as `-c`, `-ec`, or `-lc`.
-fn resolved_only(source: &str) -> Result<usize, String> {
+fn resolved_only(source: &str, module: Module) -> Result<usize, String> {
     let code = code(source);
     let line = |at: usize| {
         code[at..]
@@ -1427,7 +1472,9 @@ fn resolved_only(source: &str) -> Result<usize, String> {
     }
     for at in words(&code, "resolve") {
         let defined = code[..at].ends_with("fn ");
-        if !(defined || declared_program(&code[at..])) {
+        let start = code[..at].rfind('\n').map_or(0, |n| n + 1);
+        let imported = module == Module::Gh && code[start..].trim_start().starts_with("use ");
+        if !(defined || imported || module.resolves(&code[at..])) {
             return Err(format!(
                 "resolves another program than a declared check's: {}",
                 line(at)
@@ -1440,7 +1487,7 @@ fn resolved_only(source: &str) -> Result<usize, String> {
         let program = rest[..rest.find(')').unwrap_or(rest.len())].trim();
         let name = program.strip_prefix('&').unwrap_or(program).trim();
         let function = words(&code[..at], "fn").last().copied().unwrap_or(0);
-        if !is_name(name) || !bound_once(&code[function..at], name) {
+        if !is_name(name) || !bound_once(&code[function..at], name, module) {
             return Err(format!(
                 "starts a program that is no binding of what resolve returned: {}",
                 line(at)
@@ -1479,15 +1526,21 @@ fn is_name(name: &str) -> bool {
 }
 
 /// Whether the function's code up to a start binds `name` once, to what `resolve` returned, and
-/// otherwise only uses it, each mention followed by `.`.
-fn bound_once(function: &str, name: &str) -> bool {
+/// otherwise only uses it, each mention followed by `.`; the binding by `?` counts in the module of
+/// `gh` alone.
+fn bound_once(function: &str, name: &str, module: Module) -> bool {
     let mut bound = 0;
     for at in words(function, name) {
         let after = &function[at + name.len()..];
-        let binding = function[..at].ends_with("let Some(")
+        let binding = (function[..at].ends_with("let Some(")
             && after.strip_prefix(") = ").is_some_and(|value| {
                 after_call(value, "resolve(").is_some_and(|after| after.starts_with(" else"))
-            });
+            }))
+            || (module == Module::Gh
+                && function[..at].ends_with("let ")
+                && after.strip_prefix(" = ").is_some_and(|value| {
+                    after_call(value, "resolve(").is_some_and(|after| after.starts_with("?;"))
+                }));
         if binding {
             bound += 1;
         } else if !after.starts_with('.') {
@@ -1554,25 +1607,32 @@ fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
                let shown = resolved.display();\n";
     let resolved = format!("{head}{run}");
     assert_eq!(
-        resolved_only(&format!(
-            "{resolved}Command::new(&resolved).args(&declared.args) }}"
-        )),
+        resolved_only(
+            &format!("{resolved}Command::new(&resolved).args(&declared.args) }}"),
+            Module::Gate
+        ),
         Ok(1)
     );
     // Two declared checks started, each in its own function.
     assert_eq!(
-        resolved_only(&format!(
-            "{resolved}Command::new(&resolved) }}\n\
+        resolved_only(
+            &format!(
+                "{resolved}Command::new(&resolved) }}\n\
              fn g(d: &Declared) {{ let Some(path) = resolve(&d.program) else \
              {{ return }};\nCommand::new(path).args(&d.args) }}"
-        )),
+            ),
+            Module::Gate
+        ),
         Ok(2)
     );
     // A comment or a string literal that reads like code is no start, no value, and no shell.
     let prose = "// the bash found: none, Command::new(BASH), \"-c\", resolve(BASH)\n\
                  /* let resolved = BASH; */ fn m() { e(\"bash not found: {x}\", '\"'); }\n";
     assert_eq!(
-        resolved_only(&format!("{prose}{resolved}Command::new(&resolved) }}")),
+        resolved_only(
+            &format!("{prose}{resolved}Command::new(&resolved) }}"),
+            Module::Gate
+        ),
         Ok(1)
     );
     for start in [
@@ -1607,9 +1667,34 @@ fn a_start_of_a_named_program_or_a_shell_s_command_is_found() {
         "std::process::Command::new (resolved)",
         "use std::process::Command as Cm;\nCm::new(resolved)",
         "type Cm = Command;\nCm::new(resolved)",
+        // What the module of gh may write: resolve imported, and a binding by `?`.
+        "use super::gate::resolve;\nCommand::new(resolved)",
+        "let sh = resolve(&d.program)?;\nCommand::new(sh)",
     ] {
         let source = format!("{resolved}{start} }}");
-        assert!(resolved_only(&source).is_err(), "not found in: {source}");
+        assert!(
+            resolved_only(&source, Module::Gate).is_err(),
+            "not found in: {source}"
+        );
+    }
+    // The module of gh: its one program, imported from the gate's module, and no other.
+    let gh = "use super::gate::resolve;\nuse std::process::Command;\n\
+              fn ask(&self) {\nlet gh = resolve(GH)?;\n";
+    assert_eq!(
+        resolved_only(&format!("{gh}Command::new(&gh).args(args) }}"), Module::Gh),
+        Ok(1)
+    );
+    for start in [
+        "let Some(sh) = resolve(BASH) else { return };\nCommand::new(sh)",
+        "let Some(sh) = resolve(&d.program) else { return };\nCommand::new(sh)",
+        "Command::new(\"gh\")",
+        "let sh = resolve(GH).unwrap_or_default();\nCommand::new(sh)",
+    ] {
+        let source = format!("{gh}{start} }}");
+        assert!(
+            resolved_only(&source, Module::Gh).is_err(),
+            "not found in: {source}"
+        );
     }
 }
 

@@ -302,9 +302,12 @@ golden path and the test pattern an agent copies from are named here.
   the GitHub adapter's `scripts/host/github/sensor-action-refs.sh` among them as action-refs, each a
   module beside it, as `src/sense/revision_due.rs`: a function to the report the bash sensor of the
   tree's release writes on the standard output, byte for byte, or a refusal keyed
-  `sense/<name>:<reason>`. Beside them stands citations, a sensor of `nuc`'s own that `sense::OWN`
-  names: no bash, no parity row, and from the floor on; `sense::citations::report` takes the
-  markers, the record, and the base as values, and reads them as traceability/coverage does
+  `sense/<name>:<reason>`. `src/sense/repo_settings.rs` takes as values what `gh` answered to the
+  script's calls and the text of `CONTRIBUTING.md`, and reads no JSON; `shell::sense` asks `gh`
+  through `shell::gh`, and no list of `nuc gate` runs it. Beside them stands citations, a sensor of
+  `nuc`'s own that `sense::OWN` names: no bash, no parity row, and from the floor on;
+  `sense::citations::report` takes the markers, the record, and the base as values, and reads them
+  as traceability/coverage does
   ([API-sensors-ported-settings-through-gh](adr/API-sensors-ported-settings-through-gh.md)). Six of
   the ported take only the values the shell gathered: binding-adrs takes the file and the diff of
   each path `binding_adrs::checked_paths` names, and the file of each ADR `binding_adrs::superseded`
@@ -500,8 +503,9 @@ golden path and the test pattern an agent copies from are named here.
   through the foreground process group, and the next run takes over the `pid` file a killed run
   leaves. A program that has exited takes no place while the run awaits the rest of its output. No
   module of `src/` uses `unsafe` or declares a foreign function
-  ([ARCH-rules-ported-gh-for-settings](adr/ARCH-rules-ported-gh-for-settings.md)). It is the one
-  module of `nuc` that spawns a process other than git
+  ([ARCH-rules-ported-gh-for-settings](adr/ARCH-rules-ported-gh-for-settings.md)). Beside
+  `shell/gh.rs`, which starts `gh` for `nuc sense repo-settings` alone, it is the one module of
+  `nuc` that spawns a process other than git
   ([SEC-checks-and-gh-spawned-directly](adr/SEC-checks-and-gh-spawned-directly.md)): after the
   list, the program of each check `nuc.toml` declares, found on the first absolute entry of the
   `PATH` that holds it, `.exe` appended on Windows, spawned directly from the root with its
