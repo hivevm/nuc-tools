@@ -104,6 +104,10 @@ Only a normalization renumbers them
     host's repository that differs from *Repository settings* of `CONTRIBUTING.md`, as the
     template's script of v0.18.0 reported it, starting `gh` as its one program beside git, and stops
     with exit 2 where `gh` is missing or cannot resolve the repository.
+13. **G-13** — When a session runs `nuc setup --open` or `nuc setup --close` on a project's tree, it
+    lists what the template setup still leaves open, or closes it, as the core's and the GitHub
+    adapter's setup scripts of v0.18.0 did together, and stops with exit 2 on a tree that still
+    ships either script.
 
 ## Quality Goals
 
