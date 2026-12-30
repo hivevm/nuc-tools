@@ -49,12 +49,16 @@ impl Range<'_> {
 }
 
 /// One check of a list `nuc` carries: the label the last runner gave it, the port that runs it,
-/// and the arguments of its line, the plain ones first and then the range word. They count for a
-/// sensor alone: a check of rules takes none, and the fixups check takes the whole range.
+/// the script of the runner it ports, and the arguments of its line, the plain ones first and then
+/// the range word. They count for a sensor alone: a check of rules takes none, and the fixups check
+/// takes the whole range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Entry {
     pub label: &'static str,
     pub port: Port,
+    /// The script of [`PORTED`](crate::gate::PORTED) the entry ports, a part of its rules or all;
+    /// none for an entry of rules that port no script of that table whole, as the shell lint's.
+    pub script: Option<&'static str>,
     pub args: &'static [&'static str],
     pub range: Option<Word>,
 }
@@ -117,17 +121,18 @@ pub const MODES: &str = "Script modes";
 pub const COMMENTS: &str = "Comment line width";
 
 /// An entry of `script` under `label`, by the table of the scripts `nuc gate` ports.
-const fn entry(label: &'static str, script: &str) -> Entry {
+const fn entry(label: &'static str, script: &'static str) -> Entry {
     Entry {
         label,
         port: port_of(script),
+        script: Some(script),
         args: &[],
         range: None,
     }
 }
 
 /// The entry of `script` under `label` whose line ends in the range word `word`.
-const fn ranged(label: &'static str, script: &str, word: Word) -> Entry {
+const fn ranged(label: &'static str, script: &'static str, word: Word) -> Entry {
     Entry {
         range: Some(word),
         ..entry(label, script)
@@ -182,6 +187,7 @@ const V0_16_0: &[Entry] = &[
     Entry {
         label: MODES,
         port: Port::Rules(&["shell/mode", "shell/sed-in-place", "shell/grep-q-pipefail"]),
+        script: None,
         args: &[],
         range: None,
     },
@@ -193,6 +199,7 @@ const V0_16_0: &[Entry] = &[
             "comments/proto",
             "workflows/width",
         ]),
+        script: None,
         args: &[],
         range: None,
     },
