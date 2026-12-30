@@ -46,4 +46,4 @@ blobs.rs write fs::write fs::rename fs::remove_file
 # resolves, keeping its mode
 # (API-setup-close-names-its-writes §9).
 setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
-setup.rs write_file fs::write fs::set_permissions fs::rename fs::remove_file
+setup.rs write_file fs::set_permissions fs::rename fs::remove_file

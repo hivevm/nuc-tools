@@ -186,9 +186,10 @@ fn list_work(
 /// Each path under `docs/plan` and `docs/backlog` that the first commit which added the setup
 /// file added, as `git diff-tree` lists them, with whether something stands there that `-e` finds
 /// and that is no directory; none where no commit holds the setup file, as `git log` finds none,
-/// an unborn `HEAD` included.
+/// an unborn `HEAD` included. As the script's `git log ... 2>/dev/null | tail -n 1`, it takes the
+/// last line `git log` printed, whatever its exit.
 fn added_work(tree: &Tree) -> Result<Option<Vec<(String, bool)>>, String> {
-    let (code, log) = git::status_and_output(
+    let (_, log) = git::status_and_output(
         &tree.root,
         &[
             "log",
@@ -201,8 +202,7 @@ fn added_work(tree: &Tree) -> Result<Option<Vec<(String, bool)>>, String> {
     let first = String::from_utf8_lossy(&log)
         .lines()
         .last()
-        .map(str::to_owned)
-        .filter(|first| code == 0 && !first.is_empty());
+        .map(str::to_owned);
     let Some(first) = first else {
         return Ok(None);
     };
@@ -302,9 +302,18 @@ fn write_file(target: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut beside = target.as_os_str().to_owned();
     beside.push(".nuc-tmp");
     let beside = PathBuf::from(beside);
-    let written = fs::write(&beside, bytes)
+    // Made anew, so that a file or a link already standing there is neither written through nor
+    // removed (Q-8, Q-12): the write is refused instead.
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&beside)?;
+    let written = file
+        .write_all(bytes)
+        .and_then(|()| file.sync_all())
         .and_then(|()| fs::set_permissions(&beside, mode))
         .and_then(|()| fs::rename(&beside, target));
+    drop(file);
     if written.is_err() {
         let _ = fs::remove_file(&beside);
     }

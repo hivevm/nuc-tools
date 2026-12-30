@@ -1154,6 +1154,98 @@ fn close_leaves_a_dangling_link_as_the_script_s_test_did_and_touches_nothing_out
     assert!(!fixture.root().join("TEMPLATE-SETUP.md").exists());
 }
 
+// The files the close keeps are named in the order of their bytes, an upper case letter before a
+// lower case one, whatever the locale (API-setup-close-names-its-writes §12).
+#[test]
+fn close_names_the_kept_files_in_the_order_of_their_bytes() {
+    let fixture = closable("setup-close-kept-order");
+    fixture.commit("template");
+    fixture
+        .write("docs/plan/own/a.md", "# a\n")
+        .write("docs/plan/own/B.md", "# B\n");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let out = stdout(&output);
+    let upper = out.find("  kept: docs/plan/own/B.md\n").expect("B kept");
+    let lower = out.find("  kept: docs/plan/own/a.md\n").expect("a kept");
+    assert!(upper < lower, "{out}");
+}
+
+// A file where the skill or its pointer stood, which the script's 'rm -rf' removed, is removed.
+#[test]
+fn close_removes_a_file_that_stands_where_the_skill_stood() {
+    let fixture = closable("setup-close-skill-file");
+    let pointer = fixture.root().join(".claude/skills/setup-project");
+    match std::fs::symlink_metadata(&pointer) {
+        Ok(meta) if meta.is_dir() => std::fs::remove_dir_all(&pointer).expect("removed"),
+        Ok(_) => std::fs::remove_file(&pointer).expect("removed"),
+        Err(_) => {}
+    }
+    fixture.write(".claude/skills/setup-project", "a file\n");
+    fixture.commit("template");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(std::fs::symlink_metadata(&pointer).is_err());
+}
+
+// A directory that stands at a path of the template's plan the commit added stays, and the close
+// names no removal of it (API-setup-close-names-its-writes §9).
+#[test]
+fn close_leaves_a_directory_at_a_path_of_the_template_s_plan_unnamed() {
+    let fixture = closable("setup-close-plan-dir");
+    fixture.commit("template");
+    std::fs::remove_file(fixture.root().join(TEMPLATE_TICKET)).expect("the ticket");
+    fixture.write(&format!("{TEMPLATE_TICKET}/in.md"), "# In\n");
+    let output = setup(&fixture, &["--close"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(
+        !out.contains(&format!("removed: {TEMPLATE_TICKET}\n")),
+        "{out}"
+    );
+    assert!(
+        fixture
+            .root()
+            .join(format!("{TEMPLATE_TICKET}/in.md"))
+            .is_file()
+    );
+}
+
+// A path already standing where the close writes the file beside an edited one is no file of the
+// close's: the close neither writes through it nor removes it, and refuses the write. Here a link
+// there leads outside the repository, whose target keeps its bytes and its mode (Q-8, Q-12).
+#[cfg(unix)]
+#[test]
+fn close_writes_through_no_path_that_stands_beside_an_edited_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = closable("setup-close-beside");
+    let outside = fixture.beside("outside-beside");
+    let _ = std::fs::remove_dir_all(&outside);
+    std::fs::create_dir_all(&outside).expect("outside");
+    let victim = outside.join("victim");
+    std::fs::write(&victim, "outside\n").expect("the outside file");
+    std::fs::set_permissions(&victim, std::fs::Permissions::from_mode(0o600)).expect("chmod");
+    std::os::unix::fs::symlink(&victim, fixture.root().join("README.md.nuc-tmp")).expect("link");
+    fixture.commit("template");
+    let output = setup(&fixture, &["--close"]);
+    let bytes = std::fs::read_to_string(&victim).expect("the outside file");
+    let mode = std::fs::metadata(&victim)
+        .expect("the outside file")
+        .permissions()
+        .mode();
+    let _ = std::fs::remove_dir_all(&outside);
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{err}");
+    assert!(err.starts_with("nuc: README.md: "), "{err}");
+    assert!(err.trim_end().ends_with("[setup/close:write]"), "{err}");
+    assert_eq!(bytes, "outside\n");
+    assert_eq!(mode & 0o777, 0o600);
+    let link = fixture.root().join("README.md.nuc-tmp");
+    assert!(std::fs::symlink_metadata(&link).is_ok_and(|meta| meta.is_symlink()));
+    let readme = std::fs::symlink_metadata(fixture.root().join("README.md")).expect("the README");
+    assert!(readme.is_file());
+}
+
 // A file the close edits is written beside it and renamed over it, keeping its mode: a hard link
 // to it from outside the repository keeps its bytes (Q-8), and a write that fails leaves the file
 // as it was and names it as left. Here a directory stands where the file beside the README goes.
