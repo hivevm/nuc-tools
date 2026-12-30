@@ -288,6 +288,19 @@ fn budget_cut(bait: &Bait) {
         .write("docs/budget.txt", "# The counts\n\n999 AGENTS.md\n");
 }
 
+/// The checkout on `main` in its setup: `TEMPLATE-SETUP.md` exists, so `nuc setup --open` runs
+/// the rules on the view without it.
+fn in_setup(bait: &Bait) {
+    bait.checkout.write("TEMPLATE-SETUP.md", "# Setup\n");
+}
+
+/// [`in_setup`], the hooks out of every filter as [`hooks_unfiltered`] puts them, so that the rules
+/// of `nuc setup --open` read the bait and report on it.
+fn in_setup_unfiltered(bait: &Bait) {
+    hooks_unfiltered(bait);
+    in_setup(bait);
+}
+
 /// [`on_release`] v0.16.0, from which every sensor reports.
 fn on_floor(bait: &Bait) {
     on_release(bait, "v0.16.0");
@@ -1049,6 +1062,22 @@ const ROWS: &[Row] = &[
         &[],
         1,
         "docs/budget.txt written",
+    ),
+    // `nuc setup --open` runs the rules of `nuc check` on the view without the setup file, and
+    // runs nothing of the tree (API-setup-runs-core-then-adapter).
+    row(
+        &["setup", "--open"],
+        in_setup,
+        &[],
+        2,
+        ".githooks/merge-adr-index: its attributes name a filter",
+    ),
+    row(
+        &["setup", "--open"],
+        in_setup_unfiltered,
+        &["attributes"],
+        0,
+        "\n  - docs/wide.md:",
     ),
     row(
         &["explain", "docs/template-release"],

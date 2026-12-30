@@ -1,6 +1,6 @@
 # API-setup-runs-core-then-adapter: `nuc setup` with `--open` or `--close` does the template setup's two acts in one command, the core's part and then the GitHub adapter's, as the template's two setup scripts did, on a tree that no longer ships them
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-30
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc setup` command, its source in the shell and in the core, the files it reads, writes, and removes, the rules it runs for `--open`, its refusals and keys, and the tree it acts on

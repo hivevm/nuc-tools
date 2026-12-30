@@ -541,6 +541,18 @@ risky = [".github/", "src/core/**"]
   reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
   standard error, and with `--check` where a reference would move. It reads no `nuc.toml`, takes
   `--repo <path>`, which the script does not, and a panic exits 101; `nuc gate` never runs it.
+- `nuc setup --open|--close [--repo <path>]` does the template setup's two acts that the
+  template's setup scripts of v0.18.0 did, the core's part and then the GitHub adapter's where the
+  tree holds `.github/`
+  ([API-setup-runs-core-then-adapter](docs/adr/API-setup-runs-core-then-adapter.md)). It refuses a
+  tree that still ships `.agents/skills/setup-project/setup.sh` or `.github/scripts/setup.sh`,
+  naming each, with `[setup/<mode>:script]`. `--open` changes nothing and lists, one line each,
+  what the setup still leaves open: the findings of `docs/` and of each area of a
+  `<area>/template-identity` rule that the rules of `nuc check` give on a view of the tree without
+  `TEMPLATE-SETUP.md`, those about the setup file aside; each section of the specification that
+  still reads `…`; step 7; and the adapter's step 6. Once the setup file is gone it prints that the
+  setup is done. This `nuc` does not close a setup yet: `--close` on a tree without the scripts is
+  a usage error. It exits 0 once the listing is printed and 2 on a usage error and each refusal.
 - `nuc blobs <list>` writes a blob list from the files of the working tree
   ([API-blob-lists-written-and-pinned](docs/adr/API-blob-lists-written-and-pinned.md)).
   `docs/adr/NUC.blobs`

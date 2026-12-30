@@ -28,7 +28,7 @@ cases of `--close` of the core's self-test hold; the adapter's part is ticket 09
 
 ## Blocked by
 
-- docs/plan/port-template-bash/07-setup-open.md
+- None (can start immediately)
 
 ## Mode
 

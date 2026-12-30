@@ -7,6 +7,10 @@
 tree.rs Tree::new canonicalize
 # The one test that a path resolves inside the repository.
 tree.rs Tree::resolve canonicalize
+# Tells whether the view without one file leaves out a path: it resolves the path and its
+# directory to compare them with that file, and reads nothing.
+tree.rs Tree::hides canonicalize
+tree.rs Tree::names_hidden canonicalize
 # Read or list only what they resolved through Tree::resolve first.
 tree.rs Tree::read_bytes fs::read
 tree.rs Tree::read_adr read_dir

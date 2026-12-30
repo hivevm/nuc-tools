@@ -10,6 +10,10 @@ mod support;
 #[path = "contract/repo_settings.rs"]
 mod repo_settings;
 
+/// `nuc setup` on fixture repositories (API-setup-runs-core-then-adapter).
+#[path = "contract/setup.rs"]
+mod setup;
+
 use support::gate::{docs_rules, gate_fixture, stub};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
 use support::{CONFIG, Fixture, README, cat_id, sensor_of, stderr, stdout};
@@ -519,8 +523,9 @@ fn shim_keys() -> Vec<(String, String)> {
 }
 
 /// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]`,
-/// `[blobs/run:<reason>]` (API-blob-lists-written-and-pinned), and `[budget/run:<reason>]`
-/// (API-budget-counts-and-lowers).
+/// `[blobs/run:<reason>]` (API-blob-lists-written-and-pinned), `[budget/run:<reason>]`
+/// (API-budget-counts-and-lowers), and `[setup/<mode>:<reason>]`
+/// (API-setup-runs-core-then-adapter).
 fn run_keys() -> Vec<(String, String)> {
     let keyed = |run: &str, reasons: &[&str]| -> Vec<(String, String)> {
         reasons
@@ -531,6 +536,9 @@ fn run_keys() -> Vec<(String, String)> {
     let mut keys = keyed(nuc::upgrade::RUN, nuc::upgrade::RUN_REASONS);
     keys.extend(keyed(nuc::blobs::RUN, nuc::blobs::RUN_REASONS));
     keys.extend(keyed(nuc::budget::RUN, nuc::budget::RUN_REASONS));
+    for mode in [nuc::setup::Mode::Open, nuc::setup::Mode::Close] {
+        keys.extend(keyed(&mode.key(), nuc::setup::REASONS));
+    }
     keys
 }
 
@@ -558,6 +566,7 @@ fn branch_keys() -> Vec<(String, String)> {
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
 /// Verifies: API-toml-minimum-rules-workflows, API-sensors-ported-settings-read-inside
 /// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
+/// Verifies: API-setup-runs-core-then-adapter
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     assert!(

@@ -8,7 +8,8 @@
 # (API-upgrade-merges-rules-and-setup), and the key of the floor of `nuc check`, `nuc gate`, and
 # every `nuc hook` (API-floor-at-v0-16-0). Of `nuc branch`, the keys of the refusals of the
 # hand-off's sections and of its lane (API-ready-judges-base-and-main). The keys of the refusals of
-# `nuc blobs` (API-blob-lists-written-and-pinned).
+# `nuc blobs` (API-blob-lists-written-and-pinned). The keys of the refusals of `nuc setup`
+# (API-setup-runs-core-then-adapter).
 
 blobs/run:hash
 blobs/run:missing
@@ -317,6 +318,8 @@ sense/work-measures:environment
 sense/work-measures:floor
 sense/work-measures:git
 sense/work-measures:release
+setup/close:script
+setup/open:script
 shell/grep-q-pipefail:pipe
 shell/mode:exec
 shell/sed-in-place:flag

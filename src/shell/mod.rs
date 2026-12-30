@@ -12,6 +12,7 @@ mod hook;
 mod measure;
 mod remap;
 mod sense;
+mod setup;
 mod tree;
 mod upgrade;
 
@@ -50,7 +51,7 @@ const RUN_DOCS: u8 = 4;
 const USAGE: &str = "usage: nuc check [--repo <path>] [--format text|json|sarif] | nuc hook <name> | nuc \
                      measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... \
                      [--since <time>] [--until <time>] [--breakdown] [--finding] [--split] | nuc sense <name> [--repo \
-                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--findings] [--only <label>] | nuc gate [--verbose] [--findings] --ci <target> <base> <head> [--only <label>]... | nuc branch drop [--repo <path>] | nuc branch ready [--transcripts <dir>] [--repo <path>] | nuc branch handoff <draft> [--transcripts <dir>] [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc remap [--check] <map file> [--repo <path>] | nuc blobs <list> | nuc budget --lower | nuc explain <rule ID|sensor|ADR [§n]> | nuc --version";
+                     <path>] [<argument>...] | nuc gate [--changed] [--verbose] [--findings] [--only <label>] | nuc gate [--verbose] [--findings] --ci <target> <base> <head> [--only <label>]... | nuc branch drop [--repo <path>] | nuc branch ready [--transcripts <dir>] [--repo <path>] | nuc branch handoff <draft> [--transcripts <dir>] [--repo <path>] | nuc branch claim <ticket> [<remote>] [--repo <path>] | nuc upgrade <tag> | nuc remap [--check] <map file> [--repo <path>] | nuc setup --open|--close [--repo <path>] | nuc blobs <list> | nuc budget --lower | nuc explain <rule ID|sensor|ADR [§n]> | nuc --version";
 
 /// The entry point of the binary: runs the command named on the command line and returns the exit
 /// code the process ends with. A panic is an internal error: it names its cause and where it arose,
@@ -94,6 +95,7 @@ fn run() -> ExitCode {
         ["gate", options @ ..] => gate::run(options),
         ["upgrade", rest @ ..] => upgrade::run(rest),
         ["remap", rest @ ..] => remap::run(rest),
+        ["setup", rest @ ..] => setup::run(rest),
         ["blobs", rest @ ..] => blobs::run(rest),
         ["budget", rest @ ..] => budget::run(rest),
         ["explain", id] => explain(id),
@@ -204,7 +206,12 @@ impl Checked {
 /// The rules `nuc.toml` turns on that `only` keeps, run over the repository at `root`, or why
 /// the run is not decided. `nuc check` keeps every rule; `nuc gate` the rules of one check.
 fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Checked, String> {
-    let tree = Tree::new(root)?;
+    checked_in(&Tree::new(root)?, only)
+}
+
+/// The rules `nuc.toml` turns on that `only` keeps, run over `tree`, the repository read whole or
+/// a view of it without one file, as `nuc setup --open` reads it; or why the run is not decided.
+fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, String> {
     // Where the README places the tree, read once, for every use of it. The floor is asked first,
     // before `nuc.toml`, so that a tree below it is refused naming the nuc that takes it up
     // whatever its `nuc.toml` says, or without one (API-floor-at-v0-16-0 §1).
@@ -250,12 +257,12 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     if checked == placement::Checked::OnEveryRelease {
         unplaced = needs(Input::Release);
     }
-    read_guide(&tree, &mut inputs, &needs)?;
+    read_guide(tree, &mut inputs, &needs)?;
     if needs(Input::Adr) {
-        read_record(&tree, &mut inputs)?;
+        read_record(tree, &mut inputs)?;
     }
     if needs(Input::TextFiles) {
-        unspelled = read_text(&tree, &mut inputs, needs(Input::LinkTargets))?;
+        unspelled = read_text(tree, &mut inputs, needs(Input::LinkTargets))?;
     }
     if needs(Input::Agents) {
         let agents = tree.root.join("AGENTS.md");
@@ -274,7 +281,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
     if needs(Input::Skills) {
         inputs.skills = tree.read_skills()?;
     }
-    let setup_file = tree.root.join("TEMPLATE-SETUP.md").is_file();
+    let setup_file = tree.is_file(&tree.root.join("TEMPLATE-SETUP.md"));
     // The bash holds the rule text to its budget, the template's every item.
     if needs(Input::Budget) {
         inputs.budget = tree.read_budget(setup_file)?;
@@ -286,14 +293,14 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
         inputs.setup_file = setup_file;
     }
     if needs(Input::Generated) {
-        inputs.generated = marked(&tree, &inputs.text_files, "linguist-generated");
+        inputs.generated = marked(tree, &inputs.text_files, "linguist-generated");
     }
     if needs(Input::Vendored) {
-        inputs.vendored = marked(&tree, &inputs.text_files, "linguist-vendored");
+        inputs.vendored = marked(tree, &inputs.text_files, "linguist-vendored");
     }
-    read_by_git(&tree, &mut inputs, &needs)?;
-    read_devcontainer(&tree, &mut inputs, &needs)?;
-    read_traceability(&tree, &mut inputs, &needs)?;
+    read_by_git(tree, &mut inputs, &needs)?;
+    read_devcontainer(tree, &mut inputs, &needs)?;
+    read_traceability(tree, &mut inputs, &needs)?;
     // While the setup file exists the identity rule is silent, so it reads nothing (check 13).
     if needs(Input::Identity) && !inputs.setup_file {
         inputs.identity = tree.read_identity()?;
