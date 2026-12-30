@@ -1,6 +1,6 @@
 //! The GitHub adapter's part of `nuc setup`, as the template's `.github/scripts/setup.sh` of
 //! v0.18.0 did it, run after the core's part where the tree holds `.github/`
-//! (API-setup-reads-the-repository-itself §3, NUC-host-is-an-adapter §2). Its `--open` lists step 6
+//! (API-setup-close-names-its-writes §3, NUC-host-is-an-adapter §2). Its `--open` lists step 6
 //! while the setup file exists; its `--close` plans the removal of the issue template for findings
 //! about the template (§7), which the shell writes after the core's plan.
 
@@ -26,7 +26,7 @@ pub const README: &str = "README.md";
 pub use crate::identity::FINDING_FORM;
 
 /// The line the adapter's part of the close ends with, the script's
-/// (API-setup-reads-the-repository-itself §10).
+/// (API-setup-close-names-its-writes §10).
 pub const CLOSED: &str = "The GitHub adapter's part of the setup closed.";
 
 /// The line of step 6, the script's.
@@ -34,7 +34,7 @@ pub const STEP_6: &str =
     "  - step 6: the job of .github/workflows/checks.yml sets no toolchain up before its gate step";
 
 /// What the adapter's part of `--open` lists while the setup file exists: step 6, where it is
-/// open (API-setup-reads-the-repository-itself §5). `readme` and `workflow` are the bytes of the
+/// open (API-setup-close-names-its-writes §5). `readme` and `workflow` are the bytes of the
 /// two files, each none where it is no file.
 pub fn open(readme: Option<&[u8]>, workflow: Option<&[u8]>) -> Vec<Vec<u8>> {
     match workflow {
@@ -46,7 +46,7 @@ pub fn open(readme: Option<&[u8]>, workflow: Option<&[u8]>) -> Vec<Vec<u8>> {
 }
 
 /// The adapter's part of `--close` planned: the issue template for findings about the template
-/// removed, and the script's last line (API-setup-reads-the-repository-itself §7). It runs only
+/// removed, and the script's last line (API-setup-close-names-its-writes §7). It runs only
 /// after the core's part has planned, whose refusals stand for the command, the template's title
 /// among them (§8). The script removed itself and its self-test too; a tree `nuc setup` runs on
 /// ships neither (§2).
