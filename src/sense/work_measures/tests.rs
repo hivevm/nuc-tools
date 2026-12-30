@@ -155,7 +155,7 @@ const CASES: &[(&str, &str)] = &[
 /// The rounds and the repeats, read as the bash reads them: `review rounds 0` is 0 rounds, the
 /// figure is decimal, a line of several figures, a field with more than its figure, and a repeats
 /// field twice or as many as the rounds.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-through-gh
 #[test]
 fn the_rounds_and_repeats_read_as_the_bash_reads_them() {
     for (line, want) in CASES {
@@ -171,7 +171,7 @@ fn the_rounds_and_repeats_read_as_the_bash_reads_them() {
 
 /// The Measures line is the first line that starts with it, each NUL byte dropped; a message
 /// without one, or no hand-off commit, leaves the rounds unknown.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-through-gh
 #[test]
 fn the_measures_line_is_the_first_one_and_none_leaves_the_rounds_unknown() {
     assert_eq!(
@@ -305,7 +305,7 @@ impl Fake {
 /// names each as `merge_name` does, and counts the hours as bash's arithmetic does: a branch of no
 /// commit of its own took none, and a first commit authored after the merge gives hours below
 /// zero, cut toward zero.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-through-gh
 #[test]
 fn the_report_reads_the_ten_newest_merges_of_main_and_their_hours() {
     let mut fake = Fake {
@@ -382,7 +382,7 @@ fn the_report_reads_the_ten_newest_merges_of_main_and_their_hours() {
 }
 
 /// A time git writes otherwise than digits, or none for the merge, is not decided.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-through-gh
 #[test]
 fn a_time_of_no_digits_is_not_decided() {
     for (merged, first) in [("7200", "1x"), ("7200", "-1"), ("", "1")] {
@@ -399,7 +399,7 @@ fn a_time_of_no_digits_is_not_decided() {
 
 /// The tokens field stands once, as `tokens <fresh> + <cache reads> cached` between its
 /// bars, and nothing else leaves a figure.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-through-gh
 #[test]
 fn the_tokens_are_the_one_field_of_the_form() {
     for (line, want) in [
@@ -433,7 +433,7 @@ fn the_tokens_are_the_one_field_of_the_form() {
 
 /// The headline counts the merges read whose tokens are unknown, and leaves the count out where
 /// each has them.
-/// Verifies: API-sensors-ported-or-own
+/// Verifies: API-sensors-ported-settings-through-gh
 #[test]
 fn the_headline_counts_the_merges_without_tokens() {
     let of = |lines: &[&'static str]| {

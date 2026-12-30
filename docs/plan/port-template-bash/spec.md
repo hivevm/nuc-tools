@@ -26,8 +26,9 @@ library file nothing else sources.
 ## Existing behaviour
 
 - `nuc sense repo-settings` exits 2 today with the key `[sense/unknown:name]`
-  (API-sensors-ported-or-own). A contract test pins it in a loop beside `red-commits` and an unknown
-  name; the port takes `repo-settings` alone out of that loop.
+  (API-sensors-ported-or-own, superseded by API-sensors-ported-settings-through-gh). A contract
+  test pins it in a loop beside `red-commits` and an unknown name; the port takes `repo-settings`
+  alone out of that loop.
 - `nuc` starts no process but git, and in `nuc gate` the program of a declared check
   (ARCH-rules-ported-or-declared, SEC-gate-jobs-split-declared-checks). A functional test holds the
   places in the source that start a process to those two. The sensor is the first command that
@@ -128,16 +129,18 @@ library file nothing else sources.
 ## ADR impact
 
 Bound by ARCH-rules-ported-or-declared, SEC-gate-jobs-split-declared-checks,
-API-sensors-ported-or-own, API-command-line-explains-clauses, API-remap-names-its-differences,
-API-tree-without-adapter-reports-nothing, ARCH-branch-cores-act-through-shell,
-SEC-git-transport-on-users-route, and the template's NUC-template-bash-moves-into-nuc,
-NUC-host-is-an-adapter, NUC-checks-run-by-nuc, and NUC-main-only-via-pr.
+API-sensors-ported-settings-through-gh, API-command-line-explains-clauses,
+API-remap-names-its-differences, API-tree-without-adapter-reports-nothing,
+ARCH-branch-cores-act-through-shell, SEC-git-transport-on-users-route, and the template's
+NUC-template-bash-moves-into-nuc, NUC-host-is-an-adapter, NUC-checks-run-by-nuc, and
+NUC-main-only-via-pr.
 
 New ADRs are due before the work starts:
 
 - for the sensor: `nuc` starts `gh` for it, which supersedes the clause of
-  ARCH-rules-ported-or-declared on the processes and the clause of API-sensors-ported-or-own that
-  leaves `repo-settings` unported; how `nuc` finds `gh` and what of the environment reaches it, a
-  decision of security; and the command with its interface and its differences;
+  ARCH-rules-ported-or-declared on the processes and the clause that leaves `repo-settings`
+  unported, in API-sensors-ported-or-own, now API-sensors-ported-settings-through-gh; how `nuc`
+  finds `gh` and what of the environment reaches it, a decision of security; and the command with
+  its interface and its differences;
 - for the setup: the command, its split into the core's and the adapter's part, and its differences
   from the two scripts.

@@ -1,7 +1,7 @@
 //! `nuc sense citations`: a sensor of `nuc`'s own, which no template release ships
-//! (API-sensors-ported-or-own). For each accepted ADR it names the files whose `Verifies:` markers
-//! cite it, read as traceability/coverage reads them, so that a reviewer sees which decision rests
-//! on a single file. It fails nothing.
+//! (API-sensors-ported-settings-through-gh). For each accepted ADR it names the files whose
+//! `Verifies:` markers cite it, read as traceability/coverage reads them, so that a reviewer sees
+//! which decision rests on a single file. It fails nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,7 +21,7 @@ pub const SENSOR: Sensor = Sensor {
               marked (1 file) where one file alone does; an ADR whose Enforcement declares it not \
               mechanically decidable is shown so, and a NUC- ADR the tests of nuc cite is shown as \
               cited by nuc. It fails nothing and takes no --require.",
-    decides: &["API-sensors-ported-or-own"],
+    decides: &["API-sensors-ported-settings-through-gh"],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &["markers", "file", super::ENVIRONMENT, super::FLOOR],

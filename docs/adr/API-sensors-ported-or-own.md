@@ -1,6 +1,6 @@
 # API-sensors-ported-or-own: `nuc sense <name>` ports each template sensor that needs only git, red-commits and repo-settings aside, prints its report as the bash did, lets a sensor's core ask the shell only where values gathered up front would read more, and runs sensors of `nuc`'s own, the citations sensor first
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-sensors-ported-settings-through-gh
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** which sensors of the template `nuc` ports, the `nuc sense` command, its source in the shell and in the core, the names of the sensors it knows, its exit codes against the bash's, the traits and callbacks through which a sensor's core asks the shell, the sensors of `nuc`'s own, and the citations sensor and its report
