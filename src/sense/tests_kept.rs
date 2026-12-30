@@ -1,8 +1,9 @@
 //! `nuc sense tests-kept`: what a change does that would weaken the test suite, as the template's
-//! `scripts/sensor-tests-kept.sh` reports it: test files deleted or moved out
-//! of the tests, and skip or focus markers on added lines. The shell resolves the change and asks
-//! git for its renames and deletions and for its diff; the sensor reads them as the bash's `read`
-//! and awk do, under `LC_ALL=C`.
+//! `scripts/sensor-tests-kept.sh` reports it: test files deleted or moved out of the tests, and
+//! skip or focus markers on added lines. No path of the plan or the backlog is a test's
+//! (API-tests-kept-skips-the-plan). The shell resolves the change and asks git for its renames and
+//! deletions and for its diff; the sensor reads them as the bash's `read` and awk do, under
+//! `LC_ALL=C`.
 
 use regex::bytes::{Regex, RegexBuilder};
 
@@ -14,7 +15,8 @@ pub const SENSOR: Sensor = Sensor {
     name: "tests-kept",
     explain: "It reads the renames, the deletions, and the diff of a change. It reports the \
                   test files the change deletes or moves out of the tests, and each skip or focus \
-                  marker on an added line.",
+                  marker on an added line. No path under docs/plan/ or docs/backlog/ is a test's: \
+                  the plan and the backlog delete files by design.",
     decides: &[],
     since: crate::rules::EARLIEST,
     changes: &[],
@@ -79,17 +81,27 @@ pub fn is_test_path(path: &[u8]) -> bool {
     })
 }
 
+/// The directories, read from the root, where the plan and the backlog delete files by design: no
+/// path under them is a test's (API-tests-kept-skips-the-plan).
+pub const PLANNED: [&[u8]; 2] = [b"docs/plan/", b"docs/backlog/"];
+
+/// Whether the sensor reads the path as a test's: [`is_test_path`], and under none of [`PLANNED`]
+/// (API-tests-kept-skips-the-plan).
+pub fn reads_as_test(path: &[u8]) -> bool {
+    !PLANNED.iter().any(|dir| path.starts_with(dir)) && is_test_path(path)
+}
+
 /// The findings of `git diff --name-status -M --diff-filter=DR`: each test file deleted, and each
-/// moved to a path that is no test's.
+/// moved to a path that is no test's, by [`reads_as_test`].
 pub fn removals(name_status: &[u8]) -> Vec<Vec<u8>> {
     let mut findings = Vec::new();
     for line in bash::read_lines(name_status) {
         let (status, old, new) = bash::read_tab_fields(line);
         if status == b"D" {
-            if is_test_path(&old) {
+            if reads_as_test(&old) {
                 findings.push([&b"deleted test file: "[..], &old].concat());
             }
-        } else if status.starts_with(b"R") && is_test_path(&old) && !is_test_path(&new) {
+        } else if status.starts_with(b"R") && reads_as_test(&old) && !reads_as_test(&new) {
             findings.push(
                 [
                     &b"test file moved out of the tests: "[..],
@@ -226,6 +238,22 @@ mod tests {
         assert!(!is_test_path(b"manifest.json"));
         assert!(is_test_path(b"src/latest/x.rs"));
         assert!(!is_test_path(b"src/lib.rs"));
+    }
+
+    /// Verifies: API-tests-kept-skips-the-plan
+    #[test]
+    fn a_path_of_the_plan_or_the_backlog_is_no_tests() {
+        assert!(!reads_as_test(b"docs/plan/s/spec.md"));
+        assert!(!reads_as_test(b"docs/plan/s/03-a-test-ticket.md"));
+        assert!(!reads_as_test(b"docs/backlog/an-unspecified-case.md"));
+        assert!(reads_as_test(b"docs/adr/test-x.md"));
+        assert!(reads_as_test(b"tests/docs/plan/a.rs"));
+        assert!(reads_as_test(b"tests/a.rs"));
+        let out = b"D\tdocs/plan/s/spec.md\nR100\ttests/b.rs\tdocs/plan/b.rs\nR100\tdocs/plan/test.md\tsrc/x.md\n";
+        assert_eq!(
+            texts(removals(out)),
+            ["test file moved out of the tests: tests/b.rs -> docs/plan/b.rs"]
+        );
     }
 
     #[test]
