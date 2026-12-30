@@ -10,7 +10,7 @@ mod support;
 #[path = "contract/repo_settings.rs"]
 mod repo_settings;
 
-/// `nuc setup` on fixture repositories (API-setup-runs-core-then-adapter).
+/// `nuc setup` on fixture repositories (API-setup-reads-the-repository-itself).
 #[path = "contract/setup.rs"]
 mod setup;
 
@@ -525,7 +525,7 @@ fn shim_keys() -> Vec<(String, String)> {
 /// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]`,
 /// `[blobs/run:<reason>]` (API-blob-lists-written-and-pinned), `[budget/run:<reason>]`
 /// (API-budget-counts-and-lowers), and `[setup/<mode>:<reason>]`
-/// (API-setup-runs-core-then-adapter).
+/// (API-setup-reads-the-repository-itself).
 fn run_keys() -> Vec<(String, String)> {
     let keyed = |run: &str, reasons: &[&str]| -> Vec<(String, String)> {
         reasons
@@ -566,7 +566,7 @@ fn branch_keys() -> Vec<(String, String)> {
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
 /// Verifies: API-toml-minimum-rules-workflows, API-sensors-ported-settings-read-inside
 /// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
-/// Verifies: API-setup-runs-core-then-adapter
+/// Verifies: API-setup-reads-the-repository-itself
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     assert!(

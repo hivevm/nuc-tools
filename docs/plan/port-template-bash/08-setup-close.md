@@ -9,7 +9,7 @@ the commit of the setup file added. It refuses, and removes nothing, on the temp
 a copy no commit holds. Its core takes the files it edits, the listings of `docs/plan/` and
 `docs/backlog/`, and the paths the commit of the setup file added, as values, and returns the edits
 and removals as a plan, which the shell writes, as the core of `nuc upgrade` does
-(API-setup-runs-core-then-adapter §9). The cases of `--close` of the core's self-test hold; the
+(API-setup-reads-the-repository-itself §9). The cases of `--close` of the core's self-test hold; the
 adapter's part is ticket 09.
 
 It removes the interim texts of ticket 07 that say the close is not built: the sentence of the

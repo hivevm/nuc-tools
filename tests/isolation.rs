@@ -1064,7 +1064,7 @@ const ROWS: &[Row] = &[
         "docs/budget.txt written",
     ),
     // `nuc setup --open` runs the rules of `nuc check` on the view without the setup file, and
-    // runs nothing of the tree (API-setup-runs-core-then-adapter).
+    // runs nothing of the tree (API-setup-reads-the-repository-itself).
     row(
         &["setup", "--open"],
         in_setup,

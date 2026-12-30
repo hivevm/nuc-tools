@@ -424,8 +424,8 @@ golden path and the test pattern an agent copies from are named here.
   script does. `nuc gate` never runs it.
 - **Setup** — `src/setup.rs` is the core's part of `nuc setup`, which does the template setup's
   two acts as its two setup scripts of v0.18.0 did
-  ([API-setup-runs-core-then-adapter](adr/API-setup-runs-core-then-adapter.md)): it reads the
-  arguments, words the refusal of a tree that still ships a script, and turns what `nuc check`
+  ([API-setup-reads-the-repository-itself](adr/API-setup-reads-the-repository-itself.md)): it reads
+  the arguments, words the refusal of a tree that still ships a script, and turns what `nuc check`
   writes on the view without `TEMPLATE-SETUP.md`, `nuc.toml`, the specification, and the overview
   into the lines of `--open`, as the core's script's grep, awk, and sed keep them. It names no
   file of the host. `src/setup/github.rs` is the GitHub adapter's part: step 6, read from the
@@ -433,8 +433,8 @@ golden path and the test pattern an agent copies from are named here.
   that holds either script by a test of existence before it reads anything else, runs the rules
   in-process on `Tree::without`, a view whose reads, tests, and git listings answer the setup file
   as missing, and a link to it as dangling, as on a copy without it, so that nothing is copied or
-  written (Q-8), and prints the core's lines, then the
-  adapter's where the tree holds `.github/`. The close is not built yet.
+  written (Q-8), and prints the core's lines, then the adapter's where the tree holds `.github/`.
+  The close is not built yet.
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
   ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)).

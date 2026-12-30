@@ -1,9 +1,9 @@
 //! `nuc setup --open|--close`: the template setup's two acts that the template's setup scripts of
 //! v0.18.0 did, the core's `.agents/skills/setup-project/setup.sh` and then the GitHub adapter's
-//! (API-setup-runs-core-then-adapter, G-13). This module is the core's part: the arguments, the
-//! refusal of a tree that still ships a script, and what `--open` lists of the core's steps, read
-//! from values the shell hands it. It names no file of the host (NUC-host-is-an-adapter §5); the
-//! adapter's part is [`github`], which the shell runs after this one.
+//! (API-setup-reads-the-repository-itself, G-13). This module is the core's part: the arguments,
+//! the refusal of a tree that still ships a script, and what `--open` lists of the core's steps,
+//! read from values the shell hands it. It names no file of the host (NUC-host-is-an-adapter §5);
+//! the adapter's part is [`github`], which the shell runs after this one.
 //!
 //! The script's awk, grep, and sed read bytes, so every reading here is of bytes, as in the C
 //! locale: a byte of no UTF-8 passes through as it was.
@@ -78,7 +78,7 @@ pub struct Arguments<'a> {
 
 /// The arguments read in any order: exactly one of `--open` and `--close`, and `--repo <path>` at
 /// most once; none, the usage error, for no mode, two modes, or any other argument
-/// (API-setup-runs-core-then-adapter §1).
+/// (API-setup-reads-the-repository-itself §1).
 pub fn arguments<'a>(args: &[&'a str]) -> Option<Arguments<'a>> {
     let (mut mode, mut repo) = (None, None);
     let mut rest = args.iter();
@@ -94,7 +94,7 @@ pub fn arguments<'a>(args: &[&'a str]) -> Option<Arguments<'a>> {
 }
 
 /// The refusal of a tree that ships one of the template's setup scripts, `present`, each named;
-/// none where it ships neither (API-setup-runs-core-then-adapter §2).
+/// none where it ships neither (API-setup-reads-the-repository-itself §2).
 pub fn refused(mode: Mode, present: &[&str]) -> Option<String> {
     if present.is_empty() {
         return None;
@@ -107,7 +107,7 @@ pub fn refused(mode: Mode, present: &[&str]) -> Option<String> {
     Some(format!(
         "the tree still ships the template's setup {noun} {}, which nuc setup replaces; a tree \
          runs one implementation of a step, so nuc setup runs once the template's release deletes \
-         {pronoun} (API-setup-runs-core-then-adapter §2) [{}:{SCRIPT_REASON}]",
+         {pronoun} (API-setup-reads-the-repository-itself §2) [{}:{SCRIPT_REASON}]",
         present.join(" and "),
         mode.key()
     ))
@@ -115,10 +115,10 @@ pub fn refused(mode: Mode, present: &[&str]) -> Option<String> {
 
 /// What the core's part of `--open` lists while the setup file exists, one line each, in the
 /// script's order: the findings of the rules on the view without the setup file, then each
-/// section of the specification still reading `…`, then step 7 (API-setup-runs-core-then-adapter
-/// §4). `findings` is what `nuc check` writes in text on that view, `config` the bytes of
-/// `nuc.toml`, `specification` and `overview` those of the two documents, each none where it is
-/// no file.
+/// section of the specification still reading `…`, then step 7
+/// (API-setup-reads-the-repository-itself §4). `findings` is what `nuc check` writes in text on
+/// that view, `config` the bytes of `nuc.toml`, `specification` and `overview` those of the two
+/// documents, each none where it is no file.
 pub fn open(
     findings: &[u8],
     config: Option<&[u8]>,

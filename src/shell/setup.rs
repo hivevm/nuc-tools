@@ -1,7 +1,7 @@
 //! `nuc setup --open|--close [--repo <path>]`: the shell of the template setup's two acts
-//! (API-setup-runs-core-then-adapter). It finds the repository, refuses a tree that still ships
-//! either setup script before it reads anything else, reads what each part decides from, runs the
-//! rules of `nuc check` in-process on a view of the tree without the setup file, and prints the
+//! (API-setup-reads-the-repository-itself). It finds the repository, refuses a tree that still
+//! ships either setup script before it reads anything else, reads what each part decides from, runs
+//! the rules of `nuc check` in-process on a view of the tree without the setup file, and prints the
 //! core's part, then the GitHub adapter's where the tree holds `.github/`.
 
 use std::env;
@@ -25,8 +25,8 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         }
     };
     let root = git::toplevel(&start)?;
-    // A test of existence of each script, which reads nothing (API-setup-runs-core-then-adapter
-    // §2): a link counts, whatever it points at.
+    // A test of existence of each script, which reads nothing
+    // (API-setup-reads-the-repository-itself §2): a link counts, whatever it points at.
     let present: Vec<&str> = [setup::SCRIPT, github::SCRIPT]
         .into_iter()
         .filter(|script| fs::symlink_metadata(root.join(script)).is_ok())

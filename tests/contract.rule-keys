@@ -9,7 +9,7 @@
 # every `nuc hook` (API-floor-at-v0-16-0). Of `nuc branch`, the keys of the refusals of the
 # hand-off's sections and of its lane (API-ready-judges-base-and-main). The keys of the refusals of
 # `nuc blobs` (API-blob-lists-written-and-pinned). The keys of the refusals of `nuc setup`
-# (API-setup-runs-core-then-adapter).
+# (API-setup-reads-the-repository-itself).
 
 blobs/run:hash
 blobs/run:missing

@@ -10,7 +10,7 @@
 //! tree of the release, whose findings depend on each of its files, its ADRs, skills, and scripts
 //! among them, and CI fetches no tag of the template. A copy of that tree in the tests would be a
 //! second template the suite carries.
-//! Verifies: API-setup-runs-core-then-adapter, G-13
+//! Verifies: API-setup-reads-the-repository-itself, G-13
 
 use std::process::Output;
 

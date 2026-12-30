@@ -1,6 +1,6 @@
 //! The GitHub adapter's part of `nuc setup`, as the template's `.github/scripts/setup.sh` of
 //! v0.18.0 did it, run after the core's part where the tree holds `.github/`
-//! (API-setup-runs-core-then-adapter §3, NUC-host-is-an-adapter §2). Its `--open` lists step 6
+//! (API-setup-reads-the-repository-itself §3, NUC-host-is-an-adapter §2). Its `--open` lists step 6
 //! while the setup file exists.
 
 use std::sync::OnceLock;
@@ -23,8 +23,8 @@ pub const STEP_6: &str =
     "  - step 6: the job of .github/workflows/checks.yml sets no toolchain up before its gate step";
 
 /// What the adapter's part of `--open` lists while the setup file exists: step 6, where it is
-/// open (API-setup-runs-core-then-adapter §5). `readme` and `workflow` are the bytes of the two
-/// files, each none where it is no file.
+/// open (API-setup-reads-the-repository-itself §5). `readme` and `workflow` are the bytes of the
+/// two files, each none where it is no file.
 pub fn open(readme: Option<&[u8]>, workflow: Option<&[u8]>) -> Vec<Vec<u8>> {
     match workflow {
         Some(workflow) if !runs_nothing(readme) && !sets_toolchain_up(workflow) => {
