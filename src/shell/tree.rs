@@ -25,6 +25,15 @@ pub(super) struct Tree {
 }
 
 impl Tree {
+    /// The path from the root of a path that resolved inside the repository, for a message; the
+    /// path itself where it lies elsewhere.
+    pub(super) fn named(&self, real: &Path) -> String {
+        real.strip_prefix(&self.inside)
+            .unwrap_or(real)
+            .to_string_lossy()
+            .into_owned()
+    }
+
     pub(super) fn new(root: PathBuf) -> Result<Self, String> {
         let inside =
             fs::canonicalize(&root).map_err(|e| format!("{}: unreadable — {e}", root.display()))?;

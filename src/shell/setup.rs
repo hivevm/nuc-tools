@@ -116,6 +116,22 @@ fn close(root: PathBuf) -> Result<u8, String> {
             _ => path,
         });
     }
+    // A path already standing beside a file the close edits refuses the close before its first
+    // write; write_file makes the file anew all the same, against a path that comes meanwhile.
+    for (step, target) in plan.steps.iter().zip(&targets) {
+        let beside = beside(target);
+        if matches!(step, Step::Write(..)) && fs::symlink_metadata(&beside).is_ok() {
+            return Err(close::refusal(
+                close::WRITE_REASON,
+                &format!(
+                    "{}: stands beside {}, where the close writes it anew; remove it and run the \
+                     close again",
+                    tree.named(&beside),
+                    step_path(step)
+                ),
+            ));
+        }
+    }
     write_plan(&plan.steps, &targets)?;
     let mut out = io::stdout().lock();
     for line in plan.lines {
@@ -299,9 +315,7 @@ fn write_plan(steps: &[Step], targets: &[PathBuf]) -> Result<(), String> {
 /// out (Q-8), and a write that fails leaves the file as it was.
 fn write_file(target: &Path, bytes: &[u8]) -> io::Result<()> {
     let mode = fs::symlink_metadata(target)?.permissions();
-    let mut beside = target.as_os_str().to_owned();
-    beside.push(".nuc-tmp");
-    let beside = PathBuf::from(beside);
+    let beside = beside(target);
     // Made anew, so that a file or a link already standing there is neither written through nor
     // removed (Q-8, Q-12): the write is refused instead.
     let mut file = fs::OpenOptions::new()
@@ -315,7 +329,21 @@ fn write_file(target: &Path, bytes: &[u8]) -> io::Result<()> {
         .and_then(|()| fs::rename(&beside, target));
     drop(file);
     if written.is_err() {
+        // Windows removes no file that is read-only, as the mode just set may make it.
+        if let Ok(meta) = fs::symlink_metadata(&beside) {
+            let mut writable = meta.permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            writable.set_readonly(false);
+            let _ = fs::set_permissions(&beside, writable);
+        }
         let _ = fs::remove_file(&beside);
     }
     written
+}
+
+/// The file beside `target` that the close writes before it renames it over `target`.
+fn beside(target: &Path) -> PathBuf {
+    let mut beside = target.as_os_str().to_owned();
+    beside.push(".nuc-tmp");
+    PathBuf::from(beside)
 }

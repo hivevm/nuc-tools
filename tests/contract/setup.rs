@@ -1200,7 +1200,7 @@ fn close_leaves_a_directory_at_a_path_of_the_template_s_plan_unnamed() {
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     let out = stdout(&output);
     assert!(
-        !out.contains(&format!("removed: {TEMPLATE_TICKET}\n")),
+        !out.lines().any(|line| line.ends_with(TEMPLATE_TICKET)),
         "{out}"
     );
     assert!(
@@ -1212,7 +1212,8 @@ fn close_leaves_a_directory_at_a_path_of_the_template_s_plan_unnamed() {
 }
 
 // A path already standing where the close writes the file beside an edited one is no file of the
-// close's: the close neither writes through it nor removes it, and refuses the write. Here a link
+// close's: the close neither writes through it nor removes it, and refuses before its first write,
+// naming it. Here a link
 // there leads outside the repository, whose target keeps its bytes and its mode (Q-8, Q-12).
 #[cfg(unix)]
 #[test]
@@ -1236,8 +1237,12 @@ fn close_writes_through_no_path_that_stands_beside_an_edited_file() {
     let _ = std::fs::remove_dir_all(&outside);
     let err = stderr(&output);
     assert_eq!(code(&output), Some(2), "{err}");
-    assert!(err.starts_with("nuc: README.md: "), "{err}");
+    assert!(
+        err.starts_with("nuc: README.md.nuc-tmp: stands beside README.md"),
+        "{err}"
+    );
     assert!(err.trim_end().ends_with("[setup/close:write]"), "{err}");
+    assert!(fixture.root().join("TEMPLATE-SETUP.md").is_file());
     assert_eq!(bytes, "outside\n");
     assert_eq!(mode & 0o777, 0o600);
     let link = fixture.root().join("README.md.nuc-tmp");
@@ -1282,12 +1287,11 @@ fn an_edited_file_is_replaced_keeping_its_mode_and_left_whole_where_its_write_fa
     let err = stderr(&output);
     assert_eq!(code(&output), Some(2), "{err}");
     assert!(
-        err.starts_with("nuc: README.md: ")
-            && err.contains("; written before it: TEMPLATE-SETUP.md; left: README.md, ")
-            && err.contains("'git restore -- <path>' brings back each path written")
+        err.starts_with("nuc: README.md.nuc-tmp: stands beside README.md")
             && err.trim_end().ends_with("[setup/close:write]"),
         "{err}"
     );
+    assert!(fixture.root().join("TEMPLATE-SETUP.md").is_file());
     let readme = std::fs::read_to_string(fixture.root().join("README.md")).expect("the README");
     assert_eq!(readme, CLOSE_README);
 }
