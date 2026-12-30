@@ -1,8 +1,8 @@
 //! The rule `shell/sed-in-place` of the template's `scripts/check-shell.sh` of v0.14.5, ported as
-//! ARCH-rules-ported-or-declared decides: it reads the text of the shell scripts git lists, as the
-//! bash read it, and is off until `nuc.toml` names it. A script is a file whose path ends in `.sh`,
-//! or a file under `.githooks/` but its blob lists; a file the blob list of the hooks pins is no
-//! text file of the run. It reads no line whose first character after its indentation is `#`.
+//! ARCH-rules-ported-gh-for-settings decides: it reads the text of the shell scripts git lists, as
+//! the bash read it, and is off until `nuc.toml` names it. A script is a file whose path ends in
+//! `.sh`, or a file under `.githooks/` but its blob lists; a file the blob list of the hooks pins
+//! is no text file of the run. It reads no line whose first character after its indentation is `#`.
 //! `shell/grep-q-pipefail` reads the scripts by the same functions.
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
@@ -20,15 +20,15 @@ pub const RULE: Rule = Rule {
               blank, and its option words -<letters> hold one that ends in i before a blank or the \
               line's end, or --in-place. sed -i.bak passes, as both seds read the suffix. It reads \
               text, so a flag after a script passes and a sed -i inside a string fails. The rule is \
-              off until the rules of nuc.toml name it (ARCH-rules-ported-or-declared §2).",
-    decides: &["ARCH-rules-ported-or-declared §2"],
+              off until the rules of nuc.toml name it (ARCH-rules-ported-gh-for-settings §2).",
+    decides: &["ARCH-rules-ported-gh-for-settings §2"],
     reads: &[Input::TextFiles],
     since: EARLIEST,
     check,
 };
 
 /// Whether the rules read the file at `path`: a `.sh` file, or one under `.githooks/` but a blob
-/// list (ARCH-rules-ported-or-declared §1).
+/// list (ARCH-rules-ported-gh-for-settings §1).
 pub(super) fn script(path: &str) -> bool {
     path.ends_with(".sh") || (path.starts_with(".githooks/") && !path.ends_with(".blobs"))
 }
@@ -67,7 +67,7 @@ pub(super) fn words(rest: &str) -> Vec<&str> {
     }
 }
 
-/// Whether the line calls `sed` in place (ARCH-rules-ported-or-declared §2).
+/// Whether the line calls `sed` in place (ARCH-rules-ported-gh-for-settings §2).
 pub fn in_place(line: &str) -> bool {
     line.match_indices("sed").any(|(at, _)| {
         let before = line[..at].chars().next_back();
@@ -104,7 +104,7 @@ fn check(inputs: &Inputs) -> Outcome {
 
 #[cfg(test)]
 mod tests {
-    //! Verifies: ARCH-rules-ported-or-declared
+    //! Verifies: ARCH-rules-ported-gh-for-settings
     use super::*;
 
     #[test]

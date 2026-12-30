@@ -3001,7 +3001,7 @@ fn a_wide_line_the_bash_counts_otherwise_is_not_decided() {
 /// `shell/sed-in-place` and `shell/grep-q-pipefail` hold the scripts git lists where `nuc.toml`
 /// names them, each with its key, a comment line left out and a pipe into `grep -q` held only in a
 /// file that sets `pipefail`; a tree that names neither is not held by them.
-/// Verifies: ARCH-rules-ported-or-declared
+/// Verifies: ARCH-rules-ported-gh-for-settings
 #[test]
 fn the_shell_rules_hold_sed_in_place_and_a_quiet_grep_under_pipefail() {
     let script = "#!/usr/bin/env bash\nset -euo pipefail\n# sed -i s f\nsed -i.bak s f\nsed -i '' s f\n\

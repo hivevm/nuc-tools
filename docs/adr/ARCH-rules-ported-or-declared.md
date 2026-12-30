@@ -1,6 +1,6 @@
 # ARCH-rules-ported-or-declared: `nuc` ports the shell rules that read text, `shell/sed-in-place` and `shell/grep-q-pipefail` off by default, leaves each rule that needs a process other than git to a check a project declares, and besides git only `nuc gate` starts a process, the resolved program of a declared check
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by ARCH-rules-ported-gh-for-settings
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** which rules of the template's checks `nuc` ports, the rule IDs it knows, the rules `shell/sed-in-place` and `shell/grep-q-pipefail` and their entry in the list `nuc` carries, the processes `src/shell/` spawns, `unsafe` and foreign functions in `src/`, and the cases `tests/tables.cases` lists as not ported

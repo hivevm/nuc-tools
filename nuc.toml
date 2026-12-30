@@ -234,7 +234,7 @@ run = ["bash", ".github/scripts/check-workflows.sh"]
 # every '*.sh' file git does not ignore, the git hooks under .githooks/ but their blob list, and the
 # reference shims under shims/, which carry no ending. Its rules that read text run as the shell/
 # rules the list of rules above turns on; the two that ran the scripts are dropped
-# (ARCH-rules-ported-or-declared, nuc-tools#218).
+# (ARCH-rules-ported-gh-for-settings, nuc-tools#218).
 [[check]]
 label = "Own ShellCheck"
 run = ["shellcheck", "-x", "--"]

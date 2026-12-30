@@ -88,7 +88,7 @@ pub enum Port {
 /// they report from themselves, and the table names neither. `scripts/check-shell.sh` is not here:
 /// its ported rules, `shell/mode`, `shell/sed-in-place`, and `shell/grep-q-pipefail`, run from the
 /// entry `Script modes` of the list, and ShellCheck, `shell/root`, and `shell/bash-floor` are left
-/// to a check `nuc.toml` declares (ARCH-rules-ported-or-declared).
+/// to a check `nuc.toml` declares (ARCH-rules-ported-gh-for-settings).
 pub const PORTED: &[(&str, Port)] = &[
     (
         "scripts/check-docs.sh",

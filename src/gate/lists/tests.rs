@@ -341,7 +341,7 @@ fn an_entry_names_the_rules_nuc_toml_leaves_off() {
 
 /// The entry `Script modes` runs `shell/mode` where `nuc.toml` turns it on, the two rules of the
 /// shell lint beside it each where it names them, and is skipped only where all three are off.
-/// Verifies: ARCH-rules-ported-or-declared
+/// Verifies: ARCH-rules-ported-gh-for-settings
 #[test]
 fn the_entry_of_script_modes_runs_each_of_its_rules_that_nuc_toml_names() {
     let shell = ["shell/mode", "shell/sed-in-place", "shell/grep-q-pipefail"];

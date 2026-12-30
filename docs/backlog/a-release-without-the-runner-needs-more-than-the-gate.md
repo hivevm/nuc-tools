@@ -23,4 +23,4 @@ commits.
 
 Narrowed on 2026-12-28 by ticket 10 of `nuc-0-16-1`: `nuc` 0.16.1 ports `shell/sed-in-place` and
 `shell/grep-q-pipefail`, and leaves ShellCheck, `shell/root`, and `shell/bash-floor` to declared
-checks (ARCH-rules-ported-or-declared).
+checks (ARCH-rules-ported-gh-for-settings).

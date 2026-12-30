@@ -465,8 +465,7 @@ golden path and the test pattern an agent copies from are named here.
   ([API-branch-handoff-fills-measures](adr/API-branch-handoff-fills-measures.md)).
 - **Gate** — `src/gate.rs` decides `nuc gate`
   ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)): its plan and its
-  report, its
-  unit tests in `src/gate/tests.rs`. Which list a run takes is `lists::source` of
+  report, its unit tests in `src/gate/tests.rs`. Which list a run takes is `lists::source` of
   `src/gate/lists.rs`, once `placement::refused` kept the tree: the list of the release the README
   names, read as the latest `nuc` carries at or before it, or for `unreleased` the newest; a tree
   whose README names no release `nuc` can place is not decided. An entry of a list is a label and a
@@ -482,31 +481,30 @@ golden path and the test pattern an agent copies from are named here.
   choose what the gate runs. The table `PORTED` maps each check to its rules: the documentation,
   traceability, Dev Container, hooks pin, budget, and boundary checks and the GitHub adapter's
   check; each sensor to its name in `nuc sense`, whose arguments `sense::takes` accepts; and the
-  fixups check to `gate::fixups`, on the commits of a pull request into `main` that
-  `git::subjects` lists, as it does for `hook/push-fixups`, each fixup a finding `history/fixups`
-  that no `nuc.toml` lists, and to a pass that runs no process without one
+  fixups check to `gate::fixups`, on the commits of a pull request into `main` that `git::subjects`
+  lists, as it does for `hook/push-fixups`, each fixup a finding `history/fixups` that no `nuc.toml`
+  lists, and to a pass that runs no process without one
   ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)), the table naming no
-  release by
-  a literal. The report of a run on the standard error is worded as the last runner worded it;
-  under `--findings`, `gate::Report` leaves out a check that passed and skipped nothing, and a
-  sensor that did not fail and reports no finding
+  release by a literal. The report of a run on the standard error is worded as the last runner
+  worded it; under `--findings`, `gate::Report` leaves out a check that passed and skipped nothing,
+  and a sensor that did not fail and reports no finding
   ([API-gate-findings-shows-sensor-findings](adr/API-gate-findings-shows-sensor-findings.md)).
-  `shell::gate` reads `nuc.toml` through the `Tree` and runs the checks of the plan side by side,
-  as many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a thread each, through
-  the run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc sense`, or as the
-  program of a declared check; the findings and the report follow the order of the list, each
-  check's written through `gate::Report` once it and every check before it
-  have ended. While it runs, it holds a lock, a directory in the common git directory or where
-  `NUC_GATE_LOCK` names, whose file the platform locks and releases when the process ends, with the
-  holder's process id beside it; a run beneath the holder takes none. It installs no signal handler:
-  Ctrl-C reaches its programs through the foreground process group, and the next run takes over the
-  `pid` file a killed run leaves. A program that has exited takes no place while the run awaits the
-  rest of its output. No module of `src/` uses `unsafe` or declares a foreign function
-  ([ARCH-rules-ported-or-declared](adr/ARCH-rules-ported-or-declared.md)). It is the one module of
-  `nuc` that spawns a process other than git
-  ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)):
-  after the list, the program of each check `nuc.toml` declares, found on the first absolute entry
-  of the `PATH` that holds it, `.exe` appended on Windows, spawned directly from the root with its
+  `shell::gate` reads `nuc.toml` through the `Tree` and runs the checks of the plan side by side, as
+  many at once as `gate::jobs` reads from `NUC_GATE_JOBS`: in-process on a thread each, through the
+  run `nuc check` makes or the one `shell::sense::sensed` makes for `nuc sense`, or as the program
+  of a declared check; the findings and the report follow the order of the list, each check's
+  written through `gate::Report` once it and every check before it have ended. While it runs, it
+  holds a lock, a directory in the common git directory or where `NUC_GATE_LOCK` names, whose file
+  the platform locks and releases when the process ends, with the holder's process id beside it; a
+  run beneath the holder takes none. It installs no signal handler: Ctrl-C reaches its programs
+  through the foreground process group, and the next run takes over the `pid` file a killed run
+  leaves. A program that has exited takes no place while the run awaits the rest of its output. No
+  module of `src/` uses `unsafe` or declares a foreign function
+  ([ARCH-rules-ported-gh-for-settings](adr/ARCH-rules-ported-gh-for-settings.md)). It is the one
+  module of `nuc` that spawns a process other than git
+  ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)): after the
+  list, the program of each check `nuc.toml` declares, found on the first absolute entry of the
+  `PATH` that holds it, `.exe` appended on Windows, spawned directly from the root with its
   arguments, without the variables `git rev-parse --local-env-vars` names, its output kept in one
   pipe and passed on as bytes. `src/config.rs` reads the `[[check]]` tables, refuses a program or an
   argument the ADR refuses, and alone builds a `config::Declared`, whose program is the one name
@@ -515,17 +513,16 @@ golden path and the test pattern an agent copies from are named here.
   of run, and `gate::clash` refuses one with the label of an entry of the list, or with the label
   `split_check_lists` gives. Both rules decide a gate step by `check_lists::gate_run`, which reads
   the `run:` in YAML quotes or as a block of one line and holds the one reader of the `--only`
-  grammar. With `--only`,
-  `gate::only` refuses a label no check or two checks carry, and the shell keeps the checks of the
-  plan of the whole list it names. Without `--ci` it leaves out each declared check but the one
-  selected; beside `--ci`, where `--only` may stand once or more, `gate::held` still holds each
-  declared check it leaves out to `checks.yml`, and `gate::lists::split_check_lists` adds
-  `github/check-lists`, so that each gate job of a split finds a check no job runs. On a tree
-  without `.github/`, which `Tree::has_adapter` tests for and `CheckLists::without_adapter`
-  carries, `gate::unheld` runs each declared check held to no step, the rules of
-  `check_lists::WITHOUT_ADAPTER_RULES` report nothing, and `nuc check` and `nuc gate` write the note
-  of `check_lists::without_adapter_note` once. `--changed`, and `--ci` without `--only`, select no
-  check: every entry and every declared check runs.
+  grammar. With `--only`, `gate::only` refuses a label no check or two checks carry, and the shell
+  keeps the checks of the plan of the whole list it names. Without `--ci` it leaves out each
+  declared check but the one selected; beside `--ci`, where `--only` may stand once or more,
+  `gate::held` still holds each declared check it leaves out to `checks.yml`, and
+  `gate::lists::split_check_lists` adds `github/check-lists`, so that each gate job of a split finds
+  a check no job runs. On a tree without `.github/`, which `Tree::has_adapter` tests for and
+  `CheckLists::without_adapter` carries, `gate::unheld` runs each declared check held to no step,
+  the rules of `check_lists::WITHOUT_ADAPTER_RULES` report nothing, and `nuc check` and `nuc gate`
+  write the note of `check_lists::without_adapter_note` once. `--changed`, and `--ci` without
+  `--only`, select no check: every entry and every declared check runs.
 - **Binary** — `src/main.rs` calls the shell and nothing else.
 - **Table runner** — `tests/tables.rs` builds the tree of each case of the template's fixture
   tables, copied under `tests/tables/` from the last runner of v0.15.0 and pinned by their blobs in

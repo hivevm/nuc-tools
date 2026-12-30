@@ -588,7 +588,7 @@ the summary on standard error, and `traceability/sensor-tests`.
 `shell/grep-q-pipefail` a pipe into `grep -q` in a script that sets `pipefail`, each in the `.sh`
 files git lists and the files under `.githooks/`, off until `nuc.toml` names it; the list runs them
 under `Script modes` beside `shell/mode`
-([ARCH-rules-ported-or-declared](docs/adr/ARCH-rules-ported-or-declared.md)).
+([ARCH-rules-ported-gh-for-settings](docs/adr/ARCH-rules-ported-gh-for-settings.md)).
 `hooks/pin` and `hooks/toml` port `check-hooks.sh`: the blob list `.githooks/nuc.blobs` pins each
 hook unchanged, and `nuc.toml` names a minimum no older than the hooks' release and every `hook/`
 rule the list names. From 0.16.0, `hooks/pin` also holds the list to the release it names, by a

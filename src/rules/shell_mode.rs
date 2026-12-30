@@ -7,7 +7,7 @@
 //! (API-floor-at-v0-16-0 §11).
 //! It is one of the three rules of `check-shell.sh` that `nuc` ports, beside `shell/sed-in-place`
 //! and `shell/grep-q-pipefail`; the others run the project's scripts
-//! (ARCH-rules-ported-or-declared).
+//! (ARCH-rules-ported-gh-for-settings).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::finding::Finding;

@@ -6,8 +6,9 @@ The proposed ADRs that the port of the sensor needs, through `propose-adr`, for 
 before ticket 03 starts:
 
 - `nuc` starts `gh` for `nuc sense repo-settings` alone, on instruction only: a successor of
-  ARCH-rules-ported-or-declared whose clause on the processes names `gh` beside git and the program
-  of a declared check, and of the clause that leaves `repo-settings` unported, in
+  ARCH-rules-ported-or-declared, now ARCH-rules-ported-gh-for-settings, whose clause on the
+  processes names `gh` beside git and the program of a declared check, and of the clause that leaves
+  `repo-settings` unported, in
   API-sensors-ported-or-own, now API-sensors-ported-settings-through-gh;
 - how `nuc` finds `gh`, what of the environment and of the git configuration reaches it, and who may
   name another program, as a decision of security: the template proposed a stand-in first on the
@@ -29,7 +30,7 @@ before ticket 03 starts:
 ## Read first
 
 - Touches: `docs/adr/`
-- ARCH-rules-ported-or-declared, SEC-gate-jobs-split-declared-checks,
+- ARCH-rules-ported-gh-for-settings, SEC-gate-jobs-split-declared-checks,
   API-sensors-ported-settings-through-gh, API-remap-names-its-differences,
   API-tree-without-adapter-reports-nothing, API-command-line-explains-clauses; the template's
   NUC-template-bash-moves-into-nuc §1, §2 and NUC-checks-run-by-nuc §5.
