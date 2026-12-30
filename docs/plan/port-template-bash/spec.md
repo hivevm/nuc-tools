@@ -45,9 +45,8 @@ library file nothing else sources.
 
 ## Goals served
 
-- No criterion of the specification names these commands. G-9 covers the sensors that need only git,
-  and no criterion covers a setup. Ticket 01 drafts a criterion for the human, as
-  NUC-documents-are-fixed §2 asks.
+- G-12: `nuc sense repo-settings` reports as the template's script did (maintainer, 2026-12-30).
+  The criterion of the setup comes with the ADR of ticket 06.
 - Q-1: each command stops with exit 2 where it cannot decide, as the scripts do.
 - Q-8 and Q-12: the close writes and removes inside the repository alone.
 - Q-10: `nuc` holds no token; what `gh` prints reaches no output beyond the report the script

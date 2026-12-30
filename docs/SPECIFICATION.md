@@ -100,6 +100,10 @@ Only a normalization renumbers them
     for the release the tree is read as, the latest at or before its own, and for `unreleased` the
     newest; it runs the checks `nuc.toml` declares too, and fails where one of them fails or where
     no step of the workflow runs it; and it stops with exit 2 where it cannot decide.
+12. **G-12** — When a maintainer runs `nuc sense repo-settings`, it reports each setting of the
+    host's repository that differs from *Repository settings* of `CONTRIBUTING.md`, as the
+    template's script of v0.18.0 reported it, starting `gh` as its one program beside git, and stops
+    with exit 2 where `gh` is missing or cannot resolve the repository.
 
 ## Quality Goals
 
