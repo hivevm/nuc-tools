@@ -39,3 +39,11 @@ remap.rs write_file fs::write
 # it is a symbolic link: through a temporary file beside it that it renames over the list or
 # removes (API-blob-lists-written-and-pinned, API-budget-counts-and-lowers).
 blobs.rs write fs::write fs::rename fs::remove_file
+# Writes the plan of nuc setup --close into the working tree, each path of it found inside the
+# repository first: removes the setup file, the template's plan and backlog files and the
+# directories they leave empty, the setup skill with its pointer, and the adapter's issue template
+# for findings, and writes the README, CONTRIBUTING.md, and nuc.toml whole, each where it
+# resolves, keeping its mode
+# (API-setup-close-names-side-effects §9).
+setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
+setup.rs write_file fs::set_permissions fs::rename fs::remove_file

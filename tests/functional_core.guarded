@@ -7,6 +7,10 @@
 tree.rs Tree::new canonicalize
 # The one test that a path resolves inside the repository.
 tree.rs Tree::resolve canonicalize
+# Tells whether the view without one file leaves out a path: it resolves the path and its
+# directory to compare them with that file, and reads nothing.
+tree.rs Tree::hides canonicalize
+tree.rs Tree::names_hidden canonicalize
 # Read or list only what they resolved through Tree::resolve first.
 tree.rs Tree::read_bytes fs::read
 tree.rs Tree::read_adr read_dir
@@ -48,3 +52,7 @@ gate.rs holder fs::read
 # resolves its directory to know it among the files it rewrites; the one argument of nuc remap read
 # outside the repository (API-remap-names-its-differences §3).
 remap.rs read_map fs::read canonicalize
+# Makes the file beside a file nuc setup --close edits, only where nothing stands there, so that
+# it neither reads nor writes through a link or a file of the tree's
+# (API-setup-close-names-side-effects §9).
+setup.rs write_file OpenOptions

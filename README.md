@@ -541,6 +541,25 @@ risky = [".github/", "src/core/**"]
   reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
   standard error, and with `--check` where a reference would move. It reads no `nuc.toml`, takes
   `--repo <path>`, which the script does not, and a panic exits 101; `nuc gate` never runs it.
+- `nuc setup --open|--close [--repo <path>]` does the template setup's two acts that the
+  template's setup scripts of v0.18.0 did, the core's part and then the GitHub adapter's where the
+  tree holds `.github/`
+  ([API-setup-close-names-side-effects](docs/adr/API-setup-close-names-side-effects.md)). It
+  refuses a tree that still ships `.agents/skills/setup-project/setup.sh` or
+  `.github/scripts/setup.sh`, naming each, with `[setup/<mode>:script]`. `--open` changes nothing
+  and lists, one line each, what the setup still leaves open: the findings of `docs/` and of each
+  area of a `<area>/template-identity` rule that the rules of `nuc check` give on a view of the tree
+  without `TEMPLATE-SETUP.md`, those about the setup file aside; each section of the specification
+  that still reads `…`; step 7; and the adapter's step 6. Once the setup file is gone it prints that
+  the setup is done. `--close` removes, of the core's part, the setup file, the README's note and
+  paragraph that point at it, its row in the Project Layout, each `[[check]]` table of `nuc.toml`
+  labelled `Setup `, the setup skill with its pointer, and the files under `docs/plan/` and
+  `docs/backlog/` that the commit of the setup file added. It prints each file removed and kept
+  there. Of the adapter's part, it removes `.github/ISSUE_TEMPLATE/template-finding.md` and prints
+  that the adapter's part closed. It refuses the template's title, a setup file no commit holds,
+  and a path outside the repository, each before its first write. A write that fails names what
+  was written and what is left. It exits 0 once the listing is printed or the setup is closed, and
+  2 on a usage error and each refusal.
 - `nuc blobs <list>` writes a blob list from the files of the working tree
   ([API-blob-lists-written-and-pinned](docs/adr/API-blob-lists-written-and-pinned.md)).
   `docs/adr/NUC.blobs`

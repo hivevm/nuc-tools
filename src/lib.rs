@@ -25,6 +25,7 @@ pub mod placement;
 pub mod remap;
 pub mod rules;
 pub mod sense;
+pub mod setup;
 pub mod shell;
 #[cfg(test)]
 mod testing;

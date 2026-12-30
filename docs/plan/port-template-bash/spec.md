@@ -47,7 +47,8 @@ library file nothing else sources.
 ## Goals served
 
 - G-12: `nuc sense repo-settings` reports as the template's script did (maintainer, 2026-12-30).
-  The criterion of the setup comes with the ADR of ticket 06.
+- G-13: `nuc setup --open|--close` lists or closes the setup as the two setup scripts did
+  together, and refuses a tree that still ships either (maintainer, 2026-12-30).
 - Q-1: each command stops with exit 2 where it cannot decide, as the scripts do.
 - Q-8 and Q-12: the close writes and removes inside the repository alone.
 - Q-10: `nuc` holds no token; what `gh` prints reaches no output beyond the report the script

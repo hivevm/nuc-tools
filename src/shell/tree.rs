@@ -19,13 +19,67 @@ use crate::rules;
 pub(super) struct Tree {
     pub(super) root: PathBuf,
     inside: PathBuf,
+    /// The one file the tree is read without, as a view that answers its reads as missing: its
+    /// path from the root as git lists it, and where it stands below the resolved root.
+    hidden: Option<(&'static str, PathBuf)>,
 }
 
 impl Tree {
+    /// The path from the root of a path that resolved inside the repository, for a message; the
+    /// path itself where it lies elsewhere.
+    pub(super) fn named(&self, real: &Path) -> String {
+        real.strip_prefix(&self.inside)
+            .unwrap_or(real)
+            .to_string_lossy()
+            .into_owned()
+    }
+
     pub(super) fn new(root: PathBuf) -> Result<Self, String> {
         let inside =
             fs::canonicalize(&root).map_err(|e| format!("{}: unreadable — {e}", root.display()))?;
-        Ok(Self { root, inside })
+        Ok(Self {
+            root,
+            inside,
+            hidden: None,
+        })
+    }
+
+    /// The tree as a view without the file at `relative`, a name at the root: git's listings
+    /// leave it out, and every read, test, and listing of the tree answers it as missing, as on a
+    /// copy of the tree without it. Nothing is copied or written (Q-8).
+    pub(super) fn without(root: PathBuf, relative: &'static str) -> Result<Self, String> {
+        let mut tree = Self::new(root)?;
+        tree.hidden = Some((relative, tree.inside.join(relative)));
+        Ok(tree)
+    }
+
+    /// Whether the view leaves out the file at `path` for a test that follows links, as `-f`,
+    /// `-e`, and a read: the path names it, or a link resolves to it, as a link to it dangles on a
+    /// copy without it. Never on a tree read whole.
+    pub(super) fn hides(&self, path: &Path) -> bool {
+        self.names_hidden(path)
+            || self
+                .hidden
+                .as_ref()
+                .is_some_and(|(_, hidden)| fs::canonicalize(path).is_ok_and(|real| &real == hidden))
+    }
+
+    /// Whether the view leaves out the entry at `path` for a test that follows no link, as a
+    /// glob's: the path names the file itself, its directory resolved. A link to it stays, as it
+    /// stays, dangling, on a copy without it.
+    fn names_hidden(&self, path: &Path) -> bool {
+        let Some((_, hidden)) = &self.hidden else {
+            return false;
+        };
+        path.parent()
+            .zip(path.file_name())
+            .and_then(|(dir, name)| fs::canonicalize(dir).ok().map(|dir| dir.join(name)))
+            .is_some_and(|named| &named == hidden)
+    }
+
+    /// Whether the path is a file, as the bash's `-f` finds it, and the view shows it.
+    pub(super) fn is_file(&self, path: &Path) -> bool {
+        path.is_file() && !self.hides(path)
     }
 
     /// The path as the file system resolves it, or the error it gives; a path that resolves
@@ -36,6 +90,9 @@ impl Tree {
         path: &Path,
         outside: impl FnOnce() -> String,
     ) -> Result<io::Result<PathBuf>, String> {
+        if self.hides(path) {
+            return Ok(Err(io::Error::from(ErrorKind::NotFound)));
+        }
         match fs::canonicalize(path) {
             Ok(real) if !real.starts_with(&self.inside) => Err(outside()),
             resolved => Ok(resolved),
@@ -65,6 +122,26 @@ impl Tree {
             Ok(real) => Ok(real.is_file()),
             Err(_) => Ok(false),
         }
+    }
+
+    /// Where the path resolves, which must lie inside the repository, else the refusal `outside`
+    /// words; none where nothing stands there. A link that resolves to nothing resolves as its
+    /// directory joined with its name, as removing it touches nothing beyond that directory.
+    pub(super) fn resolve_inside(
+        &self,
+        path: &Path,
+        outside: &dyn Fn() -> String,
+    ) -> Result<Option<PathBuf>, String> {
+        if let Ok(real) = self.resolve(path, outside)? {
+            return Ok(Some(real));
+        }
+        if fs::symlink_metadata(path).is_err() {
+            return Ok(None);
+        }
+        let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
+            return Ok(None);
+        };
+        Ok(self.resolve(dir, outside)?.ok().map(|dir| dir.join(name)))
     }
 
     /// The text of a file `nuc` itself reads, which must be UTF-8.
@@ -616,9 +693,13 @@ impl Tree {
             Listing::Lines => b'\n',
         };
         let out = git::run_bytes(&self.root, &args)?;
+        let hidden = self
+            .hidden
+            .as_ref()
+            .map(|(relative, _)| relative.as_bytes());
         Ok(out
             .split(|&b| b == separator)
-            .filter(|path| !path.is_empty())
+            .filter(|path| !path.is_empty() && Some(*path) != hidden)
             .map(<[u8]>::to_vec)
             .collect())
     }
@@ -650,11 +731,11 @@ impl Tree {
                 }
                 let full = PathBuf::from(format!("{}/{path}", self.root.display()));
                 let entry = resolved.entry(path.clone()).or_default();
-                entry.exists = fs::metadata(&full).is_ok();
+                entry.exists = fs::metadata(&full).is_ok() && !self.hides(&full);
                 let reads = target.fragment.as_deref().is_some_and(|f| {
                     !f.is_empty() && (markdown::is_line_anchor(f) || path.ends_with(".md"))
                 });
-                if !reads || entry.file.is_some() || !full.is_file() {
+                if !reads || entry.file.is_some() || !self.is_file(&full) {
                     continue;
                 }
                 entry.file = self.read_bytes(&full).map_err(|why| {
@@ -1124,7 +1205,7 @@ impl Tree {
                 // Joined as text, as the bash joins it: an absolute path stays under the root.
                 Path::new(&format!("{}/{dir}", self.root.display())).is_dir()
             } else {
-                Path::new(&format!("{}/{path}", self.root.display())).is_file()
+                self.is_file(Path::new(&format!("{}/{path}", self.root.display())))
             };
             layout.found.insert(path, there);
         }
@@ -1162,7 +1243,7 @@ impl Tree {
                 if !glob::has_magic(segment) {
                     let path = dir.join(glob::unescape(segment));
                     let exists = if last && !want_dir {
-                        fs::symlink_metadata(&path).is_ok()
+                        fs::symlink_metadata(&path).is_ok() && !self.names_hidden(&path)
                     } else {
                         path.is_dir()
                     };
@@ -1186,7 +1267,10 @@ impl Tree {
                         )
                     })?;
                     let path = dir.join(&name);
-                    if matched && (!(want_dir || !last) || path.is_dir()) {
+                    if matched
+                        && (!(want_dir || !last) || path.is_dir())
+                        && !self.names_hidden(&path)
+                    {
                         next.push(path);
                     }
                 }
