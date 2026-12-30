@@ -2377,6 +2377,44 @@ fn tests_kept_reads_every_ignore_on_a_tree_held_to_the_list() {
     }
 }
 
+/// `tests-kept` reads no path under `docs/plan/` or `docs/backlog/` as a test's: a spec, a ticket,
+/// and a backlog entry the change deletes give no finding. A test file deleted elsewhere gives one,
+/// and so does one moved into the plan.
+/// Verifies: API-tests-kept-skips-the-plan
+#[test]
+fn tests_kept_reads_no_path_of_the_plan_or_the_backlog_as_a_test() {
+    let fixture = Fixture::project("sense-tests-kept-plan", CONFIG, RELEASE_LINE);
+    let planned = [
+        "docs/plan/s/spec.md",
+        "docs/plan/s/03-a-test-ticket.md",
+        "docs/backlog/an-unspecified-case.md",
+    ];
+    let tests = ["tests/a.rs", "docs/adr/test-x.md", "tests/b.rs"];
+    for path in planned.iter().chain(&tests) {
+        fixture.write(path, "a\n");
+    }
+    fixture.commit("the plan and the tests");
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture.git(&["mv", "tests/b.rs", "docs/plan/b.rs"]);
+    for path in planned.iter().chain(&tests[..2]) {
+        fixture.git(&["rm", "-q", path]);
+    }
+    fixture.commit("the change");
+    let output = fixture.nuc(&["sense", "tests-kept", "main", "feature"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let out = stdout(&output);
+    for path in planned {
+        assert!(!out.contains(path), "{path}: {out}");
+    }
+    for line in [
+        "deleted test file: tests/a.rs\n",
+        "deleted test file: docs/adr/test-x.md\n",
+        "test file moved out of the tests: tests/b.rs -> docs/plan/b.rs\n",
+    ] {
+        assert!(out.contains(line), "{line}: {out}");
+    }
+}
+
 /// The diffs of `tests-kept` run no textconv driver and no diff command the repository names on a
 /// path the change leaves out (Q-7). The hunks of every other path decide, since the bash's awk
 /// takes an added line that starts with `++ ` for the head of a file, so one under a driver is not
