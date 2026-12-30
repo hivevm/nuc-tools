@@ -25,7 +25,7 @@ is gone it lists nothing. The cases of `--open` of both self-tests hold.
 
 ## Blocked by
 
-- docs/plan/port-template-bash/06-the-adr-of-the-setup.md
+- None (can start immediately)
 
 ## Mode
 
