@@ -12149,6 +12149,7 @@ enum Beside {
 #[cfg(unix)]
 fn refused_beside(
     what: Beside,
+    rel: &str,
     list: &std::path::Path,
     victim: &std::path::Path,
     key: &str,
@@ -12173,7 +12174,10 @@ fn refused_beside(
         code(&output)
     );
     assert_eq!(code(&output), Some(2), "{what:?}: {err}");
-    assert!(err.contains(".nuc-tmp: stands beside"), "{what:?}: {err}");
+    assert!(
+        err.contains(&format!("{rel}.nuc-tmp: stands beside {rel},")),
+        "{what:?}: {err}"
+    );
     assert!(err.trim_end().ends_with(key), "{what:?}: {err}");
     let meta = std::fs::symlink_metadata(list).expect("the list");
     assert!(meta.is_file(), "{what:?}: the list is no file of its own");
@@ -12221,6 +12225,7 @@ fn nuc_blobs_writes_through_no_path_that_stands_beside_its_list() {
     ] {
         refused_beside(
             what,
+            list,
             &fixture.root().join(list),
             &victim,
             "[blobs/run:unreadable]",
@@ -12459,11 +12464,18 @@ fn nuc_budget_lower_writes_through_no_path_that_stands_beside_its_list() {
     );
     let list = fixture.root().join("docs/budget.txt");
     for what in [Beside::Link, Beside::File, Beside::Dir] {
-        refused_beside(what, &list, &victim, "[budget/run:unwritable]", &|| {
-            let output = fixture.nuc(&["budget", "--lower"]);
-            assert_eq!(stdout(&output), "", "{what:?}");
-            output
-        });
+        refused_beside(
+            what,
+            "docs/budget.txt",
+            &list,
+            &victim,
+            "[budget/run:unwritable]",
+            &|| {
+                let output = fixture.nuc(&["budget", "--lower"]);
+                assert_eq!(stdout(&output), "", "{what:?}");
+                output
+            },
+        );
     }
     let output = fixture.nuc(&["budget", "--lower"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));

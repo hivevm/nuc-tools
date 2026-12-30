@@ -42,7 +42,7 @@ remap.rs write_file fs::write
 # (API-setup-close-names-side-effects §9).
 setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
 # The one writer of a file of the working tree whole, at a path inside the repository its caller
-# found and read, as no symbolic link where nuc blobs and nuc budget --lower write their lists:
+# found and read, which for nuc blobs and nuc budget --lower is no symbolic link nor below one:
 # the file beside it, which it made anew, takes the caller's mode where one is given, and is
 # renamed over the file, or made writable and removed where a step fails. nuc blobs writes
 # docs/adr/NUC.blobs or .githooks/nuc.blobs, nuc budget --lower docs/budget.txt, and nuc setup

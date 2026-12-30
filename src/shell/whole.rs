@@ -35,7 +35,7 @@ pub(super) fn write(target: &Path, bytes: &[u8], mode: Option<fs::Permissions>) 
         .write_all(bytes)
         .and_then(|()| file.sync_all())
         .and_then(|()| match mode {
-            Some(mode) => fs::set_permissions(&beside, mode),
+            Some(mode) => file.set_permissions(mode),
             None => Ok(()),
         })
         .and_then(|()| fs::rename(&beside, target));
