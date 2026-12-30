@@ -1,7 +1,8 @@
 //! `nuc sense repo-settings` against a stand-in of `gh` first on the `PATH`: each case of the
 //! template script's self-test of v0.18.0, with the answers its stand-in gave, and the calls, the
 //! working directory, and the environment the stand-in sees. The stand-in is the example
-//! `gh_stand_in`, which `cargo test` builds on every platform.
+//! `gh_stand_in`, which `cargo test` builds on every platform, or the test compiles where the run
+//! built no examples.
 //! Verifies: API-sensors-ported-settings-read-inside, SEC-checks-and-gh-spawned-directly, G-12
 
 use std::path::{Path, PathBuf};
@@ -28,19 +29,39 @@ fn rules() -> String {
     .join("\n")
 }
 
-/// The path of the stand-in `cargo test` built, beside the `nuc` under test.
+/// The path of the stand-in: the example `cargo test` built beside the `nuc` under test, or,
+/// where the run built no examples, as `cargo llvm-cov` and `cargo test --test` do, the same source
+/// compiled once by `rustc` beside that `nuc`. It needs nothing beyond `std`.
 fn built_stand_in() -> PathBuf {
-    let path = Path::new(support::NUC)
-        .parent()
-        .expect("nuc has a directory")
-        .join("examples")
-        .join(format!("gh_stand_in{}", std::env::consts::EXE_SUFFIX));
-    assert!(
-        path.is_file(),
-        "{} is missing: `cargo test` builds the examples, `cargo test --test` alone does not",
-        path.display()
-    );
-    path
+    static BUILT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    BUILT
+        .get_or_init(|| {
+            let name = format!("gh_stand_in{}", std::env::consts::EXE_SUFFIX);
+            let beside = Path::new(support::NUC)
+                .parent()
+                .expect("nuc has a directory");
+            let example = beside.join("examples").join(&name);
+            if example.is_file() {
+                return example;
+            }
+            let dir = beside.join("gh-stand-in");
+            std::fs::create_dir_all(&dir).expect("the stand-in's build directory");
+            let built = dir.join(&name);
+            let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+            let output = std::process::Command::new(rustc)
+                .args(["--edition", "2024", "-o"])
+                .arg(&built)
+                .arg(support::sources::root().join("examples/gh_stand_in.rs"))
+                .output()
+                .expect("rustc runs");
+            assert!(
+                output.status.success(),
+                "rustc builds the stand-in: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            built
+        })
+        .clone()
 }
 
 /// The stand-in copied as `gh` into `dir`, created. On Unix `cp` writes it, so that no thread of
