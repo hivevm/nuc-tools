@@ -44,6 +44,6 @@ blobs.rs write fs::write fs::rename fs::remove_file
 # directories they leave empty, the setup skill with its pointer, and the adapter's issue template
 # for findings, and writes the README, CONTRIBUTING.md, and nuc.toml whole, each where it
 # resolves, keeping its mode
-# (API-setup-close-names-its-writes §9).
+# (API-setup-close-names-side-effects §9).
 setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
 setup.rs write_file fs::set_permissions fs::rename fs::remove_file

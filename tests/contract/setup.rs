@@ -9,13 +9,13 @@
 //! The close's cases expect the tree and the output the core's script and then the adapter's left
 //! and printed with `--close` on a copy of the same fixture that held them, but for the core's last
 //! line, which names no adapter's script to run, and the two scripts, which removed the adapter's
-//! (API-setup-close-names-its-writes §7, §10, §12).
+//! (API-setup-close-names-side-effects §7, §10, §12).
 //!
 //! The core's case 2 on the template's own copy is not shown: it runs `nuc check` on the whole
 //! tree of the release, whose findings depend on each of its files, its ADRs, skills, and scripts
 //! among them, and CI fetches no tag of the template. A copy of that tree in the tests would be a
 //! second template the suite carries.
-//! Verifies: API-setup-close-names-its-writes, G-13
+//! Verifies: API-setup-close-names-side-effects, G-13
 
 use std::process::Output;
 
@@ -1155,7 +1155,7 @@ fn close_leaves_a_dangling_link_as_the_script_s_test_did_and_touches_nothing_out
 }
 
 // The files the close keeps are named in the order of their bytes, an upper case letter before a
-// lower case one, whatever the locale (API-setup-close-names-its-writes §12).
+// lower case one, whatever the locale (API-setup-close-names-side-effects §12).
 #[test]
 fn close_names_the_kept_files_in_the_order_of_their_bytes() {
     let fixture = closable("setup-close-kept-order");
@@ -1189,7 +1189,7 @@ fn close_removes_a_file_that_stands_where_the_skill_stood() {
 }
 
 // A directory that stands at a path of the template's plan the commit added stays, and the close
-// names no removal of it (API-setup-close-names-its-writes §9).
+// names no removal of it (API-setup-close-names-side-effects §9).
 #[test]
 fn close_leaves_a_directory_at_a_path_of_the_template_s_plan_unnamed() {
     let fixture = closable("setup-close-plan-dir");

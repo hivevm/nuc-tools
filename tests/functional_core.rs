@@ -569,7 +569,7 @@ fn uncommented(source: &str) -> String {
 /// The core of `nuc setup` has no effect, and its core's part names no path of the host: no
 /// string of `src/setup.rs` or of `src/setup/close.rs` holds `.github`, and their code calls
 /// nothing of the adapter's module, which the shell runs after it (NUC-host-is-an-adapter §5).
-/// Verifies: API-setup-close-names-its-writes, G-13
+/// Verifies: API-setup-close-names-side-effects, G-13
 #[test]
 fn the_core_of_setup_has_no_effect_and_its_core_s_part_names_no_host() {
     let src = root().join("src");

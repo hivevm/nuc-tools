@@ -52,7 +52,7 @@ gate.rs holder fs::read
 # resolves its directory to know it among the files it rewrites; the one argument of nuc remap read
 # outside the repository (API-remap-names-its-differences §3).
 remap.rs read_map fs::read canonicalize
-# Makes the file beside a file nuc setup --close edits, only where nothing stands there, so that it
-# neither reads nor writes through a link or a file of the tree's (API-setup-close-names-its-writes
-# §9).
+# Makes the file beside a file nuc setup --close edits, only where nothing stands there, so that
+# it neither reads nor writes through a link or a file of the tree's
+# (API-setup-close-names-side-effects §9).
 setup.rs write_file OpenOptions

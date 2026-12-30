@@ -1075,7 +1075,7 @@ const ROWS: &[Row] = &[
         "docs/budget.txt written",
     ),
     // `nuc setup --open` runs the rules of `nuc check` on the view without the setup file, and
-    // runs nothing of the tree (API-setup-close-names-its-writes).
+    // runs nothing of the tree (API-setup-close-names-side-effects).
     row(
         &["setup", "--open"],
         in_setup,
@@ -1091,7 +1091,7 @@ const ROWS: &[Row] = &[
         "\n  - docs/wide.md:",
     ),
     // `nuc setup --close` reads the commit of the setup file and what it added through git, and
-    // runs nothing of the tree (API-setup-close-names-its-writes).
+    // runs nothing of the tree (API-setup-close-names-side-effects).
     row(
         &["setup", "--close"],
         closable,

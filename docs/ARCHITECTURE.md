@@ -425,7 +425,7 @@ golden path and the test pattern an agent copies from are named here.
   script does. `nuc gate` never runs it.
 - **Setup** — `src/setup.rs` is the core's part of `nuc setup`, which does the template setup's
   two acts as its two setup scripts of v0.18.0 did
-  ([API-setup-close-names-its-writes](adr/API-setup-close-names-its-writes.md)): it reads
+  ([API-setup-close-names-side-effects](adr/API-setup-close-names-side-effects.md)): it reads
   the arguments, words the refusal of a tree that still ships a script, and turns what `nuc check`
   writes on the view without `TEMPLATE-SETUP.md`, `nuc.toml`, the specification, and the overview
   into the lines of `--open`, as the core's script's grep, awk, and sed keep them. It names no

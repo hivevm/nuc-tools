@@ -544,7 +544,7 @@ risky = [".github/", "src/core/**"]
 - `nuc setup --open|--close [--repo <path>]` does the template setup's two acts that the
   template's setup scripts of v0.18.0 did, the core's part and then the GitHub adapter's where the
   tree holds `.github/`
-  ([API-setup-close-names-its-writes](docs/adr/API-setup-close-names-its-writes.md)). It
+  ([API-setup-close-names-side-effects](docs/adr/API-setup-close-names-side-effects.md)). It
   refuses a tree that still ships `.agents/skills/setup-project/setup.sh` or
   `.github/scripts/setup.sh`, naming each, with `[setup/<mode>:script]`. `--open` changes nothing
   and lists, one line each, what the setup still leaves open: the findings of `docs/` and of each
