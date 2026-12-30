@@ -131,7 +131,8 @@ fn rises(budget: &crate::budget::Budget, list: &[u8]) -> Vec<Finding> {
     rises
 }
 
-/// The list written whole, as `nuc blobs` writes its list, or the refusal `unwritable`.
+/// The list written whole, as `nuc blobs` writes its list, or the refusal `unwritable`, a path
+/// standing beside the list among them.
 fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    blobs::write(path, bytes).map_err(|why| refused("unwritable", &why))
+    blobs::write(path, LIST, "nuc budget", bytes).map_err(|why| refused("unwritable", &why))
 }

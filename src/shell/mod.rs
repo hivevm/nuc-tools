@@ -15,6 +15,7 @@ mod sense;
 mod setup;
 mod tree;
 mod upgrade;
+mod whole;
 
 use std::backtrace::{Backtrace, BacktraceStatus};
 use std::collections::BTreeMap;
