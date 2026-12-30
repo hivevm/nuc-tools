@@ -2415,6 +2415,31 @@ fn tests_kept_reads_no_path_of_the_plan_or_the_backlog_as_a_test() {
     }
 }
 
+/// `tests-kept` reads the deletions and renames under `core.quotePath=false` too: a ticket of the
+/// plan whose name holds bytes past ASCII is left out, and a deleted test file of such a name is
+/// named as it stands.
+/// Verifies: API-tests-kept-skips-the-plan
+#[test]
+fn tests_kept_reads_a_deleted_path_past_ascii_unquoted() {
+    let fixture = Fixture::project("sense-tests-kept-utf8-plan", CONFIG, RELEASE_LINE);
+    let ticket = "docs/plan/s/03-gr\u{f6}\u{df}e-test.md";
+    let test = "tests/\u{fc}.rs";
+    fixture.write(ticket, "a\n");
+    fixture.write(test, "a\n");
+    fixture.commit("a ticket and a test");
+    fixture.git(&["switch", "-q", "-c", "feature"]);
+    fixture.git(&["rm", "-q", ticket, test]);
+    fixture.commit("the change");
+    let output = fixture.nuc(&["sense", "tests-kept", "main", "feature"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(!out.contains("docs/plan"), "{out}");
+    assert!(
+        out.contains("deleted test file: tests/\u{fc}.rs\n"),
+        "{out}"
+    );
+}
+
 /// The diffs of `tests-kept` run no textconv driver and no diff command the repository names on a
 /// path the change leaves out (Q-7). The hunks of every other path decide, since the bash's awk
 /// takes an added line that starts with `++ ` for the head of a file, so one under a driver is not

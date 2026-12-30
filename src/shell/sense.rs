@@ -446,9 +446,11 @@ fn tests_kept(tree: &Tree, change: &[&str]) -> Result<Vec<u8>, Refusal> {
     if commit(&base, false)? == commit(&head, false)? {
         return Ok(tests_kept::same_commit());
     }
+    // The paths stand as git holds them, unquoted, so that the plan's are read as such and each
+    // finding names its path as the markers do.
     let name_status = git::diff(
         root,
-        &[],
+        &["core.quotePath=false"],
         git::Diff::Diff,
         &["--name-status", "-M", "--diff-filter=DR", &base, &head],
     )
