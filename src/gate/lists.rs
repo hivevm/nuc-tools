@@ -382,7 +382,7 @@ pub const SPLIT_CHECK_LISTS: &str = "github/check-lists of the split";
 
 /// The check of `github/check-lists` a run under `--ci` with `--only` adds to its `plan`, where
 /// `nuc.toml` turns the rule on and no check of the plan runs it already, so that each gate job
-/// finds an entry of the list that no job runs (SEC-gate-jobs-split-declared-checks §10).
+/// finds an entry of the list that no job runs (SEC-checks-and-gh-spawned-directly §10).
 pub fn split_check_lists(plan: &[Check], turned_on: Option<&[String]>) -> Option<Check> {
     let rule = crate::rules::github_check_lists::RULE_ID;
     let runs = |how: &How| match how {

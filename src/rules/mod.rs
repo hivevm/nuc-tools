@@ -340,7 +340,7 @@ pub const ALL: &[Rule] = &[
 
 /// The rules of `nuc` that port no bash check of the template, which the table of releases
 /// does not hold: the four rules of the width (API-comment-width-rules-per-kind), and the
-/// rule of the fourth list (SEC-gate-jobs-split-declared-checks §8).
+/// rule of the fourth list (SEC-checks-and-gh-spawned-directly §8).
 pub const OWN: &[&str] = &[
     comments_width::RULE_ID,
     comments_width::PYTHON_ID,

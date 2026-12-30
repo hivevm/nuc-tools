@@ -246,14 +246,14 @@ pub enum How {
     /// its base and its head (API-gate-runs-lists-per-release §6).
     Fixups { base: String, head: String },
     /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
-    /// (SEC-gate-jobs-split-declared-checks §2).
+    /// (SEC-checks-and-gh-spawned-directly §2).
     Declared(Declared),
     /// Failed with why, as the checks of a `nuc.toml` that cannot be read: `nuc gate` cannot run
     /// what the file declares, and fails closed (Q-1).
     Failed(String),
     /// Failed, not run, as a declared check no step of `checks.yml` runs: the finding of the rule
     /// `checks/declared` on it, which `nuc gate` writes as a finding
-    /// (SEC-gate-jobs-split-declared-checks §8).
+    /// (SEC-checks-and-gh-spawned-directly §8).
     Unmatched(Finding),
 }
 
@@ -318,7 +318,7 @@ const fn same(a: &str, b: &str) -> bool {
 /// no step of the workflow `checks.yml`, none where it is absent, runs, as
 /// [`checks_declared::unmatched`] decides,
 /// fails with the finding of the rule `checks/declared`, and does not run
-/// (SEC-gate-jobs-split-declared-checks §8).
+/// (SEC-checks-and-gh-spawned-directly §8).
 /// Where the workflow cannot be read, for why, each declared check fails. Where `nuc.toml` cannot
 /// be read, for why, one check under [`UNREAD`] fails in their place.
 pub fn declared(
@@ -371,7 +371,7 @@ pub fn unheld(checks: Result<&[Declared], &str>) -> Vec<Check> {
 
 /// The declared checks a run under `--ci` with `--only` leaves to other jobs, held to the workflow
 /// all the same: each that no step of `checks.yml` runs fails with the finding of the rule
-/// `checks/declared`, and none of them runs (SEC-gate-jobs-split-declared-checks §10).
+/// `checks/declared`, and none of them runs (SEC-checks-and-gh-spawned-directly §10).
 pub fn held(checks: &[Declared], workflow: Result<Option<&[u8]>, &str>) -> Vec<Check> {
     if checks.is_empty() {
         return Vec::new();

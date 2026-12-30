@@ -164,7 +164,7 @@ A file with a table names `minimum` 0.3.0 or later, the first `nuc` that reads o
 name on the `PATH`, never a path, and on Windows ends in `.exe` or in nothing. Each argument holds
 ASCII letters, digits, and `._-/=:,+@%` alone: no space, no `$`, and no other character a shell
 reads specially
-([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)).
+([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)).
 Every command refuses a table it cannot read, `[config/toml:unreadable]`. The rule
 `checks/declared` holds each
 declared check to a step of `.github/workflows/checks.yml` whose own `run` key is one line of the
@@ -186,7 +186,7 @@ job, or the workflow that is no plain lower-case name, such as `"if":`; only `on
 job needs a POSIX shell: leave Windows out of a `runs-on:` that an expression decides, since the
 rule does not see it there. Any other `run` of `nuc gate`, and a step that runs it through the
 Action, counts for none
-([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)).
+([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)).
 `nuc gate` holds each declared check to it whatever `rules` turns on: one without its step fails
 with that finding and does not run.
 
@@ -220,7 +220,7 @@ alone. From 0.15.0, a path the work tree lacks or holds as a directory is left o
 tracked file deleted and not yet staged. Write the `--` the program needs before its files at the
 end of `run`. A file with the key names `minimum` 0.14.0 or later, and a `files` that is no array
 of strings, or an empty one, is refused. A check with `files` stands only in a step `nuc gate --ci`
-([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)):
+([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)):
 
 ```toml
 [[check]]
@@ -294,7 +294,7 @@ risky = [".github/", "src/core/**"]
   finding of `checks/declared`, on the standard output, instead of running; where `checks.yml`
   cannot be read, each declared check fails. It finds each program on an absolute entry of the
   `PATH` alone, `<name>.exe` on Windows, and spawns it with no shell between
-  ([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md));
+  ([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md));
   a program it cannot start fails. `--changed` selects no check: every entry and every declared
   check runs. With
   `--only <label>` it runs the one check whose label is `<label>`, byte for byte, an entry of the
@@ -315,7 +315,7 @@ risky = [".github/", "src/core/**"]
   declared check is still held to `checks.yml`, and `github/check-lists` runs where `nuc.toml`
   turns it on, so each job finds a check that no job runs. A CI job may run `nuc gate --ci` as the
   gate of a change under these conditions alone
-  ([SEC-gate-jobs-split-declared-checks](docs/adr/SEC-gate-jobs-split-declared-checks.md)), since
+  ([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)), since
   it executes what the change brings: the job runs a released `nuc`, verified against the checksums
   of its release, never one built from the change; it holds no secret and no token with write
   access; and on GitHub it does not run on `pull_request_target`. The findings stand on the

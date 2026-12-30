@@ -1,6 +1,6 @@
 # SEC-checks-and-gh-spawned-directly: `nuc gate` alone executes repository content: the checks `nuc.toml` declares, as argument vectors spawned directly and never through a shell, with the files git lists for their pathspecs that the work tree has, on the call of a user, a shim, or a job of CI that runs a released `nuc`, the gate jobs of `checks.yml` may split them by label, and `nuc sense repo-settings` alone spawns `gh` beside git, found on the `PATH` alone and run from the root without git's repository variables
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-30
 - **Deciders:** Markus Brigl
 - **Applies to:** every process `nuc` spawns other than git, the checks `nuc.toml` declares and how `nuc` reads them, the environment, the working directory, and the output of each process `nuc gate` spawns, the rule that holds the declared checks to `.github/workflows/checks.yml`, the jobs of CI that run `nuc gate --ci`, the option `--only` of `nuc gate --ci`, the rule `github/check-lists` where it reads a gate job that runs a subset, the cases of `tests/tables.cases` this ADR moves, the canary tests of Q-7, and how `nuc sense repo-settings` finds `gh`, with the environment, the working directory, and the output of the process

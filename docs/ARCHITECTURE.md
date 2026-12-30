@@ -193,10 +193,10 @@ golden path and the test pattern an agent copies from are named here.
   step `nuc gate --ci` with three quoted variables counts for every declared check, and one with
   `--only` for those of its labels, so that several jobs may each run a subset, but where it or
   its job has an `if:` or a `continue-on-error:`, or its job a `needs:`
-  ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)). `nuc gate`
+  ([SEC-checks-and-gh-spawned-directly](adr/SEC-checks-and-gh-spawned-directly.md)). `nuc gate`
   decides the same through `checks_declared::unmatched`, which `gate::declared` calls before a
   declared check runs
-  ([SEC-gate-jobs-split-declared-checks §8](adr/SEC-gate-jobs-split-declared-checks.md)).
+  ([SEC-checks-and-gh-spawned-directly §8](adr/SEC-checks-and-gh-spawned-directly.md)).
   `src/adr.rs` reads the record named by category, for the rules of the record and of
   `traceability/`, `docs/prose-width`, and the shell for their inputs. `docs/adr-identifiers` reads
   the numbered names only to refuse a numbered file. `tests/releases.tsv` names the releases
@@ -502,7 +502,7 @@ golden path and the test pattern an agent copies from are named here.
   module of `src/` uses `unsafe` or declares a foreign function
   ([ARCH-rules-ported-gh-for-settings](adr/ARCH-rules-ported-gh-for-settings.md)). It is the one
   module of `nuc` that spawns a process other than git
-  ([SEC-gate-jobs-split-declared-checks](adr/SEC-gate-jobs-split-declared-checks.md)): after the
+  ([SEC-checks-and-gh-spawned-directly](adr/SEC-checks-and-gh-spawned-directly.md)): after the
   list, the program of each check `nuc.toml` declares, found on the first absolute entry of the
   `PATH` that holds it, `.exe` appended on Windows, spawned directly from the root with its
   arguments, without the variables `git rev-parse --local-env-vars` names, its output kept in one

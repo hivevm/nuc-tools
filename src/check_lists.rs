@@ -4,7 +4,7 @@
 //! and the scripts their steps run, and the required checks of `CONTRIBUTING.md`. Whether a step
 //! runs the list by `nuc gate --ci`, and which labels it runs, [`gate_run`] alone decides from the
 //! value of the step's `run:` each rule's reader hands it, for both rules and for `nuc gate`
-//! (SEC-gate-jobs-split-declared-checks §8). The path of the checks workflow is [`CHECKS`]. The
+//! (SEC-checks-and-gh-spawned-directly §8). The path of the checks workflow is [`CHECKS`]. The
 //! template's GitHub adapter `scripts/host/github/check-github.sh` holds the GitHub side of them.
 
 use crate::adr::show;
@@ -34,7 +34,7 @@ pub struct CheckLists {
 }
 
 /// The checks workflow, the one name of its path: the gate jobs of CI, and the steps that run the
-/// declared checks (SEC-gate-jobs-split-declared-checks §8).
+/// declared checks (SEC-checks-and-gh-spawned-directly §8).
 pub const CHECKS: &str = ".github/workflows/checks.yml";
 
 /// The directory of the GitHub adapter, which a project on another host deletes.
@@ -388,7 +388,7 @@ fn flow_matrix(line: &[u8]) -> bool {
 /// `[[:space:]]+--ci([[:space:]]+"\$[A-Z0-9_]+"){3}([[:space:]]+--verbose)?[[:space:]]*$`, with
 /// none or more options `--only <label>` after its three values and before the last `--verbose`,
 /// each label one word as [`only_label`] reads it. The value of the `run:` may stand in YAML
-/// quotes, as [`run_value`] reads it (SEC-gate-jobs-split-declared-checks §8, §10).
+/// quotes, as [`run_value`] reads it (SEC-checks-and-gh-spawned-directly §8, §10).
 pub fn gate_ci_only(line: &[u8]) -> Option<Vec<String>> {
     gate_run(run_key(line)?, &[])
 }
@@ -397,7 +397,7 @@ pub fn gate_ci_only(line: &[u8]) -> Option<Vec<String>> {
 /// lines of content `below` it, none for a step that runs every check, and `None` for a step that
 /// is no gate step: the value as [`run_value`] reads it where it is one line, and that line a
 /// command `nuc gate --ci` as `gate_ci_command` reads it. Both `checks/declared` and
-/// `github/check-lists` decide a gate step by it alone (SEC-gate-jobs-split-declared-checks §8).
+/// `github/check-lists` decide a gate step by it alone (SEC-checks-and-gh-spawned-directly §8).
 pub fn gate_run(value: &[u8], below: &[&[u8]]) -> Option<Vec<String>> {
     gate_ci_command(&run_value(value, below)?)
 }
@@ -407,7 +407,7 @@ pub fn gate_run(value: &[u8], below: &[&[u8]]) -> Option<Vec<String>> {
 pub const UNDECIDING_STEP_KEYS: [&str; 2] = ["if", "continue-on-error"];
 
 /// The keys of a job that keep its gate steps from deciding: those of a step, and `needs:`, since a
-/// job is skipped with a job it needs (SEC-gate-jobs-split-declared-checks §8).
+/// job is skipped with a job it needs (SEC-checks-and-gh-spawned-directly §8).
 pub const UNDECIDING_JOB_KEYS: [&str; 3] = ["if", "continue-on-error", "needs"];
 
 /// The text after the `run:` of a line that opens with it, an item's `- ` before it allowed, and
@@ -425,7 +425,7 @@ pub fn run_key(line: &[u8]) -> Option<&[u8]> {
 /// single- or double-quoted string, where a double-quoted one escapes only `"` and `\`, and the
 /// one line of a block scalar `|` or `>`. A comment may follow a quoted string or the indicator of
 /// a block. `None` for any other form, such as a plain or quoted scalar that goes on below
-/// (SEC-gate-jobs-split-declared-checks §8).
+/// (SEC-checks-and-gh-spawned-directly §8).
 pub fn run_value(value: &[u8], below: &[&[u8]]) -> Option<Vec<u8>> {
     let value = trim_spaces(value);
     // After the closing quote: nothing, or a comment after a blank.
@@ -499,7 +499,7 @@ fn trim_spaces(s: &[u8]) -> &[u8] {
 /// for a command that runs every check, and `None` for any other: `nuc gate`, `--verbose` or not,
 /// `--ci` and three variables in double quotes, none or more options `--only <label>`, each label
 /// one word as [`only_label`] reads it, and `--verbose` or not, the words apart by blanks; read
-/// through [`gate_run`] (SEC-gate-jobs-split-declared-checks §8).
+/// through [`gate_run`] (SEC-checks-and-gh-spawned-directly §8).
 fn gate_ci_command(command: &[u8]) -> Option<Vec<String>> {
     let mut s = skip_spaces(command)
         .strip_prefix(b"nuc")
@@ -532,7 +532,7 @@ fn gate_ci_command(command: &[u8]) -> Option<Vec<String>> {
 /// one of three forms: the label as it stands, of characters no POSIX shell reads specially; the
 /// label in double quotes, without `"`, `$`, a backtick, a backslash, or a line break; or the label
 /// in single quotes, without `'` or a line break. A space or the end follows the word
-/// (SEC-gate-jobs-split-declared-checks §8).
+/// (SEC-checks-and-gh-spawned-directly §8).
 pub fn only_label(s: &[u8]) -> Option<(String, &[u8])> {
     let (label, after) = match s.first()? {
         quote @ (b'"' | b'\'') => {
@@ -718,7 +718,7 @@ mod tests {
     /// The value of a `run:` as YAML reads it where it is one line: plain, single-quoted with `''`
     /// for a quote, double-quoted with `\"` and `\\`, a comment after the closing quote, and a
     /// block `|` or `>` of one line; any other form is none.
-    /// Verifies: SEC-gate-jobs-split-declared-checks
+    /// Verifies: SEC-checks-and-gh-spawned-directly
     #[test]
     fn a_run_value_is_read_in_its_yaml_forms_where_it_is_one_line() {
         let value = |text: &str, below: &[&str]| {
@@ -760,7 +760,7 @@ mod tests {
     /// A step `nuc gate --ci` may name checks by `--only` after its three values, each label one
     /// word in one of three forms; a label in another form, or `--only` before `--ci`, makes the
     /// line no gate step.
-    /// Verifies: SEC-gate-jobs-split-declared-checks
+    /// Verifies: SEC-checks-and-gh-spawned-directly
     #[test]
     fn a_gate_ci_step_takes_labels_by_only() {
         let ci = "      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"";

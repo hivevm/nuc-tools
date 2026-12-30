@@ -30,7 +30,7 @@ before ticket 03 starts:
 ## Read first
 
 - Touches: `docs/adr/`
-- ARCH-rules-ported-gh-for-settings, SEC-gate-jobs-split-declared-checks,
+- ARCH-rules-ported-gh-for-settings, SEC-checks-and-gh-spawned-directly,
   API-sensors-ported-settings-through-gh, API-remap-names-its-differences,
   API-tree-without-adapter-reports-nothing, API-command-line-explains-clauses; the template's
   NUC-template-bash-moves-into-nuc §1, §2 and NUC-checks-run-by-nuc §5.

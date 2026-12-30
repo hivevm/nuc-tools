@@ -31,9 +31,9 @@ library file nothing else sources.
   alone out of that loop.
 - `nuc` starts no process but git, and in `nuc gate` the program of a declared check
   (ARCH-rules-ported-or-declared, now ARCH-rules-ported-gh-for-settings, and
-  SEC-gate-jobs-split-declared-checks). A functional test holds the
-  places in the source that start a process to those two. The sensor is the first command that
-  starts `gh`.
+  SEC-gate-jobs-split-declared-checks, now SEC-checks-and-gh-spawned-directly). A functional test
+  holds the places in the source that start a process to those two. The sensor is the first command
+  that starts `gh`.
 - `nuc` has no `setup` command; the name is free.
 - This repository carries the template's copy of the sensor with its self-test, which its `nuc.toml`
   runs. It stays until this repository takes up the template release that deletes it.
@@ -129,7 +129,7 @@ library file nothing else sources.
 
 ## ADR impact
 
-Bound by ARCH-rules-ported-gh-for-settings, SEC-gate-jobs-split-declared-checks,
+Bound by ARCH-rules-ported-gh-for-settings, SEC-checks-and-gh-spawned-directly,
 API-sensors-ported-settings-through-gh, API-command-line-explains-clauses,
 API-remap-names-its-differences, API-tree-without-adapter-reports-nothing,
 ARCH-branch-cores-act-through-shell, SEC-git-transport-on-users-route, and the template's

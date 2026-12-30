@@ -1,6 +1,6 @@
 # SEC-gate-jobs-split-declared-checks: `nuc gate` alone executes repository content: the checks `nuc.toml` declares, as argument vectors spawned directly and never through a shell, with the files git lists for their pathspecs that the work tree has, on the call of a user, a shim, or a job of CI that runs a released `nuc`, and the gate jobs of `checks.yml` may split them by label
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by SEC-checks-and-gh-spawned-directly
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** every process `nuc` spawns other than git, the checks `nuc.toml` declares and how `nuc` reads them, the environment, the working directory, and the output of each process `nuc gate` spawns, the rule that holds the declared checks to `.github/workflows/checks.yml`, the jobs of CI that run `nuc gate --ci`, the option `--only` of `nuc gate --ci`, the rule `github/check-lists` where it reads a gate job that runs a subset, the cases of `tests/tables.cases` this ADR moves, and the canary tests of Q-7
