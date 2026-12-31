@@ -751,6 +751,58 @@ mod tests {
         assert!(out.judgments.is_empty(), "{:?}", out.judgments);
     }
 
+    /// A table both releases hold, and one the new release adds that the project already holds,
+    /// are the release's, not the project's own: they stay in the release's text, once each, and
+    /// only the project's own table follows at the end.
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    #[test]
+    fn a_table_of_both_releases_or_of_the_new_one_is_no_own_table() {
+        let old = toml(
+            "1.0.0",
+            &["a/x"],
+            &format!(
+                "{}{}",
+                check("", "Keep", "k.sh"),
+                check("", "Lint", "shellcheck")
+            ),
+        );
+        let new = toml(
+            "1.0.0",
+            &["a/x"],
+            &format!(
+                "{}{}",
+                check("", "Keep", "k.sh"),
+                check("", "Added", "a.sh")
+            ),
+        );
+        let head = toml(
+            "1.0.0",
+            &["a/x"],
+            &format!(
+                "{}{}{}{}",
+                check("", "Keep", "k.sh"),
+                check("", "Added", "a.sh"),
+                check("", "Lint", "shellcheck"),
+                check("", "Own", "make")
+            ),
+        );
+        let out = merged(&old, &new, &head);
+        assert!(out.judgments.is_empty(), "{:?}", out.judgments);
+        assert_eq!(
+            out.text,
+            toml(
+                "1.0.0",
+                &["a/x"],
+                &format!(
+                    "{}{}{}",
+                    check("", "Keep", "k.sh"),
+                    check("", "Added", "a.sh"),
+                    check("", "Own", "make")
+                )
+            )
+        );
+    }
+
     /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]
     fn a_dropped_table_the_project_changed_stays_and_is_listed_kept_by_its_label() {
