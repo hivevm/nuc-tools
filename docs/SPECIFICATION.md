@@ -199,7 +199,8 @@ from the threats below.
   hand-off fell from about 537k to 116-196k, and the rounds from 3.16 to 1.5-2.2.
 - **Q-15** — A derived project needs at most one take-up of a minor in 14 days, and a patch only
   where it fixes a check or a hook. *(NUC-template-work-is-paced §1 and its clause 2 from the
-  project's side.)*
+  project's side.)* Suspended since 2026-12-31 with the pace of template releases, by the
+  maintainer's decision on nuc-tools#300; it holds again once that pace resumes.
 
 ## Non-Goals
 
