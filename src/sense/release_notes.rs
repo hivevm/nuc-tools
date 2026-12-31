@@ -60,6 +60,9 @@ pub trait History: Merges {
     /// The commit `git rev-parse -q --verify 'refs/tags/<name>^{commit}'` names, none where the tag
     /// peels to no commit.
     fn peeled(&mut self, name: &str) -> Result<Option<String>, Refusal>;
+    /// Whether `git rev-parse -q --verify 'HEAD^{commit}'` names a commit, not where `HEAD` is
+    /// unborn.
+    fn head_is_commit(&mut self) -> Result<bool, Refusal>;
     /// The parents of the commit, as `git rev-list --parents -n 1 <commit>` names them after it.
     fn parents(&mut self, commit: &str) -> Result<Vec<String>, Refusal>;
     /// Whether `git merge-base --is-ancestor <commit> HEAD` exits 0, not where it exits 1.
@@ -120,19 +123,30 @@ pub fn report(repo: &mut dyn History, since: Option<&str>) -> Result<Vec<u8>, Re
 
 /// The last release, its tag and the commit it peels to: the first tag `v*` by `-v:refname` whose
 /// commit `HEAD` holds, or whose commit has one parent and `HEAD` holds that parent; none where no
-/// tag counts (API-release-notes-sum-the-budget §1).
+/// tag counts, as on an unborn `HEAD` (API-release-notes-sum-the-budget §1). A tag whose name is
+/// no UTF-8, which nuc cannot hand back to git, is refused where `HEAD` holds its commit, as 0.16.9
+/// refused it, and skipped otherwise.
 fn last_release(repo: &mut dyn History) -> Result<Option<(String, String)>, Refusal> {
+    if !repo.head_is_commit()? {
+        return Ok(None);
+    }
     let merged: BTreeSet<Vec<u8>> = repo.merged_tags()?.into_iter().collect();
     for tag in repo.tags()? {
         let held = merged.contains(&tag);
-        let tag = String::from_utf8(tag).map_err(|tag| Refusal {
-            sensor: SENSOR.name,
-            reason: "name",
-            message: format!(
-                "'{}': a tag git names that is no UTF-8, which nuc cannot hand back to git",
-                String::from_utf8_lossy(tag.as_bytes())
-            ),
-        })?;
+        let tag = match String::from_utf8(tag) {
+            Ok(tag) => tag,
+            Err(_) if !held => continue,
+            Err(tag) => {
+                return Err(Refusal {
+                    sensor: SENSOR.name,
+                    reason: "name",
+                    message: format!(
+                        "'{}': a tag git names that is no UTF-8, which nuc cannot hand back to git",
+                        String::from_utf8_lossy(tag.as_bytes())
+                    ),
+                });
+            }
+        };
         let Some(commit) = repo.peeled(&tag)? else {
             continue;
         };

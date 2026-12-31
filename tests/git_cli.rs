@@ -1045,6 +1045,8 @@ mod stand_in {
             ("--parents", "exit 128"),
             ("ls-tree", "exit 128"),
             ("blob", "exit 128"),
+            ("HEAD^{commit}", "exit 128"),
+            ("refs/tags/v0.2.0^{commit}", "exit 128"),
         ] {
             let bin = Fixture::new("stand-in-notes-beside-bin");
             let path = scripted_stand_in(

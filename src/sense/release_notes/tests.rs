@@ -170,6 +170,7 @@ struct Fake {
     merges: BTreeMap<String, Vec<String>>,
     logs: BTreeMap<(String, String), String>,
     branches: BTreeMap<String, Vec<String>>,
+    unborn: bool,
 }
 
 impl Log for Fake {
@@ -233,6 +234,10 @@ impl History for Fake {
             .get(commit)
             .unwrap_or_else(|| panic!("the parents of {commit}"))
             .clone())
+    }
+
+    fn head_is_commit(&mut self) -> Result<bool, Refusal> {
+        Ok(!self.unborn)
     }
 
     fn holds(&mut self, commit: &str) -> Result<bool, Refusal> {
@@ -372,7 +377,8 @@ fn the_report_reads_each_merge_since_the_tag_from_its_hand_off_commit_or_its_mes
 
 /// The last release is the first tag of the order whose commit `HEAD` holds, or whose commit's one
 /// parent it holds; a tag that peels to no commit is skipped, and a commit of no parent or of two
-/// counts by itself alone. `--since` takes the tag given, and its commit for the sum.
+/// counts by itself alone; on an unborn `HEAD` none counts, and a tag whose name is no UTF-8 is
+/// refused only where `HEAD` holds it. `--since` takes the tag given, and its commit for the sum.
 /// Verifies: API-release-notes-sum-the-budget
 #[test]
 fn the_last_release_is_the_first_tag_held_or_whose_one_parent_is_held() {
@@ -429,8 +435,26 @@ fn the_last_release_is_the_first_tag_held_or_whose_one_parent_is_held() {
     fake.order.retain(|tag| tag != b"v4");
     assert!(since(&mut fake).starts_with("Release notes sensor: no tag v* is reachable"));
     fake.order.insert(0, b"v1\xff".to_vec());
+    assert!(
+        since(&mut fake).starts_with("Release notes sensor: no tag v* is reachable"),
+        "a tag of no UTF-8 that HEAD does not hold is skipped"
+    );
+    fake.peeled.insert(
+        String::from_utf8_lossy(b"v1\xff").into_owned(),
+        "p".to_owned(),
+    );
     let refusal = report(&mut fake, None).unwrap_err();
     assert_eq!((refusal.sensor, refusal.reason), (SENSOR.name, "name"));
+    fake.peeled
+        .remove(String::from_utf8_lossy(b"v1\xff").as_ref());
+    fake.order.push(b"v5".to_vec());
+    fake.merges.insert("v5".to_owned(), vec![]);
+    assert!(since(&mut fake).starts_with("Release notes sensor: no merge since v5"));
+    fake.unborn = true;
+    assert!(
+        since(&mut fake).starts_with("Release notes sensor: no tag v* is reachable"),
+        "no tag counts on an unborn HEAD"
+    );
 }
 
 /// The release sum of two lists given as values: an item counts by its first entry at either

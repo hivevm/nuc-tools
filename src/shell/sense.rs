@@ -1345,6 +1345,25 @@ impl<'a> SensorGit<'a> {
             .unwrap_or_default()
             .to_vec()
     }
+
+    /// The output of git where it exits 0, none where it exits 1 without output, as
+    /// `merge-base --is-ancestor` and `rev-parse -q --verify` answer no; refused on any other exit.
+    fn no_if_exit_1(&self, args: &[&str]) -> Result<Option<Vec<u8>>, Refusal> {
+        match self.status(args)? {
+            (0, out) => Ok(Some(out)),
+            (1, out) if out.is_empty() => Ok(None),
+            (code, _) => Err(self.refusal()(format!(
+                "git {} exited {code}",
+                args.join(" ")
+            ))),
+        }
+    }
+
+    /// The commit `git rev-parse -q --verify <rev>` names, by [`Self::no_if_exit_1`].
+    fn commit_of(&self, rev: &str) -> Result<Option<String>, Refusal> {
+        let out = self.no_if_exit_1(&["rev-parse", "-q", "--verify", rev])?;
+        Ok(out.map(|out| String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned()))
+    }
 }
 
 /// The arguments of `git <command> <options> <range> [-- <pathspecs>]`.
@@ -1556,9 +1575,11 @@ impl release_notes::History for SensorGit<'_> {
     }
 
     fn peeled(&mut self, name: &str) -> Result<Option<String>, Refusal> {
-        let peeled = format!("refs/tags/{name}^{{commit}}");
-        let commit = self.text_if_succeeds(&["rev-parse", "-q", "--verify", &peeled])?;
-        Ok(commit.filter(|commit| !commit.is_empty()))
+        self.commit_of(&format!("refs/tags/{name}^{{commit}}"))
+    }
+
+    fn head_is_commit(&mut self) -> Result<bool, Refusal> {
+        Ok(self.commit_of("HEAD^{commit}")?.is_some())
     }
 
     fn parents(&mut self, commit: &str) -> Result<Vec<String>, Refusal> {
@@ -1572,19 +1593,12 @@ impl release_notes::History for SensorGit<'_> {
 
     fn holds(&mut self, commit: &str) -> Result<bool, Refusal> {
         let args = ["merge-base", "--is-ancestor", commit, "HEAD"];
-        match self.status(&args)? {
-            (0, _) => Ok(true),
-            (1, out) if out.is_empty() => Ok(false),
-            (code, _) => Err(self.refusal()(format!(
-                "git {} exited {code}",
-                args.join(" ")
-            ))),
-        }
+        Ok(self.no_if_exit_1(&args)?.is_some())
     }
 
     fn list_at(&mut self, rev: &str) -> Result<Option<Vec<u8>>, Refusal> {
         // An unborn `HEAD` names no commit, so it holds no list.
-        if !self.succeeds(&["rev-parse", "-q", "--verify", &format!("{rev}^{{commit}}")])? {
+        if self.commit_of(&format!("{rev}^{{commit}}"))?.is_none() {
             return Ok(None);
         }
         git::file_at(&self.tree.root, rev, crate::budget::LIST).map_err(self.refusal())

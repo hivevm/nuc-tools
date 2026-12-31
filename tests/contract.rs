@@ -1876,6 +1876,24 @@ fn release_notes_name_no_rise_and_each_malformed_line() {
     );
 }
 
+/// On an unborn `HEAD`, which holds no commit, no tag counts, a tag on a commit of one parent
+/// neither: the sensor prints its line of no tag `v*` and exits 0, as 0.16.9 did.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn release_notes_find_no_release_on_an_unborn_head() {
+    let fixture = Fixture::project("notes-unborn", CONFIG, RELEASE_LINE);
+    fixture
+        .write("docs/budget.txt", "1 AGENTS.md\n")
+        .commit("budget");
+    fixture.git(&["tag", "v0.1.0"]);
+    fixture.git(&["checkout", "-q", "--orphan", "fresh"]);
+    assert_eq!(
+        notes(&fixture, &[]),
+        "Release notes sensor: no tag v* is reachable from HEAD — nothing to report; --since \
+         <tag> names one.\n"
+    );
+}
+
 /// A tree whose `HEAD` holds no list prints no line on the budget, byte for byte as 0.16.9: the
 /// list left at `HEAD`, a list in the working tree alone, and a symbolic link at its path.
 /// Verifies: API-release-notes-sum-the-budget
