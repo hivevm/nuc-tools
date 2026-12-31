@@ -1446,6 +1446,7 @@ fn read(fixture: &Fixture, path: &str) -> String {
 /// The cases, as the self-tests of v0.18.0 numbered them.
 const CORE_3: &str = "core case 3";
 const CORE_4: &str = "core case 4";
+#[cfg(unix)]
 const CORE_5: &str = "core case 5";
 const ADAPTER_4: &str = "adapter case 4";
 const ADAPTER_5: &str = "adapter case 5";
@@ -1604,6 +1605,7 @@ fn core_case_4_each_placeholder_is_read_by_a_template_identity_rule() {
 }
 
 /// The file at `path` edited by `change`, where it exists; it keeps its mode.
+#[cfg(unix)]
 fn edit(fixture: &Fixture, path: &str, change: impl FnOnce(&str) -> String) {
     if let Ok(text) = std::fs::read_to_string(fixture.root().join(path)) {
         std::fs::write(fixture.root().join(path), change(&text)).expect("the edit is written");
@@ -1611,6 +1613,7 @@ fn edit(fixture: &Fixture, path: &str, change: impl FnOnce(&str) -> String) {
 }
 
 /// `text` with each match of `pattern` replaced by `with`, as the self-tests' `sed s/…/…/`.
+#[cfg(unix)]
 fn sub(text: &str, pattern: &str, with: &str) -> String {
     re(pattern).replace_all(text, with).into_owned()
 }
@@ -1618,6 +1621,7 @@ fn sub(text: &str, pattern: &str, with: &str) -> String {
 /// `text` without the lines from one that matches `start` to the next that matches `end`, that
 /// one kept where `keep_end`, as `sed '/start/,/end/d'` and `sed '/start/,/end/{/end/!d;}'`; an
 /// `end` that never matches deletes to the end.
+#[cfg(unix)]
 fn delete_range(text: &str, start: &str, end: &str, keep_end: bool) -> String {
     let (start, end) = (re(start), re(end));
     let mut out = String::new();
@@ -1642,6 +1646,7 @@ fn delete_range(text: &str, start: &str, end: &str, keep_end: bool) -> String {
 
 /// Whether an accepted ADR of the fixture fills `role`: the header fields above its first section,
 /// as `docs/template-identity` reads them.
+#[cfg(unix)]
 fn role_filled(fixture: &Fixture, role: &str) -> bool {
     listed(fixture, &["docs/adr"]).iter().any(|path| {
         let Some(text) = path.ends_with(".md").then(|| read(fixture, path)) else {
@@ -1661,6 +1666,7 @@ fn role_filled(fixture: &Fixture, role: &str) -> bool {
 
 /// An accepted ADR of the fixture that fills `role`, with its row in the Binding table of the
 /// index, as step 4 asks for the harness and the toolchain.
+#[cfg(unix)]
 fn role_adr(fixture: &Fixture, id: &str, role: &str) {
     fixture.write(
         &format!("docs/adr/{id}.md"),
@@ -1696,6 +1702,7 @@ fn role_adr(fixture: &Fixture, id: &str, role: &str) {
 
 /// Step 1 after the close: the rest of the project's identity, the README's, the Dev Container's,
 /// the licence's, the code owners', and the contacts'.
+#[cfg(unix)]
 fn step_1_identity(fixture: &Fixture) {
     edit(fixture, "README.md", |t| {
         let t = sub(
@@ -1737,6 +1744,7 @@ fn step_1_identity(fixture: &Fixture) {
 }
 
 /// Step 3: the project idea, and the documents of docs/ named and without scaffold entries.
+#[cfg(unix)]
 fn step_3_documents(fixture: &Fixture) {
     for doc in ["SPECIFICATION", "ARCHITECTURE", "GLOSSARY", "CONVENTIONS"] {
         edit(fixture, &format!("docs/{doc}.md"), |t| {
@@ -1767,6 +1775,7 @@ fn step_3_documents(fixture: &Fixture) {
 /// closed by `nuc setup --close` once step 1 named the project and the copy is committed, as
 /// `Use this template` commits it; the failures of the close. An edit that finds nothing to
 /// change does nothing.
+#[cfg(unix)]
 fn setup_steps(fixture: &Fixture, case: &str) -> Vec<String> {
     let mut failures = Vec::new();
     // Step 1: the project's identity, its title first, since the close refuses before it.
@@ -1834,6 +1843,7 @@ fn setup_steps(fixture: &Fixture, case: &str) -> Vec<String> {
 
 /// The failures of `nuc gate` in the fixture once its setup is closed, its output's findings and
 /// failed checks among them.
+#[cfg(unix)]
 fn gate_fails(fixture: &Fixture, case: &str) -> Vec<String> {
     if fixture.root().join(SETUP_FILE).exists() {
         return vec![format!(
@@ -1860,6 +1870,7 @@ fn gate_fails(fixture: &Fixture, case: &str) -> Vec<String> {
 // Core case 5: every step done by edits that follow the steps' wording, and the setup closed by
 // `nuc setup --close`: the close exits 0, no placeholder is left, and `nuc gate` passes. v0.19.0
 // declares no [[check]] table, so the gate runs the list and the sensors alone.
+#[cfg(unix)]
 fn core_case_5(fixture: &Fixture) -> Vec<String> {
     let case = format!("{CORE_5} (every step done)");
     let mut failures = setup_steps(fixture, &case);
@@ -1874,6 +1885,7 @@ fn core_case_5(fixture: &Fixture) -> Vec<String> {
     failures
 }
 
+#[cfg(unix)]
 #[test]
 fn core_case_5_every_step_done_and_the_gate_green() {
     assert!(
@@ -1894,6 +1906,7 @@ fn core_case_5_every_step_done_and_the_gate_green() {
 
 // Core case 5, partway through the setup: a copy whose own accepted ADR fills the harness role
 // already gets no second one, since a second fails as several, and the gate passes.
+#[cfg(unix)]
 #[test]
 fn core_case_5_partway_with_a_harness_adr_of_the_copy_s_own() {
     let case = format!("{CORE_5} (partway, with a harness ADR of the copy's own)");
@@ -1917,6 +1930,7 @@ fn core_case_5_partway_with_a_harness_adr_of_the_copy_s_own() {
 // Core case 5 on the path of 'A small project' without a Dev Container: .devcontainer/ deleted and
 // the rest of what the container brings removed as the path lists it, nothing superseded. The
 // rules devcontainer/ stay on and pass.
+#[cfg(unix)]
 #[test]
 fn core_case_5_without_a_dev_container() {
     let case = format!("{CORE_5} (the path without a Dev Container)");
