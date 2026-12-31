@@ -1,6 +1,6 @@
 # OPS-nuc-tools-governs-the-template: nuc-tools plans, paces, and budgets the template, and the template keeps only what a derived project carries
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the plans, the backlog, and the design revisions of this repository that concern the template, the pull requests its sessions open against hivevm/nuc, and the `OPS-` ADRs that hold the template's own clauses
