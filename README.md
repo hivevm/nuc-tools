@@ -491,28 +491,32 @@ risky = [".github/", "src/core/**"]
   ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
   ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)).
-  On a
-  branch of its own, with a clean working tree, fetch the release the README's `Template release`
-  line names and the one to take up, each into `refs/template/`:
+  On a branch of its own, with a clean working tree, fetch the release the README's `Template
+  release` line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
   `nuc upgrade` then writes the base, the `NUC-` ADRs, `AGENTS.md`, and `docs/adr/NUC.blobs`, as
   the release has them, takes up each other file the project left as its release had it, moves
   the release line, and writes nothing else: no index, no ref, no commit. It never writes or
   deletes a path under `docs/plan/` or `docs/backlog/`, the template's own work, and lists each
-  such path the release adds, changes, or deletes as `upgrade/file:template`. In a project without
+  such path the release adds, changes, or deletes as `upgrade/file:template`, unless the project
+  holds it as the new release does. In a project without
   `TEMPLATE-SETUP.md` it writes or deletes no setup part, the setup skill, the setup scripts, the
   issue form of a template finding, and the `Setup ` checks of `nuc.toml`, and lists each the
   release adds or changes as `upgrade/file:setup`. It merges the `rules` of `nuc.toml` three ways:
   the release's list without the rules the project turned off, then the project's own; `minimum`
-  is the side's that changed it, and judged where both did. Each change it cannot
+  is the side's that changed it, and judged where both did. A check table the release drops goes
+  where the project kept it as the old release had it, and is listed as `upgrade/file:kept` where
+  the project changed it; the project's own tables follow at the end of a file written from the
+  release's text. Each change it cannot
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
-  both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
-  lacks, but none in a hook the blob list of the release or of the plan pins
+  both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the old
+  release has and the new one lacks, but none in a hook the blob list of the release or of the plan
+  pins
   ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)),
-  and the
-  notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
-  file the release does not have, sources by `source` or `.` stays, and each line that sources it
-  is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`, `||`, or `;`,
+  and the notes of the releases a take-up skips. A file the release deletes that an own script, a
+  `.sh` file the release does not have, sources by `source` or `.` stays, and each line that
+  sources it is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`, `||`,
+  or `;`,
   a leading `then`, `do`, `else`, or `{` skipped, a line ending in `\` joined to the next, and is
   read in a heredoc, a string, or after a separator in a comment too; the word names the file
   from the root, behind

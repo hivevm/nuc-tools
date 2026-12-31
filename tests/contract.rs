@@ -14,6 +14,10 @@ mod repo_settings;
 #[path = "contract/setup.rs"]
 mod setup;
 
+/// `nuc upgrade` on the check tables a release drops (API-upgrade-drops-unchanged-template-tables).
+#[path = "contract/upgrade_tables.rs"]
+mod upgrade_tables;
+
 use support::gate::{docs_rules, gate_fixture, stub};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
 use support::{CONFIG, Fixture, README, cat_id, sensor_of, stderr, stdout};
