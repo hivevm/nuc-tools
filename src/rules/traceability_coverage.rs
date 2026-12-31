@@ -42,7 +42,7 @@ pub const RULE: Rule = Rule {
 
 /// The `NUC-` ADRs a `Verifies:` marker of this repository's tests cites: on a tree held to a list
 /// `nuc` carries, the template's tests are gone with its scripts, and these tests of `nuc` cite
-/// the ADR in their place (API-check-lists-hold-every-gate §5). One set stands for every
+/// the ADR in their place (API-check-lists-hold-all-gates §5). One set stands for every
 /// release with a list, since an ADR a release lacks has no file the blob list names, and counts
 /// for nothing. `tests/releases.rs` holds the set to the markers. The old ADR of a successor
 /// `src/explain.rs` lists counts where the set holds the successor.
@@ -407,7 +407,7 @@ mod tests {
     /// An accepted `NUC-` ADR no marker cites counts as
     /// cited where the set of `nuc` holds it and its file is the listed blob. It is uncited where
     /// its blob differs, and where the set does not hold it.
-    /// Verifies: API-check-lists-hold-every-gate
+    /// Verifies: API-check-lists-hold-all-gates
     #[test]
     fn a_nuc_adr_the_tests_of_nuc_cite_counts_on_a_tree_held_to_the_list() {
         let cited = CITED_BY_NUC[0];

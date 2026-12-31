@@ -6,7 +6,7 @@
 //! by its check runs. A workflow `not_gates` of `nuc.toml` names is exempt
 //! (API-toml-minimum-rules-workflows), while each script it runs is one a `run` of a `[[check]]`
 //! table names or an entry of the list ports, and any other is the finding `unrun` at `nuc.toml`
-//! (API-check-lists-hold-every-gate). Every tree the floor keeps is held to the list
+//! (API-check-lists-hold-all-gates). Every tree the floor keeps is held to the list
 //! (API-floor-at-v0-16-0 §1).
 //!
 //! The walk of the jobs, their matrices, and their steps' scripts, and the reading of the required
@@ -80,7 +80,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
         return Vec::new();
     }
     // Every tree the floor keeps is held to the list nuc carries, of the release it is read as
-    // (API-check-lists-hold-every-gate §3).
+    // (API-check-lists-hold-all-gates §3).
     let carried = inputs.release.unwrap_or_else(crate::placement::newest);
     let list = crate::gate::lists::list_for(carried).map_or(EARLIEST, |list| list.release);
     let (Some(checks), Some(text)) = (&lists.checks, inputs.contributing.as_deref()) else {
@@ -138,7 +138,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 
 /// On a tree held to the list of `release`, each script a workflow under `not_gates` runs is held
 /// to a `run` of a `[[check]]` table, or to an entry of that list by the script it ports, and any
-/// other is `unrun` at `nuc.toml` (API-check-lists-hold-every-gate §6, §4).
+/// other is `unrun` at `nuc.toml` (API-check-lists-hold-all-gates §6, §4).
 fn held_to_tables(
     inputs: &Inputs,
     release: Version,
@@ -173,7 +173,7 @@ fn held_to_tables(
 /// Where the gate steps of `checks.yml` split the list by `--only`, and none runs it whole, each
 /// entry of the list runs in some job by its label, or is `missed`; one whose rules `nuc.toml`
 /// all leaves off needs none. A label of `--only` that names no entry and no check `nuc.toml`
-/// declares is `label` (API-check-lists-hold-every-gate §3).
+/// declares is `label` (API-check-lists-hold-all-gates §3).
 fn held_to_jobs(inputs: &Inputs, workflows: &Workflows, found: &mut Vec<Finding>) {
     if workflows.named.is_empty() {
         return;
@@ -196,7 +196,7 @@ fn held_to_jobs(inputs: &Inputs, workflows: &Workflows, found: &mut Vec<Finding>
                 format!(
                     "no job runs the check '{}' of the list of template release v{}, by the whole \
                      list or by its label after --only — a check of the local gate that no job \
-                     runs holds nowhere in CI (API-check-lists-hold-every-gate §3)",
+                     runs holds nowhere in CI (API-check-lists-hold-all-gates §3)",
                     entry.label, list.release
                 ),
             ));
@@ -215,7 +215,7 @@ fn held_to_jobs(inputs: &Inputs, workflows: &Workflows, found: &mut Vec<Finding>
                 format!(
                     "a gate step runs --only '{label}', which names no check of the list and none \
                      nuc.toml declares — the step runs nothing it means to \
-                     (API-check-lists-hold-every-gate §3)"
+                     (API-check-lists-hold-all-gates §3)"
                 ),
             ));
         }
@@ -260,7 +260,7 @@ struct Workflows {
 // step runs a script only where its line opens with the `run:`. Only a `nuc gate --ci` step runs
 // the list nuc carries, every workflow that `not_gates` of `nuc.toml` does not name is a gate, and
 // a `bash scripts/check-all.sh` step is a script run beside it
-// (API-check-lists-hold-every-gate §3, API-toml-minimum-rules-workflows §12).
+// (API-check-lists-hold-all-gates §3, API-toml-minimum-rules-workflows §12).
 
 /// The state of the bash's loop over one workflow.
 struct Reading<'a, 'w> {
@@ -448,7 +448,7 @@ impl<'a> Reading<'a, '_> {
 
     /// A run of the list on the line: the job runs it, the step is a gate step, and the next line
     /// must not carry it on deeper than its `run:`. In `checks.yml`, its labels of `--only` are
-    /// the entries it runs, none for the whole list (API-check-lists-hold-every-gate §3).
+    /// the entries it runs, none for the whole list (API-check-lists-hold-all-gates §3).
     fn ran(&mut self, line: &[u8], is_checks: bool, labels: Vec<String>) {
         if is_checks {
             if labels.is_empty() {
@@ -701,7 +701,7 @@ mod tests {
     /// A job that runs a script beside the list, the runner's step among them, a job that does
     /// not run the list, and a matrix job named by its bare name, in the words of the bash of
     /// v0.15.0; a `checks.yml` without jobs stops the rule before the required checks.
-    /// Verifies: API-floor-at-v0-16-0 API-check-lists-hold-every-gate
+    /// Verifies: API-floor-at-v0-16-0 API-check-lists-hold-all-gates
     #[test]
     fn a_direct_script_an_inline_job_and_a_bare_matrix_name_fail_as_the_bash_words_them() {
         let gate = "      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
@@ -802,7 +802,7 @@ mod tests {
     /// A tree of `unreleased` is held to the newest list, as `nuc gate` runs it, a patch release
     /// to the list of its minor release, and a tree without `checks.yml` or the guide reports
     /// `absent`.
-    /// Verifies: API-check-lists-hold-every-gate API-floor-at-v0-16-0
+    /// Verifies: API-check-lists-hold-all-gates API-floor-at-v0-16-0
     #[test]
     fn every_tree_is_held_to_the_list_nuc_carries() {
         let mut tree = Tree::new();
@@ -843,7 +843,7 @@ mod tests {
     /// nothing missed; an entry whose rules `nuc.toml` all leaves off needs no job; and each such
     /// job is named as a required check. A label holds `: `, so the step that names it stands in
     /// YAML quotes or as a block scalar, each read as its one line.
-    /// Verifies: API-check-lists-hold-every-gate, SEC-checks-and-gh-spawned-directly
+    /// Verifies: API-check-lists-hold-all-gates, SEC-checks-and-gh-spawned-directly
     #[test]
     fn gate_jobs_that_split_the_list_run_every_entry_by_its_label() {
         let list = crate::gate::lists::list_for(EARLIEST).expect("a list");
@@ -1002,7 +1002,7 @@ mod tests {
     /// A script a workflow under `not_gates` runs is held to a `run` of a `[[check]]` table or
     /// to an entry of the list by the script it ports, and one that neither holds fails at
     /// `nuc.toml`.
-    /// Verifies: API-check-lists-hold-every-gate, API-gate-runs-lists-per-release
+    /// Verifies: API-check-lists-hold-all-gates, API-gate-runs-lists-per-release
     #[test]
     fn a_script_a_workflow_under_not_gates_runs_is_held_to_a_table_or_the_list_nuc_carries() {
         let release = ".github/workflows/release.yml";

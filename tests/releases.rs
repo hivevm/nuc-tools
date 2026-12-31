@@ -17,7 +17,7 @@
 //! `release >= X` tells apart, and then v0.15.0, which checks as the last runner before the first
 //! change (API-floor-at-v0-16-0 §2). A rule that picks the list `nuc` carries by the release
 //! reads the release for no change, and may set v0.15.0.
-//! Verifies: API-check-lists-hold-every-gate
+//! Verifies: API-check-lists-hold-all-gates
 //!
 //! A module without a row, the hooks' among them, sets none;
 //! `src/sense.rs` and `src/placement.rs` set those the sensors' refusal and the placement of a
@@ -146,7 +146,7 @@ fn disagreements(table: &str, all: &[rules::Rule], known: &[Version]) -> Vec<Str
 
 /// What [`disagreements`] finds, a rule of `lists` exempt from reading the release for a change:
 /// it reads the release to pick the list `nuc` carries for the tree, whatever its bash did there
-/// (API-check-lists-hold-every-gate §1, §3).
+/// (API-check-lists-hold-all-gates §1, §3).
 fn disagreements_reading(
     table: &str,
     all: &[rules::Rule],
@@ -1501,7 +1501,7 @@ fn unread_releases(
 ) -> Vec<String> {
     let mut held = held(sources[0].path, table, releases);
     // A rule that picks the list `nuc` carries by the release reads the release, whatever its bash
-    // did there: its tests may set the earliest release (API-check-lists-hold-every-gate §1).
+    // did there: its tests may set the earliest release (API-check-lists-hold-all-gates §1).
     let reads_list = sources.iter().any(|source| {
         let code = code_of(source.text);
         !source.tests_alone
@@ -2221,7 +2221,7 @@ fn the_compared_release_is_the_latest_known_at_or_before_the_tree_s() {
 /// `Verifies:` markers of this repository's files under `src/` and `tests/` cite, Markdown left
 /// out, as the traceability check reads them: no identifier stands in the set that no marker
 /// cites, and none a marker cites stands outside it.
-/// Verifies: API-check-lists-hold-every-gate
+/// Verifies: API-check-lists-hold-all-gates
 #[test]
 fn the_nuc_adrs_nuc_carries_as_cited_are_those_its_tests_cite() {
     let root = support::sources::root();

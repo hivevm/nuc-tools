@@ -47,6 +47,6 @@ setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
 # renamed over the file, or made writable and removed where a step fails. nuc blobs writes
 # docs/adr/NUC.blobs or .githooks/nuc.blobs, nuc budget --lower docs/budget.txt, and nuc setup
 # --close the files its plan edits (API-blob-lists-written-and-pinned,
-# API-budget-counts-and-lowers, API-setup-close-names-side-effects §9). It alone renames a file of
+# API-budget-silent-on-derived-trees, API-setup-close-names-side-effects §9). It alone renames a file of
 # the working tree; tests/functional_core.rs fails on a second function that does.
 whole.rs write fs::set_permissions fs::rename fs::remove_file

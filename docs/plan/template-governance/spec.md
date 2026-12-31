@@ -43,7 +43,7 @@ its maintainer merges them.
 - `budget/list` and `budget/size` decide NUC-rule-text-is-budgeted §1. Their messages cite the ADR
   without a clause. On every tree, `budget/list` fails a missing list with `absent`. On a tree
   without the setup file, `budget/size` counts `AGENTS.md` and the `NUC-` ADRs.
-  API-budget-counts-and-lowers decides both, in its clauses 3, 4, and 9 and its Enforcement.
+  API-budget-counts-and-lowers, superseded by API-budget-silent-on-derived-trees, decided both.
   The derived-project cases of the copied budget table, the unit tests of `budget/size`, and the
   budget tests of the `nuc check` suite pin them.
 - `docs/template-release` decides NUC-releases-are-semver-tags §4 and §8. Clause 4 stays and clause
@@ -155,8 +155,8 @@ until the human lands them in the specification (NUC-documents-are-fixed §2).
   to `decides`, and `nuc explain` names it there.
 - **The budget on a derived tree.** A tree without the setup file is a derived project. There,
   `budget/list` reports no missing list, and `budget/size` counts nothing. Growth on derived
-  projects is measured by Q-13 through `nuc sense rule-load`. A successor of
-  API-budget-counts-and-lowers decides this. The template's tree keeps its list and the ratchet.
+  projects is measured by Q-13 through `nuc sense rule-load`. API-budget-silent-on-derived-trees
+  decides this. The template's tree keeps its list and the ratchet.
 - **The release sum.** `nuc sense release-notes` prints each line of the budget that rose or entered
   since the last release tag. It names the rise of each. It reads the list at both commits
   through git, as the budget rules parse it. An ADR decides the output, since it changes a ported
@@ -177,7 +177,7 @@ until the human lands them in the specification (NUC-documents-are-fixed §2).
   each message byte for byte. A twin without the moved clause cites the `OPS-` home.
 - The contract test of `decides` grows a check that each rule of a moved clause names both homes.
 - The derived-project cases of the copied budget table that change are listed as decided by the
-  successor of API-budget-counts-and-lowers (Q-2). The template's cases stay.
+  successor, API-budget-silent-on-derived-trees (Q-2). The template's cases stay.
 - The release sum is tested on fixture repositories with real git and two tags, as the contract
   tests of `nuc sense release-notes` do today.
 - Prior art: the successor table and its tests, and the move of 0.15.0 for the template's bash ADR.
@@ -203,7 +203,7 @@ until the human lands them in the specification (NUC-documents-are-fixed §2).
 
 ## ADR impact
 
-Bound by API-citations-follow-the-clause-home, API-budget-counts-and-lowers,
+Bound by API-citations-follow-the-clause-home, API-budget-silent-on-derived-trees,
 API-command-line-explains-clauses, API-sensors-ported-settings-read-inside, API-floor-at-v0-16-0,
 OPS-nuc-minor-names-its-floor, OPS-release-tag-on-pinned-commit, and DEV-one-agent-one-ticket.
 Of the template's: the six ADRs whose clauses move, NUC-main-only-via-pr, NUC-base-is-fixed, and
@@ -214,7 +214,7 @@ New ADRs are due before the work starts:
 - the governance ADR, and the `OPS-` home of each moved decision (tickets 01 and 02);
 - the citation of a moved clause, API-citations-follow-the-clause-home, which supersedes the ADR on
   the successors, since it widens its table (ticket 04);
-- the budget on a derived tree, a successor of API-budget-counts-and-lowers (ticket 06);
+- the budget on a derived tree, API-budget-silent-on-derived-trees (ticket 06);
 - the release sum in `nuc sense release-notes` (ticket 07). API-sensors-ported-settings-read-inside
   holds each sensor's standard output byte for byte to the bash's. The new ADR narrows that clause
   for `release-notes` in an ADR of its own, as the index's mechanics allow, and supersedes nothing.

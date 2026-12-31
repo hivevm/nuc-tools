@@ -100,7 +100,7 @@ golden path and the test pattern an agent copies from are named here.
   decides: `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage`
   read what takes the scripts' place there, and `budget/size` counts only the base where
   `TEMPLATE-SETUP.md` is gone, by `budget::is_base_item`
-  ([API-check-lists-hold-every-gate](adr/API-check-lists-hold-every-gate.md)). `nuc gate`
+  ([API-check-lists-hold-all-gates](adr/API-check-lists-hold-all-gates.md)). `nuc gate`
   takes its list by the same reading, and so do the sensors rule-load and review-binding and `nuc
   upgrade`. A later release at which a check changes would be a constant beside `rules::RELEASES`,
   named for what changed there; the rule would read the release the tree carries and check as that
@@ -158,7 +158,7 @@ golden path and the test pattern an agent copies from are named here.
   ([API-toml-minimum-rules-workflows](adr/API-toml-minimum-rules-workflows.md)). It holds each
   script such a workflow runs to a `run` of a `[[check]]` table, or to an entry of the list by the
   scripts `gate::PORTED` maps to its port
-  ([API-check-lists-hold-every-gate](adr/API-check-lists-hold-every-gate.md)); the code owners and
+  ([API-check-lists-hold-all-gates](adr/API-check-lists-hold-all-gates.md)); the code owners and
   the issue template of findings in `src/identity.rs`; and the forms of a command that opens an
   issue in `src/issue.rs`, beside the template's `issue.sh`. The rules `traceability/sensor-tests`
   and `shell/mode` share `held_script` of `src/host.rs`, which scripts of `scripts/` and of a host's
@@ -425,7 +425,7 @@ golden path and the test pattern an agent copies from are named here.
 - **Budget** — `src/budget.rs` reads the list of counts and the items of the rule text for the
   rules `budget/list` and `budget/size`, and `budget::lower` turns them into the new bytes of
   `docs/budget.txt` with no effect
-  ([API-budget-counts-and-lowers](adr/API-budget-counts-and-lowers.md)).
+  ([API-budget-silent-on-derived-trees](adr/API-budget-silent-on-derived-trees.md)).
   `shell::budget` refuses the tree where `nuc check` does and without `TEMPLATE-SETUP.md`, reads
   the list and its items through the tree, prints the rises as the two rules give them, and writes
   the list through no symbolic link.

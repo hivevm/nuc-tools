@@ -1,6 +1,6 @@
 # API-budget-counts-and-lowers: The budget rules count a `NUC-` ADR only while it is in force, and `nuc budget --lower` lowers or deletes each line of `docs/budget.txt` whose item fell, never raises or adds one, and names each rise as a finding
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-budget-silent-on-derived-trees
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the rules `budget/list` and `budget/size` on a tree held to the list `nuc` carries, what they count as an item of the rule text, their reasons and `nuc explain` texts, the cases of `tests/tables.cases` they move, the `nuc budget` command and its option `--lower`, its source in the shell and in the core, its arguments, output, and exit codes, the keys `budget/run:<reason>` of its refusals, and the bytes it writes to `docs/budget.txt`

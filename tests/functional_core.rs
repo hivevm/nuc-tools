@@ -1026,7 +1026,7 @@ fn allowed_to(allowed: &str, call: &str) -> Vec<String> {
 /// and `nuc setup --close` share it, so that no second writer follows a link standing beside the
 /// file out of the repository (Q-8). `hook.rs record_pending` renames in the git directory; the
 /// lock of `nuc gate` opens its file there. A second function that renames is found by its name.
-/// Verifies: Q-8, API-blob-lists-written-and-pinned, API-budget-counts-and-lowers
+/// Verifies: Q-8, API-blob-lists-written-and-pinned, API-budget-silent-on-derived-trees
 /// Verifies: API-setup-close-names-side-effects
 #[test]
 fn one_function_alone_renames_a_file_beside_another_over_it() {

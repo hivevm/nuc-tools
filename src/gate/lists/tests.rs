@@ -399,7 +399,7 @@ fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
 /// before it, and for `unreleased` the newest; a README that names no release, a tag `nuc` cannot
 /// place, or none at all is not decided, and so is a release before every list. The rules, the
 /// sensors, and `nuc upgrade` hold a tree to the same list by `held_in`.
-/// Verifies: API-gate-runs-lists-per-release, API-check-lists-hold-every-gate, Q-1
+/// Verifies: API-gate-runs-lists-per-release, API-check-lists-hold-all-gates, Q-1
 /// Verifies: API-floor-at-v0-16-0
 #[test]
 fn the_release_decides_which_list_a_run_takes() {

@@ -2,7 +2,7 @@
 //! `docs/budget.txt` exists, and each of its lines that is no comment is `<count> <item>`. In
 //! the template, where `TEMPLATE-SETUP.md` is a file, each line names an item of the rule text, and
 //! each item has a line. A superseded or rejected `NUC-` ADR is no item
-//! (API-budget-counts-and-lowers).
+//! (API-budget-silent-on-derived-trees).
 
 use std::collections::BTreeSet;
 
@@ -18,7 +18,7 @@ pub const RULE: Rule = Rule {
     explain: "The list docs/budget.txt holds one line '<count> <item>' per item of the template's \
               rule text: AGENTS.md, each skill under .agents/skills/ with all its Markdown files, \
               and the Decision and Enforcement of each NUC- ADR in force; a superseded or rejected \
-              ADR is no rule, and so no item (API-budget-counts-and-lowers). A comment and a \
+              ADR is no rule, and so no item (API-budget-silent-on-derived-trees). A comment and a \
               blank line are skipped. In the template, where TEMPLATE-SETUP.md exists, each line \
               names an item and each item has a line; a derived project's list may name items the \
               project lacks. A list that drifts from the items holds no budget.",
@@ -197,7 +197,7 @@ mod tests {
 
     /// On a tree held to the list `nuc` carries, the list is `docs/budget.txt`: without it the
     /// rule reports it `absent`, and each finding of a list names it.
-    /// Verifies: API-check-lists-hold-every-gate
+    /// Verifies: API-check-lists-hold-all-gates
     #[test]
     fn a_moved_list_is_read_and_named_at_docs_budget_txt() {
         let tree = budget(None, &[("AGENTS.md", "a")]);
@@ -237,7 +237,7 @@ mod tests {
         )
     }
 
-    /// Verifies: API-budget-counts-and-lowers
+    /// Verifies: API-budget-silent-on-derived-trees
     #[test]
     fn a_superseded_or_rejected_adr_is_no_item() {
         let held = |list: &str, template: bool| keys(&inputs(superseded_record(list), template));
@@ -271,7 +271,7 @@ mod tests {
     /// A project in its setup still has `TEMPLATE-SETUP.md`, and is read as the template until the
     /// setup removes it, as its bash reads it: its own skill without a line is missing, with the
     /// list at docs/budget.txt too, since the rule reads no release. A pin.
-    /// Verifies: API-check-lists-hold-every-gate
+    /// Verifies: API-check-lists-hold-all-gates
     #[test]
     fn a_project_in_its_setup_is_read_as_the_template() {
         let tree = budget(

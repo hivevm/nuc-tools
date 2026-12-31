@@ -510,7 +510,7 @@ fn budget_reports_a_line_that_names_no_item_in_the_template_alone() {
 /// A superseded `NUC-` ADR is no item of the rule text: the template's list needs no line of it,
 /// and `docs/adr-refs` finds no citation of it there; a `NUC-` ADR in force without its line still
 /// fails.
-/// Verifies: API-budget-counts-and-lowers
+/// Verifies: API-budget-silent-on-derived-trees
 #[test]
 fn budget_needs_no_line_of_a_superseded_adr() {
     let (old, new) = (
@@ -654,7 +654,7 @@ fn budget_reads_a_skill_as_find_lists_its_markdown_files() {
         let output = fixture.nuc(&["check"]);
         if !template {
             // A derived project counts the base alone, AGENTS.md and the NUC- ADRs
-            // (API-check-lists-hold-every-gate): its skills' lines count for nothing.
+            // (API-check-lists-hold-all-gates): its skills' lines count for nothing.
             assert_eq!(
                 code(&output),
                 Some(0),
@@ -2738,7 +2738,7 @@ fn gate_job(fixture: &Fixture) {
 /// A tree of `unreleased` without the runner is held to the newest list `nuc` carries, as
 /// `nuc gate` runs it: the check lists report no runner `absent`, and a gate job that runs
 /// `nuc gate --ci` passes. With a runner, the tree is refused at the floor.
-/// Verifies: API-check-lists-hold-every-gate, API-gate-runs-lists-per-release
+/// Verifies: API-check-lists-hold-all-gates, API-gate-runs-lists-per-release
 /// Verifies: API-floor-at-v0-16-0
 #[test]
 fn an_unreleased_tree_without_the_runner_is_checked_by_the_list_the_gate_runs() {
@@ -2770,7 +2770,7 @@ fn an_unreleased_tree_without_the_runner_is_checked_by_the_list_the_gate_runs() 
 /// On a README without a release line and without the runner, `github/check-lists`, which reads
 /// the release, reports only what it reports on every release, each read as a tree of that
 /// release would be held: v0.16.0 holds it to its list, so no runner is `absent`.
-/// Verifies: API-floor-at-v0-16-0, API-check-lists-hold-every-gate
+/// Verifies: API-floor-at-v0-16-0, API-check-lists-hold-all-gates
 #[test]
 fn an_unplaced_tree_without_the_runner_reports_no_runner_absent_on_every_release() {
     let fixture = Fixture::project(
@@ -4466,7 +4466,7 @@ fn vs_code_settings_that_link_outside_the_repository_are_not_decided() {
 
 /// On a tree of v0.16.0 without `scripts/check-all.sh`, the budget is read at `docs/budget.txt`, a
 /// `scripts/budget.txt` left behind counts for nothing, and `docs/check-lists` reports nothing.
-/// Verifies: API-check-lists-hold-every-gate
+/// Verifies: API-check-lists-hold-all-gates
 #[test]
 fn a_tree_of_v0_15_0_without_the_runner_reads_what_takes_the_scripts_place() {
     let config =

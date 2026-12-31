@@ -1,6 +1,6 @@
 # API-budget-silent-on-derived-trees: The budget rules report nothing on a derived tree and count a `NUC-` ADR only while it is in force, and `nuc budget --lower` lowers or deletes each line of the template's `docs/budget.txt` whose item fell, never raises or adds one, and names each rise as a finding
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the rules `budget/list` and `budget/size` in `src/rules/budget_list.rs` and `src/rules/budget_size.rs` on a tree held to the list `nuc` carries, the template's and a derived project's, what they count as an item of the rule text, the shell's reading of the list and its items for them in `src/shell/tree.rs` and `src/shell/mod.rs`, their reasons and `nuc explain` texts, the cases of `tests/tables.cases` they move, the `nuc budget` command and its option `--lower`, its source in the shell and in the core, `src/shell/budget.rs` and `src/budget.rs`, its arguments, output, and exit codes, the keys `budget/run:<reason>` of its refusals, and the bytes it writes to `docs/budget.txt`

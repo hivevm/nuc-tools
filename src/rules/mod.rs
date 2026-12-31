@@ -74,7 +74,7 @@ pub struct Inputs {
     /// The template release the tree carries, as `nuc` compares it among the releases it knows,
     /// for a rule whose check changed from v0.15.0 on; none for `unreleased`, which is checked as
     /// the newest release this `nuc` knows. Every tree the floor keeps is held to the list `nuc`
-    /// carries (API-check-lists-hold-every-gate §1, API-floor-at-v0-16-0 §1).
+    /// carries (API-check-lists-hold-all-gates §1, API-floor-at-v0-16-0 §1).
     pub release: Option<Version>,
     /// The files of the check lists.
     pub check_lists: crate::check_lists::CheckLists,

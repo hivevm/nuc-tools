@@ -524,7 +524,7 @@ fn shim_keys() -> Vec<(String, String)> {
 
 /// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]`,
 /// `[blobs/run:<reason>]` (API-blob-lists-written-and-pinned), `[budget/run:<reason>]`
-/// (API-budget-counts-and-lowers), and `[setup/<mode>:<reason>]`
+/// (API-budget-silent-on-derived-trees), and `[setup/<mode>:<reason>]`
 /// (API-setup-close-names-side-effects).
 fn run_keys() -> Vec<(String, String)> {
     let keyed = |run: &str, reasons: &[&str]| -> Vec<(String, String)> {
@@ -11857,7 +11857,7 @@ fn gate_on_a_tree_without_the_adapter_runs_every_declared_check_and_notes_it_onc
 /// an entry of the list fails the run with `[github/check-lists:missed]`, and a label of `--only`
 /// in `checks.yml` that names no check fails it with `[github/check-lists:label]`, once though two
 /// jobs name it. `nuc check` on the same tree reports both rules, `checks/declared` among them.
-/// Verifies: API-check-lists-hold-every-gate, SEC-checks-and-gh-spawned-directly
+/// Verifies: API-check-lists-hold-all-gates, SEC-checks-and-gh-spawned-directly
 #[test]
 fn gate_ci_only_fails_an_entry_of_the_list_no_job_runs() {
     let fixture = only_tree("gate-ci-only-missed");
@@ -12270,7 +12270,7 @@ fn budget_list(fixture: &Fixture) -> String {
 /// After a cut of a `NUC-` ADR, `nuc budget --lower` lowers its line to the new count and exits 0
 /// with nothing on the standard output; `budget/size` passes then, and a second run finds the
 /// list right.
-/// Verifies: API-budget-counts-and-lowers
+/// Verifies: API-budget-silent-on-derived-trees
 #[test]
 fn nuc_budget_lower_lowers_the_line_of_a_cut_and_budget_size_passes() {
     let fixture = budget_tree("budget-cut", &[("a-rule", "🟢 accepted".to_owned(), 3)]);
@@ -12313,7 +12313,7 @@ fn nuc_budget_lower_lowers_the_line_of_a_cut_and_budget_size_passes() {
 /// line are findings on the standard output, as the budget rules give them, and the run exits 1.
 /// The lines of a deleted item and of a superseded `NUC-` ADR go; a malformed line, a line of an
 /// item two lines name, a count with a leading zero, comments, and blank lines stay.
-/// Verifies: API-budget-counts-and-lowers
+/// Verifies: API-budget-silent-on-derived-trees
 #[test]
 fn nuc_budget_lower_moves_only_cuts_and_names_each_rise() {
     let fixture = budget_tree(
@@ -12370,7 +12370,7 @@ fn nuc_budget_lower_moves_only_cuts_and_names_each_rise() {
 
 /// Each refusal of `nuc budget` exits 2 with its key `[budget/run:<reason>]`, says so on the
 /// standard error alone, and leaves the list as it was.
-/// Verifies: API-budget-counts-and-lowers
+/// Verifies: API-budget-silent-on-derived-trees
 #[test]
 fn nuc_budget_refuses_with_its_key_and_writes_nothing() {
     let a = cat_id("NUC", "a-rule");
@@ -12450,7 +12450,7 @@ fn nuc_budget_refuses_with_its_key_and_writes_nothing() {
 /// directory refuses the run before it writes, keyed `unwritable`, with nothing on the standard
 /// output, and nothing changes, neither the list nor the link's target (Q-8). Once the path is
 /// gone, the list is written.
-/// Verifies: API-budget-counts-and-lowers, Q-8
+/// Verifies: API-budget-silent-on-derived-trees, Q-8
 #[cfg(unix)]
 #[test]
 fn nuc_budget_lower_writes_through_no_path_that_stands_beside_its_list() {

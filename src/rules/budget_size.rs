@@ -1,7 +1,7 @@
 //! The rule `budget/size` of the template's `scripts/check-budget.sh`: each item of the rule text
 //! that a line of `docs/budget.txt` names has the count of words the line records, counted by
 //! bytes, the count read as bash's arithmetic reads it. A line of a superseded or rejected `NUC-`
-//! ADR, which is no item, is not counted (API-budget-counts-and-lowers).
+//! ADR, which is no item, is not counted (API-budget-silent-on-derived-trees).
 
 use super::{Input, Inputs, Outcome, Rule};
 use crate::budget::{ADR, Line, is_base_item, item, lines, no_items, words};
@@ -16,7 +16,7 @@ pub const RULE: Rule = Rule {
               words the line records: AGENTS.md, each skill under .agents/skills/ with all its \
               Markdown files together, and the Decision and Enforcement of each NUC- ADR in force \
               without their headings; a line of a superseded or rejected ADR is not counted \
-              (API-budget-counts-and-lowers). A word is a run of bytes between ASCII white \
+              (API-budget-silent-on-derived-trees). A word is a run of bytes between ASCII white \
               space. A rise waits for the human to accept it, and a cut lowers its line in the \
               change that makes it, so the rule text grows only on purpose. The list is \
               docs/budget.txt; in a project without TEMPLATE-SETUP.md, only the base counts, \
@@ -48,7 +48,7 @@ fn check(inputs: &Inputs) -> Outcome {
     };
     let at = crate::budget::LIST;
     // A project counts only the base, the template's in every project
-    // (API-check-lists-hold-every-gate).
+    // (API-check-lists-hold-all-gates).
     let base_only = !inputs.setup_file;
     let no_items = no_items(budget);
     let mut findings = Vec::new();
@@ -190,7 +190,7 @@ mod tests {
 
     /// A line that names a superseded or rejected ADR is not counted, in a derived project and in
     /// the template.
-    /// Verifies: API-budget-counts-and-lowers
+    /// Verifies: API-budget-silent-on-derived-trees
     #[test]
     fn a_line_of_an_adr_that_is_no_item_is_not_counted() {
         let adr = |status: &str| format!("# T\n\n- **Status:** {status}\n\n## Decision\nd d\n");
@@ -216,7 +216,7 @@ mod tests {
 
     /// On a tree held to the list `nuc` carries without `TEMPLATE-SETUP.md`, a line of a skill is
     /// skipped and a line of the base still counts; in the template each counts.
-    /// Verifies: API-check-lists-hold-every-gate
+    /// Verifies: API-check-lists-hold-all-gates
     #[test]
     fn a_project_held_to_the_list_counts_only_the_base() {
         let items = [("AGENTS.md", "a"), (".agents/skills/a/", "w w w")];
@@ -233,7 +233,7 @@ mod tests {
 
     /// On a tree held to the list `nuc` carries, the list is `docs/budget.txt`, and the findings
     /// name it.
-    /// Verifies: API-check-lists-hold-every-gate
+    /// Verifies: API-check-lists-hold-all-gates
     #[test]
     fn a_moved_list_is_named_by_its_path() {
         let inputs = inputs("2 AGENTS.md\n", &[("AGENTS.md", "a")]);
@@ -248,7 +248,7 @@ mod tests {
     /// A project in its setup still has `TEMPLATE-SETUP.md`, and is read as the template until the
     /// setup removes it: a skill of the template it changed counts in full, on a tree held to the
     /// list too. A pin.
-    /// Verifies: API-check-lists-hold-every-gate
+    /// Verifies: API-check-lists-hold-all-gates
     #[test]
     fn a_project_in_its_setup_counts_every_line() {
         let items = [
