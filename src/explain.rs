@@ -435,8 +435,9 @@ mod tests {
         assert_eq!(looked_up("NUC-other", Some(9)), Some("NUC-other"));
     }
 
-    /// The table of moved clauses and the table of successors share no ADR, and each ADR moved
-    /// whole has a row with its home.
+    /// The table of moved clauses and the table of successors share no ADR, and each row of an ADR
+    /// moved whole names that ADR's home; an ADR moved whole needs no row, and the bash one has
+    /// none.
     /// Verifies: API-citations-name-the-clause-home §4
     #[test]
     fn the_moved_clauses_and_the_successors_share_no_adr() {
