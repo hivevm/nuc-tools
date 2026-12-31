@@ -1,6 +1,6 @@
 # OPS-template-findings-are-read: This repository reads the open findings in hivevm/nuc and answers each there
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the plans and the design revisions of this repository that concern the template, and the issues of the template-finding form in hivevm/nuc
