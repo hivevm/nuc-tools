@@ -13951,10 +13951,11 @@ fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     assert_eq!(out.lines().count(), 1, "{out}");
-    assert!(
-        out.starts_with("scripts/own.sh:2: upgrade/file: ")
-            && out.trim_end().ends_with("[upgrade/file:sourced]"),
-        "{out}"
+    assert_eq!(
+        out,
+        "scripts/own.sh:2: upgrade/file: sources docs/budget.txt, which nuc upgrade deletes at the \
+         take-up of v0.19.0; nuc upgrade keeps it: keep it as the project's own, or change the \
+         script [upgrade/file:sourced]\n"
     );
     assert_eq!(read(&project, "docs/budget.txt"), "AGENTS.md 1\n");
     if !cfg!(unix) {

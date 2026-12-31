@@ -564,6 +564,19 @@ pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, 
     files
 }
 
+/// Who deletes `target` in the message of a `sourced` judgment: the budget list is no file of a
+/// release, so the take-up deletes it; any other file the release does.
+fn deleted_by(target: &str, release: Version) -> String {
+    if target == BUDGET_LIST {
+        format!(
+            "which nuc upgrade deletes at the take-up of {}",
+            tag(release)
+        )
+    } else {
+        format!("which {} deletes", tag(release))
+    }
+}
+
 /// The deletions the plan drops where an own script sources the file, each line that sources it a
 /// judgment `sourced` at its `file:line` (API-upgrade-deletes-the-budget-list). `scripts` are the
 /// files `sourced_inputs` names, by path with their bytes. A file kept so is in the tree as the
@@ -626,9 +639,9 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
                         file: path.clone(),
                         line: Some(n),
                         message: format!(
-                            "sources {target}, which {} deletes; nuc upgrade keeps it: keep it as \
-                             the project's own, or change the script",
-                            tag(release)
+                            "sources {target}, {}; nuc upgrade keeps it: keep it as the project's \
+                             own, or change the script",
+                            deleted_by(&target, release)
                         ),
                     });
                 }
@@ -2176,6 +2189,16 @@ mod tests {
             plan.judgments[0].message,
             "sources lib/a.sh, which v0.17.0 deletes; nuc upgrade keeps it: keep it as the \
              project's own, or change the script"
+        );
+        // The budget list is deleted by the take-up, not by the release.
+        let mut plan = deleting(&[BUDGET_LIST]);
+        let scripts: BTreeMap<String, &[u8]> =
+            [("own.sh".to_owned(), &b"source docs/budget.txt\n"[..])].into();
+        keep_sourced(&mut plan, &scripts, &new, Version(0, 19, 0));
+        assert_eq!(
+            plan.judgments[0].message,
+            "sources docs/budget.txt, which nuc upgrade deletes at the take-up of v0.19.0; nuc \
+             upgrade keeps it: keep it as the project's own, or change the script"
         );
         // A base file the new release lacks is deleted whatever an own script sources.
         let mut plan = deleting(&["docs/adr/NUC-gone.md"]);
