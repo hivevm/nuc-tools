@@ -392,7 +392,8 @@ golden path and the test pattern an agent copies from are named here.
   ported
   ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-deletes-the-budget-list](adr/API-upgrade-deletes-the-budget-list.md)): from the
+  ([API-upgrade-drops-unchanged-template-tables](adr/API-upgrade-drops-unchanged-template-tables.md)):
+  from the
   README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of
   both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
   judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
@@ -410,14 +411,17 @@ golden path and the test pattern an agent copies from are named here.
   as the setup parts `plan` leaves out and lists; in such a project, at a take-up of a release
   without the template's budget ADR, the budget list `docs/budget.txt` deleted before the guard
   that skips a path the release left, and judged only where `HEAD` holds a link or a submodule
-  there ([API-upgrade-deletes-the-budget-list](adr/API-upgrade-deletes-the-budget-list.md)); each
+  there
+  ([API-upgrade-drops-unchanged-template-tables](adr/API-upgrade-drops-unchanged-template-tables.md));
+  each
   line
   of a file outside the base that names a `NUC-` ADR the new release lacks, read as the rule
   `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-deletes-the-budget-list](adr/API-upgrade-deletes-the-budget-list.md)); the rule
+  ([API-upgrade-drops-unchanged-template-tables](adr/API-upgrade-drops-unchanged-template-tables.md));
+  the rule
   `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write

@@ -490,7 +490,8 @@ risky = [".github/", "src/core/**"]
   read. It writes one empty commit, prints `handoff: <commit>`, runs no hook, and pushes nothing
   ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-deletes-the-budget-list](docs/adr/API-upgrade-deletes-the-budget-list.md)). On a
+  ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)).
+  On a
   branch of its own, with a clean working tree, fetch the release the README's `Template release`
   line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -507,7 +508,8 @@ risky = [".github/", "src/core/**"]
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
   lacks, but none in a hook the blob list of the release or of the plan pins
-  ([API-upgrade-deletes-the-budget-list](docs/adr/API-upgrade-deletes-the-budget-list.md)), and the
+  ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)),
+  and the
   notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
   file the release does not have, sources by `source` or `.` stays, and each line that sources it
   is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`, `||`, or `;`,

@@ -565,7 +565,7 @@ fn branch_keys() -> Vec<(String, String)> {
 
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
 /// Verifies: API-toml-minimum-rules-workflows, API-sensors-ported-settings-read-inside
-/// Verifies: API-upgrade-deletes-the-budget-list, API-floor-at-v0-16-0
+/// Verifies: API-upgrade-drops-unchanged-template-tables, API-floor-at-v0-16-0
 /// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
@@ -4951,7 +4951,7 @@ fn read(fixture: &Fixture, path: &str) -> String {
     std::fs::read_to_string(fixture.root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list, G-4
+/// Verifies: API-upgrade-drops-unchanged-template-tables, G-4
 #[test]
 fn upgrade_replaces_the_base_and_moves_the_release_line() {
     let template = two_releases();
@@ -5001,7 +5001,7 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list, G-4
+/// Verifies: API-upgrade-drops-unchanged-template-tables, G-4
 #[test]
 fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5062,7 +5062,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 /// read in turn, and a file only it sources stays too. A word of another form sources
 /// nothing, nor does a file without `.sh` or a script the new release has, and a file the new
 /// release keeps is no judgment.
-/// Verifies: API-upgrade-deletes-the-budget-list, G-4
+/// Verifies: API-upgrade-drops-unchanged-template-tables, G-4
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     let project = support::upgrade::sourced_project();
@@ -5115,7 +5115,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     );
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5148,7 +5148,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     }
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5178,7 +5178,7 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_the_mode_of_the_new_release() {
@@ -5206,7 +5206,7 @@ fn upgrade_writes_the_mode_of_the_new_release() {
     );
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     let template = two_releases();
@@ -5232,7 +5232,7 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.17.0\n");
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
     use support::upgrade::template;
@@ -5391,7 +5391,7 @@ fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
 /// A write of the plan that fails once the run has written refuses it, `write`, and names what
 /// it wrote before: here a directory the user may not write to, which `scripts/check-docs.sh`
 /// of the new release stands in.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
@@ -5422,7 +5422,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
     );
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list, G-5
+/// Verifies: API-upgrade-drops-unchanged-template-tables, G-5
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
@@ -5474,7 +5474,7 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
 /// the reason `old`, exit 2, and `nuc` 0.14.0 named as the release that takes it up to v0.16.0,
 /// whatever release it asks for; so is a project of v0.16.0 or of `unreleased` with the runner,
 /// with the reason `floor`. Nothing is written.
-/// Verifies: API-upgrade-deletes-the-budget-list, API-floor-at-v0-16-0
+/// Verifies: API-upgrade-drops-unchanged-template-tables, API-floor-at-v0-16-0
 #[test]
 fn upgrade_refuses_a_project_below_the_floor() {
     let template = two_releases();
@@ -5531,7 +5531,7 @@ fn upgrade_refuses_a_project_below_the_floor() {
     }
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list, G-5
+/// Verifies: API-upgrade-drops-unchanged-template-tables, G-5
 #[test]
 fn upgrade_judges_nuc_toml_before_anything_else() {
     let template = two_releases();
@@ -5615,7 +5615,7 @@ fn recut() -> (Fixture, Fixture) {
     (template, project)
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     let (gone, kept) = recut_ids();
@@ -5711,7 +5711,7 @@ fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
 /// A hook the new release's blob list pins is another repository's, which `docs/adr-refs` does
 /// not read, so its citation of a removed ADR is none; a script of the project's with the same
 /// line is one.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
     let (gone, _) = recut_ids();
@@ -5735,7 +5735,7 @@ fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
 
 /// A file marked `linguist-generated` is still read for `upgrade/citation`, since `docs/adr-refs`
 /// reads it for an identifier that matches no ADR, which a removed ADR becomes.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_lists_a_citation_in_a_file_marked_generated() {
     let (gone, _) = recut_ids();
@@ -5759,7 +5759,7 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
 /// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
 /// pins is read for no citation, though the list as the plan leaves it does not pin it.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let (gone, _) = recut_ids();
@@ -5866,7 +5866,7 @@ fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fi
 /// hooks' blob list is written by the writer of `nuc blobs` from the new release's list, each hook
 /// line with the blob of the hook written, though that list's blobs are stale, so that it names the
 /// release of the hooks and `hooks/pin` passes; it is no judgment.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
     let release = support::SHIMS_RELEASE;
@@ -5891,7 +5891,7 @@ fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
 
 /// Where the working tree settles a hook the list names into a judgment, the list is not written by
 /// its hooks; where it settles the list itself into one, its own file stays as it was.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_writes_no_hooks_list_over_a_hook_or_a_list_the_working_tree_keeps() {
     let hook = ".githooks/reference-transaction";
@@ -5974,8 +5974,8 @@ fn checks_project(name: &str, checks: &str) -> Fixture {
 /// A check an interpreter runs on a deleted file is left as it was and listed at its `[[check]]`
 /// line, past `env` too; one whose program the release deletes is dropped whole with its comment
 /// and listed on `nuc.toml`; one that names a deleted file otherwise loses it from its run; and one
-/// `nuc upgrade` cannot edit is listed (API-upgrade-deletes-the-budget-list).
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// `nuc upgrade` cannot edit is listed (API-upgrade-drops-unchanged-template-tables).
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
     let checks = "\n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"x.sh\", \"docs/a.md\"]\n\
@@ -6032,7 +6032,7 @@ fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
 /// Each form of `source` the ADR reads keeps the library the release deletes and lists the line
 /// that holds the word, past a separator, a keyword, a continuation, in a heredoc, in a string,
 /// and after a separator in a comment; each form it leaves sources nothing, and the library goes.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
     use support::upgrade::template;
@@ -6121,7 +6121,7 @@ fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
     }
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
     let (_template, project) = recut();
@@ -6142,7 +6142,7 @@ fn upgrade_lists_a_take_up_that_skips_a_release() {
     );
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list, G-6
+/// Verifies: API-upgrade-drops-unchanged-template-tables, G-6
 #[test]
 fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
     let fixture = Fixture::project("upgrade-explain", UPGRADE_TOML, README);
@@ -13786,7 +13786,7 @@ fn upgrade_setup_fixture(name: &str, minimum_new: &str, minimum_own: &str) -> su
 /// the rule it adds, the project's own rule, and without the rule the project turned off. In a
 /// project without `TEMPLATE-SETUP.md` it writes and deletes no setup part, and lists each the
 /// release adds or changes as `upgrade/file:setup`; one the release deletes stays unlisted.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_merges_the_rules_and_leaves_the_setup_parts_out() {
     let project = upgrade_setup_fixture("upgrade-rules-setup", "0.15.0", "0.0.0");
@@ -13878,7 +13878,7 @@ fn upgrade_budget_fixture(
 /// In a tree without `TEMPLATE-SETUP.md`, a take-up to a release without the budget ADR deletes
 /// the budget list whatever the releases hold, writes none where the project has none, and lists
 /// it only where an own script sources it or a link stands there; the summary counts the deletion.
-/// Verifies: API-upgrade-deletes-the-budget-list, G-4
+/// Verifies: API-upgrade-drops-unchanged-template-tables, G-4
 #[test]
 fn upgrade_deletes_the_budget_list_at_a_release_without_the_budget_adr() {
     let (one, two, own) = (
@@ -13934,7 +13934,7 @@ fn upgrade_deletes_the_budget_list_at_a_release_without_the_budget_adr() {
 
 /// An own script that sources the budget list keeps it, and its line is listed as
 /// `upgrade/file:sourced`; a link at the list is listed as `upgrade/file:link` and stays.
-/// Verifies: API-upgrade-deletes-the-budget-list, G-4
+/// Verifies: API-upgrade-drops-unchanged-template-tables, G-4
 #[test]
 fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
     let one = Some("AGENTS.md 1\n");
@@ -13991,7 +13991,7 @@ fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
 /// A take-up to a release that still holds the budget ADR replaces a kept list, as before; in a
 /// tree with `TEMPLATE-SETUP.md`, the list is decided as every other path, at a release without
 /// the budget ADR too.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_replaces_the_budget_list_before_the_cut_and_in_the_setup() {
     let (one, two) = (Some("AGENTS.md 1\n"), Some("AGENTS.md 2\n"));
@@ -14011,7 +14011,7 @@ fn upgrade_replaces_the_budget_list_before_the_cut_and_in_the_setup() {
 
 /// `minimum` merges as one value: where only one side changed it, that side's value stands; where
 /// both changed it to different values, the project's stays and its line is judged `both`.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_merges_the_minimum_as_one_value() {
     let merged = ["docs/links", "docs/adr-refs", "shell/mode"];
@@ -14055,7 +14055,7 @@ fn upgrade_merges_the_minimum_as_one_value() {
 /// still written, and a comment on a kept rule's line stays. A setup table the release adds is
 /// listed as `upgrade/file:setup` in a tree without `TEMPLATE-SETUP.md`, and written with the setup
 /// parts in a tree with it.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_template_setup() {
     use support::upgrade::template;
@@ -14127,7 +14127,7 @@ fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_te
 /// In a tree with `TEMPLATE-SETUP.md` whose `nuc.toml` rest is the old release's, the merged file
 /// is the new release's text: a setup table the release adds is written, and a citation of a
 /// `NUC-` ADR the release drops, which only the project's old text named, is no finding.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
     use support::upgrade::template;
@@ -14184,7 +14184,7 @@ fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
 
 /// A project whose `rules` array holds two rules on one line is out of the merge's form: its
 /// `nuc.toml` is decided as every other path, and the judgment says why its rules were not merged.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn upgrade_says_why_a_nuc_toml_out_of_the_form_is_not_merged() {
     use support::upgrade::template;

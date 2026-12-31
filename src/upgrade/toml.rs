@@ -1,4 +1,5 @@
-//! `nuc.toml` decided by its parts (API-upgrade-deletes-the-budget-list): the `rules` array merged
+//! `nuc.toml` decided by its parts (API-upgrade-drops-unchanged-template-tables): the `rules` array
+//! merged
 //! three ways, `minimum` merged as one value, the setup tables left out of a project set up
 //! already, and the rest decided as every other path. The text is read by its lines, as `config`
 //! reads it; a file whose `rules` array does not hold each rule on a line of its own, or that has
@@ -354,7 +355,7 @@ fn written(
 /// The merge of the old release's `nuc.toml`, the new release's, and the project's, where
 /// `set_up` says the project has no `TEMPLATE-SETUP.md`, the releases named for the messages; none
 /// where one of the three is not in the form the merge reads, and the file is decided as every
-/// other path (API-upgrade-deletes-the-budget-list).
+/// other path (API-upgrade-drops-unchanged-template-tables).
 pub fn merge(
     old: &str,
     new: &str,

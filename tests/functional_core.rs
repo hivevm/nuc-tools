@@ -532,7 +532,7 @@ fn a_rule_module_without_exactly_one_well_formed_id_is_found() {
     }
 }
 
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 /// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn the_core_names_no_effect() {
@@ -958,7 +958,7 @@ fn the_shell_reads_only_through_the_guard() {
     );
 }
 
-/// Verifies: Q-8, API-upgrade-deletes-the-budget-list
+/// Verifies: Q-8, API-upgrade-drops-unchanged-template-tables
 /// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn the_shell_writes_only_where_its_list_says() {

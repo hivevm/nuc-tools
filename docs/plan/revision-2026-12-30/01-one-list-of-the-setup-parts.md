@@ -7,7 +7,8 @@ Two cores name what exists in a tree only for the template setup:
 - `upgrade::is_setup_part` (`src/upgrade.rs`) writes `TEMPLATE-SETUP.md` as `TEMPLATE_SETUP`,
   and the setup skill, its pointer, the adapter's script and its self-test, and the issue form of a
   finding as literals, to leave them out of a take-up into a tree without the setup file
-  (API-upgrade-merges-rules-and-setup, now API-upgrade-deletes-the-budget-list);
+  (`API-upgrade-merges-rules-and-setup`, now
+  API-upgrade-deletes-the-budget-list, now API-upgrade-drops-unchanged-template-tables);
 - `src/setup.rs`, `src/setup/close.rs`, and `src/setup/github.rs` name the same file, skill,
   pointer, and scripts as `SETUP_FILE`, `SKILL`, and `SCRIPT`, to refuse a tree that ships a
   script and to remove the rest on `--close`
@@ -36,7 +37,8 @@ as its ADR decides: no output, refusal, or plan changes.
 
 - Touches: `src/upgrade.rs`, `src/setup.rs`, `src/setup/close.rs`, `src/setup/github.rs`,
   `src/identity.rs`, `src/shell/budget.rs`, `src/shell/mod.rs`
-- ADRs: API-upgrade-merges-rules-and-setup (now API-upgrade-deletes-the-budget-list),
+- ADRs: `API-upgrade-merges-rules-and-setup` (now
+  API-upgrade-deletes-the-budget-list, now API-upgrade-drops-unchanged-template-tables),
   API-setup-close-names-side-effects (now API-setup-close-removes-budget-list),
   ARCH-rules-hooks-plans-with-findings.
 - Conventions: *Prose names the constant, not its value*.

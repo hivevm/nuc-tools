@@ -879,7 +879,7 @@ fn explain_names_both_kinds_of_tree_for_the_budget_rules() {
 
 /// `nuc explain upgrade/file` names the deletion of the budget list from a project without
 /// `TEMPLATE-SETUP.md` at a take-up of a release without the budget ADR.
-/// Verifies: API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-drops-unchanged-template-tables
 #[test]
 fn explain_names_the_deletion_of_the_budget_list_by_upgrade() {
     let fixture = Fixture::new("explain-upgrade-budget");
