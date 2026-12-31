@@ -28,6 +28,17 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
 - **API-setup-close-names-side-effects** (now API-setup-close-removes-budget-list), line 21: its
   *Context* says "The plan is `docs/plan/port-template-bash/`.", a plan its design revision closed
   on 2026-12-30. The fix reads "The plan was …, closed by its design revision".
+- **OPS-nuc-tools-governs-the-template**, lines 48 and 61: the row of the former
+  NUC-template-learns-from-projects §5 in its clause 1 names as its home
+  OPS-template-findings-are-read, now OPS-template-findings-get-answered (hand-off of #312). The
+  design revision of take-up-v0-19-0 took this entry over.
+- **API-remap-moves-base-citations**, line 64: a quoted former citation in a code span, which the
+  take-up of v0.19.0 moved by the map, so its history names NUC-hooks-and-index-run-nuc where
+  the old ADR of the hooks stood (#318, *Unsure*). The successor proposed as
+  API-remap-moves-accepted-citations restates it right.
+- The lines the take-up of v0.19.0 left, listed under *Lines left for the next normalization* in
+  the hand-off of #318 (16bde94a): restatements of the `OPS-` homes, the table of moved clauses,
+  and history naming the three `NUC-` ADRs that v0.19.0 deleted.
 
 A normalization runs only on the human's instruction, through the skill `normalize`. This ticket
 holds the list until then; the normalization deletes it.
