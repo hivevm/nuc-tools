@@ -234,7 +234,13 @@ golden path and the test pattern an agent copies from are named here.
   holds the file of a successor `explain::SUCCESSORS` lists, the shell's `cited` moves `nuc`'s own
   citations of the old ADR in the rules' findings and refusals to it, each the identifier followed
   by a clause; the identifier alone, as a finding quotes it from the tree, stays. `nuc explain`
-  answers for the successor as for the old ADR, up to the last clause they share
+  answers for the successor as for the old ADR, up to the last clause they share. A second table,
+  `explain::MOVED`, lists each moved clause `nuc` cites, with its bold title and its `OPS-` home,
+  and `explain::MOVED_WHOLE` each such `NUC-` ADR moved whole. Where the tree holds the base list
+  and its `NUC-` ADR holds no line `n. **<title>.**` in its Decision, `cited` moves a citation of
+  the clause, and `(<NUC>)` of an ADR moved whole, to the home; it reads that ADR through the tree
+  once per run, and only for a message that cites it. The rows go first, then the successors. A rule
+  of a moved clause names both homes in its `decides`, so `nuc explain` answers for either
   ([API-citations-follow-the-clause-home](adr/API-citations-follow-the-clause-home.md)).
   Since this repository's record holds the old ADR superseded, the source spells it in two parts,
   `explain::HOOKS_RUN_NUC` for a message and the macro `hooks_run_nuc!` for a `decides` entry, and

@@ -44,7 +44,7 @@ stay, so they do not change. The hand-off says so.
 
 ## Blocked by
 
-- docs/plan/template-governance/04-budget-rules-cite-the-moved-clause.md
+- None (can start immediately)
 
 ## Mode
 

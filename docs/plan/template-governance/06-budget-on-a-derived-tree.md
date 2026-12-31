@@ -41,7 +41,7 @@ keeps refusing a derived tree.
 
 ## Blocked by
 
-- docs/plan/template-governance/04-budget-rules-cite-the-moved-clause.md
+- None (can start immediately)
 
 ## Mode
 
