@@ -36,6 +36,10 @@ pub const BUDGET_LIST: &str = crate::budget::LIST;
 /// the cut of v0.19.0, which keeps the list.
 pub const BUDGET_ADR: &str = concat!("docs/adr/NUC-", "rule-text-is-budgeted", ".md");
 
+/// The directory of [`BUDGET_ADR`], which the close resolves inside the repository before it reads
+/// what stands there (Q-12).
+pub const BUDGET_ADR_DIR: &str = "docs/adr";
+
 /// The reasons of the refusals of the close beside the scripts': the template's title, no commit
 /// that holds the setup file, a path outside the repository, and a write that failed.
 pub const TITLE_REASON: &str = "title";
