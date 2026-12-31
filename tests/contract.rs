@@ -13758,12 +13758,7 @@ fn upgrade_deletes_the_budget_list_at_a_release_without_the_budget_adr() {
             |project| {
                 #[cfg(unix)]
                 if case == "exec" {
-                    use std::os::unix::fs::PermissionsExt;
-                    std::fs::set_permissions(
-                        project.root().join("docs/budget.txt"),
-                        std::fs::Permissions::from_mode(0o755),
-                    )
-                    .expect("chmod");
+                    support::write_script(&project.root().join("docs/budget.txt"), "AGENTS.md 1\n");
                 }
                 let _ = project;
             },
