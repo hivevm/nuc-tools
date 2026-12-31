@@ -33,6 +33,7 @@ pub const SENSOR: Sensor = Sensor {
                   together with another path.",
     decides: &[
         "NUC-decisions-are-proposed-then-accepted §4",
+        "OPS-template-corrects-in-place §1",
         "NUC-main-only-via-pr §5",
         "NUC-main-only-via-pr §8",
     ],

@@ -12959,9 +12959,70 @@ fn nuc_explain_lists_the_budget_rules_under_either_home() {
     }
 }
 
+/// The headline `review-binding` prints, as nuc 0.16.9 does, over one commit that mixes ADR text
+/// with other paths.
+const MIXED_HEADLINE: &str = "Review binding sensor: 1 commit mixing ADR text with other paths, \
+                              which NUC-decisions-are-proposed-then-accepted §4 keeps in commits \
+                              apart:\n";
+
+/// `review-binding` keeps citing NUC-decisions-are-proposed-then-accepted §4 byte for byte, on a
+/// template tree with the base list and without the file of that ADR as on a tree with neither,
+/// and names no `OPS-` home of its third bullet (a pin).
+/// Verifies: API-citations-follow-the-clause-home §9
+#[cfg(unix)]
+#[test]
+fn review_binding_keeps_citing_the_clause_of_the_moved_bullet() {
+    let template = Fixture::project("review-moved-bullet", CONFIG, RELEASE_LINE);
+    template
+        .write("TEMPLATE-SETUP.md", "# Setup\n")
+        .write(
+            "docs/adr/NUC.blobs",
+            "0123456789012345678901234567890123456789 NUC-a.md\n",
+        )
+        .commit("template");
+    let plain = Fixture::project("review-moved-bullet-plain", CONFIG, RELEASE_LINE);
+    for fixture in [&template, &plain] {
+        review_branch(fixture);
+        let output = fixture.nuc(&["sense", "review-binding"]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        let text = stdout(&output);
+        let at = text.find("Review binding sensor: 1 commit mixing");
+        assert_eq!(
+            at.map(|at| &text[at..at + MIXED_HEADLINE.len()]),
+            Some(MIXED_HEADLINE),
+            "{text}"
+        );
+        assert!(!text.contains("OPS-"), "{text}");
+    }
+}
+
+/// `nuc explain` with the `OPS-` home of the moved bullet of
+/// NUC-decisions-are-proposed-then-accepted §4 lists `nuc sense review-binding`, as `nuc explain`
+/// with the `NUC-` clause does.
+/// Verifies: API-citations-follow-the-clause-home §9
+#[test]
+fn nuc_explain_lists_review_binding_under_the_home_of_the_moved_bullet() {
+    let fixture = Fixture::new("explain-moved-bullet");
+    let home = fixture.nuc(&["explain", "OPS-template-corrects-in-place", "§1"]);
+    assert_eq!(code(&home), Some(0), "{}", stderr(&home));
+    assert!(
+        stdout(&home).lines().any(|line| line == "review-binding"),
+        "{}",
+        stdout(&home)
+    );
+    let nuc = fixture.nuc(&["explain", "NUC-decisions-are-proposed-then-accepted", "§4"]);
+    assert!(
+        stdout(&nuc).lines().any(|line| line == "review-binding"),
+        "{}",
+        stdout(&nuc)
+    );
+}
+
 /// Each rule and each sensor whose `decides` names a moved clause of `nuc::explain::MOVED` names
-/// its `OPS-` home too, and each that names the home names the `NUC-` clause.
+/// its `OPS-` home too, and each that names the home names the `NUC-` clause; each decider of a
+/// moved bullet names both.
 /// Verifies: API-citations-follow-the-clause-home §8, API-citations-follow-the-clause-home §11
+/// Verifies: API-citations-follow-the-clause-home §9
 #[test]
 fn a_rule_that_decides_a_moved_clause_names_both_homes() {
     let mut wrong = Vec::new();
@@ -12978,8 +13039,29 @@ fn a_rule_that_decides_a_moved_clause_names_both_homes() {
         }
     }
     assert!(held >= 2, "no rule decides a moved clause");
+    // A moved bullet of a clause that stays has no row; its deciders, by name, name both homes.
+    for (id, old, home) in MOVED_BULLETS {
+        match nuc::explain::all().into_iter().find(|d| d.id == *id) {
+            None => wrong.push(format!("{id}: no rule or sensor")),
+            Some(decider) => {
+                for entry in [old, home] {
+                    if !decider.decides.contains(entry) {
+                        wrong.push(format!("{id}: lacks {entry}"));
+                    }
+                }
+            }
+        }
+    }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+/// Each decider of a moved bullet of a clause that stays, by its ID, with the `NUC-` clause and
+/// the bullet's `OPS-` home (API-citations-follow-the-clause-home §9).
+const MOVED_BULLETS: &[(&str, &str, &str)] = &[(
+    "review-binding",
+    "NUC-decisions-are-proposed-then-accepted §4",
+    "OPS-template-corrects-in-place §1",
+)];
 
 /// The home of NUC-releases-are-semver-tags §8, which clause 4 of
 /// API-citations-follow-the-clause-home names.
