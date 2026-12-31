@@ -648,6 +648,10 @@ A tree without `.devcontainer/` has no Dev Container and is held to nothing,
 its settings included, and a tree with it is held to its settings only with `.vscode/`.
 `checks/declared` is `nuc`'s own and ports no bash check: it holds each check `nuc.toml` declares
 to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists`.
+From 0.16.12, `docs/adr-clauses` is `nuc`'s own as well, and off until `nuc.toml` names it: outside
+`docs/adr/`, it fails a citation such as `NUC-<slug> §2` of a clause the Decision of the tree's
+file of that ADR does not hold, which a template release may empty while it keeps the file
+([API-clause-citations-name-held-clauses](docs/adr/API-clause-citations-name-held-clauses.md)).
 `comments/width` is `nuc`'s own too: it holds a comment line of code to the 100 columns of
 `docs/prose-width`, in the `//` family of `.rs`, `.ts`, and `.js` and their kin, and the `#`
 family of `.sh`, `.yml`, `.toml`, and their kin. From 0.16.0 it leaves out a file `.gitattributes`

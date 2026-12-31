@@ -248,6 +248,11 @@ golden path and the test pattern an agent copies from are named here.
   moved bullet of a clause that stays has no row: its sensor, `review-binding`, keeps its citation
   and only adds the home to its `decides`
   ([API-citations-name-the-clause-home](adr/API-citations-name-the-clause-home.md)).
+  `explain::decided_clauses` is that reading of the clauses a `NUC-` ADR holds, and
+  `explain::clauses` that of the clauses a citation names; the rule `docs/adr-clauses`, off until
+  `nuc.toml` names it, shares both to fail a citation outside `docs/adr/` of a clause the tree's
+  file of the ADR lacks
+  ([API-clause-citations-name-held-clauses](adr/API-clause-citations-name-held-clauses.md)).
   Since this repository's record holds the old ADR superseded, the source spells it in two parts,
   `explain::HOOKS_RUN_NUC` for a message and the macro `hooks_run_nuc!` for a `decides` entry, and
   the rules that cite it import them from `src/explain.rs`.

@@ -1,6 +1,6 @@
 # API-clause-citations-name-held-clauses: A rule `docs/adr-clauses`, off until a `nuc.toml` names it, fails a citation outside `docs/adr/` of a `NUC-` clause that the tree's file of that ADR does not hold
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `docs/adr-clauses` in `src/rules/docs_adr_clauses.rs`, its reason, its `decides`, and its explain text, its entry in the rules `nuc` carries and in the list of rule keys beside the contract test, the reading of the clauses a `NUC-` ADR holds in `src/explain.rs` that it shares, and its tests in `tests/check.rs`

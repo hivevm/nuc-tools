@@ -1748,6 +1748,121 @@ fn adr_refs_passes_a_pinned_or_generated_file_that_names_an_adr_the_tree_lacks()
     assert_eq!(code(&output), Some(1));
 }
 
+/// The fixture of `docs/adr-clauses`: a `NUC-` ADR whose Decision holds clauses 1 to 8, one
+/// without a `## Decision` heading, and one that is no UTF-8; outside `docs/adr/`, a citation of
+/// each, in prose, in a Markdown link, and in a code span; the same citation in a file under
+/// `docs/adr/` and in one `.gitattributes` marks `linguist-generated`.
+fn adr_clauses_fixture(name: &str, config: &str) -> (Fixture, [String; 2]) {
+    let (x, y, z, gone) = (
+        cat_id("NUC", "x-rule"),
+        cat_id("NUC", "y-rule"),
+        cat_id("NUC", "z-rule"),
+        cat_id("NUC", "gone-rule"),
+    );
+    let decided: String = (1..=8)
+        .map(|n| format!("{n}. **Clause {n}.** text\n"))
+        .collect();
+    let fixture = Fixture::project(name, config, README);
+    fixture
+        .write(
+            &format!("docs/adr/{x}.md"),
+            &format!(
+                "# {x}: x\n\n- **Status:** 🟢 accepted\n\n## Context\n\n9. **Not here.** c\n\n\
+                 ## Decision\n\n{decided}\n## Enforcement\n\n10. **Nor here.** e\n"
+            ),
+        )
+        .write(
+            &format!("docs/adr/{y}.md"),
+            &format!("# {y}: y\n\n- **Status:** 🟢 accepted\n\n## Choice\n\n1. **One.** a\n"),
+        )
+        .write(
+            "CONTRIBUTING.md",
+            &format!(
+                "# C\n\nSee {x} §9.\nSee {x} §2, §9.\nSee {x} §9 and again {x} §9.\n\
+                 See [{x} §9]({x}.md).\nSee `{x} §9`.\nSee {x} §8 and {x} §1, §4.\n\
+                 See {y} §1.\nSee {z} §42.\nSee {gone} §1.\nSee clause 9 of {x}.\n"
+            ),
+        )
+        .write("docs/adr/notes/x.md", &format!("See {x} §9.\n"))
+        .write(
+            &format!("docs/adr/{}.md", cat_id("OPS", "own-rule")),
+            &format!("# Own\n\nSee {x} §9.\n"),
+        )
+        .write("CHANGELOG.md", &format!("See {x} §9.\n"))
+        .write(".gitattributes", "CHANGELOG.md linguist-generated\n");
+    let mut undecodable = format!("# {z}: z\n\n## Decision\n\n1. **One.** a\n").into_bytes();
+    undecodable.push(0xff);
+    std::fs::write(fixture.root().join(format!("docs/adr/{z}.md")), undecodable)
+        .expect("the file is written");
+    (fixture, [x, y])
+}
+
+/// `docs/adr-clauses`, where `nuc.toml` names it, fails a citation outside `docs/adr/` of a
+/// clause the file of its `NUC-` ADR does not hold, once a line for each clause: in prose and in
+/// the text of a Markdown link, not in a code span, nor under `docs/adr/`, nor in a file marked
+/// `linguist-generated`. An identifier without a file gives no finding; a file without a Decision
+/// holds no clause, and one that is no UTF-8 holds every one.
+/// Verifies: API-clause-citations-name-held-clauses
+#[test]
+fn adr_clauses_fails_a_citation_of_a_clause_the_adr_does_not_hold() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-clauses\"]\n";
+    let (fixture, [x, y]) = adr_clauses_fixture("adr-clauses", config);
+    let output = fixture.nuc(&["check"]);
+    let absent = |line: usize, id: &str, clause: u32, holds: &str| {
+        format!(
+            "CONTRIBUTING.md:{line}: docs/adr-clauses: cites clause {clause} of {id}, which \
+             docs/adr/{id}.md does not hold: it holds {holds} \
+             (API-clause-citations-name-held-clauses) [docs/adr-clauses:absent]\n"
+        )
+    };
+    let eight = "clauses 1, 2, 3, 4, 5, 6, 7, 8";
+    assert_eq!(
+        stdout(&output),
+        [
+            absent(3, &x, 9, eight),
+            absent(4, &x, 9, eight),
+            absent(5, &x, 9, eight),
+            absent(6, &x, 9, eight),
+            absent(9, &y, 1, "no clause"),
+        ]
+        .concat(),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+}
+
+/// `docs/adr-clauses` ships off: on the same tree, a `nuc.toml` that does not name it gives no
+/// finding of it, and `nuc explain` prints its text, which says so and names its ADR.
+/// Verifies: API-clause-citations-name-held-clauses
+#[test]
+fn adr_clauses_reports_nothing_where_nuc_toml_does_not_name_it() {
+    let (fixture, _) = adr_clauses_fixture("adr-clauses-off", support::CONFIG);
+    let output = fixture.nuc(&["check"]);
+    assert!(
+        !stdout(&output).contains("docs/adr-clauses"),
+        "{}",
+        stdout(&output)
+    );
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let output = fixture.nuc(&["explain", "docs/adr-clauses"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let text = stdout(&output);
+    assert!(text.starts_with("docs/adr-clauses: "), "{text}");
+    assert!(
+        text.contains("API-clause-citations-name-held-clauses"),
+        "{text}"
+    );
+    assert!(text.contains("ships off"), "{text}");
+    let output = fixture.nuc(&["explain", "API-clause-citations-name-held-clauses"]);
+    assert_eq!(
+        stdout(&output),
+        "docs/adr-clauses [docs/adr-clauses:absent]\n",
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// `docs/adr-refs` passes a mention of a `NUC-` ADR moved whole, with or without a clause, in a
 /// Markdown file and in a source file, where the tree holds the file of its own `OPS-` home; a twin
 /// without that file fails each mention `unmatched` as before, also where the tree holds the home

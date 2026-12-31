@@ -63,6 +63,7 @@ devcontainer/settings:unpinned
 devcontainer/settings:unreadable
 devcontainer/socket:feature
 devcontainer/socket:mount
+docs/adr-clauses:absent
 docs/adr-header:emojis
 docs/adr-header:field
 docs/adr-header:instruction

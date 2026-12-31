@@ -206,14 +206,32 @@ pub const MOVED_WHOLE: &[(&str, &str)] =
 /// starts with `n. **<title>.**`, compared as bytes. A file without a `## Decision` heading holds
 /// none; one that is no UTF-8 counts as holding it (API-citations-name-the-clause-home §5).
 pub fn holds_clause(text: &[u8], row: &Moved) -> bool {
-    if std::str::from_utf8(text).is_err() {
-        return true;
-    }
-    let start = format!("{}. **{}.**", row.clause, row.title);
-    crate::adr::section(text, "Decision")
-        .iter()
-        .skip(1)
-        .any(|line| line.starts_with(start.as_bytes()))
+    let title = format!("{}.**", row.title);
+    decided_clauses(text).is_none_or(|clauses| {
+        clauses
+            .iter()
+            .any(|(n, rest)| *n == row.clause && rest.starts_with(title.as_bytes()))
+    })
+}
+
+/// The clauses the text of a `NUC-` ADR holds: for each line of its Decision section that starts
+/// with `n. **`, the number `n`, written without a leading zero, and the rest of the line after
+/// that start. A file without a `## Decision` heading holds none; one that is no UTF-8 holds every
+/// clause, and gives `None` (API-citations-name-the-clause-home §5,
+/// API-clause-citations-name-held-clauses §3).
+pub fn decided_clauses(text: &[u8]) -> Option<Vec<(u32, &[u8])>> {
+    std::str::from_utf8(text).ok()?;
+    let section = crate::adr::section(text, "Decision");
+    Some(section.into_iter().skip(1).filter_map(numbered).collect())
+}
+
+/// The number of a line that starts with `n. **`, written without a leading zero, and the rest of
+/// the line after that start.
+fn numbered(line: &[u8]) -> Option<(u32, &[u8])> {
+    let digits = line.iter().take_while(|b| b.is_ascii_digit()).count();
+    let n: u32 = std::str::from_utf8(&line[..digits]).ok()?.parse().ok()?;
+    let rest = line[digits..].strip_prefix(b". **")?;
+    (n.to_string().len() == digits).then_some((n, rest))
 }
 
 /// `message` with each citation of a moved clause of [`MOVED`] moved to its home, and each citation
@@ -256,7 +274,7 @@ fn cite_moved_in(
                 out.push_str(id);
                 continue;
             }
-            if let Some((clauses, len)) = clauses(rest) {
+            if let Some((clauses, len)) = clauses(rest.as_bytes()) {
                 let rows: Option<Vec<&Moved>> = clauses
                     .iter()
                     .map(|n| table.iter().find(|r| r.adr == id && r.clause == *n))
@@ -300,14 +318,18 @@ fn is_word(b: u8) -> bool {
 }
 
 /// The clauses a citation names after its identifier, ` §n` and then each `, §m`, each with all its
-/// digits, and the length of that text; `None` where no ` §n` follows.
-fn clauses(rest: &str) -> Option<(Vec<u32>, usize)> {
+/// digits, and the length in bytes of that text; `None` where no ` §n` follows. `docs/adr-clauses`
+/// reads a citation by it too (API-clause-citations-name-held-clauses §2).
+pub fn clauses(rest: &[u8]) -> Option<(Vec<u32>, usize)> {
     let mut numbers = Vec::new();
     let mut at = 0;
     let mut sign = " \u{a7}";
-    while let Some(after) = rest[at..].strip_prefix(sign) {
-        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
-        let Ok(n) = after[..digits].parse() else {
+    while let Some(after) = rest[at..].strip_prefix(sign.as_bytes()) {
+        let digits = after.iter().take_while(|b| b.is_ascii_digit()).count();
+        let Some(n) = std::str::from_utf8(&after[..digits])
+            .ok()
+            .and_then(|d| d.parse().ok())
+        else {
             break;
         };
         numbers.push(n);

@@ -15,6 +15,7 @@ devcontainer/mount-path
 devcontainer/nuc
 devcontainer/settings
 devcontainer/socket
+docs/adr-clauses
 docs/adr-header
 docs/adr-identifiers
 docs/adr-index
