@@ -13101,6 +13101,19 @@ fn a_budget_finding_cites_the_home_where_the_clause_is_not_held() {
             .map(str::to_owned)
             .collect()
     };
+    // The one other line is the ADR's own finding, which cites the same home.
+    let others = |output: &std::process::Output, cite: &str| {
+        let text = stdout(output);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "{}", stdout(output));
+        let adr = lines.iter().find(|line| !line.starts_with("AGENTS.md:"));
+        assert!(
+            adr.is_some_and(|line| line.starts_with(&format!("{path}: budget/size:"))
+                && line.ends_with(&format!("({cite}) [budget/size:over]"))),
+            "{}",
+            stdout(output)
+        );
+    };
     for (item, cite) in [
         ("1. **Ratchet.** r", id.as_str()),
         ("1. **Ratchets.** r", BUDGET_HOME),
@@ -13113,6 +13126,7 @@ fn a_budget_finding_cites_the_home_where_the_clause_is_not_held() {
         fixture.write(&path, &budgeted_adr(item));
         let output = fixture.nuc(&["check"]);
         assert_eq!(agents(&output), [agents_over(cite)], "{item}");
+        others(&output, cite);
     }
     // A file without a Decision heading holds no clause.
     fixture.write(

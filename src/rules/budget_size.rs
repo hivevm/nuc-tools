@@ -253,7 +253,8 @@ mod tests {
             (".agents/skills/s/", "changed by the project"),
             (".agents/skills/own/", "the project's own"),
         ];
-        let held = inputs("1 AGENTS.md\n2 .agents/skills/s/\n", &items);
+        let mut held = inputs("1 AGENTS.md\n2 .agents/skills/s/\n", &items);
+        held.setup_file = true;
         let found = keys(&held);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(

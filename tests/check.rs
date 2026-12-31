@@ -770,6 +770,18 @@ fn budget_refuses_a_skill_outside_the_repository_only_where_it_reads_it() {
     )
     .expect("a link");
     derived(&fixture);
+    // Without a list, the template tests the skill as `-d` tests it and reads nothing.
+    std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("removed");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert!(
+        stdout(&output)
+            .lines()
+            .all(|line| line.ends_with("[budget/list:absent]")),
+        "{}",
+        stdout(&output)
+    );
+    assert_eq!(stdout(&output).lines().count(), 1, "{}", stdout(&output));
     fixture.write("docs/budget.txt", "1 AGENTS.md\n1 .agents/skills/shared/\n");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(2), "{}", stdout(&output));
@@ -779,9 +791,10 @@ fn budget_refuses_a_skill_outside_the_repository_only_where_it_reads_it() {
         stderr(&output)
     );
     derived(&fixture);
-    // `AGENTS.md` linked outside is not decided even where no line names it, by the decision of
-    // review 1 of ticket 14: the shell tests it as the other rules test the files they read.
-    fixture.write("docs/budget.txt", "");
+    // `AGENTS.md` linked outside is not decided even where its text is not read, without a list,
+    // by the decision of review 1 of ticket 14: the shell tests it as the other rules test the
+    // files they read.
+    std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("removed");
     std::fs::remove_file(fixture.root().join(".agents/skills/shared")).expect("removed");
     std::fs::remove_file(fixture.root().join("AGENTS.md")).expect("removed");
     outside.write("AGENTS.md", "x\n");

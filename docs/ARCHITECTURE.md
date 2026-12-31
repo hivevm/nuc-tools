@@ -98,7 +98,7 @@ golden path and the test pattern an agent copies from are named here.
   (API-floor-at-v0-16-0); `github/check-lists` alone reads the release, for the list `nuc`
   carries of it. Every tree the floor keeps is held to that list, as `gate::lists::held_to`
   decides: `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage`
-  read what takes the scripts' place there
+  read what takes the scripts' place there, the budget rules on the template's tree alone
   ([API-check-lists-hold-all-gates](adr/API-check-lists-hold-all-gates.md)). `nuc gate`
   takes its list by the same reading, and so do the sensors rule-load and review-binding and `nuc
   upgrade`. A later release at which a check changes would be a constant beside `rules::RELEASES`,

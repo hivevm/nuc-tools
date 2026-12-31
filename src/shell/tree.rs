@@ -1343,9 +1343,9 @@ impl Tree {
     /// followed wherever it leads, which reads nothing, and refused only where its text is read
     /// through a link outside the repository.
     /// `AGENTS.md` and the ADRs are tested as the other rules test the files they read, and a link
-    /// of theirs outside the repository is not decided whether the bash counts the item or not. A
-    /// list with a NUL byte, which `read` drops, and an ADR with one, which awk reads otherwise,
-    /// are not decided (Q-12).
+    /// of theirs outside the repository is not decided, with or without a list. A list with a NUL
+    /// byte, which `read` drops, and an ADR with one, which awk reads otherwise, are not decided
+    /// (Q-12).
     pub(super) fn read_budget(&self) -> Result<crate::budget::Budget, String> {
         use crate::budget::Budget;
         let mut have = Vec::new();
