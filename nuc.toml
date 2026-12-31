@@ -102,16 +102,6 @@ risky = [
   "shims/",
 ]
 
-# The checks the list does not carry, which nuc gate runs beside it: ShellCheck on the library
-# under .agents/lib/, which template release v0.19.0 deletes and this project's scripts still
-# source. The template's sensor of the repository settings and its self-test left with v0.19.0.
-[[check]]
-label = "ShellCheck"
-run = [
-  "shellcheck", "-x",
-  ".agents/lib/bash.sh", ".agents/lib/root.sh", ".agents/lib/selftest.sh",
-]
-
 # The project's own checks, each a line of scripts/check-all.sh up to template release v0.14.5,
 # under the label it had there. The format of the code comes first, the example of a declared
 # check whose program is cargo (OPS-toolchain-checks-held-without-parity §5).

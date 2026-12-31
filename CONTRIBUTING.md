@@ -29,9 +29,9 @@ Authority runs **specification → accepted ADRs → task**
    pull request, and where `nuc` is installed, the repository's git hooks run its list for you
    ([Git hooks](#git-hooks)). Its declared self-tests need bash 4.4 or later and coreutils,
    already in the Dev Container. Two kinds of check need more, and the Dev Container installs
-   both. The checks
-   `ShellCheck` and `Own ShellCheck` of [`nuc.toml`](nuc.toml) need
-   [ShellCheck](https://www.shellcheck.net); elsewhere they fail until it is installed, and CI
+   both. The check
+   `Own ShellCheck` of [`nuc.toml`](nuc.toml) needs
+   [ShellCheck](https://www.shellcheck.net); elsewhere it fails until it is installed, and CI
    installs the pinned one. The unrun lines sensor needs
    [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and the component
    `llvm-tools-preview`. Without them the sensor exits 2, so the gate fails and the pre-push hook
@@ -296,7 +296,7 @@ Its `rules` turn on every `hook/` rule, none of which a project removes. They al
 rule of the list `nuc` carries for the template release, which `nuc gate` runs itself. Its
 `[[check]]` tables declare the checks the list does not carry. The template declares none; the
 tables of this project declare its own checks, ShellCheck on the library under `.agents/lib/`
-among them. The Dev Container installs `nuc` by its Feature. CI installs it
+by `Own ShellCheck` among them. The Dev Container installs `nuc` by its Feature. CI installs it
 by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` committed under `release/gate/`,
 not by this repository's Action, whose SHA pin would move to a source commit
 ([SEC-gates-run-a-released-nuc](docs/adr/SEC-gates-run-a-released-nuc.md)).
@@ -458,8 +458,10 @@ These steps are this repository's own; the releases of `nuc` itself are not cut 
    They may quote the first line of `nuc sense rule-load` on `main`, and that of the same sensor
    with `--repo` on a worktree of the last tag: the words a session starts from, before and after.
 5. Follow the draft notes in a clone of a derived project on the last tag, and correct what they
-   miss, before a review reads them
-   ([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)).
+   miss, before a review reads them. The tag's annotation must say what a derived project does to
+   take the release up
+   ([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)), and this
+   step is how a session finds out; the clause names no such run itself.
 6. The maintainer tags the merge commit of the pull request of step 1 with those notes as its
    annotation, `git tag -a vX.Y.Z -F .scratch/<notes>.md <merge>`, and pushes the tag:
    `git push origin vX.Y.Z`

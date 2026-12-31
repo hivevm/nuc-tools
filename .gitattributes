@@ -41,9 +41,8 @@ tests/shims/** linguist-generated
 tests/support/v0-19-0/** linguist-generated
 
 # The template's sensor of the repository settings of release v0.18.0, which v0.19.0 deletes, kept
-# beside the copies of the two NUC- ADRs of that release for the test that holds nuc sense
-# repo-settings to its calls of gh: no hand edits it, and it keeps the identifiers that release
-# cited.
+# for the test that holds nuc sense repo-settings to its calls of gh: no hand edits it, and it keeps
+# the identifiers that release cited.
 tests/support/sensor-repo-settings.v0-18-0 linguist-generated
 
 # The ADR index merges its table rows by keeping the lines of both sides, and its prose as text: two

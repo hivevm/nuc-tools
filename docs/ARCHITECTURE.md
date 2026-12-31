@@ -615,8 +615,8 @@ golden path and the test pattern an agent copies from are named here.
   without one they only guard `main`. They run `nuc gate`, which runs the list `nuc` carries for
   the template release the README names: the rules `nuc.toml` turns on, in-process, and the checks
   its `[[check]]` tables declare, each a program with its arguments and no shell. The tables hold
-  the template's checks the list does not carry, ShellCheck on `.agents/` and `.github/scripts/`
-  with their self-tests, and this project's own, each under the label its line of the runner had
+  this project's own checks, the list carrying the template's, each under the label its line of
+  the runner had
   ([OPS-toolchain-checks-held-without-parity](adr/OPS-toolchain-checks-held-without-parity.md)). CI
   runs `nuc gate --verbose --ci` in the one job `checks` of `checks.yml`, where a declared check
   counts by that step. That job installs `nuc` by `release/install-nuc.sh` from the `SHA256SUMS`
@@ -628,7 +628,8 @@ golden path and the test pattern an agent copies from are named here.
   On macOS, the build job of
   the release workflow and of `release-test.yml` runs `scripts/check-build.sh` before it builds
   the binary. Two libraries of the template stay at v0.14.5 under `scripts/lib/`, `check.sh` and
-  `git.sh`, since the own scripts source them; the template's others come from `.agents/lib/`.
+  `git.sh`, since the own scripts source them; the others come from `.agents/lib/`, which
+  template release v0.19.0 deleted and this project keeps as its own.
   Besides `scripts/check-build.sh`, these checks are this project's own:
   `scripts/check-compose.sh`, the development stacks under `.devcontainer/`;
   `scripts/check-git-settings.sh`, the four git settings of the Dev Container in one command;
@@ -636,7 +637,7 @@ golden path and the test pattern an agent copies from are named here.
   on every shell script, hook, and shim of the repository by its `files`; the table
   `github: action-refs`, the actions pinned by SHA through `nuc sense action-refs --require sha`
   ([SEC-action-shas-declared-in-toml](adr/SEC-action-shas-declared-in-toml.md)); under
-  `.github/scripts/`, beside the template's host scripts, `check-macos-floor.sh`, no macOS step
+  `.github/scripts/`, `check-macos-floor.sh`, no macOS step
   that runs a script sourcing `lib/bash.sh`, and `check-workflows.sh`, the workflows'
   credentials; and these two:
   - `.github/scripts/check-gates.sh` fails on each of these:
