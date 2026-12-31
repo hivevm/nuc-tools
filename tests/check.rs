@@ -4690,10 +4690,6 @@ fn a_tree_of_v0_19_0_is_checked_as_named_v0_18_0() {
     fixture.git(&["add", "-A"]);
     let nineteen = named("v0.19.0");
     assert_eq!(nineteen.0, Some(1), "{}", nineteen.2);
-    assert!(
-        nineteen.1.contains("/template-identity:"),
-        "{}",
-        nineteen.1
-    );
+    assert!(nineteen.1.contains("/template-identity:"), "{}", nineteen.1);
     assert_eq!(nineteen, named("v0.18.0"));
 }
