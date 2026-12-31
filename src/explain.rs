@@ -485,7 +485,7 @@ mod tests {
         let id = MOVED[0].adr;
         let message = format!(
             "over ({id}); see {id} §1 and ({id} §1, §2), {id} §10, docs/adr/{id}.md, '{id}', \
-             x{id} §1, {id}-x §1, ({id}-x), {id}"
+             x{id} §1, {id}-x §1, ({id}-x), {id}, ({id}, x) and (x {id})"
         );
         let mut asked = 0;
         let moved = cite_moved(&message, true, |_| {
@@ -496,7 +496,8 @@ mod tests {
             moved,
             format!(
                 "over ({BUDGET_HOME}); see {BUDGET_HOME} §1 and ({id} §1, §2), {id} §10, \
-                 docs/adr/{id}.md, '{id}', x{id} §1, {id}-x §1, ({id}-x), {id}"
+                 docs/adr/{id}.md, '{id}', x{id} §1, {id}-x §1, ({id}-x), {id}, ({id}, x) and \
+                 (x {id})"
             )
         );
         assert!(asked > 0);
@@ -537,6 +538,9 @@ mod tests {
         assert_eq!(cite("(NUC-a §2, §3)", 0), "(NUC-a §2, §3)");
         assert_eq!(cite("(NUC-a §2, §4)", 4), "(NUC-a §2, §4)");
         assert_eq!(cite("(NUC-a)", 0), "(NUC-a)");
+        // A sign without digits ends the clauses the citation names.
+        assert_eq!(cite("(NUC-a §)", 0), "(NUC-a §)");
+        assert_eq!(cite("(NUC-a §2, §x)", 0), "(OPS-b §5, §x)");
     }
 
     #[test]
