@@ -23,6 +23,7 @@ pub const RULE: Rule = Rule {
     decides: &[
         "NUC-releases-are-semver-tags §4",
         "NUC-releases-are-semver-tags §8",
+        "OPS-template-cuts-its-releases §4",
     ],
     reads: &[Input::Readme, Input::Adr, Input::ReleaseBase],
     since: EARLIEST,
@@ -33,7 +34,7 @@ const README: &str = "README.md";
 const LABEL: &str = "**Template release:**";
 
 /// The ADR on releases.
-const RELEASES_ADR: &str = "NUC-releases-are-semver-tags";
+pub const RELEASES_ADR: &str = "NUC-releases-are-semver-tags";
 
 /// The citation of a finding, `line` or `version`, as the bash words it.
 fn citation(reason: &str) -> String {
@@ -109,7 +110,7 @@ fn moved(inputs: &Inputs, readme: &str) -> Vec<Finding> {
             line: None,
             message: format!(
                 "proposed, and the change moves the Template release line from {was} to {now} — \
-                 a release carries only accepted NUC- ADRs (NUC-releases-are-semver-tags §8)"
+                 a release carries only accepted NUC- ADRs ({RELEASES_ADR} §8)"
             ),
         })
         .collect()

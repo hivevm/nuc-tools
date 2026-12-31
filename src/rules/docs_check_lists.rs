@@ -1,6 +1,6 @@
 //! Check 9 of the template's `scripts/check-docs.sh`, which held `scripts/check-all.sh` to the
 //! scripts under `scripts/`. Every tree the floor keeps has no runner: the list `nuc` carries runs
-//! its checks, and nothing is left to compare (API-check-lists-hold-every-gate §2,
+//! its checks, and nothing is left to compare (API-check-lists-hold-all-gates §2,
 //! API-floor-at-v0-16-0 §1). The rule stays known by its ID, so that each `nuc.toml` that
 //! names it still reads, and reports nothing.
 
@@ -41,7 +41,7 @@ pub const RULE: Rule = Rule {
 };
 
 /// Nothing: the list `nuc` carries runs the checks of every tree the floor keeps
-/// (API-check-lists-hold-every-gate §2).
+/// (API-check-lists-hold-all-gates §2).
 fn check(_: &Inputs) -> Vec<Finding> {
     Vec::new()
 }
@@ -51,7 +51,7 @@ mod tests {
     use super::*;
 
     /// The rule reports nothing, whatever the tree holds.
-    /// Verifies: API-check-lists-hold-every-gate API-floor-at-v0-16-0
+    /// Verifies: API-check-lists-hold-all-gates API-floor-at-v0-16-0
     #[test]
     fn a_tree_the_floor_keeps_reports_nothing() {
         assert_eq!(check(&Inputs::default()), Vec::<Finding>::new());

@@ -54,7 +54,7 @@ gate.rs holder fs::read
 remap.rs read_map fs::read canonicalize
 # Makes the file beside a file nuc blobs, nuc budget --lower, or nuc setup --close writes whole,
 # only where nothing stands there, so that it neither reads nor writes through a link or a file
-# of the tree's (API-blob-lists-written-and-pinned, API-budget-counts-and-lowers,
+# of the tree's (API-blob-lists-written-and-pinned, API-budget-silent-on-derived-trees,
 # API-setup-close-names-side-effects §9). It alone opens a file to write it, besides the lock of
 # nuc gate.
 whole.rs write OpenOptions

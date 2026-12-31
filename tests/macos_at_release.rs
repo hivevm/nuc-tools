@@ -127,6 +127,30 @@ fn no_pull_request_waits_for_macos_and_each_release_build_tests_on_it_first() {
 }
 
 #[test]
+fn a_pull_request_that_moves_only_the_gate_pin_runs_no_release_test() {
+    let text = workflow("release-test.yml");
+    let paths: Vec<&str> = text
+        .lines()
+        .skip_while(|line| line.trim() != "paths:")
+        .skip(1)
+        .take_while(|line| line.trim_start().starts_with("- "))
+        .map(|line| line.trim_start().trim_start_matches("- "))
+        .collect();
+    let release = paths.iter().position(|path| *path == "release/**");
+    let gate = paths.iter().position(|path| *path == "'!release/gate/**'");
+    assert!(
+        matches!((release, gate), (Some(r), Some(g)) if r < g),
+        "the paths of release-test.yml do not leave out release/gate/ after release/**: {paths:?}"
+    );
+    for kept in ["Cargo.toml", "Cargo.lock", ".github/workflows/release.yml"] {
+        assert!(
+            paths.contains(&kept),
+            "the paths of release-test.yml lose {kept}"
+        );
+    }
+}
+
+#[test]
 fn a_step_is_an_item_below_steps_and_runs_to_the_next_at_its_column() {
     let job = [
         "  build:",

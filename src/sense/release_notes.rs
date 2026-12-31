@@ -2,21 +2,32 @@
 //! last release tag, the oldest first, the field `A derived project acts on` and where it came
 //! from, the hand-off commit of the merge's branch or the merge message, as the template's
 //! `scripts/sensor-release-notes.sh` reports it, reading git alone
-//! (API-sensors-ported-settings-read-inside). The core asks git through [`History`], since the
-//! hand-off commit of each merge is found commit by commit ([`change::merged_handoff`]).
+//! (API-sensors-ported-settings-read-inside); then the release sum of `docs/budget.txt` where
+//! `HEAD` holds one, and the last release found beside `main` too
+//! (API-release-notes-sum-the-budget). The core asks git through [`History`], since the hand-off
+//! commit of each merge is found commit by commit ([`change::merged_handoff`]).
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::change::{self, Merges};
 use super::{Refusal, Sensor};
-use crate::bash;
+use crate::{bash, budget};
 
 /// The sensor, which reports from the earliest release `nuc` decides on.
 pub const SENSOR: Sensor = Sensor {
     name: "release-notes",
     explain: "It reads the merges on the first-parent line since the last release tag, or \
-                  since `--since <tag>`, and the hand-off commit of each merge's branch. It \
-                  reports for each merge, the oldest first, the field `A derived project acts on` \
-                  and where it came from, the hand-off or the merge message.",
-    decides: &["NUC-handoff-has-five-sections"],
+                  since `--since <tag>`, and the hand-off commit of each merge's branch. The last \
+                  release is the tag `v*` of the highest version whose commit `HEAD` holds, or \
+                  whose commit's one parent it holds. It reports for each merge, the oldest \
+                  first, the field `A derived project acts on` and where it came from, the \
+                  hand-off or the merge message. Where `HEAD` holds `docs/budget.txt`, it then \
+                  prints the release sum: each line that rose or entered since the tag, with its \
+                  rise, and each malformed line.",
+    decides: &[
+        "NUC-handoff-has-five-sections",
+        "API-release-notes-sum-the-budget",
+    ],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[
@@ -40,9 +51,25 @@ pub const FIELD: &[u8] = b"- A derived project acts on:";
 pub trait History: Merges {
     /// Whether `git rev-parse -q --verify refs/tags/<name>` exits 0.
     fn is_tag(&mut self, name: &str) -> Result<bool, Refusal>;
-    /// The first line of `git tag --merged HEAD --list 'v*' --sort=-v:refname`, empty where it
-    /// writes none, as where `HEAD` names no commit.
-    fn newest_tag(&mut self) -> Result<Vec<u8>, Refusal>;
+    /// The lines of `git tag --list 'v*' --sort=-v:refname`, none where git fails before it writes
+    /// any.
+    fn tags(&mut self) -> Result<Vec<Vec<u8>>, Refusal>;
+    /// The lines of `git tag --merged HEAD --list 'v*'`, the tags whose commit `HEAD` holds, none
+    /// where git fails before it writes any, as where `HEAD` names no commit.
+    fn merged_tags(&mut self) -> Result<Vec<Vec<u8>>, Refusal>;
+    /// The commit `git rev-parse -q --verify 'refs/tags/<name>^{commit}'` names, none where the tag
+    /// peels to no commit.
+    fn peeled(&mut self, name: &str) -> Result<Option<String>, Refusal>;
+    /// Whether `git rev-parse -q --verify 'HEAD^{commit}'` names a commit, not where `HEAD` is
+    /// unborn.
+    fn head_is_commit(&mut self) -> Result<bool, Refusal>;
+    /// The parents of the commit, as `git rev-list --parents -n 1 <commit>` names them after it.
+    fn parents(&mut self, commit: &str) -> Result<Vec<String>, Refusal>;
+    /// Whether `git merge-base --is-ancestor <commit> HEAD` exits 0, not where it exits 1.
+    fn holds(&mut self, commit: &str) -> Result<bool, Refusal>;
+    /// The bytes of [`budget::LIST`] at the revision, where it is a regular file there, of mode
+    /// 100644 or 100755; none where it is not, a symbolic link among them.
+    fn list_at(&mut self, rev: &str) -> Result<Option<Vec<u8>>, Refusal>;
     /// The lines of `git log --reverse --first-parent --merges --format='%H %s' <since>..HEAD --`,
     /// none where git fails before it writes any.
     fn merges_since(&mut self, since: &str) -> Result<Vec<Vec<u8>>, Refusal>;
@@ -59,9 +86,10 @@ pub fn parse<'a>(args: &[&'a str]) -> Option<Option<&'a str>> {
 }
 
 /// The report of the sensor on the repository `repo` answers for, since the tag given, else the
-/// tag `v*` of the highest version `HEAD` holds.
+/// last release of [`last_release`]; then the lines on the budget of [`sum`] where `HEAD` holds a
+/// list (API-release-notes-sum-the-budget).
 pub fn report(repo: &mut dyn History, since: Option<&str>) -> Result<Vec<u8>, Refusal> {
-    let since = match since {
+    let (since, commit) = match since {
         Some(tag) => {
             if !repo.is_tag(tag)? {
                 return Err(Refusal {
@@ -70,28 +98,73 @@ pub fn report(repo: &mut dyn History, since: Option<&str>) -> Result<Vec<u8>, Re
                     message: format!("'{tag}' is no tag of the repository"),
                 });
             }
-            tag.to_owned()
+            (tag.to_owned(), repo.peeled(tag)?)
         }
-        None => {
-            let tag = repo.newest_tag()?;
-            if tag.is_empty() {
+        None => match last_release(repo)? {
+            Some((tag, commit)) => (tag, Some(commit)),
+            None => {
                 return Ok(format!(
                     "{LABEL}: no tag v* is reachable from HEAD — nothing to report; --since <tag> \
                      names one.\n"
                 )
                 .into_bytes());
             }
-            String::from_utf8(tag).map_err(|tag| Refusal {
-                sensor: SENSOR.name,
-                reason: "name",
-                message: format!(
-                    "'{}': a tag git names that is no UTF-8, which nuc cannot hand back to git",
-                    String::from_utf8_lossy(tag.as_bytes())
-                ),
-            })?
-        }
+        },
     };
-    let merges = repo.merges_since(&since)?;
+    let mut out = merges(repo, &since)?;
+    if let Some(commit) = commit
+        && let Some(new) = repo.list_at("HEAD")?
+    {
+        let old = repo.list_at(&commit)?;
+        out.extend(sum(&since, old.as_deref(), &new));
+    }
+    Ok(out)
+}
+
+/// The last release, its tag and the commit it peels to: the first tag `v*` by `-v:refname` whose
+/// commit `HEAD` holds, or whose commit has one parent and `HEAD` holds that parent; none where no
+/// tag counts, as on an unborn `HEAD` (API-release-notes-sum-the-budget §1). A tag whose name is
+/// no UTF-8, which nuc cannot hand back to git, is refused where `HEAD` holds its commit, as 0.16.9
+/// refused it, and skipped otherwise.
+fn last_release(repo: &mut dyn History) -> Result<Option<(String, String)>, Refusal> {
+    if !repo.head_is_commit()? {
+        return Ok(None);
+    }
+    let merged: BTreeSet<Vec<u8>> = repo.merged_tags()?.into_iter().collect();
+    for tag in repo.tags()? {
+        let held = merged.contains(&tag);
+        let tag = match String::from_utf8(tag) {
+            Ok(tag) => tag,
+            Err(_) if !held => continue,
+            Err(tag) => {
+                return Err(Refusal {
+                    sensor: SENSOR.name,
+                    reason: "name",
+                    message: format!(
+                        "'{}': a tag git names that is no UTF-8, which nuc cannot hand back to git",
+                        String::from_utf8_lossy(tag.as_bytes())
+                    ),
+                });
+            }
+        };
+        let Some(commit) = repo.peeled(&tag)? else {
+            continue;
+        };
+        if held {
+            return Ok(Some((tag, commit)));
+        }
+        if let [parent] = repo.parents(&commit)?.as_slice()
+            && repo.holds(parent)?
+        {
+            return Ok(Some((tag, commit)));
+        }
+    }
+    Ok(None)
+}
+
+/// The report of the merges since the tag, or its line of no merge.
+fn merges(repo: &mut dyn History, since: &str) -> Result<Vec<u8>, Refusal> {
+    let merges = repo.merges_since(since)?;
     if merges.is_empty() {
         return Ok(format!("{LABEL}: no merge since {since} — nothing to report.\n").into_bytes());
     }
@@ -115,6 +188,109 @@ pub fn report(repo: &mut dyn History, since: Option<&str>) -> Result<Vec<u8>, Re
         out.push(b'\n');
     }
     Ok(out)
+}
+
+/// A line of a list as the release sum reads it (API-release-notes-sum-the-budget §4).
+enum Reading<'a> {
+    /// An entry: its item and its count.
+    Entry { item: &'a [u8], count: u64 },
+    /// A line `budget/list` calls malformed, or one that holds a NUL byte or a count beyond a
+    /// `u64`: its number from 1 and its bytes.
+    Malformed { number: usize, line: Vec<u8> },
+}
+
+/// The lines of the list by [`budget::lines`], read as [`Reading`]s.
+fn read(list: &[u8]) -> Vec<Reading<'_>> {
+    budget::lines(list)
+        .into_iter()
+        .map(|line| match line {
+            budget::Line::Entry { number, want, item } => {
+                let count = std::str::from_utf8(want)
+                    .ok()
+                    .and_then(|want| want.parse::<u64>().ok());
+                match count {
+                    Some(count) if !item.contains(&0) => Reading::Entry { item, count },
+                    _ => Reading::Malformed {
+                        number,
+                        line: [want, b" ", item].concat(),
+                    },
+                }
+            }
+            budget::Line::Malformed { number, line } => Reading::Malformed {
+                number,
+                line: line.to_vec(),
+            },
+        })
+        .collect()
+}
+
+/// The lines on the budget, from the list at the last release, none where it holds none, and the
+/// list at `HEAD`: the release sum and each rise, or the line of no rise; then each malformed line
+/// at `HEAD` (API-release-notes-sum-the-budget §4 to §6).
+pub fn sum(since: &str, old: Option<&[u8]>, new: &[u8]) -> Vec<u8> {
+    let mut counts = BTreeMap::new();
+    for line in old.map(read).unwrap_or_default() {
+        if let Reading::Entry { item, count } = line {
+            counts.entry(item).or_insert(count);
+        }
+    }
+    let mut named = BTreeSet::new();
+    let mut rises = Vec::new();
+    let mut malformed = Vec::new();
+    for line in read(new) {
+        match line {
+            Reading::Entry { item, count } => {
+                if !named.insert(item) {
+                    continue;
+                }
+                match counts.get(item) {
+                    None => rises.push((item, None, count)),
+                    Some(&was) if was < count => rises.push((item, Some(was), count)),
+                    Some(_) => {}
+                }
+            }
+            Reading::Malformed { number, mut line } => {
+                line.retain(|&b| b != 0);
+                malformed.push((number, line));
+            }
+        }
+    }
+    let list = budget::LIST;
+    let mut out = if rises.is_empty() {
+        format!("{LABEL}: no line of {list} rose or entered since {since}.\n").into_bytes()
+    } else {
+        let total: u128 = rises
+            .iter()
+            .map(|&(_, was, count)| u128::from(count - was.unwrap_or(0)))
+            .sum();
+        let k = rises.len();
+        let mut out = format!(
+            "{LABEL}: the release sum of {list} since {since} is +{total} {}, in {k} line{}:\n",
+            if total == 1 { "word" } else { "words" },
+            if k == 1 { "" } else { "s" }
+        )
+        .into_bytes();
+        for (item, was, count) in rises {
+            out.extend_from_slice(b"  - ");
+            out.extend_from_slice(item);
+            out.extend_from_slice(
+                match was {
+                    Some(was) => format!(": +{}, from {was} to {count}\n", count - was),
+                    None => format!(": +{count}, entered\n"),
+                }
+                .as_bytes(),
+            );
+        }
+        out
+    };
+    for (number, line) in malformed {
+        out.extend_from_slice(
+            format!("  - line {number} of {list} is malformed and not counted: ").as_bytes(),
+        );
+        out.extend_from_slice(&line);
+        out.push(b'\n');
+    }
+    out
 }
 
 /// Where the field of a merge was read, and the field there, none where it has none.

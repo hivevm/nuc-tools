@@ -42,7 +42,7 @@ pub const RULE: Rule = Rule {
 
 /// The `NUC-` ADRs a `Verifies:` marker of this repository's tests cites: on a tree held to a list
 /// `nuc` carries, the template's tests are gone with its scripts, and these tests of `nuc` cite
-/// the ADR in their place (API-check-lists-hold-every-gate §5). One set stands for every
+/// the ADR in their place (API-check-lists-hold-all-gates §5). One set stands for every
 /// release with a list, since an ADR a release lacks has no file the blob list names, and counts
 /// for nothing. `tests/releases.rs` holds the set to the markers. The old ADR of a successor
 /// `src/explain.rs` lists counts where the set holds the successor.
@@ -150,7 +150,7 @@ pub fn cited_by_nuc(base: &super::docs_base_blobs::Base) -> Vec<String> {
     };
     let listed = crate::adr::base_list(list);
     // The old ADR of a successor counts by the successor's markers, which carry its clauses
-    // (API-own-citations-follow-the-successor).
+    // (API-citations-follow-the-clause-home).
     let counts = |id: &str| {
         CITED_BY_NUC.contains(&id)
             || crate::explain::SUCCESSORS
@@ -407,7 +407,7 @@ mod tests {
     /// An accepted `NUC-` ADR no marker cites counts as
     /// cited where the set of `nuc` holds it and its file is the listed blob. It is uncited where
     /// its blob differs, and where the set does not hold it.
-    /// Verifies: API-check-lists-hold-every-gate
+    /// Verifies: API-check-lists-hold-all-gates
     #[test]
     fn a_nuc_adr_the_tests_of_nuc_cite_counts_on_a_tree_held_to_the_list() {
         let cited = CITED_BY_NUC[0];
@@ -446,7 +446,7 @@ mod tests {
 
     /// The old ADR of a successor the set holds counts as cited on a tree that lacks the
     /// successor, as a tree of v0.16.0 or v0.17.0 does.
-    /// Verifies: API-own-citations-follow-the-successor
+    /// Verifies: API-citations-follow-the-clause-home
     #[test]
     fn the_old_adr_of_a_successor_counts_by_the_successor() {
         let (old, new, _) = crate::explain::SUCCESSORS[0];

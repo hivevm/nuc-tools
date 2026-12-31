@@ -1059,7 +1059,7 @@ const ROWS: &[Row] = &[
     ),
     // `nuc budget --lower` reads the README and nuc.toml as `nuc check` does and runs nothing of
     // the tree; the bait has no TEMPLATE-SETUP.md, so it refuses before it reads the list
-    // (API-budget-counts-and-lowers).
+    // (API-budget-silent-on-derived-trees).
     row(
         &["budget", "--lower"],
         on_main,

@@ -1337,16 +1337,17 @@ impl Tree {
     /// a file, as `-f` finds it, and the items of the rule text the tree has, as its tests and
     /// globs find them, a link followed: `AGENTS.md` where it is a file, each directory of
     /// `.agents/skills/` whose name starts with no `.`, named as `$(basename "$d")` names it, its
-    /// trailing line breaks dropped, and each file `docs/adr/NUC-*.md`. The text of an item is read
-    /// only where the bash counts it: with a list, an item a line names, and in the template every
-    /// item. A skill is tested as `-d` tests it, a link followed wherever it leads, which reads
-    /// nothing, and refused only where its text is read through a link outside the repository.
+    /// trailing line breaks dropped, and each file `docs/adr/NUC-*.md`. The shell reads it on the
+    /// template's tree alone (API-budget-silent-on-derived-trees §4), and the text of every item
+    /// only with a list, as the bash counts it there. A skill is tested as `-d` tests it, a link
+    /// followed wherever it leads, which reads nothing, and refused only where its text is read
+    /// through a link outside the repository.
     /// `AGENTS.md` and the ADRs are tested as the other rules test the files they read, and a link
-    /// of theirs outside the repository is not decided whether the bash counts the item or not. A
-    /// list with a NUL byte, which `read` drops, and an ADR with one, which awk reads otherwise,
-    /// are not decided (Q-12).
-    pub(super) fn read_budget(&self, template: bool) -> Result<crate::budget::Budget, String> {
-        use crate::budget::{Budget, listed};
+    /// of theirs outside the repository is not decided, with or without a list. A list with a NUL
+    /// byte, which `read` drops, and an ADR with one, which awk reads otherwise, are not decided
+    /// (Q-12).
+    pub(super) fn read_budget(&self) -> Result<crate::budget::Budget, String> {
+        use crate::budget::Budget;
         let mut have = Vec::new();
         if self.is_file_inside(&self.path("AGENTS.md"))? {
             have.push("AGENTS.md".to_owned());
@@ -1373,14 +1374,12 @@ impl Tree {
         } else {
             None
         };
-        let named = list.as_deref().map(listed).unwrap_or_default();
         let mut budget = Budget {
             list,
             ..Budget::default()
         };
         for item in have {
-            let counted = budget.list.is_some() && (template || named.contains(item.as_bytes()));
-            let text = if !counted {
+            let text = if budget.list.is_none() {
                 None
             } else if let Some(skill) = item.strip_suffix('/') {
                 Some(self.markdown_below(&self.path(skill))?)

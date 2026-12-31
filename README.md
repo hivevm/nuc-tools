@@ -142,7 +142,7 @@ not_gates = [".github/workflows/release.yml"]
 such a workflow runs by a `run: bash scripts/….sh` step is one that a `run` of a `[[check]]` table
 names, or that an entry of the list `nuc` carries ports. Any other fails at `nuc.toml` with
 `[github/check-lists:unrun]`, since CI would run what the local gate does not
-([API-check-lists-hold-every-gate](docs/adr/API-check-lists-hold-every-gate.md)). An entry that
+([API-check-lists-hold-all-gates](docs/adr/API-check-lists-hold-all-gates.md)). An entry that
 names
 `checks.yml` fails `[github/check-lists:gate]`, and one that names no file of `.github/workflows/`
 fails `[github/check-lists:nonworkflow]`. A `nuc` before 0.13.0 refuses the key.
@@ -279,7 +279,7 @@ risky = [".github/", "src/core/**"]
   answers `nuc explain <ADR>`, not a clause. An ADR that names only sensors is not held yet. A
   successor that keeps the clause numbers, such as `NUC-hooks-and-index-run-nuc`, answers as the
   ADR it supersedes for the clauses they share, and where a tree holds its file the findings cite it
-  ([API-own-citations-follow-the-successor](docs/adr/API-own-citations-follow-the-successor.md)).
+  ([API-citations-follow-the-clause-home](docs/adr/API-citations-follow-the-clause-home.md)).
 - `nuc gate [--changed] [--verbose] [--findings] [--only <label>]`, or `nuc gate [--verbose]
   [--findings] --ci <target> <base> <head>`, runs the list `nuc` carries for the template release
   the README names, the checks of the last runner in their order under its labels
@@ -571,13 +571,12 @@ risky = [".github/", "src/core/**"]
   names the list and whether it changed on the standard error, and exits 0, or 2 where it refuses,
   having written nothing, with a key `[blobs/run:<reason>]`: `usage`, `missing`, `unreadable`, or
   `hash`.
-- `nuc budget --lower` lowers each line of `docs/budget.txt` whose item now counts fewer words,
-  and deletes the line of an item that is gone, a deleted file or a superseded or rejected `NUC-`
-  ADR ([API-budget-counts-and-lowers](docs/adr/API-budget-counts-and-lowers.md)). It counts as
-  `budget/size`
-  does and never raises or adds a line: each rise is a finding on the standard output,
-  `[budget/size:over]` or `[budget/list:missing]`, and the run exits 1, the cuts written all the
-  same. A malformed line, a line of an item two lines name, and a count with a leading zero stay
+- `nuc budget --lower` lowers each line of `docs/budget.txt` whose item now counts fewer words, and
+  deletes the line of an item that is gone, a deleted file or a superseded or rejected `NUC-` ADR
+  ([API-budget-silent-on-derived-trees](docs/adr/API-budget-silent-on-derived-trees.md)). It counts
+  as `budget/size` does and never raises or adds a line: each rise is a finding on the standard
+  output, `[budget/size:over]` or `[budget/list:missing]`, and the run exits 1, the cuts written all
+  the same. A malformed line, a line of an item two lines name, and a count with a leading zero stay
   as they are. It runs in the template alone: a tree without `TEMPLATE-SETUP.md` is refused. It
   refuses where `nuc check` refuses, and a list that is, or lies below, a symbolic link, with a key
   `[budget/run:<reason>]`: `usage`, `floor`, `release`, `template`, `missing`, `unreadable`, or

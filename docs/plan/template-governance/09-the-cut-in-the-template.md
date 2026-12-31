@@ -3,8 +3,9 @@
 ## What to build
 
 The pull requests against hivevm/nuc that cut its self-management for template release v0.19.0,
-opened on the human's instruction. The template's maintainer merges them, no earlier than
-2027-01-11 (NUC-template-work-is-paced §1). They carry:
+opened on the human's instruction. The template's maintainer merges them. The pace of template
+releases is suspended since 2026-12-31 (nuc-tools#300), so v0.19.0 may come before 2027-01-11, and
+the session asks the human before the cut whether the pace resumes. They carry:
 
 - the removal of NUC-rule-text-is-budgeted and NUC-template-bash-moves-into-nuc, the latter with
   the take-up of `nuc` 0.16.8 that v0.19.0 carries;

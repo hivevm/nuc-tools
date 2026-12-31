@@ -8,16 +8,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::bash::{awk_lines, byte_words, is_space};
 
 /// The list of the counts, under the root: from template release v0.15.0, which ships no
-/// `scripts/`, it stands in `docs/` (API-check-lists-hold-every-gate §4).
+/// `scripts/`, it stands in `docs/` (API-check-lists-hold-all-gates §4).
 pub const LIST: &str = "docs/budget.txt";
 
-/// The ADR the check's messages cite, the template's, which this repository does not carry. It is
-/// assembled so that this file cites none: a copied message's identifier is no citation of this
-/// record (TEST-copies-keep-foreign-identifiers §2).
+/// The ADR the check's messages cite without a clause, the template's. It is assembled so that this
+/// file cites none: a copied message's identifier is no citation of this record
+/// (TEST-copies-keep-foreign-identifiers §2). It keeps the `NUC-` identifier, which `cited` of the
+/// shell moves to its `OPS-` home where the tree holds the base list and not the ADR's clause 1
+/// (API-citations-follow-the-clause-home §6).
 pub const ADR: &str = concat!("NUC-", "rule-text-is-budgeted");
 
 /// The ID of the refusals of `nuc budget --lower`, `[budget/run:<reason>]`
-/// (API-budget-counts-and-lowers §16).
+/// (API-budget-silent-on-derived-trees §18).
 pub const RUN: &str = "budget/run";
 
 /// The reasons of those refusals, each as stable as the reason of a finding.
@@ -87,31 +89,10 @@ pub fn lines(list: &[u8]) -> Vec<Line<'_>> {
     found
 }
 
-/// The items the entries of the list name, for the shell, which reads the text of an item only
-/// where the bash counts it.
-pub fn listed(list: &[u8]) -> BTreeSet<Vec<u8>> {
-    lines(list)
-        .into_iter()
-        .filter_map(|line| match line {
-            Line::Entry { item, .. } => Some(item.to_vec()),
-            Line::Malformed { .. } => None,
-        })
-        .collect()
-}
-
-/// Whether the item is one of the base, which every project keeps as the template's
-/// (NUC-base-is-fixed): `AGENTS.md`, or a `NUC-` ADR.
-pub fn is_base_item(name: &str) -> bool {
-    name == "AGENTS.md"
-        || name
-            .strip_prefix("docs/adr/NUC-")
-            .is_some_and(|rest| rest.ends_with(".md") && !rest.contains('/'))
-}
-
 /// The `NUC-` ADRs of the tree that are no item of the rule text: an ADR is one only while its
 /// status reads neither superseded nor rejected, as `docs/adr-refs` reads a status
-/// (API-budget-counts-and-lowers §2). The status is read from the text the shell read, which it
-/// reads wherever the budget counts the ADR; an ADR it did not read is counted by no rule.
+/// (API-budget-silent-on-derived-trees §2). The status is read from the text the shell read, which
+/// it reads wherever the budget counts the ADR; an ADR it did not read is counted by no rule.
 pub fn no_items(budget: &Budget) -> BTreeSet<String> {
     let record: crate::adr::Dir = budget
         .items
@@ -152,9 +133,8 @@ pub fn words(name: &str, text: Option<&[u8]>) -> Result<u64, String> {
     })
 }
 
-/// What `nuc budget --lower` makes of the list (API-budget-counts-and-lowers): its new bytes, and
-/// the
-/// lines it lowered and deleted, each by its item, for the shell to name.
+/// What `nuc budget --lower` makes of the list (API-budget-silent-on-derived-trees): its new bytes,
+/// and the lines it lowered and deleted, each by its item, for the shell to name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lowered {
     /// The list with each cut written and each gone line deleted; every other byte as it was.
@@ -167,7 +147,7 @@ pub struct Lowered {
 
 /// The list of `budget` with each line lowered whose item counts fewer words than it records, and
 /// each line of a gone item deleted; never a line raised or added
-/// (API-budget-counts-and-lowers §11–§14).
+/// (API-budget-silent-on-derived-trees §13–§14).
 /// A line that is no entry, a line of an item two lines name, and a count with a leading zero stay
 /// byte for byte. Counted as `budget/size` counts, for the template, where every item counts; or
 /// why `nuc` does not decide the count. None where the tree has no list.
@@ -281,10 +261,6 @@ mod tests {
             ]
         );
         assert!(lines(b"").is_empty());
-        assert_eq!(
-            listed(b"1 a\n2 b\nx\n"),
-            [b"a".to_vec(), b"b".to_vec()].into()
-        );
     }
 
     fn budget(list: &str, items: &[(&str, &str)]) -> Budget {

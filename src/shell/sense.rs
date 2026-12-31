@@ -1345,6 +1345,25 @@ impl<'a> SensorGit<'a> {
             .unwrap_or_default()
             .to_vec()
     }
+
+    /// The output of git where it exits 0, none where it exits 1 without output, as
+    /// `merge-base --is-ancestor` and `rev-parse -q --verify` answer no; refused on any other exit.
+    fn no_if_exit_1(&self, args: &[&str]) -> Result<Option<Vec<u8>>, Refusal> {
+        match self.status(args)? {
+            (0, out) => Ok(Some(out)),
+            (1, out) if out.is_empty() => Ok(None),
+            (code, _) => Err(self.refusal()(format!(
+                "git {} exited {code}",
+                args.join(" ")
+            ))),
+        }
+    }
+
+    /// The commit `git rev-parse -q --verify <rev>` names, by [`Self::no_if_exit_1`].
+    fn commit_of(&self, rev: &str) -> Result<Option<String>, Refusal> {
+        let out = self.no_if_exit_1(&["rev-parse", "-q", "--verify", rev])?;
+        Ok(out.map(|out| String::from_utf8_lossy(crate::bash::substituted(&out)).into_owned()))
+    }
 }
 
 /// The arguments of `git <command> <options> <range> [-- <pathspecs>]`.
@@ -1551,16 +1570,38 @@ impl release_notes::History for SensorGit<'_> {
         self.succeeds(&["rev-parse", "-q", "--verify", &format!("refs/tags/{name}")])
     }
 
-    fn newest_tag(&mut self) -> Result<Vec<u8>, Refusal> {
-        let out = self.written(&[
-            "tag",
-            "--merged",
-            "HEAD",
-            "--list",
-            "v*",
-            "--sort=-v:refname",
-        ])?;
-        Ok(Self::first_line(&out))
+    fn tags(&mut self) -> Result<Vec<Vec<u8>>, Refusal> {
+        self.mapped(&["tag", "--list", "v*", "--sort=-v:refname"])
+    }
+
+    fn peeled(&mut self, name: &str) -> Result<Option<String>, Refusal> {
+        self.commit_of(&format!("refs/tags/{name}^{{commit}}"))
+    }
+
+    fn head_is_commit(&mut self) -> Result<bool, Refusal> {
+        Ok(self.commit_of("HEAD^{commit}")?.is_some())
+    }
+
+    fn parents(&mut self, commit: &str) -> Result<Vec<String>, Refusal> {
+        let line = self.text(&["rev-list", "--parents", "-n", "1", commit, "--"])?;
+        Ok(line.split(' ').skip(1).map(str::to_owned).collect())
+    }
+
+    fn merged_tags(&mut self) -> Result<Vec<Vec<u8>>, Refusal> {
+        self.mapped(&["tag", "--merged", "HEAD", "--list", "v*"])
+    }
+
+    fn holds(&mut self, commit: &str) -> Result<bool, Refusal> {
+        let args = ["merge-base", "--is-ancestor", commit, "HEAD"];
+        Ok(self.no_if_exit_1(&args)?.is_some())
+    }
+
+    fn list_at(&mut self, rev: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        // An unborn `HEAD` names no commit, so it holds no list.
+        if self.commit_of(&format!("{rev}^{{commit}}"))?.is_none() {
+            return Ok(None);
+        }
+        git::file_at(&self.tree.root, rev, crate::budget::LIST).map_err(self.refusal())
     }
 
     fn merges_since(&mut self, since: &str) -> Result<Vec<Vec<u8>>, Refusal> {

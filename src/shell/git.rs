@@ -1717,15 +1717,34 @@ fn failure(args: &[&str], stderr: &[u8]) -> String {
 /// not decided where it names a blob the repository lacks, as a partial clone does, since nuc
 /// fetches none (SEC-git-transport-on-users-route).
 pub fn blob_at(repo: &Path, rev: &str, path: &str) -> Result<Option<Vec<u8>>, String> {
+    blob_of_mode(repo, rev, path, |_| true)
+}
+
+/// The blob at the path in the revision as [`blob_at`] reads it, where it is a regular file there,
+/// of mode 100644 or 100755; none where it is not, a symbolic link among them.
+pub fn file_at(repo: &Path, rev: &str, path: &str) -> Result<Option<Vec<u8>>, String> {
+    blob_of_mode(repo, rev, path, |mode| {
+        mode == b"100644" || mode == b"100755"
+    })
+}
+
+/// The blob at the path in the revision as [`blob_at`] reads it, where its mode is one `mode`
+/// takes.
+fn blob_of_mode(
+    repo: &Path,
+    rev: &str,
+    path: &str,
+    mode: impl Fn(&[u8]) -> bool,
+) -> Result<Option<Vec<u8>>, String> {
     let entry = run_bytes(repo, &["ls-tree", "-z", "--full-tree", rev, "--", path])?;
     // '<mode> <type> <object>\t<path>\0', the one entry the path names.
     let entry = entry.split(|&b| b == 0).next().unwrap_or_default();
     let head = entry.split(|&b| b == b'\t').next().unwrap_or_default();
     let fields: Vec<&[u8]> = head.split(|&b| b == b' ').collect();
-    let [_, kind, object] = fields.as_slice() else {
+    let [entry_mode, kind, object] = fields.as_slice() else {
         return Ok(None);
     };
-    if *kind != b"blob" {
+    if *kind != b"blob" || !mode(entry_mode) {
         return Ok(None);
     }
     let object = String::from_utf8_lossy(object).into_owned();

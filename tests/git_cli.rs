@@ -1008,6 +1008,64 @@ mod stand_in {
         }
     }
 
+    /// The release notes read a tag beside `main` as the last release by `git rev-list --parents`
+    /// and `git merge-base --is-ancestor`, and the list at it by `git ls-tree` and `git cat-file`.
+    /// `--is-ancestor` that exits 1 without output finds the parent outside `HEAD`; any other
+    /// failure of these calls is not decided: exit 2 with `[sense/release-notes:git]`, and nothing
+    /// written.
+    /// Verifies: API-release-notes-sum-the-budget
+    #[test]
+    fn release_notes_refuse_a_git_that_fails_where_they_find_the_release_or_the_list() {
+        let fixture = Fixture::project("stand-in-notes-beside", CONFIG, README);
+        fixture.write("docs/budget.txt", "1 a\n").commit("budget");
+        fixture.git(&["switch", "-q", "-c", "release"]);
+        fixture.write("v.txt", "v\n").commit("release");
+        fixture.git(&["tag", "v0.2.0"]);
+        fixture.git(&["switch", "-q", "main"]);
+        let sensor = ["sense", "release-notes"];
+        let output = fixture.nuc(&sensor);
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+        assert_eq!(
+            stdout(&output),
+            "Release notes sensor: no merge since v0.2.0 — nothing to report.\n\
+             Release notes sensor: no line of docs/budget.txt rose or entered since v0.2.0.\n"
+        );
+        let bin = Fixture::new("stand-in-notes-beside-bin");
+        let path = exiting_stand_in(bin.root(), "*' --is-ancestor '*", false, 1);
+        let output = fixture.nuc_with(&[("PATH", path.as_str())], &sensor);
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+        assert!(
+            stdout(&output).starts_with("Release notes sensor: no tag v* is reachable from HEAD"),
+            "{}",
+            stdout(&output)
+        );
+        for (pattern, script) in [
+            ("--is-ancestor", "exit 128"),
+            ("--is-ancestor", "echo x; exit 1"),
+            ("--parents", "exit 128"),
+            ("ls-tree", "exit 128"),
+            ("blob", "exit 128"),
+            ("HEAD^{commit}", "exit 128"),
+            ("refs/tags/v0.2.0^{commit}", "exit 128"),
+        ] {
+            let bin = Fixture::new("stand-in-notes-beside-bin");
+            let path = scripted_stand_in(
+                bin.root(),
+                &format!("case \" $* \" in *' {pattern} '*) {script};; esac"),
+            );
+            let output = fixture.nuc_with(&[("PATH", path.as_str())], &sensor);
+            assert_eq!(output.status.code(), Some(2), "{pattern} {script}");
+            assert!(output.stdout.is_empty(), "{pattern} {script}");
+            assert!(
+                stderr(&output)
+                    .trim_end()
+                    .ends_with("[sense/release-notes:git]"),
+                "{pattern} {script}: {}",
+                stderr(&output)
+            );
+        }
+    }
+
     /// review-binding reads the Status of an ADR from the commit of a correction and from the one
     /// before it: the template's correction of an accepted ADR with its line of the budget is not
     /// listed, and the same change to an ADR that was only proposed is.

@@ -1,10 +1,9 @@
 //! `nuc budget --lower`: the shell of the writer of the template's list of counts
-//! (API-budget-counts-and-lowers). It finds the root of the working tree and refuses it where `nuc
-//! check`
-//! refuses it, and a tree without `TEMPLATE-SETUP.md`; reads the list and its items as the budget
-//! rules read them; and writes the one file the core gives, through no symbolic link. The standard
-//! output carries the rises, each as the rule that names it gives it; the standard error names the
-//! list and what changed. It writes nothing when it refuses.
+//! (API-budget-silent-on-derived-trees). It finds the root of the working tree and refuses it where
+//! `nuc check` refuses it, and a tree without `TEMPLATE-SETUP.md`; reads the list and its items as
+//! the budget rules read them; and writes the one file the core gives, through no symbolic link.
+//! The standard output carries the rises, each as the rule that names it gives it; the standard
+//! error names the list and what changed. It writes nothing when it refuses.
 
 use std::env;
 use std::path::Path;
@@ -67,7 +66,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
             &format!("{LIST}: not found — it holds one line '<count> <item>' per item"),
         ));
     }
-    let budget = tree.read_budget(true).map_err(unreadable)?;
+    let budget = tree.read_budget().map_err(unreadable)?;
     let lowered = lower(&budget)
         .ok_or_else(|| unreadable(format!("{LIST}: unreadable")))?
         .map_err(unreadable)?;

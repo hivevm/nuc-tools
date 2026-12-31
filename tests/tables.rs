@@ -43,7 +43,7 @@
 //! describes it, with the stand-in README and a `nuc.toml` that turns on `budget/list` and
 //! `budget/size`, but its list, the header's `scripts/budget.txt`, lies at `docs/budget.txt`, where
 //! a tree without the runner holds it, and the case's subjects name it there
-//! (API-check-lists-hold-every-gate). It is staged nowhere, since the bash's tree is not under git;
+//! (API-check-lists-hold-all-gates). It is staged nowhere, since the bash's tree is not under git;
 //! its passing cases stand in the list as the Dev Container table's do. The tree of
 //! `check-boundary.txt` is written as its header describes it, with the stand-in README, which
 //! replaces the README a step writes, and a `nuc.toml` that turns on `boundary/core`, and staged
@@ -1471,7 +1471,7 @@ fn budget_step(fixture: &Fixture, step: &str) {
 
 /// The list of the budget table's header, `scripts/budget.txt`, at the path the trees from
 /// v0.15.0 on hold it, which the case's tree holds it at and its subjects name in its place
-/// (API-check-lists-hold-every-gate).
+/// (API-check-lists-hold-all-gates).
 const BUDGET_LIST: &str = "docs/budget.txt";
 
 /// The case of the budget table: an empty list, its steps, and `nuc check` with the two rules of

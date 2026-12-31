@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 use crate::sense::change::Log;
@@ -162,10 +162,15 @@ fn since_takes_a_tag_and_nothing_else_is_read() {
 #[derive(Default)]
 struct Fake {
     tags: Vec<&'static str>,
-    newest: &'static str,
+    order: Vec<Vec<u8>>,
+    peeled: BTreeMap<String, String>,
+    parents: BTreeMap<String, Vec<String>>,
+    held: BTreeSet<String>,
+    lists: BTreeMap<String, Vec<u8>>,
     merges: BTreeMap<String, Vec<String>>,
     logs: BTreeMap<(String, String), String>,
     branches: BTreeMap<String, Vec<String>>,
+    unborn: bool,
 }
 
 impl Log for Fake {
@@ -201,8 +206,46 @@ impl History for Fake {
         Ok(self.tags.contains(&name))
     }
 
-    fn newest_tag(&mut self) -> Result<Vec<u8>, Refusal> {
-        Ok(self.newest.as_bytes().to_vec())
+    fn tags(&mut self) -> Result<Vec<Vec<u8>>, Refusal> {
+        Ok(self.order.clone())
+    }
+
+    fn merged_tags(&mut self) -> Result<Vec<Vec<u8>>, Refusal> {
+        Ok(self
+            .order
+            .iter()
+            .filter(|tag| {
+                let tag = String::from_utf8_lossy(tag);
+                self.peeled
+                    .get(tag.as_ref())
+                    .is_some_and(|commit| self.held.contains(commit))
+            })
+            .cloned()
+            .collect())
+    }
+
+    fn peeled(&mut self, name: &str) -> Result<Option<String>, Refusal> {
+        Ok(self.peeled.get(name).cloned())
+    }
+
+    fn parents(&mut self, commit: &str) -> Result<Vec<String>, Refusal> {
+        Ok(self
+            .parents
+            .get(commit)
+            .unwrap_or_else(|| panic!("the parents of {commit}"))
+            .clone())
+    }
+
+    fn head_is_commit(&mut self) -> Result<bool, Refusal> {
+        Ok(!self.unborn)
+    }
+
+    fn holds(&mut self, commit: &str) -> Result<bool, Refusal> {
+        Ok(self.held.contains(commit))
+    }
+
+    fn list_at(&mut self, rev: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        Ok(self.lists.get(rev).cloned())
     }
 
     fn merges_since(&mut self, since: &str) -> Result<Vec<Vec<u8>>, Refusal> {
@@ -217,6 +260,21 @@ impl History for Fake {
 }
 
 impl Fake {
+    /// The tag `name`, listed after those listed before it, on the commit `c-<name>`, which
+    /// `HEAD` holds where `held` says so, of the parents given.
+    fn tag(&mut self, name: &str, held: bool, parents: &[&str]) {
+        let commit = format!("c-{name}");
+        self.order.push(name.as_bytes().to_vec());
+        self.peeled.insert(name.to_owned(), commit.clone());
+        self.parents.insert(
+            commit.clone(),
+            parents.iter().map(|&p| p.to_owned()).collect(),
+        );
+        if held {
+            self.held.insert(commit);
+        }
+    }
+
     /// The merge `m<n>` since the tag, of the subject and the message, whose branch's one commit
     /// `c<n>` is a hand-off commit with that message where one is given.
     fn merge(
@@ -264,9 +322,9 @@ impl Fake {
 fn the_report_reads_each_merge_since_the_tag_from_its_hand_off_commit_or_its_message() {
     let mut fake = Fake {
         tags: vec!["v1", "v2"],
-        newest: "v2",
         ..Fake::default()
     };
+    fake.tag("v2", true, &[]);
     fake.merge(
         "v2",
         1,
@@ -301,20 +359,140 @@ fn the_report_reads_each_merge_since_the_tag_from_its_hand_off_commit_or_its_mes
     );
     let refusal = report(&mut fake, Some("main")).unwrap_err();
     assert_eq!((refusal.sensor, refusal.reason), (SENSOR.name, "tag"));
-    fake.newest = "";
+    fake.order.clear();
     assert_eq!(
         String::from_utf8(report(&mut fake, None).unwrap()).unwrap(),
         "Release notes sensor: no tag v* is reachable from HEAD — nothing to report; --since \
          <tag> names one.\n"
     );
-    let mut fake = Fake {
-        newest: "v3",
-        ..Fake::default()
-    };
+    let mut fake = Fake::default();
+    fake.tag("v3", true, &[]);
     fake.merge("v3", 1, "one", "one", None);
     assert!(
         String::from_utf8(report(&mut fake, None).unwrap())
             .unwrap()
             .starts_with("Release notes sensor: what a derived project acts on, from the 1 merge listed since v3:\n"),
+    );
+}
+
+/// The last release is the first tag of the order whose commit `HEAD` holds, or whose commit's one
+/// parent it holds; a tag that peels to no commit is skipped, and a commit of no parent or of two
+/// counts by itself alone; on an unborn `HEAD` none counts, and a tag whose name is no UTF-8 is
+/// refused only where `HEAD` holds it. `--since` takes the tag given, and its commit for the sum.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn the_last_release_is_the_first_tag_held_or_whose_one_parent_is_held() {
+    let mut fake = Fake {
+        tags: vec!["v1"],
+        ..Fake::default()
+    };
+    fake.order.push(b"v9".to_vec());
+    fake.tag("v8", false, &["p", "q"]);
+    fake.tag("v7", false, &[]);
+    fake.tag("v6", false, &["gone"]);
+    fake.tag("v5", false, &["p"]);
+    fake.tag("v4", true, &["x"]);
+    fake.held.insert("p".to_owned());
+    for tag in ["v5", "v4"] {
+        fake.merges.insert(tag.to_owned(), vec![]);
+    }
+    let since = |fake: &mut Fake| String::from_utf8(report(fake, None).unwrap()).unwrap();
+    assert_eq!(
+        since(&mut fake),
+        "Release notes sensor: no merge since v5 — nothing to report.\n"
+    );
+    fake.order.retain(|tag| tag != b"v5");
+    assert_eq!(
+        since(&mut fake),
+        "Release notes sensor: no merge since v4 — nothing to report.\n"
+    );
+    fake.lists.insert("HEAD".to_owned(), b"3 a\n".to_vec());
+    fake.lists.insert("c-v4".to_owned(), b"1 a\n".to_vec());
+    assert_eq!(
+        since(&mut fake),
+        "Release notes sensor: no merge since v4 — nothing to report.\n\
+         Release notes sensor: the release sum of docs/budget.txt since v4 is +2 words, in 1 \
+         line:\n  - a: +2, from 1 to 3\n"
+    );
+    fake.merges.insert("v1".to_owned(), vec![]);
+    assert_eq!(
+        String::from_utf8(report(&mut fake, Some("v1")).unwrap()).unwrap(),
+        "Release notes sensor: no merge since v1 — nothing to report.\n",
+        "a tag that peels to no commit has no sum"
+    );
+    fake.peeled.insert("v1".to_owned(), "c-v4".to_owned());
+    assert!(
+        String::from_utf8(report(&mut fake, Some("v1")).unwrap())
+            .unwrap()
+            .ends_with("since v1 is +2 words, in 1 line:\n  - a: +2, from 1 to 3\n")
+    );
+    fake.lists.remove("HEAD");
+    assert_eq!(
+        since(&mut fake),
+        "Release notes sensor: no merge since v4 — nothing to report.\n",
+        "no list at HEAD"
+    );
+    fake.order.retain(|tag| tag != b"v4");
+    assert!(since(&mut fake).starts_with("Release notes sensor: no tag v* is reachable"));
+    fake.order.insert(0, b"v1\xff".to_vec());
+    assert!(
+        since(&mut fake).starts_with("Release notes sensor: no tag v* is reachable"),
+        "a tag of no UTF-8 that HEAD does not hold is skipped"
+    );
+    fake.peeled.insert(
+        String::from_utf8_lossy(b"v1\xff").into_owned(),
+        "p".to_owned(),
+    );
+    let refusal = report(&mut fake, None).unwrap_err();
+    assert_eq!((refusal.sensor, refusal.reason), (SENSOR.name, "name"));
+    fake.peeled
+        .remove(String::from_utf8_lossy(b"v1\xff").as_ref());
+    fake.order.push(b"v5".to_vec());
+    fake.merges.insert("v5".to_owned(), vec![]);
+    assert!(since(&mut fake).starts_with("Release notes sensor: no merge since v5"));
+    fake.unborn = true;
+    assert!(
+        since(&mut fake).starts_with("Release notes sensor: no tag v* is reachable"),
+        "no tag counts on an unborn HEAD"
+    );
+}
+
+/// The release sum of two lists given as values: an item counts by its first entry at either
+/// commit, a malformed line at the tag names no item, a line with a NUL byte or a count beyond a
+/// `u64` is malformed, its NUL bytes dropped in the print, a fall subtracts nothing, and the sum
+/// holds what no `u64` holds.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn the_release_sum_counts_each_rise_by_the_first_entry_of_its_item() {
+    let sum = |old: Option<&[u8]>, new: &[u8]| String::from_utf8(sum("v1", old, new)).unwrap();
+    let old: &[u8] = b"# c\n\n10 a\n4 a\n10 b\n10 c\n  2 d\n99999999999999999999 e\n3 f\x00\n5 g\n";
+    let new: &[u8] = b"12 a\n20 a\n7 b\n10 c\n5 d\n1 e\n9 f\x00\n6 f\n007 g\n0 h\n\
+                       18446744073709551616 i\nx\x00y z\n";
+    assert_eq!(
+        sum(Some(old), new),
+        "Release notes sensor: the release sum of docs/budget.txt since v1 is +16 words, in 6 \
+         lines:\n  - a: +2, from 10 to 12\n  - d: +5, entered\n  - e: +1, entered\n  - f: +6, \
+         entered\n  - g: +2, from 5 to 7\n  - h: +0, entered\n\
+         \x20 - line 7 of docs/budget.txt is malformed and not counted: 9 f\n\
+         \x20 - line 11 of docs/budget.txt is malformed and not counted: 18446744073709551616 i\n\
+         \x20 - line 12 of docs/budget.txt is malformed and not counted: xy z\n"
+    );
+    assert_eq!(
+        sum(Some(b"5 a\n5 b\n"), b"4 a\n5 b\n"),
+        "Release notes sensor: no line of docs/budget.txt rose or entered since v1.\n"
+    );
+    assert_eq!(
+        sum(None, b"1 a\n"),
+        "Release notes sensor: the release sum of docs/budget.txt since v1 is +1 word, in 1 \
+         line:\n  - a: +1, entered\n"
+    );
+    let max = u64::MAX;
+    assert_eq!(
+        sum(None, format!("{max} a\n{max} b\n").as_bytes()),
+        format!(
+            "Release notes sensor: the release sum of docs/budget.txt since v1 is +{} words, in 2 \
+             lines:\n  - a: +{max}, entered\n  - b: +{max}, entered\n",
+            2 * u128::from(max)
+        )
     );
 }

@@ -30,13 +30,17 @@ release the template cuts must reach every derived project through one update of
 ## Mission
 
 Make the NUC template's checks, hooks, and migrations a dependency that is fixed once and updated
-by version, not a copy maintained per project.
+by version, not a copy maintained per project, and evolve the template itself, so that what a
+derived project carries is only what it needs to work, and every finding of a project comes back as
+a fix in a release.
 
 ## Vision
 
 A derived project carries only the template's rules and a thin shim per hook; a fix reaches it
 with a Dependabot update, taking up a template release is one `nuc upgrade` plus the judgment
-calls it lists, and the checks behave the same on Linux, macOS, and Windows without bash.
+calls it lists, and the checks behave the same on Linux, macOS, and Windows without bash. The
+template ships only rules for projects; how it is planned, paced, and budgeted lives in nuc-tools,
+and a project reports to hivevm/nuc without knowing more.
 
 ## Strategy
 
@@ -108,6 +112,17 @@ Only a normalization renumbers them
     lists what the template setup still leaves open, or closes it, as the core's and the GitHub
     adapter's setup scripts of v0.18.0 did together, and stops with exit 2 on a tree that still
     ships either script.
+14. **G-14** — When the template cuts a release, `nuc` already carries its list, its migrations,
+    and its take-up, so that a derived project takes it up by one update of `nuc` and one
+    `nuc upgrade`.
+15. **G-15** — When `nuc upgrade` runs on a twin of a derived project, the tree passes `nuc gate`
+    once the project has done the judgments `nuc upgrade` lists, and the release notes name no step
+    beyond them.
+16. **G-16** — When the template cuts a release, no file of its tree and no clause of a `NUC-` ADR
+    binds only the template's own repository; the release line, the take-up, and the channel for
+    findings aside. *(Guards the cut; may be dropped once it decides nothing.)*
+17. **G-17** — When an issue of the template-finding form is open in hivevm/nuc at a template
+    release, nuc-tools has recorded on it a plan that takes it up, or the reason it declines it.
 
 ## Quality Goals
 
@@ -175,16 +190,29 @@ from the threats below.
   `nuc measure` the transcripts of a harness in one directory, where a symbolic link shows exit 2 as
   in the tree (API-reads-outside-measure-alone), and `nuc remap` the one map file its argument names
   (API-remap-names-its-differences §3).
+- **Q-13** — The rule text a session of a derived project starts from, as `nuc sense rule-load`
+  counts it, does not grow from one template release to the next but by a rise the maintainer
+  accepted; each release names its figure.
+- **Q-14** — Across the derived projects, the median review rounds and fresh tokens per hand-off,
+  as `nuc sense work-measures` reads them, do not rise from one template release to the next; each
+  release names both. For scale: from template v0.13 to v0.17/v0.18 the median fresh tokens per
+  hand-off fell from about 537k to 116-196k, and the rounds from 3.16 to 1.5-2.2.
+- **Q-15** — A derived project needs at most one take-up of a minor in 14 days, and a patch only
+  where it fixes a check or a hook. *(NUC-template-work-is-paced §1 and its clause 2 from the
+  project's side.)* Suspended since 2026-12-31 with the pace of template releases, by the
+  maintainer's decision on nuc-tools#300; it holds again once that pace resumes.
 
 ## Non-Goals
 
 What this project explicitly does not try to do.
 
 - **No rules in the tool.** `AGENTS.md`, the ADRs, and the skills of the template stay the
-  source of every rule; `nuc` decides only what is mechanical and makes no judgment — no
-  review, no design revision, no ADR content. For every release from v0.16.0 on, an ADR of this
-  repository decides how a check decides its rule; the template's `NUC-` clause states the duty
-  and names the rule's key.
+  source of every rule a derived project follows; `nuc` decides only what is mechanical and makes
+  no judgment — no review, no design revision, no ADR content. A rule that binds only the
+  template's own repository is stated by an `OPS-` ADR of this repository instead
+  (OPS-nuc-tools-governs-the-template). For every release from v0.16.0 on, an ADR of this
+  repository decides how a check decides its rule; the template's `NUC-` clause, or for a rule of
+  the template's repository alone its `OPS-` home, states the duty and names the rule's key.
 - **No agent- or editor-specific mechanism.** Enforcement runs through git hooks and CI only,
   so it holds for every agent and every human alike. An LSP or MCP front end is a later
   option, never the enforcement path. `nuc measure` reads one harness's transcripts to report a

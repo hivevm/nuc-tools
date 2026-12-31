@@ -524,7 +524,7 @@ fn shim_keys() -> Vec<(String, String)> {
 
 /// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]`,
 /// `[blobs/run:<reason>]` (API-blob-lists-written-and-pinned), `[budget/run:<reason>]`
-/// (API-budget-counts-and-lowers), and `[setup/<mode>:<reason>]`
+/// (API-budget-silent-on-derived-trees), and `[setup/<mode>:<reason>]`
 /// (API-setup-close-names-side-effects).
 fn run_keys() -> Vec<(String, String)> {
     let keyed = |run: &str, reasons: &[&str]| -> Vec<(String, String)> {
@@ -1550,8 +1550,9 @@ fn work_measures_reports_the_merges_as_the_bash() {
 /// `nuc sense release-notes` on v0.16.0 reads the field of each merge since the tag from the
 /// hand-off commit of its branch, else from the merge message, and says where neither has it; the
 /// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
-/// `--since` a name that is no tag exits 2.
-/// Verifies: API-sensors-ported-settings-read-inside
+/// `--since` a name that is no tag exits 2. With every tag on `main`, the last release is the tag
+/// 0.16.9 named.
+/// Verifies: API-sensors-ported-settings-read-inside, API-release-notes-sum-the-budget
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
     let fixture = merges_fixture("sense-notes", "v0.16.0");
@@ -1697,6 +1698,244 @@ fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
         assert_eq!(code(&output), Some(0), "{name}: {}", stderr(&output));
         assert_eq!(stdout(&output), want, "{name}");
     }
+}
+
+/// A merge into main, of the subject `Merge pull request #<n> from o/b<n>`, of a branch `b<n>`
+/// whose one commit writes `b<n>.txt` and what `edit` does to the tree, staged as a whole.
+fn notes_merge(fixture: &Fixture, n: usize, edit: impl Fn(&Fixture)) {
+    let branch = format!("b{n}");
+    fixture.git(&["switch", "-q", "-c", &branch, "main"]);
+    fixture.write(&format!("{branch}.txt"), "work\n");
+    edit(fixture);
+    fixture.git(&["add", "-A"]);
+    fixture.git(&["commit", "-q", "-m", "work"]);
+    fixture.git(&["switch", "-q", "main"]);
+    let subject = format!("Merge pull request #{n} from o/{branch}");
+    fixture.git(&["merge", "-q", "--no-ff", "-m", &subject, &branch]);
+}
+
+/// The line of the report for the merge `#<n> b<n>` of [`notes_merge`].
+fn notes_line(n: usize) -> String {
+    format!(
+        "  - #{n} b{n}: its branch has no hand-off commit, and its merge message has no field 'A \
+         derived project acts on'.\n"
+    )
+}
+
+/// `nuc sense release-notes` in the fixture, which must exit 0, and its report.
+fn notes(fixture: &Fixture, args: &[&str]) -> String {
+    let output = fixture.nuc(&[&["sense", "release-notes"][..], args].concat());
+    assert_eq!(code(&output), Some(0), "{args:?}: {}", stderr(&output));
+    stdout(&output)
+}
+
+/// Without `--since`, the last release is the tag `v*` of the highest version whose commit `HEAD`
+/// holds, or whose one parent it holds: a tag on a release commit beside `main`, lightweight or
+/// annotated, is the last release over an older tag on `main`. A tag on a commit of two parents
+/// whose first parent `HEAD` holds is none, nor is a tag that peels to no commit.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn release_notes_take_the_last_release_beside_main() {
+    for annotated in [false, true] {
+        let fixture = Fixture::project(&format!("notes-beside-{annotated}"), CONFIG, RELEASE_LINE);
+        fixture.git(&["tag", "v0.1.0"]);
+        notes_merge(&fixture, 1, |_| {});
+        fixture.git(&["switch", "-q", "-c", "release", "main"]);
+        fixture
+            .write("version.txt", "0.2.0\n")
+            .commit("chore(release): 0.2.0");
+        if annotated {
+            fixture.git(&["tag", "-a", "-m", "release 0.2.0", "v0.2.0"]);
+        } else {
+            fixture.git(&["tag", "v0.2.0"]);
+        }
+        fixture.git(&["switch", "-q", "-c", "side", "main"]);
+        fixture.write("side.txt", "side\n").commit("side");
+        fixture.git(&["switch", "-q", "-c", "two", "main"]);
+        fixture.git(&["merge", "-q", "--no-ff", "-m", "two parents", "side"]);
+        fixture.git(&["tag", "v0.3.0"]);
+        fixture.git(&["tag", "v0.9.0", "main^{tree}"]);
+        fixture.git(&["switch", "-q", "main"]);
+        notes_merge(&fixture, 2, |_| {});
+        assert_eq!(
+            notes(&fixture, &[]),
+            format!(
+                "Release notes sensor: what a derived project acts on, from the 1 merge listed \
+                 since v0.2.0:\n{}",
+                notes_line(2)
+            ),
+            "annotated {annotated}"
+        );
+    }
+}
+
+/// The release sum of `docs/budget.txt`: each line at `HEAD` that rose or entered since the last
+/// release, with its rise, after the report of the merges, and the sum; a malformed line at the
+/// tag names no item, and a list absent at the tag, as `--since` an older tag finds it, makes each
+/// entry at `HEAD` one that entered.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn release_notes_print_the_release_sum_of_the_budget_list() {
+    let fixture = Fixture::project("notes-sum", CONFIG, RELEASE_LINE);
+    fixture.git(&["tag", "v0.1.0"]);
+    notes_merge(&fixture, 1, |fixture| {
+        fixture.write(
+            "docs/budget.txt",
+            "# The counts.\n100 AGENTS.md\n50 docs/adr/NUC-a.md\n  3 docs/adr/NUC-b.md\n9 x\n",
+        );
+    });
+    fixture.git(&["tag", "v0.2.0"]);
+    notes_merge(&fixture, 2, |fixture| {
+        fixture.write(
+            "docs/budget.txt",
+            "120 AGENTS.md\n50 docs/adr/NUC-a.md\n8 docs/adr/NUC-b.md\n",
+        );
+    });
+    assert_eq!(
+        notes(&fixture, &[]),
+        format!(
+            "Release notes sensor: what a derived project acts on, from the 1 merge listed since \
+             v0.2.0:\n{}\
+             Release notes sensor: the release sum of docs/budget.txt since v0.2.0 is +28 words, \
+             in 2 lines:\n  - AGENTS.md: +20, from 100 to 120\n  - docs/adr/NUC-b.md: +8, \
+             entered\n",
+            notes_line(2)
+        )
+    );
+    assert_eq!(
+        notes(&fixture, &["--since", "v0.1.0"]),
+        format!(
+            "Release notes sensor: what a derived project acts on, from the 2 merges listed since \
+             v0.1.0:\n{}{}\
+             Release notes sensor: the release sum of docs/budget.txt since v0.1.0 is +178 words, \
+             in 3 lines:\n  - AGENTS.md: +120, entered\n  - docs/adr/NUC-a.md: +50, entered\n  - \
+             docs/adr/NUC-b.md: +8, entered\n",
+            notes_line(1),
+            notes_line(2)
+        )
+    );
+}
+
+/// A list whose lines only fell or kept their counts prints the line of no rise, and a malformed
+/// line at `HEAD` is named in its line, after the lines of the rises, and stops nothing; one rise
+/// of one word is named in the singular; a list of mode 100755 is a list, and the line of no merge
+/// is followed by the lines on the budget.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn release_notes_name_no_rise_and_each_malformed_line() {
+    let fixture = Fixture::project("notes-no-rise", CONFIG, RELEASE_LINE);
+    fixture
+        .write("docs/budget.txt", "10 AGENTS.md\n5 docs/adr/NUC-a.md\n")
+        .commit("budget");
+    fixture.git(&["tag", "v0.1.0"]);
+    notes_merge(&fixture, 1, |fixture| {
+        fixture.write(
+            "docs/budget.txt",
+            "9 AGENTS.md\n5 docs/adr/NUC-a.md\nfive docs/adr/NUC-b.md\n",
+        );
+    });
+    let malformed = "  - line 3 of docs/budget.txt is malformed and not counted: five \
+                     docs/adr/NUC-b.md\n";
+    assert_eq!(
+        notes(&fixture, &[]),
+        format!(
+            "Release notes sensor: what a derived project acts on, from the 1 merge listed since \
+             v0.1.0:\n{}\
+             Release notes sensor: no line of docs/budget.txt rose or entered since v0.1.0.\n\
+             {malformed}",
+            notes_line(1)
+        )
+    );
+    notes_merge(&fixture, 2, |fixture| {
+        fixture.write(
+            "docs/budget.txt",
+            "9 AGENTS.md\n5 docs/adr/NUC-a.md\nfive docs/adr/NUC-b.md\n1 docs/adr/NUC-c.md\n",
+        );
+        fixture.git(&["add", "-A"]);
+        fixture.git(&["update-index", "--chmod=+x", "docs/budget.txt"]);
+    });
+    fixture.git(&["tag", "v0.2.0", "HEAD^1"]);
+    assert_eq!(
+        notes(&fixture, &[]),
+        format!(
+            "Release notes sensor: what a derived project acts on, from the 1 merge listed since \
+             v0.2.0:\n{}\
+             Release notes sensor: the release sum of docs/budget.txt since v0.2.0 is +1 word, in \
+             1 line:\n  - docs/adr/NUC-c.md: +1, entered\n{malformed}",
+            notes_line(2)
+        )
+    );
+    fixture.git(&["tag", "v0.3.0"]);
+    assert_eq!(
+        notes(&fixture, &["--since", "v0.3.0"]),
+        format!(
+            "Release notes sensor: no merge since v0.3.0 — nothing to report.\n\
+             Release notes sensor: no line of docs/budget.txt rose or entered since v0.3.0.\n\
+             {malformed}"
+        )
+    );
+}
+
+/// On an unborn `HEAD`, which holds no commit, no tag counts, a tag on a commit of one parent
+/// neither: the sensor prints its line of no tag `v*` and exits 0, as 0.16.9 did.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn release_notes_find_no_release_on_an_unborn_head() {
+    let fixture = Fixture::project("notes-unborn", CONFIG, RELEASE_LINE);
+    fixture
+        .write("docs/budget.txt", "1 AGENTS.md\n")
+        .commit("budget");
+    fixture.git(&["tag", "v0.1.0"]);
+    fixture.git(&["checkout", "-q", "--orphan", "fresh"]);
+    assert_eq!(
+        notes(&fixture, &[]),
+        "Release notes sensor: no tag v* is reachable from HEAD — nothing to report; --since \
+         <tag> names one.\n"
+    );
+}
+
+/// A tree whose `HEAD` holds no list prints no line on the budget, byte for byte as 0.16.9: the
+/// list left at `HEAD`, a list in the working tree alone, and a symbolic link at its path.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn release_notes_print_no_budget_line_where_head_holds_no_list() {
+    let fixture = Fixture::project("notes-no-list", CONFIG, RELEASE_LINE);
+    fixture
+        .write(
+            "docs/budget.txt",
+            "10 AGENTS.md
+",
+        )
+        .commit("budget");
+    fixture.git(&["tag", "v0.1.0"]);
+    notes_merge(&fixture, 1, |fixture| {
+        fixture.git(&["rm", "-q", "docs/budget.txt"]);
+    });
+    let want = format!(
+        "Release notes sensor: what a derived project acts on, from the 1 merge listed since \
+         v0.1.0:\n{}",
+        notes_line(1)
+    );
+    assert_eq!(notes(&fixture, &[]), want);
+    fixture.write("docs/budget.txt", "20 AGENTS.md\n");
+    assert_eq!(
+        notes(&fixture, &[]),
+        want,
+        "a list in the working tree alone"
+    );
+    fixture.write("real.txt", "20 AGENTS.md\n");
+    fixture.git(&["add", "real.txt"]);
+    fixture.git(&["commit", "-q", "-m", "the list's target"]);
+    let blob = fixture.git_with_input(&["hash-object", "-w", "--stdin"], b"real.txt");
+    let blob = stdout(&blob);
+    fixture.git(&[
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        &format!("120000,{},docs/budget.txt", blob.trim_end()),
+    ]);
+    fixture.git(&["commit", "-q", "-m", "a link"]);
+    assert_eq!(notes(&fixture, &[]), want, "a symbolic link");
 }
 
 #[test]
@@ -11857,7 +12096,7 @@ fn gate_on_a_tree_without_the_adapter_runs_every_declared_check_and_notes_it_onc
 /// an entry of the list fails the run with `[github/check-lists:missed]`, and a label of `--only`
 /// in `checks.yml` that names no check fails it with `[github/check-lists:label]`, once though two
 /// jobs name it. `nuc check` on the same tree reports both rules, `checks/declared` among them.
-/// Verifies: API-check-lists-hold-every-gate, SEC-checks-and-gh-spawned-directly
+/// Verifies: API-check-lists-hold-all-gates, SEC-checks-and-gh-spawned-directly
 #[test]
 fn gate_ci_only_fails_an_entry_of_the_list_no_job_runs() {
     let fixture = only_tree("gate-ci-only-missed");
@@ -12270,7 +12509,7 @@ fn budget_list(fixture: &Fixture) -> String {
 /// After a cut of a `NUC-` ADR, `nuc budget --lower` lowers its line to the new count and exits 0
 /// with nothing on the standard output; `budget/size` passes then, and a second run finds the
 /// list right.
-/// Verifies: API-budget-counts-and-lowers
+/// Verifies: API-budget-silent-on-derived-trees
 #[test]
 fn nuc_budget_lower_lowers_the_line_of_a_cut_and_budget_size_passes() {
     let fixture = budget_tree("budget-cut", &[("a-rule", "🟢 accepted".to_owned(), 3)]);
@@ -12313,7 +12552,7 @@ fn nuc_budget_lower_lowers_the_line_of_a_cut_and_budget_size_passes() {
 /// line are findings on the standard output, as the budget rules give them, and the run exits 1.
 /// The lines of a deleted item and of a superseded `NUC-` ADR go; a malformed line, a line of an
 /// item two lines name, a count with a leading zero, comments, and blank lines stay.
-/// Verifies: API-budget-counts-and-lowers
+/// Verifies: API-budget-silent-on-derived-trees
 #[test]
 fn nuc_budget_lower_moves_only_cuts_and_names_each_rise() {
     let fixture = budget_tree(
@@ -12370,7 +12609,7 @@ fn nuc_budget_lower_moves_only_cuts_and_names_each_rise() {
 
 /// Each refusal of `nuc budget` exits 2 with its key `[budget/run:<reason>]`, says so on the
 /// standard error alone, and leaves the list as it was.
-/// Verifies: API-budget-counts-and-lowers
+/// Verifies: API-budget-silent-on-derived-trees
 #[test]
 fn nuc_budget_refuses_with_its_key_and_writes_nothing() {
     let a = cat_id("NUC", "a-rule");
@@ -12450,7 +12689,7 @@ fn nuc_budget_refuses_with_its_key_and_writes_nothing() {
 /// directory refuses the run before it writes, keyed `unwritable`, with nothing on the standard
 /// output, and nothing changes, neither the list nor the link's target (Q-8). Once the path is
 /// gone, the list is written.
-/// Verifies: API-budget-counts-and-lowers, Q-8
+/// Verifies: API-budget-silent-on-derived-trees, Q-8
 #[cfg(unix)]
 #[test]
 fn nuc_budget_lower_writes_through_no_path_that_stands_beside_its_list() {
@@ -12637,7 +12876,7 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
                 None => (*entry, None),
             };
             // The old ADR of a successor reads as the successor this record holds
-            // (API-own-citations-follow-the-successor).
+            // (API-citations-follow-the-clause-home).
             let id = successor_of(id);
             match clauses_of(id) {
                 None => wrong.push(format!("{}: {entry}: no file docs/adr/{id}.md", decider.id)),
@@ -12664,7 +12903,7 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
 /// A finding cites `NUC-hooks-and-index-run-nuc` in place of its old ADR where the tree's
 /// `docs/adr/` holds its file, and the old ADR where it does not; `nuc explain` of the successor
 /// answers as the old ADR for the clauses they share and exits 2 beyond them.
-/// Verifies: API-own-citations-follow-the-successor, G-6
+/// Verifies: API-citations-follow-the-clause-home, G-6
 #[test]
 fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
     let (old, new, last) = nuc::explain::SUCCESSORS[0];
@@ -12709,7 +12948,7 @@ fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
 /// Where the tree holds the successor's file, a finding that quotes a citation of the old ADR from
 /// the tree quotes it as the line holds it: `docs/adr-refs` names the old identifier and its
 /// successor, never the successor twice.
-/// Verifies: API-own-citations-follow-the-successor
+/// Verifies: API-citations-follow-the-clause-home
 #[test]
 fn a_finding_quotes_the_old_citation_the_tree_holds() {
     let (old, new, _) = nuc::explain::SUCCESSORS[0];
@@ -12753,6 +12992,426 @@ fn a_finding_quotes_the_old_citation_the_tree_holds() {
         "{}",
         stdout(&output)
     );
+}
+
+/// The home of NUC-rule-text-is-budgeted, which clause 4 of API-citations-follow-the-clause-home
+/// moves whole.
+const BUDGET_HOME: &str = "OPS-template-rule-text-is-budgeted";
+
+/// The text of NUC-rule-text-is-budgeted as v0.16.0 to v0.18.0 carry it, its Decision cut to the
+/// numbered lines this test reads, with `item` in place of clause 1's line.
+fn budgeted_adr(item: &str) -> String {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    format!(
+        "# {id}: T\n\n- **Status:** 🟢 accepted\n\n## Context\n\n1. **Ratchet.** not here\n\n\
+         ## Decision\n\nWe will budget.\n\n{item}\n2. **Baseline.** b\n\n## Enforcement\n\nend\n"
+    )
+}
+
+/// A template tree of release v0.18.0 with the two budget rules on: its base list, its
+/// NUC-rule-text-is-budgeted, and a budget list whose two lines are too low, so that `budget/size`
+/// finds each over its line.
+fn budget_release_tree(name: &str) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\"]\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.18.0\n";
+    let fixture = Fixture::project(name, config, readme);
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    fixture
+        .write("TEMPLATE-SETUP.md", "# Setup\n")
+        .write("AGENTS.md", "# Agents\n")
+        .write(
+            "docs/adr/NUC.blobs",
+            &format!("0123456789012345678901234567890123456789 {id}.md\n"),
+        )
+        .write(
+            &format!("docs/adr/{id}.md"),
+            &budgeted_adr("1. **Ratchet.** r"),
+        )
+        .write(
+            "docs/budget.txt",
+            &format!("1 AGENTS.md\n1 docs/adr/{id}.md\n"),
+        );
+    fixture
+}
+
+/// What nuc 0.16.9 prints for `budget/size` on AGENTS.md of two words over a line of 1, with the
+/// citation `cite` stands for.
+fn agents_over(cite: &str) -> String {
+    format!(
+        "AGENTS.md: budget/size: 2 words over its line of 1 — a rise is the human's to accept: \
+         raise the line in docs/budget.txt and name it in the hand-off ({cite}) [budget/size:over]"
+    )
+}
+
+/// On a tree of template release v0.18.0, each finding of the budget rules is what nuc 0.16.9
+/// prints, byte for byte, the citation of NUC-rule-text-is-budgeted kept (a pin); so on a tree
+/// without the base list, the trees of the other contract tests.
+/// Verifies: API-citations-follow-the-clause-home §5, API-citations-follow-the-clause-home §6
+#[test]
+fn the_budget_findings_of_a_v0_18_0_tree_are_those_of_0_16_9() {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let fixture = budget_release_tree("budget-v0-18-0");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "{}\ndocs/adr/{id}.md: budget/size: 10 words over its line of 1 — a rise is the \
+             human's to accept: raise the line in docs/budget.txt and name it in the hand-off \
+             ({id}) [budget/size:over]\n",
+            agents_over(&id)
+        )
+    );
+    std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("the list goes");
+    let absent = format!(
+        "docs/budget.txt: budget/list: not found — it holds one line '<count> <item>' per item of \
+         the rule text ({id}) [budget/list:absent]\n"
+    );
+    assert_eq!(stdout(&fixture.nuc(&["check"])), absent);
+    // Without the base list the citation stays, whatever the tree holds of the ADR.
+    std::fs::remove_file(fixture.root().join("docs/adr/NUC.blobs")).expect("the list goes");
+    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
+    assert_eq!(stdout(&fixture.nuc(&["check"])), absent);
+}
+
+/// On a twin without NUC-rule-text-is-budgeted, each budget finding cites its `OPS-` home, and an
+/// item path that names the `NUC-` file stays as it is.
+/// Verifies: API-citations-follow-the-clause-home §6
+#[test]
+fn a_budget_finding_cites_the_home_where_the_tree_lacks_the_adr() {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let fixture = budget_release_tree("budget-without-adr");
+    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "docs/budget.txt:2: budget/list: names docs/adr/{id}.md, which is no item of the \
+             rule text — remove the line [budget/list:gone]\n{}\n",
+            agents_over(BUDGET_HOME)
+        )
+    );
+    std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("the list goes");
+    assert_eq!(
+        stdout(&fixture.nuc(&["check"])),
+        format!(
+            "docs/budget.txt: budget/list: not found — it holds one line '<count> <item>' per \
+             item of the rule text ({BUDGET_HOME}) [budget/list:absent]\n"
+        )
+    );
+}
+
+/// A twin whose NUC-rule-text-is-budgeted holds clause 1 under another title, or the title under
+/// another number, or the title outside its Decision, holds no clause, and the finding cites the
+/// home; one whose file is no UTF-8, or cannot be read, keeps the `NUC-` citation.
+/// Verifies: API-citations-follow-the-clause-home §5
+#[test]
+fn a_budget_finding_cites_the_home_where_the_clause_is_not_held() {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let path = format!("docs/adr/{id}.md");
+    let fixture = budget_release_tree("budget-clause-moved");
+    // The template's tree, the one the budget rules hold (API-budget-silent-on-derived-trees §4);
+    // the finding on AGENTS.md is the one read, whatever the list asks of the ADR.
+    let agents = |output: &std::process::Output| -> Vec<String> {
+        stdout(output)
+            .lines()
+            .filter(|line| line.starts_with("AGENTS.md:"))
+            .map(str::to_owned)
+            .collect()
+    };
+    // The one other line is the ADR's own finding, which cites the same home.
+    let others = |output: &std::process::Output, cite: &str| {
+        let text = stdout(output);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "{}", stdout(output));
+        let adr = lines.iter().find(|line| !line.starts_with("AGENTS.md:"));
+        assert!(
+            adr.is_some_and(|line| line.starts_with(&format!("{path}: budget/size:"))
+                && line.ends_with(&format!("({cite}) [budget/size:over]"))),
+            "{}",
+            stdout(output)
+        );
+    };
+    for (item, cite) in [
+        ("1. **Ratchet.** r", id.as_str()),
+        ("1. **Ratchets.** r", BUDGET_HOME),
+        ("1. **Budget.** r", BUDGET_HOME),
+        ("7. **Ratchet.** r", BUDGET_HOME),
+        ("11. **Ratchet.** r", BUDGET_HOME),
+        (" 1. **Ratchet.** r", BUDGET_HOME),
+        ("1. Ratchet. r", BUDGET_HOME),
+    ] {
+        fixture.write(&path, &budgeted_adr(item));
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(agents(&output), [agents_over(cite)], "{item}");
+        others(&output, cite);
+    }
+    // A file without a Decision heading holds no clause.
+    fixture.write(
+        &path,
+        &budgeted_adr("1. **Ratchet.** r").replace("## Decision", "## Choice"),
+    );
+    assert_eq!(agents(&fixture.nuc(&["check"])), [agents_over(BUDGET_HOME)]);
+    // A file that is no UTF-8 counts as holding it.
+    let mut bytes = budgeted_adr("1. **Budget.** r").into_bytes();
+    bytes.extend(b"\xff\n");
+    std::fs::write(fixture.root().join(&path), bytes).expect("written");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(agents(&output), [agents_over(&id)], "{}", stderr(&output));
+}
+
+/// A file of NUC-rule-text-is-budgeted that cannot be read, here a directory in its place, counts
+/// as holding the clause, so the finding keeps its citation.
+/// Verifies: API-citations-follow-the-clause-home §5
+#[test]
+fn an_unreadable_budget_adr_keeps_the_nuc_citation() {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let fixture = budget_release_tree("budget-adr-unreadable");
+    // The template's tree, where a directory in the ADR's place is no item of the rule text.
+    std::fs::write(fixture.root().join("docs/budget.txt"), "1 AGENTS.md\n").expect("written");
+    let path = fixture.root().join(format!("docs/adr/{id}.md"));
+    std::fs::remove_file(&path).expect("the ADR goes");
+    std::fs::create_dir(&path).expect("a directory in its place");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output),
+        format!("{}\n", agents_over(&id)),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// `nuc explain` with NUC-rule-text-is-budgeted §1, and with its home's clause 1, lists both budget
+/// rules with their keys, the same lines.
+/// Verifies: API-citations-follow-the-clause-home §8
+#[test]
+fn nuc_explain_lists_the_budget_rules_under_either_home() {
+    let fixture = Fixture::new("explain-budget-homes");
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let nuc = fixture.nuc(&["explain", &id, "§1"]);
+    let home = fixture.nuc(&["explain", BUDGET_HOME, "§1"]);
+    assert_eq!(code(&home), Some(0), "{}", stderr(&home));
+    assert_eq!(stdout(&home), stdout(&nuc));
+    for rule in ["budget/list", "budget/size"] {
+        let line = stdout(&home)
+            .lines()
+            .find(|line| line.starts_with(&format!("{rule} ")))
+            .map(str::to_owned);
+        assert!(
+            line.as_deref()
+                .is_some_and(|l| l.contains(&format!("[{rule}:"))),
+            "{rule}: {}",
+            stdout(&home)
+        );
+    }
+}
+
+/// `nuc explain` lists `docs/template-release` with its keys under the home of clause 8 of the
+/// release ADR, as under that clause.
+/// Verifies: API-citations-follow-the-clause-home §8
+#[test]
+fn nuc_explain_lists_the_release_rule_under_either_home() {
+    let fixture = Fixture::new("explain-release-homes");
+    let id = cat_id("NUC", "releases-are-semver-tags");
+    let nuc = fixture.nuc(&["explain", &id, "§8"]);
+    let home = fixture.nuc(&["explain", RELEASES_HOME, "§4"]);
+    assert_eq!(code(&home), Some(0), "{}", stderr(&home));
+    assert_eq!(stdout(&home), stdout(&nuc));
+    let rule = "docs/template-release";
+    assert!(
+        stdout(&home)
+            .lines()
+            .any(|l| l.starts_with(&format!("{rule} ")) && l.contains(&format!("[{rule}:"))),
+        "{}",
+        stdout(&home)
+    );
+}
+
+/// The headline `review-binding` prints, as nuc 0.16.9 does, over one commit that mixes ADR text
+/// with other paths.
+#[cfg(unix)]
+const MIXED_HEADLINE: &str = "Review binding sensor: 1 commit mixing ADR text with other paths, \
+                              which NUC-decisions-are-proposed-then-accepted §4 keeps in commits \
+                              apart:\n";
+
+/// `review-binding` keeps citing NUC-decisions-are-proposed-then-accepted §4 byte for byte, on a
+/// template tree with the base list and without the file of that ADR as on a tree with neither,
+/// and names no `OPS-` home of its third bullet (a pin).
+/// Verifies: API-citations-follow-the-clause-home §9
+#[cfg(unix)]
+#[test]
+fn review_binding_keeps_citing_the_clause_of_the_moved_bullet() {
+    let template = Fixture::project("review-moved-bullet", CONFIG, RELEASE_LINE);
+    template
+        .write("TEMPLATE-SETUP.md", "# Setup\n")
+        .write(
+            "docs/adr/NUC.blobs",
+            "0123456789012345678901234567890123456789 NUC-a.md\n",
+        )
+        .commit("template");
+    let plain = Fixture::project("review-moved-bullet-plain", CONFIG, RELEASE_LINE);
+    for fixture in [&template, &plain] {
+        review_branch(fixture);
+        let output = fixture.nuc(&["sense", "review-binding"]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        let text = stdout(&output);
+        let at = text.find("Review binding sensor: 1 commit mixing");
+        assert_eq!(
+            at.map(|at| &text[at..at + MIXED_HEADLINE.len()]),
+            Some(MIXED_HEADLINE),
+            "{text}"
+        );
+        assert!(!text.contains("OPS-"), "{text}");
+    }
+}
+
+/// `nuc explain` with the `OPS-` home of the moved bullet of
+/// NUC-decisions-are-proposed-then-accepted §4 lists `nuc sense review-binding`, as `nuc explain`
+/// with the `NUC-` clause does.
+/// Verifies: API-citations-follow-the-clause-home §9
+#[test]
+fn nuc_explain_lists_review_binding_under_the_home_of_the_moved_bullet() {
+    let fixture = Fixture::new("explain-moved-bullet");
+    let home = fixture.nuc(&["explain", "OPS-template-corrects-in-place", "§1"]);
+    assert_eq!(code(&home), Some(0), "{}", stderr(&home));
+    assert!(
+        stdout(&home).lines().any(|line| line == "review-binding"),
+        "{}",
+        stdout(&home)
+    );
+    let nuc = fixture.nuc(&["explain", "NUC-decisions-are-proposed-then-accepted", "§4"]);
+    assert!(
+        stdout(&nuc).lines().any(|line| line == "review-binding"),
+        "{}",
+        stdout(&nuc)
+    );
+}
+
+/// Each decider of a moved bullet of a clause that stays, by its ID, with the `NUC-` clause and
+/// the bullet's `OPS-` home (API-citations-follow-the-clause-home §9).
+const MOVED_BULLETS: &[(&str, &str, &str)] = &[(
+    "review-binding",
+    "NUC-decisions-are-proposed-then-accepted §4",
+    "OPS-template-corrects-in-place §1",
+)];
+
+/// Each rule and each sensor whose `decides` names a moved clause of `nuc::explain::MOVED` names
+/// its `OPS-` home too, and each that names the home names the `NUC-` clause; each decider of a
+/// moved bullet names both.
+/// Verifies: API-citations-follow-the-clause-home §8, API-citations-follow-the-clause-home §11
+/// Verifies: API-citations-follow-the-clause-home §9
+#[test]
+fn a_rule_that_decides_a_moved_clause_names_both_homes() {
+    let mut wrong = Vec::new();
+    for row in nuc::explain::MOVED {
+        let old = format!("{} §{}", row.adr, row.clause);
+        let home = format!("{} §{}", row.home, row.home_clause);
+        let mut held = false;
+        for decider in nuc::explain::all() {
+            let names = |entry: &str| decider.decides.contains(&entry);
+            if names(&old) != names(&home) {
+                wrong.push(format!("{}: names one of {old} and {home}", decider.id));
+            }
+            held |= names(&old);
+        }
+        if !held {
+            wrong.push(format!("{old}: no rule decides it"));
+        }
+    }
+    // A moved bullet of a clause that stays has no row; its deciders, by name, name both homes.
+    for (id, old, home) in MOVED_BULLETS {
+        match nuc::explain::all().into_iter().find(|d| d.id == *id) {
+            None => wrong.push(format!("{id}: no rule or sensor")),
+            Some(decider) => {
+                for entry in [old, home] {
+                    if !decider.decides.contains(entry) {
+                        wrong.push(format!("{id}: lacks {entry}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The home of NUC-releases-are-semver-tags §8, which clause 4 of
+/// API-citations-follow-the-clause-home names.
+const RELEASES_HOME: &str = "OPS-template-cuts-its-releases";
+
+/// A template tree of release v0.17.0 on main, whose change moves the release line to v0.18.0
+/// while a `NUC-` ADR is proposed: its base list, and its NUC-releases-are-semver-tags with
+/// `item` in place of clause 8's line.
+fn release_moved_tree(name: &str, item: &str) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
+    let readme = |release: &str| format!("# Fixture\n\n- **Template release:** {release}\n");
+    let fixture = Fixture::project(name, config, &readme("v0.17.0"));
+    let id = cat_id("NUC", "releases-are-semver-tags");
+    let proposed = cat_id("NUC", "a-rule");
+    fixture
+        .write("TEMPLATE-SETUP.md", "# Setup\n")
+        .write(
+            "docs/adr/NUC.blobs",
+            &format!("0123456789012345678901234567890123456789 {id}.md\n"),
+        )
+        .write(
+            &format!("docs/adr/{id}.md"),
+            &format!(
+                "# {id}: T\n\n- **Status:** 🟢 accepted\n\n## Context\n\n8. **Accepted only.** \
+                 not here\n\n## Decision\n\nWe will tag.\n\n7. **Re-cut.** r\n{item}\n\n\
+                 ## Enforcement\n\nend\n"
+            ),
+        )
+        .write(
+            &format!("docs/adr/{proposed}.md"),
+            &format!("# {proposed}: X\n\n- **Status:** 🟡 proposed\n"),
+        )
+        .write("README.md", &readme("v0.18.0"));
+    fixture
+}
+
+/// What nuc 0.16.9 prints for `docs/template-release` on the proposed ADR of
+/// [`release_moved_tree`], with the citation `cite` stands for.
+fn proposed_on_a_moved_line(cite: &str) -> String {
+    format!(
+        "docs/adr/{}.md: docs/template-release: proposed, and the change moves the Template \
+         release line from v0.17.0 to v0.18.0 — a release carries only accepted NUC- ADRs \
+         ({cite}) [docs/template-release:proposed]\n",
+        cat_id("NUC", "a-rule")
+    )
+}
+
+/// On a tree of template release v0.18.0 with a proposed `NUC-` ADR and a moved release line, the
+/// finding is what nuc 0.16.9 prints, byte for byte (a pin); so on a tree without the base list.
+/// Verifies: API-citations-follow-the-clause-home §5
+#[test]
+fn the_release_line_finding_of_a_v0_18_0_tree_is_that_of_0_16_9() {
+    let id = cat_id("NUC", "releases-are-semver-tags");
+    let fixture = release_moved_tree("release-v0-18-0", "8. **Accepted only.** a");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let kept = proposed_on_a_moved_line(&format!("{id} §8"));
+    assert_eq!(stdout(&output), kept);
+    std::fs::remove_file(fixture.root().join("docs/adr/NUC.blobs")).expect("the list goes");
+    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
+    assert_eq!(stdout(&fixture.nuc(&["check"])), kept);
+}
+
+/// On a twin without clause 8 under its title, or without the file, the finding cites the
+/// `OPS-` home's clause 4.
+/// Verifies: API-citations-follow-the-clause-home §5
+#[test]
+fn the_release_line_finding_cites_the_home_where_the_tree_lacks_clause_8() {
+    let id = cat_id("NUC", "releases-are-semver-tags");
+    let home = proposed_on_a_moved_line(&format!("{RELEASES_HOME} §4"));
+    for item in ["8. **Accepted.** a", "9. **Accepted only.** a", ""] {
+        let fixture = release_moved_tree("release-clause-8-moved", item);
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+        assert_eq!(stdout(&output), home, "{item}");
+    }
+    let fixture = release_moved_tree("release-without-adr", "8. **Accepted only.** a");
+    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
+    assert_eq!(stdout(&fixture.nuc(&["check"])), home);
 }
 
 /// The pairs of a `NUC-` ADR and a rule whose `decides` need not name it, each with its reason.

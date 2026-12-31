@@ -1,6 +1,6 @@
 # API-own-citations-follow-the-successor: `nuc`'s own citations, and `nuc explain`, name a `NUC-` successor that keeps the clause numbers where the tree holds its file
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-citations-follow-the-clause-home
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the table of successors in `src/explain.rs`, the citations in the findings and refusals of the rules `nuc check` and `nuc gate` run, `nuc explain <ADR> [§n]` for a successor, and their tests

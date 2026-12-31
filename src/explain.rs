@@ -104,7 +104,7 @@ pub fn all() -> Vec<Decider> {
 /// The old ADR of NUC-hooks-and-index-run-nuc, which the messages of `nuc` cite on a tree that
 /// lacks its successor. It is spelt in two parts, since the record of this repository holds it
 /// superseded and the docs check fails on a citation of it
-/// (API-own-citations-follow-the-successor).
+/// (API-citations-follow-the-clause-home).
 macro_rules! hooks_run_nuc {
     () => {
         concat!("NUC-", "hooks-run-nuc")
@@ -122,14 +122,14 @@ pub const SUCCESSORS: &[(&str, &str, u32)] = &[(HOOKS_RUN_NUC, "NUC-hooks-and-in
 /// `message` with each citation of an old ADR of [`SUCCESSORS`] moved to its successor, where
 /// `present` holds the successor's file under `docs/adr/` of the tree. A citation is the
 /// identifier followed by a space and `§`, as `nuc`'s own messages cite; the identifier alone, as
-/// a finding quotes it from the tree, stays (API-own-citations-follow-the-successor §1).
+/// a finding quotes it from the tree, stays (API-citations-follow-the-clause-home §1).
 pub fn cite_in_force(message: &str, present: impl Fn(&str) -> bool) -> String {
     let mut text = message.to_owned();
     for (old, new, _) in SUCCESSORS {
         if !text.contains(old) || !present(new) {
             continue;
         }
-        let word = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
+        let word = is_word;
         let mut out = String::with_capacity(text.len());
         let mut rest = text.as_str();
         while let Some(at) = rest.find(old) {
@@ -151,9 +151,168 @@ pub fn cite_in_force(message: &str, present: impl Fn(&str) -> bool) -> String {
     text
 }
 
+/// A clause of a template's `NUC-` ADR that OPS-nuc-tools-governs-the-template §1 moves to an
+/// `OPS-` ADR of this repository, cited by a message or a `decides` of `nuc`: the `NUC-` ADR, its
+/// clause, the clause's bold title as v0.16.0 to v0.18.0 carry it, the `OPS-` home, and the home's
+/// clause (API-citations-follow-the-clause-home §4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Moved {
+    pub adr: &'static str,
+    pub clause: u32,
+    pub title: &'static str,
+    pub home: &'static str,
+    pub home_clause: u32,
+}
+
+/// The home of NUC-rule-text-is-budgeted, which moves whole.
+pub const BUDGET_HOME: &str = "OPS-template-rule-text-is-budgeted";
+
+/// The home of clause 8 of the release ADR, in clause 4 of the home
+/// (OPS-nuc-tools-governs-the-template §1).
+pub const RELEASES_HOME: &str = "OPS-template-cuts-its-releases";
+
+/// The moved clauses `nuc` cites; no `NUC-` ADR of [`SUCCESSORS`] stands among them
+/// (API-citations-follow-the-clause-home §4).
+pub const MOVED: &[Moved] = &[
+    Moved {
+        adr: crate::budget::ADR,
+        clause: 1,
+        title: "Ratchet",
+        home: BUDGET_HOME,
+        home_clause: 1,
+    },
+    Moved {
+        adr: crate::rules::docs_template_release::RELEASES_ADR,
+        clause: 8,
+        title: "Accepted only",
+        home: RELEASES_HOME,
+        home_clause: 4,
+    },
+];
+
+/// The `NUC-` ADRs OPS-nuc-tools-governs-the-template §1 moves whole that a message of `nuc` cites
+/// without a clause, each with its home; each has a row of [`MOVED`]
+/// (API-citations-follow-the-clause-home §4).
+pub const MOVED_WHOLE: &[(&str, &str)] = &[(crate::budget::ADR, BUDGET_HOME)];
+
+/// Whether the text of a `NUC-` ADR holds the clause of `row`: a line of its Decision section
+/// starts with `n. **<title>.**`, compared as bytes. A file without a `## Decision` heading holds
+/// none; one that is no UTF-8 counts as holding it (API-citations-follow-the-clause-home §5).
+pub fn holds_clause(text: &[u8], row: &Moved) -> bool {
+    if std::str::from_utf8(text).is_err() {
+        return true;
+    }
+    let start = format!("{}. **{}.**", row.clause, row.title);
+    crate::adr::section(text, "Decision")
+        .iter()
+        .skip(1)
+        .any(|line| line.starts_with(start.as_bytes()))
+}
+
+/// `message` with each citation of a moved clause of [`MOVED`] moved to its home, and each citation
+/// `(<NUC>)` of [`MOVED_WHOLE`] to `(<OPS>)`, where `base_list` says the tree holds
+/// `docs/adr/NUC.blobs` and `holds` says the tree does not hold the row's clause; `holds` is asked
+/// only then, and only for a message that holds the row's identifier
+/// (API-citations-follow-the-clause-home §5, §6).
+pub fn cite_moved(message: &str, base_list: bool, holds: impl FnMut(&Moved) -> bool) -> String {
+    cite_moved_in(MOVED, MOVED_WHOLE, message, base_list, holds)
+}
+
+/// [`cite_moved`] over the tables given.
+fn cite_moved_in(
+    table: &[Moved],
+    whole: &[(&str, &str)],
+    message: &str,
+    base_list: bool,
+    mut holds: impl FnMut(&Moved) -> bool,
+) -> String {
+    if !base_list {
+        return message.to_owned();
+    }
+    let mut ids: Vec<&str> = table.iter().map(|row| row.adr).collect();
+    ids.dedup();
+    let mut text = message.to_owned();
+    for id in ids {
+        if !text.contains(id) {
+            continue;
+        }
+        let mut moves = |row: &Moved| !holds(row);
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text.as_str();
+        while let Some(at) = rest.find(id) {
+            let end = at + id.len();
+            out.push_str(&rest[..at]);
+            let before = out.as_bytes().last().copied();
+            let after = rest.as_bytes().get(end).copied();
+            rest = &rest[end..];
+            if before.is_some_and(is_word) || after.is_some_and(is_word) {
+                out.push_str(id);
+                continue;
+            }
+            if let Some((clauses, len)) = clauses(rest) {
+                let rows: Option<Vec<&Moved>> = clauses
+                    .iter()
+                    .map(|n| table.iter().find(|r| r.adr == id && r.clause == *n))
+                    .collect();
+                let one_home = rows.as_ref().is_some_and(|rows| {
+                    rows.iter().all(|r| r.home == rows[0].home) && rows.iter().all(|r| moves(r))
+                });
+                match rows {
+                    Some(rows) if one_home => {
+                        let numbers: Vec<String> = rows
+                            .iter()
+                            .map(|r| format!("\u{a7}{}", r.home_clause))
+                            .collect();
+                        out.push_str(&format!("{} {}", rows[0].home, numbers.join(", ")));
+                        rest = &rest[len..];
+                    }
+                    _ => out.push_str(id),
+                }
+                continue;
+            }
+            let quoted = before == Some(b'(') && after == Some(b')');
+            match whole.iter().find(|(adr, _)| *adr == id) {
+                Some((_, home))
+                    if quoted && table.iter().filter(|r| r.adr == id).all(&mut moves) =>
+                {
+                    out.push_str(home);
+                }
+                _ => out.push_str(id),
+            }
+        }
+        out.push_str(rest);
+        text = out;
+    }
+    text
+}
+
+/// Whether a byte beside an identifier makes it part of a longer one: an ASCII letter, a digit, or
+/// `-` (API-citations-follow-the-clause-home §1).
+fn is_word(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'-'
+}
+
+/// The clauses a citation names after its identifier, ` §n` and then each `, §m`, each with all its
+/// digits, and the length of that text; `None` where no ` §n` follows.
+fn clauses(rest: &str) -> Option<(Vec<u32>, usize)> {
+    let mut numbers = Vec::new();
+    let mut at = 0;
+    let mut sign = " \u{a7}";
+    while let Some(after) = rest[at..].strip_prefix(sign) {
+        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+        let Ok(n) = after[..digits].parse() else {
+            break;
+        };
+        numbers.push(n);
+        at += sign.len() + digits;
+        sign = ", \u{a7}";
+    }
+    (!numbers.is_empty()).then_some((numbers, at))
+}
+
 /// The ADR `nuc explain` looks up for `adr` and `clause`: the old ADR of a successor of
 /// [`SUCCESSORS`] for a clause they share or for the whole ADR, `None` for a clause beyond them,
-/// and `adr` itself otherwise (API-own-citations-follow-the-successor §2).
+/// and `adr` itself otherwise (API-citations-follow-the-clause-home §2).
 pub fn looked_up(adr: &str, clause: Option<u32>) -> Option<&str> {
     match SUCCESSORS.iter().find(|(_, new, _)| *new == adr) {
         Some((old, _, last)) => clause.is_none_or(|c| c <= *last).then_some(*old),
@@ -224,7 +383,7 @@ mod tests {
 
     /// A message cites the successor where its file is in the tree, and the old ADR elsewhere; a
     /// longer identifier that starts with the old one stays.
-    /// Verifies: API-own-citations-follow-the-successor
+    /// Verifies: API-citations-follow-the-clause-home
     #[test]
     fn a_message_cites_the_successor_where_its_file_is_present() {
         assert_eq!(HOOKS_RUN_NUC, ["NUC", "hooks", "run", "nuc"].join("-"));
@@ -244,7 +403,7 @@ mod tests {
 
     /// The identifier without a clause, as a finding quotes it from the tree, stays where the
     /// successor's file is present; the citation with a clause in the same message moves.
-    /// Verifies: API-own-citations-follow-the-successor
+    /// Verifies: API-citations-follow-the-clause-home
     #[test]
     fn a_quote_of_the_tree_keeps_the_old_identifier() {
         let (old, new, _) = SUCCESSORS[0];
@@ -258,7 +417,7 @@ mod tests {
 
     /// `nuc explain` reads a successor as its old ADR for the clauses they share, and finds nothing
     /// for a clause beyond them.
-    /// Verifies: API-own-citations-follow-the-successor
+    /// Verifies: API-citations-follow-the-clause-home
     #[test]
     fn explain_reads_a_successor_as_its_old_adr_for_the_shared_clauses() {
         let (old, new, last) = SUCCESSORS[0];
@@ -267,6 +426,173 @@ mod tests {
         assert_eq!(lines(new, None), lines(old, None));
         assert!(lines(new, Some(last + 1)).is_empty());
         assert_eq!(looked_up("NUC-other", Some(9)), Some("NUC-other"));
+    }
+
+    /// The table of moved clauses and the table of successors share no ADR, and each ADR moved
+    /// whole has a row with its home.
+    /// Verifies: API-citations-follow-the-clause-home §4
+    #[test]
+    fn the_moved_clauses_and_the_successors_share_no_adr() {
+        let budget = ["NUC", "rule", "text", "is", "budgeted"].join("-");
+        let releases = ["NUC", "releases", "are", "semver", "tags"].join("-");
+        let rows: Vec<_> = MOVED
+            .iter()
+            .map(|r| (r.adr, r.clause, r.title, r.home, r.home_clause))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (
+                    budget.as_str(),
+                    1,
+                    "Ratchet",
+                    "OPS-template-rule-text-is-budgeted",
+                    1
+                ),
+                (
+                    releases.as_str(),
+                    8,
+                    "Accepted only",
+                    "OPS-template-cuts-its-releases",
+                    4
+                ),
+            ]
+        );
+        assert_eq!(MOVED_WHOLE, [(budget.as_str(), BUDGET_HOME)]);
+        for row in MOVED {
+            for (old, new, _) in SUCCESSORS {
+                assert!(![old, new].contains(&&row.adr), "{}", row.adr);
+                assert!(![old, new].contains(&&row.home), "{}", row.home);
+            }
+        }
+        for (adr, home) in MOVED_WHOLE {
+            assert!(
+                MOVED.iter().any(|r| r.adr == *adr && r.home == *home),
+                "{adr}"
+            );
+        }
+    }
+
+    /// A moved clause is held where a line of the Decision starts with its number and its bold
+    /// title, compared as bytes; a file without a Decision holds none, and one that is no UTF-8
+    /// counts as holding it.
+    /// Verifies: API-citations-follow-the-clause-home §5
+    #[test]
+    fn a_clause_is_held_by_its_number_and_title_in_the_decision() {
+        let row = &MOVED[0];
+        let adr = |line: &str| {
+            format!("# X\n\n## Context\n\n1. **Ratchet.** c\n\n## Decision\n\n{line}\n\n## End\n")
+        };
+        assert!(holds_clause(adr("1. **Ratchet.** words").as_bytes(), row));
+        for line in [
+            "1. **Ratchets.** words",
+            "7. **Ratchet.** words",
+            "11. **Ratchet.** words",
+            " 1. **Ratchet.** words",
+            "1. **ratchet.** words",
+            "",
+        ] {
+            assert!(!holds_clause(adr(line).as_bytes(), row), "{line}");
+        }
+        let undecided = adr("1. **Ratchet.** words").replace("## Decision", "## Choice");
+        assert!(!holds_clause(undecided.as_bytes(), row));
+        let mut bytes = adr("").into_bytes();
+        bytes.push(0xff);
+        assert!(holds_clause(&bytes, row));
+    }
+
+    /// The copies of the template's `NUC-` ADRs that this repository carries, those of v0.18.0,
+    /// hold each moved clause by the title its row names; each row has a copy. A take-up that drops
+    /// the clause from that copy fails this case, and so moves it to the release that still holds
+    /// the clause.
+    /// Verifies: API-citations-follow-the-clause-home §5
+    #[test]
+    fn the_template_copy_holds_each_moved_clause_by_its_title() {
+        let copies: [(&str, &[u8]); 2] = [
+            (
+                crate::budget::ADR,
+                include_bytes!("../docs/adr/NUC-rule-text-is-budgeted.md"),
+            ),
+            (
+                "NUC-releases-are-semver-tags",
+                include_bytes!("../docs/adr/NUC-releases-are-semver-tags.md"),
+            ),
+        ];
+        for row in MOVED {
+            let copy = copies.iter().find(|(adr, _)| *adr == row.adr);
+            assert!(
+                copy.is_some_and(|(_, copy)| holds_clause(copy, row)),
+                "{}",
+                row.title
+            );
+        }
+    }
+
+    /// A citation of a moved clause, and the identifier of an ADR moved whole between parentheses,
+    /// move to the home only where the base list is a file and the clause is not held; every other
+    /// occurrence stays: an item path, a longer identifier, another clause, and a quote.
+    /// Verifies: API-citations-follow-the-clause-home §5, API-citations-follow-the-clause-home §6
+    #[test]
+    fn a_moved_citation_cites_the_home_where_the_tree_lacks_the_clause() {
+        let id = MOVED[0].adr;
+        let message = format!(
+            "over ({id}); see {id} §1 and ({id} §1, §2), {id} §10, docs/adr/{id}.md, '{id}', \
+             x{id} §1, {id}-x §1, ({id}-x), {id}, ({id}, x) and (x {id})"
+        );
+        let mut asked = 0;
+        let moved = cite_moved(&message, true, |_| {
+            asked += 1;
+            false
+        });
+        assert_eq!(
+            moved,
+            format!(
+                "over ({BUDGET_HOME}); see {BUDGET_HOME} §1 and ({id} §1, §2), {id} §10, \
+                 docs/adr/{id}.md, '{id}', x{id} §1, {id}-x §1, ({id}-x), {id}, ({id}, x) and \
+                 (x {id})"
+            )
+        );
+        assert!(asked > 0);
+        assert_eq!(cite_moved(&message, true, |_| true), message);
+        let mut asked = 0;
+        let kept = cite_moved(&message, false, |_| {
+            asked += 1;
+            false
+        });
+        assert_eq!((kept, asked), (message, 0));
+        // A message without the identifier asks nothing of the tree.
+        let mut asked = 0;
+        let other = cite_moved("no (NUC-other §1)", true, |_| {
+            asked += 1;
+            false
+        });
+        assert_eq!((other.as_str(), asked), ("no (NUC-other §1)", 0));
+    }
+
+    /// A citation of several clauses moves only where every clause moves to the one home, and then
+    /// names each by its home's number, in their order.
+    /// Verifies: API-citations-follow-the-clause-home §5
+    #[test]
+    fn a_citation_of_several_clauses_moves_only_to_one_home() {
+        let row = |clause, home, home_clause| Moved {
+            adr: "NUC-a",
+            clause,
+            title: "T",
+            home,
+            home_clause,
+        };
+        let table = [row(2, "OPS-b", 5), row(4, "OPS-b", 1), row(6, "OPS-c", 2)];
+        let cite = |message: &str, held: u32| {
+            cite_moved_in(&table, &[], message, true, |r| r.clause == held)
+        };
+        assert_eq!(cite("(NUC-a §4, §2)", 0), "(OPS-b §1, §5)");
+        assert_eq!(cite("(NUC-a §2, §6)", 0), "(NUC-a §2, §6)");
+        assert_eq!(cite("(NUC-a §2, §3)", 0), "(NUC-a §2, §3)");
+        assert_eq!(cite("(NUC-a §2, §4)", 4), "(NUC-a §2, §4)");
+        assert_eq!(cite("(NUC-a)", 0), "(NUC-a)");
+        // A sign without digits ends the clauses the citation names.
+        assert_eq!(cite("(NUC-a §)", 0), "(NUC-a §)");
+        assert_eq!(cite("(NUC-a §2, §x)", 0), "(OPS-b §5, §x)");
     }
 
     #[test]
