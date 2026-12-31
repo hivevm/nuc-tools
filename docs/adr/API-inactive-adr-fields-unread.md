@@ -12,15 +12,19 @@ Template release v0.19.0 removes clause 5 of NUC-template-learns-from-projects, 
 unused. OPS-template-findings-are-read carries the field `Extends:` naming that clause.
 OPS-template-findings-get-answered supersedes it, restates it whole, and drops the field.
 
-The text of a superseded ADR is fixed. Only a normalization changes it
-(NUC-decisions-are-proposed-then-accepted §6). The file and its header stay until then
-(NUC-adrs-are-named-by-category §4).
+The text of a superseded ADR is fixed. Outside a normalization, only a take-up moves a citation of
+a `NUC-` clause in it, by the map of the release (NUC-decisions-are-proposed-then-accepted §6).
+The file and its header stay until a normalization (NUC-adrs-are-named-by-category §4).
 
 In nuc 0.16.11, `docs/adr-supersessions` reads the `Extends:` and `Narrows:` fields of every ADR.
 It reads them in a superseded or rejected ADR as well. So the take-up of v0.19.0 fails the rule
-with the reason `clause` on OPS-template-findings-are-read. A dry run in a clone of the take-up
-showed this single finding with `nuc check`. The successor does not help, since the old file
-keeps its field.
+with the reason `clause` on OPS-template-findings-are-read. The take-up stopped on this single
+finding of `nuc gate` on nuc 0.16.11. The successor does not help, since the old file keeps its
+field.
+
+OPS-template-findings-get-answered weighed a rule that accepts a removed clause in a field, and
+refused it. This ADR keeps that refusal for an ADR in force. It skips only the fields of an ADR
+that binds nothing.
 
 `docs/adr-refs` already reads neither a superseded nor a rejected ADR. Such an ADR binds nothing,
 by [`AGENTS.md` §2](../../AGENTS.md#2-start-here). So its field extends or narrows no clause in
@@ -37,8 +41,8 @@ ships first, and the take-up of v0.19.0 follows on its pin.
 
 ## Decision
 
-We will have `docs/adr-supersessions` read the `Extends:` and `Narrows:` fields of an ADR in force
-alone.
+We will have `docs/adr-supersessions` read the `Extends:` and `Narrows:` fields of an accepted or
+proposed ADR alone.
 
 1. **The reading.** In clause 1 of NUC-base-is-fixed, a field `Extends:` or `Narrows:` binds while
    its ADR is in force. The rule holds the clauses of such a field in an ADR in force.
@@ -58,7 +62,7 @@ alone.
 
 - the `Supersedes:` field and the status line, which the rule reads on every ADR as before;
 - the reason `base` on a superseded or rejected ADR that supersedes a `NUC-` ADR;
-- a citation of a missing clause in the body of an ADR, which other rules decide;
+- a citation of a missing clause in the body of an ADR, which no rule reads under `docs/adr/`;
 - the text of OPS-template-findings-are-read, which the next normalization may drop.
 
 ## Latitude
@@ -69,8 +73,14 @@ None.
 
 - **Normalize this repository's record with the take-up.** A normalization deletes the superseded
   file and its field. It is the largest option, and it would join a take-up with risks of its own.
-- **Edit the fixed text of the superseded ADR.** It removes the field in one line. The text of an
-  accepted or superseded ADR changes only by a normalization.
+- **Edit the fixed text of the superseded ADR.** It removes the field in one line. Outside a
+  normalization, a take-up moves only a citation in such a text, by the map of the release.
+- **Move the field's citation by the map of v0.19.0.** The map's home of clause 5 is
+  OPS-template-findings-are-read itself, so the field would name the ADR it stands in. The rule
+  fails such a field with `field`, since it names no `NUC-` clause.
+- **Skip a superseded or rejected ADR for every reason.** The reasons `unflipped`, `unnamed`,
+  `unclaimed`, and `unaccepted` read the status line of a superseded ADR. The reason `base` holds
+  what a rejected one supersedes. A whole skip would leave both unchecked.
 - **A list of exempt files or fields in `nuc.toml`.** Each take-up that removes a clause would grow
   it by hand. Derived trees would read a key that only this repository needs.
 - **A list of exempt ADRs inside the rule.** The exception would hold one file of this repository
@@ -87,7 +97,8 @@ None.
 
 - `src/rules/docs_adr_supersessions.rs` and `src/rules/docs_adr_refs.rs` as they stand at nuc
   0.16.11.
-- The finding of `nuc check` in a clone of the take-up of v0.19.0 at 2ed3d3f5.
+- The stop of ticket 06 of the plan `take-up-v0-19-0`, with the finding of `nuc gate` on nuc
+  0.16.11.
 - API-adrs-moved-whole-stay-named, a narrowing of a rule of the record for the same take-up.
 
 ## Consequences
@@ -99,8 +110,10 @@ None.
   meets it as history, and the successor names the clause in force.
 - Follow-ups: the release notes of nuc 0.16.12 name this ADR and `docs/adr-supersessions`, as
   clause 4 of DEV-checks-change-here-against-copies asks.
-- Follow-ups: the template's clause states the duty, not how the rule reads it. So this is no
-  disagreement under clause 3 of DEV-checks-change-here-against-copies.
+- Follow-ups: the Enforcement of NUC-base-is-fixed says the rule holds existing `Extends:` and
+  `Narrows:` clauses, with no word on the status. It names the duty of fields that bind. A
+  superseded or rejected ADR binds nothing, so this is no disagreement under clause 3 of
+  DEV-checks-change-here-against-copies.
 
 ## Enforcement
 
