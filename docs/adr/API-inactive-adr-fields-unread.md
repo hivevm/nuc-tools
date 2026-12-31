@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
-- **Applies to:** the rule `docs/adr-supersessions` in `src/rules/docs_adr_supersessions.rs`, where it reads the `Extends:` and `Narrows:` fields, its `decides` and its explain text, and its tests in `tests/check.rs`
+- **Applies to:** the rule `docs/adr-supersessions` in `src/rules/docs_adr_supersessions.rs`, where it reads the `Extends:` and `Narrows:` fields, the reading of an inactive status in `src/adr.rs`, its `decides` and its explain text, and its tests in `tests/check.rs`
 - **Narrows:** [NUC-base-is-fixed §1](NUC-base-is-fixed.md)
 
 ## Context
