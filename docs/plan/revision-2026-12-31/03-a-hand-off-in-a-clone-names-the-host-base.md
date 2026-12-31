@@ -14,19 +14,23 @@ checkout, not the host:
 - the hand-offs of #315 and #318 read `tokens -`, since the sessions' transcripts stand under the
   checkout's directory. #312, worked in the checkout, carries its tokens.
 
-Have `nuc branch handoff` say so where `origin` is a path on this machine. It names the URL it read
-and the base it would name, and refuses, as it refuses a missing `origin/main`. Its message names
-`--transcripts` where it finds no transcript for the working tree.
+Have `nuc branch handoff` say so where `origin` is a working tree on this machine that has an
+`origin` of its own, as such a clone has. It names the URL it read and the base it would name, and
+refuses, as it refuses a missing `origin/main`. A bare repository on disk, as the fixtures of
+`tests/support/branch.rs` and `tests/support/bait.rs` use, stays accepted; the ADR decides the
+test that tells the two apart. Its message names `--transcripts` where it finds no transcript for
+the working tree.
 
 An ADR of this repository decides the refusal first, since API-branch-handoff-fills-measures and
 API-ready-judges-base-and-main decide what the command reads.
 
 ## Acceptance criteria
 
-- [ ] Given a clone whose `origin` is a local path, when `nuc branch handoff <draft>` runs, then it
-      refuses with exit 2, names the URL, and writes no commit.
-- [ ] Given a clone whose `origin` is a host URL, when it runs, then it writes the hand-off as
-      today.
+- [ ] Given a clone whose `origin` is a working tree with an `origin` of its own, when
+      `nuc branch handoff <draft>` runs, then it refuses with exit 2, names the URL, and writes no
+      commit.
+- [ ] Given a clone whose `origin` is a bare repository or a host URL, when it runs, then it
+      writes the hand-off as today, and the existing contract tests pass unchanged.
 - [ ] Given no transcript for the working tree, when it runs, then its message names
       `--transcripts`.
 

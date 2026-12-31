@@ -8,11 +8,11 @@ on one side is then a second line, not a changed one.
 
 On 2026-12-31 a rebase of `feat/nuc-0-16-12` onto `feat/nuc-0-16-11` replayed the commits that
 proposed three ADRs onto the commit that accepted them. The driver kept both rows of each: the
-proposed row beside the accepted one. Its rebased commit a97e89ac, never pushed, held
-API-citations-name-the-clause-home, API-adrs-moved-whole-stay-named, and
-API-citations-follow-the-clause-home (now API-citations-name-the-clause-home) twice.
-`docs/adr-index` failed, and the rebase was redone by hand. The sessions of that day counted
-three such rebases. Only this one stands in a reflog.
+proposed row beside the accepted one. The rebased commit, never pushed and kept only in the reflog
+of the clone that worked 0.16.12, held three rows twice: those of the two ADRs it proposed and
+that of the ADR they supersede, whose status had flipped. `docs/adr-index` failed, and the rebase
+was redone by hand. The sessions of that day counted three such rebases. Only this one could be
+confirmed.
 
 Have the driver merge the rows of one ADR into one row where one side changed only the row's
 status or text and the other side added or kept it. A conflict it cannot decide stays a conflict,

@@ -7,7 +7,7 @@ successor of a `NUC-` ADR the output cites with a clause, the output cites the s
 place."
 
 Since 0.16.10, `nuc` also cites the `OPS-` home of a moved clause where the tree's `NUC-` ADR no
-longer holds that clause (API-citations-name-the-clause-home §4, §6). Since 0.16.11, `nuc budget
+longer holds that clause (API-citations-name-the-clause-home §5, §6). Since 0.16.11, `nuc budget
 --lower` does so too, on the template's tree of v0.19.0 (ticket 03 of take-up-v0-19-0). That home
 stands in this repository, not in the tree. The work moved past the criterion.
 

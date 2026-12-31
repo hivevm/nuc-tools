@@ -12,6 +12,9 @@ tests that serve them:
 - G-16, no clause binds only the template's repository: the tests on the copy of v0.19.0 in
   `tests/contract/setup.rs`, or none yet.
 
+G-17, Q-13, Q-14, and Q-15 stay out: the plan take-up-v0-19-0 did not name them as served. G-16
+is close to a review's judgment, so a test may not decide it.
+
 None of them cites its criterion (NUC-decisions-cite-tests §2). Add the `Verifies:` markers where a
 test decides the criterion. Where none does, as may hold for G-16, name the test that would, or
 say in the hand-off why the criterion stays without one.

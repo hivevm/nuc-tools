@@ -16,8 +16,8 @@ prevented nothing since the line of the last revision. A trial on 2026-12-31 lef
 check` passed with 41 rules, and `nuc gate --only "Budget check"` printed "skipped — nuc.toml leaves
 off budget/list, budget/size".
 
-Remove the two lines and the words of the comment above `minimum` that name the budget, where
-they speak of this tree. The rules stay in `nuc`, which runs them on the template's tree.
+Remove the two lines. The comment above `minimum` says what that `nuc` does, not what this tree
+runs, so it stays. The rules stay in `nuc`, which runs them on the template's tree.
 
 ## Acceptance criteria
 
