@@ -1551,16 +1551,43 @@ impl release_notes::History for SensorGit<'_> {
         self.succeeds(&["rev-parse", "-q", "--verify", &format!("refs/tags/{name}")])
     }
 
-    fn newest_tag(&mut self) -> Result<Vec<u8>, Refusal> {
-        let out = self.written(&[
-            "tag",
-            "--merged",
-            "HEAD",
-            "--list",
-            "v*",
-            "--sort=-v:refname",
-        ])?;
-        Ok(Self::first_line(&out))
+    fn tags(&mut self) -> Result<Vec<Vec<u8>>, Refusal> {
+        self.mapped(&["tag", "--list", "v*", "--sort=-v:refname"])
+    }
+
+    fn peeled(&mut self, name: &str) -> Result<Option<String>, Refusal> {
+        let peeled = format!("refs/tags/{name}^{{commit}}");
+        let commit = self.text_if_succeeds(&["rev-parse", "-q", "--verify", &peeled])?;
+        Ok(commit.filter(|commit| !commit.is_empty()))
+    }
+
+    fn parents(&mut self, commit: &str) -> Result<Vec<String>, Refusal> {
+        let line = self.text(&["rev-list", "--parents", "-n", "1", commit, "--"])?;
+        Ok(line.split(' ').skip(1).map(str::to_owned).collect())
+    }
+
+    fn merged_tags(&mut self) -> Result<Vec<Vec<u8>>, Refusal> {
+        self.mapped(&["tag", "--merged", "HEAD", "--list", "v*"])
+    }
+
+    fn holds(&mut self, commit: &str) -> Result<bool, Refusal> {
+        let args = ["merge-base", "--is-ancestor", commit, "HEAD"];
+        match self.status(&args)? {
+            (0, _) => Ok(true),
+            (1, out) if out.is_empty() => Ok(false),
+            (code, _) => Err(self.refusal()(format!(
+                "git {} exited {code}",
+                args.join(" ")
+            ))),
+        }
+    }
+
+    fn list_at(&mut self, rev: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        // An unborn `HEAD` names no commit, so it holds no list.
+        if !self.succeeds(&["rev-parse", "-q", "--verify", &format!("{rev}^{{commit}}")])? {
+            return Ok(None);
+        }
+        git::file_at(&self.tree.root, rev, crate::budget::LIST).map_err(self.refusal())
     }
 
     fn merges_since(&mut self, since: &str) -> Result<Vec<Vec<u8>>, Refusal> {

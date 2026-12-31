@@ -1,6 +1,6 @@
 # API-release-notes-sum-the-budget: `nuc sense release-notes` prints the release sum of the budget list where a list exists, and finds the last release tag beside `main`
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor `release-notes` of `nuc sense`, in `src/sense/release_notes.rs`, `src/sense/release_notes/tests.rs`, and `src/shell/sense.rs`, the tag it reads as the last release, its lines on `docs/budget.txt`, and its tests in `tests/contract.rs`

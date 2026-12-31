@@ -1699,6 +1699,226 @@ fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
     }
 }
 
+/// A merge into main, of the subject `Merge pull request #<n> from o/b<n>`, of a branch `b<n>`
+/// whose one commit writes `b<n>.txt` and what `edit` does to the tree, staged as a whole.
+fn notes_merge(fixture: &Fixture, n: usize, edit: impl Fn(&Fixture)) {
+    let branch = format!("b{n}");
+    fixture.git(&["switch", "-q", "-c", &branch, "main"]);
+    fixture.write(&format!("{branch}.txt"), "work\n");
+    edit(fixture);
+    fixture.git(&["add", "-A"]);
+    fixture.git(&["commit", "-q", "-m", "work"]);
+    fixture.git(&["switch", "-q", "main"]);
+    let subject = format!("Merge pull request #{n} from o/{branch}");
+    fixture.git(&["merge", "-q", "--no-ff", "-m", &subject, &branch]);
+}
+
+/// The line of the report for the merge `#<n> b<n>` of [`notes_merge`].
+fn notes_line(n: usize) -> String {
+    format!(
+        "  - #{n} b{n}: its branch has no hand-off commit, and its merge message has no field 'A \
+         derived project acts on'.\n"
+    )
+}
+
+/// `nuc sense release-notes` in the fixture, which must exit 0, and its report.
+fn notes(fixture: &Fixture, args: &[&str]) -> String {
+    let output = fixture.nuc(&[&["sense", "release-notes"][..], args].concat());
+    assert_eq!(code(&output), Some(0), "{args:?}: {}", stderr(&output));
+    stdout(&output)
+}
+
+/// Without `--since`, the last release is the tag `v*` of the highest version whose commit `HEAD`
+/// holds, or whose one parent it holds: a tag on a release commit beside `main`, lightweight or
+/// annotated, is the last release over an older tag on `main`. A tag on a commit of two parents
+/// whose first parent `HEAD` holds is none, nor is a tag that peels to no commit.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn release_notes_take_the_last_release_beside_main() {
+    for annotated in [false, true] {
+        let fixture = Fixture::project(&format!("notes-beside-{annotated}"), CONFIG, RELEASE_LINE);
+        fixture.git(&["tag", "v0.1.0"]);
+        notes_merge(&fixture, 1, |_| {});
+        fixture.git(&["switch", "-q", "-c", "release", "main"]);
+        fixture
+            .write("version.txt", "0.2.0\n")
+            .commit("chore(release): 0.2.0");
+        if annotated {
+            fixture.git(&["tag", "-a", "-m", "release 0.2.0", "v0.2.0"]);
+        } else {
+            fixture.git(&["tag", "v0.2.0"]);
+        }
+        fixture.git(&["switch", "-q", "-c", "side", "main"]);
+        fixture.write("side.txt", "side\n").commit("side");
+        fixture.git(&["switch", "-q", "-c", "two", "main"]);
+        fixture.git(&["merge", "-q", "--no-ff", "-m", "two parents", "side"]);
+        fixture.git(&["tag", "v0.3.0"]);
+        fixture.git(&["tag", "v0.9.0", "main^{tree}"]);
+        fixture.git(&["switch", "-q", "main"]);
+        notes_merge(&fixture, 2, |_| {});
+        assert_eq!(
+            notes(&fixture, &[]),
+            format!(
+                "Release notes sensor: what a derived project acts on, from the 1 merge listed \
+                 since v0.2.0:\n{}",
+                notes_line(2)
+            ),
+            "annotated {annotated}"
+        );
+    }
+}
+
+/// The release sum of `docs/budget.txt`: each line at `HEAD` that rose or entered since the last
+/// release, with its rise, after the report of the merges, and the sum; a malformed line at the
+/// tag names no item, and a list absent at the tag, as `--since` an older tag finds it, makes each
+/// entry at `HEAD` one that entered.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn release_notes_print_the_release_sum_of_the_budget_list() {
+    let fixture = Fixture::project("notes-sum", CONFIG, RELEASE_LINE);
+    fixture.git(&["tag", "v0.1.0"]);
+    notes_merge(&fixture, 1, |fixture| {
+        fixture.write(
+            "docs/budget.txt",
+            "# The counts.\n100 AGENTS.md\n50 docs/adr/NUC-a.md\n  3 docs/adr/NUC-b.md\n9 x\n",
+        );
+    });
+    fixture.git(&["tag", "v0.2.0"]);
+    notes_merge(&fixture, 2, |fixture| {
+        fixture.write(
+            "docs/budget.txt",
+            "120 AGENTS.md\n50 docs/adr/NUC-a.md\n8 docs/adr/NUC-b.md\n",
+        );
+    });
+    assert_eq!(
+        notes(&fixture, &[]),
+        format!(
+            "Release notes sensor: what a derived project acts on, from the 1 merge listed since \
+             v0.2.0:\n{}\
+             Release notes sensor: the release sum of docs/budget.txt since v0.2.0 is +28 words, \
+             in 2 lines:\n  - AGENTS.md: +20, from 100 to 120\n  - docs/adr/NUC-b.md: +8, \
+             entered\n",
+            notes_line(2)
+        )
+    );
+    assert_eq!(
+        notes(&fixture, &["--since", "v0.1.0"]),
+        format!(
+            "Release notes sensor: what a derived project acts on, from the 2 merges listed since \
+             v0.1.0:\n{}{}\
+             Release notes sensor: the release sum of docs/budget.txt since v0.1.0 is +178 words, \
+             in 3 lines:\n  - AGENTS.md: +120, entered\n  - docs/adr/NUC-a.md: +50, entered\n  - \
+             docs/adr/NUC-b.md: +8, entered\n",
+            notes_line(1),
+            notes_line(2)
+        )
+    );
+}
+
+/// A list whose lines only fell or kept their counts prints the line of no rise, and a malformed
+/// line at `HEAD` is named in its line, after the lines of the rises, and stops nothing; one rise
+/// of one word is named in the singular; a list of mode 100755 is a list, and the line of no merge
+/// is followed by the lines on the budget.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn release_notes_name_no_rise_and_each_malformed_line() {
+    let fixture = Fixture::project("notes-no-rise", CONFIG, RELEASE_LINE);
+    fixture
+        .write("docs/budget.txt", "10 AGENTS.md\n5 docs/adr/NUC-a.md\n")
+        .commit("budget");
+    fixture.git(&["tag", "v0.1.0"]);
+    notes_merge(&fixture, 1, |fixture| {
+        fixture.write(
+            "docs/budget.txt",
+            "9 AGENTS.md\n5 docs/adr/NUC-a.md\nfive docs/adr/NUC-b.md\n",
+        );
+    });
+    let malformed = "  - line 3 of docs/budget.txt is malformed and not counted: five \
+                     docs/adr/NUC-b.md\n";
+    assert_eq!(
+        notes(&fixture, &[]),
+        format!(
+            "Release notes sensor: what a derived project acts on, from the 1 merge listed since \
+             v0.1.0:\n{}\
+             Release notes sensor: no line of docs/budget.txt rose or entered since v0.1.0.\n\
+             {malformed}",
+            notes_line(1)
+        )
+    );
+    notes_merge(&fixture, 2, |fixture| {
+        fixture.write(
+            "docs/budget.txt",
+            "9 AGENTS.md\n5 docs/adr/NUC-a.md\nfive docs/adr/NUC-b.md\n1 docs/adr/NUC-c.md\n",
+        );
+        fixture.git(&["add", "-A"]);
+        fixture.git(&["update-index", "--chmod=+x", "docs/budget.txt"]);
+    });
+    fixture.git(&["tag", "v0.2.0", "HEAD^1"]);
+    assert_eq!(
+        notes(&fixture, &[]),
+        format!(
+            "Release notes sensor: what a derived project acts on, from the 1 merge listed since \
+             v0.2.0:\n{}\
+             Release notes sensor: the release sum of docs/budget.txt since v0.2.0 is +1 word, in \
+             1 line:\n  - docs/adr/NUC-c.md: +1, entered\n{malformed}",
+            notes_line(2)
+        )
+    );
+    fixture.git(&["tag", "v0.3.0"]);
+    assert_eq!(
+        notes(&fixture, &["--since", "v0.3.0"]),
+        format!(
+            "Release notes sensor: no merge since v0.3.0 — nothing to report.\n\
+             Release notes sensor: no line of docs/budget.txt rose or entered since v0.3.0.\n\
+             {malformed}"
+        )
+    );
+}
+
+/// A tree whose `HEAD` holds no list prints no line on the budget, byte for byte as 0.16.9: the
+/// list left at `HEAD`, a list in the working tree alone, and a symbolic link at its path.
+/// Verifies: API-release-notes-sum-the-budget
+#[test]
+fn release_notes_print_no_budget_line_where_head_holds_no_list() {
+    let fixture = Fixture::project("notes-no-list", CONFIG, RELEASE_LINE);
+    fixture
+        .write(
+            "docs/budget.txt",
+            "10 AGENTS.md
+",
+        )
+        .commit("budget");
+    fixture.git(&["tag", "v0.1.0"]);
+    notes_merge(&fixture, 1, |fixture| {
+        fixture.git(&["rm", "-q", "docs/budget.txt"]);
+    });
+    let want = format!(
+        "Release notes sensor: what a derived project acts on, from the 1 merge listed since \
+         v0.1.0:\n{}",
+        notes_line(1)
+    );
+    assert_eq!(notes(&fixture, &[]), want);
+    fixture.write("docs/budget.txt", "20 AGENTS.md\n");
+    assert_eq!(
+        notes(&fixture, &[]),
+        want,
+        "a list in the working tree alone"
+    );
+    fixture.write("real.txt", "20 AGENTS.md\n");
+    fixture.git(&["add", "real.txt"]);
+    fixture.git(&["commit", "-q", "-m", "the list's target"]);
+    let blob = fixture.git_with_input(&["hash-object", "-w", "--stdin"], b"real.txt");
+    let blob = stdout(&blob);
+    fixture.git(&[
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        &format!("120000,{},docs/budget.txt", blob.trim_end()),
+    ]);
+    fixture.git(&["commit", "-q", "-m", "a link"]);
+    assert_eq!(notes(&fixture, &[]), want, "a symbolic link");
+}
+
 #[test]
 fn a_sensor_that_cannot_read_its_input_exits_two_with_its_key() {
     for (name, overview, key) in [
