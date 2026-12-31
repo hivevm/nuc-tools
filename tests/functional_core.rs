@@ -532,7 +532,7 @@ fn a_rule_module_without_exactly_one_well_formed_id_is_found() {
     }
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup, API-upgrade-deletes-the-budget-list
+/// Verifies: API-upgrade-deletes-the-budget-list
 /// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn the_core_names_no_effect() {
@@ -570,7 +570,7 @@ fn uncommented(source: &str) -> String {
 /// The core of `nuc setup` has no effect, and its core's part names no path of the host: no
 /// string of `src/setup.rs` or of `src/setup/close.rs` holds `.github`, and their code calls
 /// nothing of the adapter's module, which the shell runs after it (NUC-host-is-an-adapter §5).
-/// Verifies: API-setup-close-names-side-effects, G-13, API-setup-close-removes-budget-list
+/// Verifies: G-13, API-setup-close-removes-budget-list
 #[test]
 fn the_core_of_setup_has_no_effect_and_its_core_s_part_names_no_host() {
     let src = root().join("src");
@@ -958,7 +958,7 @@ fn the_shell_reads_only_through_the_guard() {
     );
 }
 
-/// Verifies: Q-8, API-upgrade-merges-rules-and-setup, API-upgrade-deletes-the-budget-list
+/// Verifies: Q-8, API-upgrade-deletes-the-budget-list
 /// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn the_shell_writes_only_where_its_list_says() {
@@ -1029,7 +1029,7 @@ fn allowed_to(allowed: &str, call: &str) -> Vec<String> {
 /// file out of the repository (Q-8). `hook.rs record_pending` renames in the git directory; the
 /// lock of `nuc gate` opens its file there. A second function that renames is found by its name.
 /// Verifies: Q-8, API-blob-lists-written-and-pinned, API-budget-silent-on-derived-trees
-/// Verifies: API-setup-close-names-side-effects
+/// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn one_function_alone_renames_a_file_beside_another_over_it() {
     assert_eq!(

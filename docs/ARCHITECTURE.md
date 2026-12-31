@@ -392,7 +392,7 @@ golden path and the test pattern an agent copies from are named here.
   ported
   ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-merges-rules-and-setup](adr/API-upgrade-merges-rules-and-setup.md)): from the
+  ([API-upgrade-deletes-the-budget-list](adr/API-upgrade-deletes-the-budget-list.md)): from the
   README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of
   both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
   judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
@@ -417,7 +417,7 @@ golden path and the test pattern an agent copies from are named here.
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-merges-rules-and-setup](adr/API-upgrade-merges-rules-and-setup.md)); the rule
+  ([API-upgrade-deletes-the-budget-list](adr/API-upgrade-deletes-the-budget-list.md)); the rule
   `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
@@ -452,7 +452,7 @@ golden path and the test pattern an agent copies from are named here.
   script does. `nuc gate` never runs it.
 - **Setup** — `src/setup.rs` is the core's part of `nuc setup`, which does the template setup's
   two acts as its two setup scripts of v0.18.0 did
-  ([API-setup-close-names-side-effects](adr/API-setup-close-names-side-effects.md)): it reads
+  ([API-setup-close-removes-budget-list](adr/API-setup-close-removes-budget-list.md)): it reads
   the arguments, words the refusal of a tree that still ships a script, and turns what `nuc check`
   writes on the view without `TEMPLATE-SETUP.md`, `nuc.toml`, the specification, and the overview
   into the lines of `--open`, as the core's script's grep, awk, and sed keep them. It names no

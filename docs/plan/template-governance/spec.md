@@ -191,8 +191,8 @@ until the human lands them in the specification (NUC-documents-are-fixed §2).
   the tag, so that `nuc` carries v0.19.0 when it is cut (G-14).
 - Deleting the budget list from a derived project's tree. A project made from v0.19.0 carries the
   list until `nuc setup --close` removes it. The take-up spec of v0.19.0 adds that removal
-  (API-setup-close-names-side-effects) and the deletion in projects already set up. This
-  repository keeps its own list and its budget rules until then.
+  (API-setup-close-names-side-effects, now API-setup-close-removes-budget-list) and the deletion in
+  projects already set up. This repository keeps its own list and its budget rules until then.
 - The contract test that holds each clause in `decides` to a clause of an accepted ADR. Once this
   repository takes up v0.19.0, the `NUC-` halves of the two-home entries fail it. The take-up spec
   of v0.19.0 handles that.

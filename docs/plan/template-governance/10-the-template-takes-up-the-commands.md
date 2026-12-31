@@ -23,7 +23,7 @@ one hand makes them. They carry, as the comment lists them at 4420d33:
   of ADRs only, with their lines of `docs/budget.txt` and `docs/adr/NUC.blobs`;
 - each difference of the commands from the scripts, in the hand-off and the notes of v0.19.0:
   among them `--repo` for `--root`, no variable `GH`, the keys of `nuc`, and the differences
-  API-setup-close-names-side-effects §12 lists.
+  API-setup-close-names-side-effects §12 (now API-setup-close-removes-budget-list) lists.
 
 ## Acceptance criteria
 
@@ -40,8 +40,9 @@ one hand makes them. They carry, as the comment lists them at 4420d33:
 
 - Touches: hivevm/nuc (through pull requests only)
 - The two comments of 2026-12-31 on hivevm/nuc-tools#300.
-- API-sensors-ported-settings-read-inside and API-setup-close-names-side-effects, for the
-  differences of the commands; OPS-template-bash-moves-into-nuc §3.
+- API-sensors-ported-settings-read-inside and
+  API-setup-close-names-side-effects (now API-setup-close-removes-budget-list), for the differences
+  of the commands; OPS-template-bash-moves-into-nuc §3.
 - The template's `main`, read with `gh api`.
 - NUC-main-only-via-pr §2: nothing leaves this machine without the human's instruction.
 

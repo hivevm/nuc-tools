@@ -45,7 +45,8 @@ claimed by the maintainer's instruction, and its hand-off names that.
 
 - Touches: `src/placement.rs`, `src/gate/` (the lists per release), `tests/releases.tsv`,
   `tests/releases.rs`, `nuc.toml` (the comment that names the releases nuc places)
-- API-floor-at-v0-16-0, API-gate-runs-lists-per-release, API-upgrade-merges-rules-and-setup,
+- API-floor-at-v0-16-0, API-gate-runs-lists-per-release,
+  API-upgrade-merges-rules-and-setup (now API-upgrade-deletes-the-budget-list),
   DEV-checks-change-here-against-copies.
 - The template's `main` after template-governance tickets 09 and 10, read in the clone
   `/tmp/nuc-cut` or with `gh api`. `.scratch/cut-v0-19-0-handoff.md`, *The map of v0.19.0* and

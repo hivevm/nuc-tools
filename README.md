@@ -490,7 +490,7 @@ risky = [".github/", "src/core/**"]
   read. It writes one empty commit, prints `handoff: <commit>`, runs no hook, and pushes nothing
   ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-merges-rules-and-setup](docs/adr/API-upgrade-merges-rules-and-setup.md)). On a
+  ([API-upgrade-deletes-the-budget-list](docs/adr/API-upgrade-deletes-the-budget-list.md)). On a
   branch of its own, with a clean working tree, fetch the release the README's `Template release`
   line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -507,7 +507,7 @@ risky = [".github/", "src/core/**"]
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
   lacks, but none in a hook the blob list of the release or of the plan pins
-  ([API-upgrade-merges-rules-and-setup](docs/adr/API-upgrade-merges-rules-and-setup.md)), and the
+  ([API-upgrade-deletes-the-budget-list](docs/adr/API-upgrade-deletes-the-budget-list.md)), and the
   notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
   file the release does not have, sources by `source` or `.` stays, and each line that sources it
   is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`, `||`, or `;`,
@@ -544,7 +544,7 @@ risky = [".github/", "src/core/**"]
 - `nuc setup --open|--close [--repo <path>]` does the template setup's two acts that the
   template's setup scripts of v0.18.0 did, the core's part and then the GitHub adapter's where the
   tree holds `.github/`
-  ([API-setup-close-names-side-effects](docs/adr/API-setup-close-names-side-effects.md)). It
+  ([API-setup-close-removes-budget-list](docs/adr/API-setup-close-removes-budget-list.md)). It
   refuses a tree that still ships `.agents/skills/setup-project/setup.sh` or
   `.github/scripts/setup.sh`, naming each, with `[setup/<mode>:script]`. `--open` changes nothing
   and lists, one line each, what the setup still leaves open: the findings of `docs/` and of each

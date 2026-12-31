@@ -45,7 +45,7 @@ of `nuc setup`, and runs the gate as the support of the gate tests does.
 - The deleted self-tests, at `refs/template/v0.18.0`:
   `.agents/skills/setup-project/test-setup.sh` and `.github/scripts/test-setup.sh`.
 - NUC-host-is-an-adapter §6, NUC-template-learns-from-projects §2, and
-  API-setup-close-names-side-effects.
+  API-setup-close-names-side-effects (now API-setup-close-removes-budget-list).
 - TEST-copies-keep-foreign-identifiers.
 - The golden path: `close_removes_what_the_core_s_script_removed_and_keeps_the_project_s_own`;
   the seam: the contract tests of `nuc setup`, `tests/contract/setup.rs`.

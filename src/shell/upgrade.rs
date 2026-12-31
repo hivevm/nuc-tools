@@ -1,4 +1,4 @@
-//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-merges-rules-and-setup). It reads
+//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-deletes-the-budget-list). It reads
 //! `nuc.toml` as `nuc check` does where the project has one, the release the README names, the two
 //! template tags under `refs/template/`, and the trees of both and of `HEAD`; the core decides the
 //! plan; the shell refuses before the first write what the plan or the working tree does not
@@ -28,7 +28,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         env::current_dir().map_err(|e| format!("the current directory is unreadable: {e}"))?;
     let root = git::toplevel(&start)?;
     let repo = Repo::new(root)?;
-    // A project without nuc.toml has no minimum to judge (API-upgrade-merges-rules-and-setup).
+    // A project without nuc.toml has no minimum to judge (API-upgrade-deletes-the-budget-list).
     if let Some(text) = repo
         .read(&repo.root.join("nuc.toml"))
         .map_err(config::unreadable)?
@@ -122,9 +122,9 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
 }
 
 /// `nuc.toml` decided by its parts where the old release, the new one, and `HEAD` each hold it as
-/// a regular file in the form the merge reads (API-upgrade-merges-rules-and-setup): the path rule's
-/// change and judgments on it are dropped from the plan, and its judgments added. None, and the
-/// plan as it was, where one of them does not.
+/// a regular file in the form the merge reads (API-upgrade-deletes-the-budget-list): the path
+/// rule's change and judgments on it are dropped from the plan, and its judgments added. None, and
+/// the plan as it was, where one of them does not.
 fn merge_toml(
     root: &Path,
     plan: &mut Plan,
@@ -447,7 +447,7 @@ fn found(root: &Path, path: &str) -> Found {
 
 /// The deletions dropped where an own script sources the file, read from the files
 /// `upgrade::sourced_inputs` names, in one batch before the first write; none is read where there
-/// is none (API-upgrade-merges-rules-and-setup).
+/// is none (API-upgrade-deletes-the-budget-list).
 fn keep_sourced(
     root: &Path,
     plan: &mut Plan,
@@ -499,7 +499,7 @@ fn read_and_cite(
     }));
     let blobs = read_blobs(root, &objects)?;
     // A hook the new release's list pins is read for no citation, as one the list the plan
-    // leaves pins is not (API-upgrade-merges-rules-and-setup).
+    // leaves pins is not (API-upgrade-deletes-the-budget-list).
     let pinned_now = pin_list(now)
         .map(|entry| crate::pin::pinned_files(&blobs[&entry.object]))
         .unwrap_or_default();

@@ -67,9 +67,9 @@ the notes of v0.19.0, as a derived project, with what is its own:
 - Skill `normalize`, section 7; the notes of template release v0.19.0;
   `.scratch/cut-v0-19-0-handoff.md`, *The map of v0.19.0* and *Findings for nuc-tools* (the text of
   the release procedure).
-- API-upgrade-merges-rules-and-setup, NUC-releases-are-semver-tags §6,
-  NUC-decisions-are-proposed-then-accepted §6, TEST-copies-keep-foreign-identifiers, and the ADRs
-  of ticket 01.
+- API-upgrade-merges-rules-and-setup (now API-upgrade-deletes-the-budget-list),
+  NUC-releases-are-semver-tags §6, NUC-decisions-are-proposed-then-accepted §6,
+  TEST-copies-keep-foreign-identifiers, and the ADRs of ticket 01.
 - Golden path: the take-up of v0.18.0 (7a210872) and of v0.17.0 (2b4ee9c2), their commit messages.
 
 ## Blocked by

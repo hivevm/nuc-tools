@@ -19,7 +19,7 @@ hook.rs merge_sides fs::write
 # Writes the plan of nuc upgrade into the working tree, below the root at the paths the core
 # allows, each directory above which was read as no symbolic link: deletes files and the
 # directories they leave empty, makes the missing directories, writes the files and the README,
-# and sets each file's mode (API-upgrade-merges-rules-and-setup); the budget list it deletes from
+# and sets each file's mode (API-upgrade-deletes-the-budget-list); the budget list it deletes from
 # a derived tree among them (API-upgrade-deletes-the-budget-list).
 upgrade.rs write_plan fs::remove_file fs::remove_dir fs::create_dir_all fs::write fs::set_permissions
 # Makes the directory of the lock of nuc gate and writes the process id of the run that holds
@@ -40,7 +40,7 @@ remap.rs write_file fs::write
 # directories they leave empty, the setup skill with its pointer, the budget list on a tree without
 # the budget ADR, and the adapter's issue template for findings, and writes the README,
 # CONTRIBUTING.md, and nuc.toml whole, each where it resolves, keeping its mode, through whole.rs
-# write (API-setup-close-names-side-effects §9, API-setup-close-removes-budget-list §9).
+# write (API-setup-close-removes-budget-list §9).
 setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
 # The one writer of a file of the working tree whole, at a path inside the repository its caller
 # found and read, which for nuc blobs and nuc budget --lower is no symbolic link nor below one:
@@ -48,6 +48,6 @@ setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
 # renamed over the file, or made writable and removed where a step fails. nuc blobs writes
 # docs/adr/NUC.blobs or .githooks/nuc.blobs, nuc budget --lower docs/budget.txt, and nuc setup
 # --close the files its plan edits (API-blob-lists-written-and-pinned,
-# API-budget-silent-on-derived-trees, API-setup-close-names-side-effects §9). It alone renames a file of
+# API-budget-silent-on-derived-trees, API-setup-close-removes-budget-list §9). It alone renames a file of
 # the working tree; tests/functional_core.rs fails on a second function that does.
 whole.rs write fs::set_permissions fs::rename fs::remove_file

@@ -616,7 +616,7 @@ fn with_nuc_toml_each_hook_answers_its_check() {
 /// held to that list's. The list of v0.17.0 comes with 0.16.2; a tree of v0.17.0 needs no
 /// `minimum` for it, since an older `nuc` runs it by the list of v0.16.0, which stays green
 /// whether `nuc.toml` names `docs/check-lists` or not.
-/// Verifies: API-gate-runs-lists-per-release, API-upgrade-merges-rules-and-setup
+/// Verifies: API-gate-runs-lists-per-release, API-upgrade-deletes-the-budget-list
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {

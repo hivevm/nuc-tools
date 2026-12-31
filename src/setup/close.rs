@@ -1,6 +1,6 @@
 //! The core's part of `nuc setup --close`, as the template's `.agents/skills/setup-project/setup.sh
 //! --close` of v0.18.0 did it: it removes the setup file and what exists only for it
-//! (API-setup-close-names-side-effects §6). It takes the files it edits, the listing of
+//! (API-setup-close-removes-budget-list §6). It takes the files it edits, the listing of
 //! `docs/plan/` and `docs/backlog/`, and the paths the commit of the setup file added, as values,
 //! and returns its edits and removals as a [`Plan`], which the shell writes (§9). It refuses the
 //! template's title and a setup file no commit holds before the plan (§8). It names no file of
@@ -51,7 +51,7 @@ pub const WRITE_REASON: &str = "write";
 pub const WORK_HEADER: &str =
     "The template's plan and backlog, under docs/plan/ and docs/backlog/:";
 
-/// The line the close ends with (API-setup-close-names-side-effects §10).
+/// The line the close ends with (API-setup-close-removes-budget-list §10).
 pub const CLOSED: &str = "Template setup closed. Run the checks: the rule docs/template-identity \
                           names what the setup left open.";
 
@@ -110,7 +110,7 @@ pub fn refusal(reason: &str, message: &str) -> String {
 }
 
 /// The close planned, or its refusal: the template's title in the README, then no commit that
-/// holds the setup file (API-setup-close-names-side-effects §8). The steps are the script's:
+/// holds the setup file (API-setup-close-removes-budget-list §8). The steps are the script's:
 /// the setup file, the README's notes, the Project Layout's row, the setup's checks, the
 /// template's plan and backlog with each directory left empty, and the skill with its pointer;
 /// then the budget list, where nothing stands at the budget ADR
