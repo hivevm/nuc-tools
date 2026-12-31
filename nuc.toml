@@ -9,8 +9,8 @@
 # (API-tests-kept-skips-the-plan), reports the repository settings through gh
 # (API-sensors-ported-settings-read-inside), does the template setup's two scripted acts and removes
 # the budget list after the cut (API-setup-close-removes-budget-list), deletes that list at a
-# take-up after the cut (API-upgrade-deletes-the-budget-list), passes a mention of an ADR moved
-# whole (API-adrs-moved-whole-stay-named), passes the template's removal of a NUC- ADR in
+# take-up after the cut (API-upgrade-drops-unchanged-template-tables), passes a mention of an ADR
+# moved whole (API-adrs-moved-whole-stay-named), passes the template's removal of a NUC- ADR in
 # review-binding (API-review-binding-passes-adr-removal), writes no list through a link that stands
 # beside it, and reports no budget finding on a derived tree (API-budget-silent-on-derived-trees).
 # checks/declared, the project's own, holds each declared check to the step nuc gate --ci of
