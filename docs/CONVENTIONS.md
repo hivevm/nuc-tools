@@ -25,8 +25,8 @@ none. Few entries that hold beat many that are skimmed; which go is
 - **A quoted former citation carries no link** — an ADR that quotes a citation as history names
   the identifier and its clause, without a link to its file. `docs/links` reads a link inside a
   code span too. A release that deletes the file then breaks the quote, and the take-up's map moves
-  it to the successor. The take-up of v0.19.0 moved such a quote in
-  API-remap-moves-base-citations, whose sentence now names the successor where the old ADR stood.
+  it to the successor. The take-up of v0.19.0 moved such a quote in the ADR of `nuc remap` that
+  0.16.12 shipped, whose sentence now names the successor where the old ADR stood.
 - **A decision made to clear a finding is tried first** — before the human accepts an ADR drafted
   to clear a finding, its session runs the check that reports the finding. It runs it on a copy of
   the tree with the decision in place, with the `nuc` built from the branch where the decision

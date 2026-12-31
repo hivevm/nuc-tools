@@ -4,9 +4,10 @@
 # release. The minimum is 0.16.12, the release the shims come from (OPS-nuc-minor-names-its-floor),
 # which takes the identity from the caller's configuration (SEC-branch-driver-and-identity), moves
 # only nuc's own citations, each with a clause, to the successor the tree holds
-# (API-citations-name-the-clause-home), and under docs/adr/ too (API-remap-moves-base-citations),
-# places a tree of template release v0.19.0 at v0.19.0 (API-floor-at-v0-16-0), reads no path of the
-# plan or the backlog as a test's (API-tests-kept-skips-the-plan), reports the repository settings
+# (API-citations-name-the-clause-home), and under docs/adr/ too
+# (API-remap-moves-accepted-citations), places a tree of
+# template release v0.19.0 at v0.19.0 (API-floor-at-v0-16-0), reads no path of the plan or the
+# backlog as a test's (API-tests-kept-skips-the-plan), reports the repository settings
 # through gh (API-sensors-ported-settings-read-inside), does the template setup's two scripted acts
 # and removes the budget list after the cut (API-setup-close-removes-budget-list), deletes that list
 # and drops the unchanged template tables at a take-up

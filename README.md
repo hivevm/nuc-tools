@@ -535,7 +535,7 @@ risky = [".github/", "src/core/**"]
 - `nuc remap [--check] <map file> [--repo <path>]` applies a map of ADR identifiers, clauses, and
   criteria to every reference in the tree, as `.agents/skills/normalize/remap.sh` of template
   release v0.17.0 does, with its contract
-  ([API-remap-moves-base-citations](docs/adr/API-remap-moves-base-citations.md)). The
+  ([API-remap-moves-accepted-citations](docs/adr/API-remap-moves-accepted-citations.md)). The
   map is a file of lines `OLD NEW`, read from the working directory, where a field that starts
   with `#` ends the line; the files are those `git ls-files` lists, but the map, a symbolic link, a
   file with a NUL byte, and a file the hooks' blob list pins. Under `docs/adr/`, an ADR identifier

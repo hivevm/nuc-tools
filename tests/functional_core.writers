@@ -32,7 +32,7 @@ gate.rs Lock::drop fs::remove_file
 # (API-branch-handoff-fills-measures §1).
 gate.rs write_record fs::create_dir_all fs::write
 # Writes the files of the working tree nuc remap changed, each at the path git lists below the root,
-# which is no symbolic link and was read inside the repository (API-remap-moves-base-citations §4).
+# which is no symbolic link and was read inside the repository (API-remap-moves-accepted-citations §4).
 remap.rs write_file fs::write
 # Writes the plan of nuc setup --close into the working tree, each path of it found inside the
 # repository first: removes the setup file, the template's plan and backlog files and the

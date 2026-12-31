@@ -450,7 +450,7 @@ golden path and the test pattern an agent copies from are named here.
   the list through no symbolic link.
 - **Remap** — `src/remap.rs` ports `.agents/skills/normalize/remap.sh` of template release v0.17.0
   with its contract
-  ([API-remap-moves-base-citations](adr/API-remap-moves-base-citations.md)): it reads
+  ([API-remap-moves-accepted-citations](adr/API-remap-moves-accepted-citations.md)): it reads
   the arguments, judges the map into one refusal line per bad line, and rewrites the bytes of one
   file as the script's awk program does under `LC_ALL=C`, match by match, with the moves `--check`
   lists and the references left for the hand. `Map::holding` marks the lines of a `NUC-` ADR that
