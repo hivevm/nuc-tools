@@ -466,8 +466,8 @@ golden path and the test pattern an agent copies from are named here.
   `CONTRIBUTING.md`, `nuc.toml`, the listing of `docs/plan/` and `docs/backlog/`, and the paths the
   commit of the setup file added, and whether something stands at the template's budget ADR, read
   without following a link. It returns the removals and the rewritten files as a plan, as the
-  core of `nuc upgrade` does; the removal of `docs/budget.txt`, where nothing stands there, is its
-  last step and prints no line
+  core of `nuc upgrade` does; the removal of `docs/budget.txt`, where nothing stands at the budget
+  ADR, is its last step and prints no line
   ([API-setup-close-removes-budget-list](adr/API-setup-close-removes-budget-list.md)).
   `src/setup/github.rs` plans the adapter's part, the removal of the issue template for findings.
   `shell::setup` reads those values and adds the adapter's plan where the tree holds `.github/`.
