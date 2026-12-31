@@ -19,9 +19,9 @@ pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["unmatched", "unlisted", "inactive", "status"],
     explain: "Every '<CAT>-<slug>' reference of a record category in a text file names an ADR file \
-              that exists in docs/adr/; a missing follow-up is named by topic. A reference has no letter, digit, '-', or '_' beside it, and \
-              a Markdown code span is not read. The template and superseded or rejected ADRs are \
-              not read. Each rule key of \
+              that exists in docs/adr/; a missing follow-up is named by topic. A reference has no \
+              letter, digit, '-', or '_' beside it, and a Markdown code span is not read. The \
+              template and superseded or rejected ADRs are not read. Each rule key of \
               scripts/check-docs.sh the Applies to of an ADR in force names is one the script's \
               header lists, an old key included; a tree without the script has no header. A \
               citation of a superseded or rejected ADR outside docs/adr/ names on its line, \
