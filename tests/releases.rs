@@ -1669,11 +1669,19 @@ fn a_unit_test_sets_only_a_release_its_code_reads() {
 #[test]
 fn the_template_releases_hold_every_release_the_crate_names() {
     let template = template();
-    // Each release of the template known when this check was written: none drops from the list.
-    assert!(
-        template.contains(&Version(0, 16, 0)),
-        "placement::KNOWN names no v0.16.0"
-    );
+    // Each release of the template known when this check was written, or taken up since: none
+    // drops from the list.
+    for known in [
+        Version(0, 16, 0),
+        Version(0, 17, 0),
+        Version(0, 18, 0),
+        Version(0, 19, 0),
+    ] {
+        assert!(
+            template.contains(&known),
+            "placement::KNOWN names no v{known}"
+        );
+    }
     let mut named: Vec<Version> = rules::RELEASES.to_vec();
     for sensor in sense::ALL {
         named.push(sensor.since);

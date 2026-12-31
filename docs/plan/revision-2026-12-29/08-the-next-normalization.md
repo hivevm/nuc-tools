@@ -25,9 +25,9 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   So its index row does not say what it adds: the two differences from the script its review named
   (hand-off 557817ce, #296, *Unsure*). The design revision of port-template-bash took this entry
   over.
-- **API-setup-close-names-side-effects**, line 21: its *Context* says "The plan is
-  `docs/plan/port-template-bash/`.", a plan its design revision closed on 2026-12-30. The fix
-  reads "The plan was …, closed by its design revision".
+- **API-setup-close-names-side-effects** (now API-setup-close-removes-budget-list), line 21: its
+  *Context* says "The plan is `docs/plan/port-template-bash/`.", a plan its design revision closed
+  on 2026-12-30. The fix reads "The plan was …, closed by its design revision".
 
 A normalization runs only on the human's instruction, through the skill `normalize`. This ticket
 holds the list until then; the normalization deletes it.

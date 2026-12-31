@@ -14,6 +14,7 @@ pub mod bait;
 pub mod branch;
 pub mod gate;
 pub mod sources;
+pub mod template;
 pub mod upgrade;
 
 use std::fs;
@@ -469,6 +470,20 @@ pub fn id(key: &str) -> String {
 pub fn cat_id(category: &str, slug: &str) -> String {
     format!("{category}-{slug}")
 }
+
+/// The copies of template release v0.18.0 of the `NUC-` ADRs whose clauses the table of moved
+/// clauses names, each by its identifier, as the tag holds them
+/// (API-citations-name-the-clause-home §12).
+pub const TEMPLATE_COPIES: [(&str, &str); 2] = [
+    (
+        "NUC-rule-text-is-budgeted",
+        include_str!("NUC-rule-text-is-budgeted.v0-18-0"),
+    ),
+    (
+        "NUC-releases-are-semver-tags",
+        include_str!("NUC-releases-are-semver-tags.v0-18-0"),
+    ),
+];
 
 /// A line of a marker that cites the identifiers, assembled for the same reason.
 pub fn mark(ids: &str) -> String {

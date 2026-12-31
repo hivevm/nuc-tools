@@ -1101,6 +1101,51 @@ mod stand_in {
         }
     }
 
+    /// review-binding passes the template's removal of an accepted `NUC-` ADR with its line of
+    /// `docs/budget.txt`: no mixed commit is listed, the first headline counts no finding for it,
+    /// and the sensor exits 0. A removal beside the correction of another ADR that keeps the
+    /// removed ADR's line is listed.
+    /// Verifies: API-review-binding-passes-adr-removal
+    #[test]
+    fn review_binding_passes_the_template_s_removal_of_an_accepted_adr() {
+        let adr = |text: &str| format!("# T\n\n- **Status:** 🟢 accepted\n\n{text}\n");
+        for (list, listed) in [
+            ("2 docs/adr/NUC-a.md\n", false),
+            ("3 docs/adr/NUC-a.md\n5 docs/adr/NUC-r.md\n", true),
+        ] {
+            let fixture = Fixture::project("removed-adr", CONFIG, README);
+            fixture
+                .write("TEMPLATE-SETUP.md", "setup\n")
+                .write("docs/adr/NUC-a.md", &adr("We will."))
+                .write("docs/adr/NUC-r.md", &adr("We will."))
+                .write(
+                    "docs/budget.txt",
+                    "2 docs/adr/NUC-a.md\n5 docs/adr/NUC-r.md\n",
+                )
+                .commit("accepted");
+            fixture.git(&["switch", "-q", "-c", "b"]);
+            fixture.git(&["rm", "-q", "docs/adr/NUC-r.md"]);
+            if listed {
+                fixture.write("docs/adr/NUC-a.md", &adr("We will, corrected."));
+            }
+            fixture.write("docs/budget.txt", list).commit("a removal");
+            let output = fixture.nuc(&["sense", "review-binding"]);
+            assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+            let out = stdout(&output);
+            assert_eq!(out.contains("mixing ADR text"), listed, "{list}: {out}");
+            if !listed {
+                assert_eq!(out.lines().count(), 1, "{out}");
+                assert!(
+                    out.ends_with(
+                        "bound only by a hand-off commit with the trailers Reviewed-tree and \
+                         Reviewed-base (AGENTS.md, section 5).\n"
+                    ),
+                    "{out}"
+                );
+            }
+        }
+    }
+
     /// review-binding reads `git rev-parse <commit>~1^{tree}` as naming nothing where it exits
     /// other than 0, whatever it wrote: a hand-off commit whose parent's tree git writes and then
     /// fails on is read as one that changes files, and binds nothing.

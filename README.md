@@ -279,7 +279,7 @@ risky = [".github/", "src/core/**"]
   answers `nuc explain <ADR>`, not a clause. An ADR that names only sensors is not held yet. A
   successor that keeps the clause numbers, such as `NUC-hooks-and-index-run-nuc`, answers as the
   ADR it supersedes for the clauses they share, and where a tree holds its file the findings cite it
-  ([API-citations-follow-the-clause-home](docs/adr/API-citations-follow-the-clause-home.md)).
+  ([API-citations-name-the-clause-home](docs/adr/API-citations-name-the-clause-home.md)).
 - `nuc gate [--changed] [--verbose] [--findings] [--only <label>]`, or `nuc gate [--verbose]
   [--findings] --ci <target> <base> <head>`, runs the list `nuc` carries for the template release
   the README names, the checks of the last runner in their order under its labels
@@ -490,7 +490,7 @@ risky = [".github/", "src/core/**"]
   read. It writes one empty commit, prints `handoff: <commit>`, runs no hook, and pushes nothing
   ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-merges-rules-and-setup](docs/adr/API-upgrade-merges-rules-and-setup.md)). On a
+  ([API-upgrade-deletes-the-budget-list](docs/adr/API-upgrade-deletes-the-budget-list.md)). On a
   branch of its own, with a clean working tree, fetch the release the README's `Template release`
   line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -507,7 +507,7 @@ risky = [".github/", "src/core/**"]
   decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
   both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
   lacks, but none in a hook the blob list of the release or of the plan pins
-  ([API-upgrade-merges-rules-and-setup](docs/adr/API-upgrade-merges-rules-and-setup.md)), and the
+  ([API-upgrade-deletes-the-budget-list](docs/adr/API-upgrade-deletes-the-budget-list.md)), and the
   notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
   file the release does not have, sources by `source` or `.` stays, and each line that sources it
   is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`, `||`, or `;`,
@@ -544,7 +544,7 @@ risky = [".github/", "src/core/**"]
 - `nuc setup --open|--close [--repo <path>]` does the template setup's two acts that the
   template's setup scripts of v0.18.0 did, the core's part and then the GitHub adapter's where the
   tree holds `.github/`
-  ([API-setup-close-names-side-effects](docs/adr/API-setup-close-names-side-effects.md)). It
+  ([API-setup-close-removes-budget-list](docs/adr/API-setup-close-removes-budget-list.md)). It
   refuses a tree that still ships `.agents/skills/setup-project/setup.sh` or
   `.github/scripts/setup.sh`, naming each, with `[setup/<mode>:script]`. `--open` changes nothing
   and lists, one line each, what the setup still leaves open: the findings of `docs/` and of each
@@ -583,10 +583,11 @@ risky = [".github/", "src/core/**"]
   `unwritable`, having written nothing.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.16.0, v0.17.0, and v0.18.0, the newest it knows; v0.18.0 from
-0.16.5 on. From 0.16.2 on, the gate holds v0.17.0 to a list of its own, and v0.18.0 to the same: the
-list of v0.16.0 without `docs/check-lists`, which reports nothing on a tree without the runner, so
-its line no longer names the rule as left off whether `nuc.toml` names it or not
+`nuc` decides the template releases v0.16.0, v0.17.0, v0.18.0, and v0.19.0, the newest it knows;
+v0.18.0 from 0.16.5 on, v0.19.0 from 0.16.11 on. From 0.16.2 on, the gate holds v0.17.0 to a list of
+its own, and v0.18.0 and v0.19.0 to the same: the list of v0.16.0 without `docs/check-lists`, which
+reports nothing on a tree without the runner, so its line no longer names the rule as left off
+whether `nuc.toml` names it or not
 ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md), clause 8). It
 checks a tree that names a later release, or `unreleased`, as the newest
 ([API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). That is its floor: every command refuses

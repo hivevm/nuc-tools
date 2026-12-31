@@ -30,10 +30,13 @@ pub const SENSOR: Sensor = Sensor {
                   `Reviewed-tree:` and `Reviewed-base:`. It reports whether the review still binds \
                   the head, the commits that change the tree after the reviewed one, the merges \
                   between the base and the head, and each commit that changes the text of an ADR \
-                  together with another path.",
+                  together with another path. The template's correction of its own accepted `NUC-` \
+                  ADRs with their lines of the budget list is not listed, the removal of such an \
+                  ADR with its line among them.",
     decides: &[
         "NUC-decisions-are-proposed-then-accepted §4",
         "OPS-template-corrects-in-place §1",
+        "API-review-binding-passes-adr-removal",
         "NUC-main-only-via-pr §5",
         "NUC-main-only-via-pr §8",
     ],
@@ -209,7 +212,9 @@ fn held(repo: &mut dyn Repo, commit: &str) -> Result<bool, Refusal> {
 /// Whether the commit is the template repository's correction of the ADRs `texts`, as
 /// `is_correction` of the bash decides it: its tree holds
 /// `TEMPLATE-SETUP.md`, each ADR is a `NUC-` ADR accepted before the commit and after it, and the
-/// lines of the budget it changes are theirs.
+/// lines of the budget it changes are theirs. An ADR the commit removes, its path no entry of the
+/// commit's tree, counts as corrected where it was accepted before the commit and the budget's
+/// patch deletes a line of its path and adds none (API-review-binding-passes-adr-removal).
 fn is_correction(
     repo: &mut dyn Repo,
     commit: &str,
@@ -220,6 +225,7 @@ fn is_correction(
         return Ok(false);
     }
     let mut theirs: Vec<&[u8]> = Vec::new();
+    let mut removed: Vec<&[u8]> = Vec::new();
     for path in texts {
         let Some(name) = std::str::from_utf8(path)
             .ok()
@@ -227,27 +233,45 @@ fn is_correction(
         else {
             return Ok(false);
         };
-        for rev in [format!("{commit}~1"), commit.to_owned()] {
-            let text = repo.file(&rev, name)?.unwrap_or_default();
-            let status = bash::sed_lines(&text)
-                .into_iter()
-                .find(|line| line.starts_with(b"- **Status:**"));
-            if !status.is_some_and(|line| bash::contains(line, "🟢".as_bytes())) {
-                return Ok(false);
-            }
+        if !accepted(repo.file(&format!("{commit}~1"), name)?.as_deref()) {
+            return Ok(false);
+        }
+        match repo.file(commit, name)? {
+            Some(text) if accepted(Some(&text)) => {}
+            Some(_) => return Ok(false),
+            // A path the commit keeps as another kind of entry counts as kept, without a Status.
+            None if repo.exists(&format!("{commit}:{name}"))? => return Ok(false),
+            None => removed.push(path),
         }
         theirs.push(path);
     }
     let patch = repo.patch(commit, &[budget])?;
     let mut hunk = false;
+    let mut deleted: Vec<&[u8]> = Vec::new();
     for line in bash::awk_lines(&patch) {
         if line.starts_with(b"@@ ") {
             hunk = true;
-        } else if hunk && !budget_line(line).is_some_and(|path| theirs.contains(&path)) {
-            return Ok(false);
+        } else if hunk {
+            let Some(path) = budget_line(line).filter(|path| theirs.contains(path)) else {
+                return Ok(false);
+            };
+            if removed.contains(&path) {
+                if line.starts_with(b"+") {
+                    return Ok(false);
+                }
+                deleted.push(path);
+            }
         }
     }
-    Ok(true)
+    Ok(removed.iter().all(|path| deleted.contains(path)))
+}
+
+/// Whether the text holds a Status line, as the bash's sed reads the first, that holds 🟢.
+fn accepted(text: Option<&[u8]>) -> bool {
+    bash::sed_lines(text.unwrap_or_default())
+        .into_iter()
+        .find(|line| line.starts_with(b"- **Status:**"))
+        .is_some_and(|line| bash::contains(line, "🟢".as_bytes()))
 }
 
 /// Whether the path is a `NUC-` ADR whose name holds letters, digits, `_`, and `-` alone, as every

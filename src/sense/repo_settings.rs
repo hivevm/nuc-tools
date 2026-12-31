@@ -17,7 +17,12 @@ pub const SENSOR: Sensor = Sensor {
               from Repository settings of CONTRIBUTING.md, and exits 0 whatever differs. \
               Without gh on the PATH, or where gh resolves no repository, it is not decided. A \
               tree without .github/ reports nothing. It takes no --require.",
-    decides: &["API-sensors-ported-settings-read-inside"],
+    // NUC-main-only-via-pr §7 is the clause the template's self-test of the script cited up to
+    // v0.18.0, and the one v0.19.0 names `nuc sense repo-settings` for in its Enforcement.
+    decides: &[
+        "API-sensors-ported-settings-read-inside",
+        "NUC-main-only-via-pr §7",
+    ],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[GH, REPO, "file", "git", super::RELEASE, super::FLOOR],

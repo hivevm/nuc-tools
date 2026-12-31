@@ -1,6 +1,6 @@
 # API-upgrade-merges-rules-and-setup: `nuc upgrade <tag>` takes up a template release from v0.16.0 on into the working tree, from the old release, the new release, and the project's `HEAD`, writing what three trees decide and listing every other change as a finding
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-upgrade-deletes-the-budget-list
 - **Date:** 2026-12-28
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc upgrade` command, its source in the shell and in the core, the template tags it reads, the files it writes and deletes, the `rules` array and the `minimum` of `nuc.toml` it merges, the `[[check]]` tables of `nuc.toml` it edits, the hooks' blob list it writes, its `upgrade/` rules and keys, and its refusals, the paths of the template's own plan and backlog it leaves out, and the setup parts it leaves out of a tree without `TEMPLATE-SETUP.md`

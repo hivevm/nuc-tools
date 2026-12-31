@@ -361,3 +361,32 @@ fn two_fixtures_of_a_release_s_name_get_siblings_of_their_own() {
         assert_eq!(name, format!("{root}-outside"));
     }
 }
+
+/// The copy of template release v0.19.0 under `tests/support/v0-19-0/` holds the tree of the
+/// tag, byte for byte, each entry with its mode, and the fixture written from it commits that tree
+/// where the platform has the executable bit and links.
+/// Verifies: TEST-copies-keep-foreign-identifiers
+#[test]
+fn the_copy_of_v0_19_0_is_the_tree_of_its_tag() {
+    use support::template::{self, V0_19_0_TREE};
+    let fixture = Fixture::new("copy-v0-19-0");
+    let mut index = String::new();
+    for entry in template::entries() {
+        let blob = fixture.git_with_input(&["hash-object", "-w", "--stdin"], entry.text.as_bytes());
+        index.push_str(&format!(
+            "{} {}\t{}\n",
+            entry.mode,
+            stdout(&blob).trim(),
+            entry.path
+        ));
+    }
+    fixture.git_with_input(&["update-index", "--index-info"], index.as_bytes());
+    let tree = stdout(&fixture.git(&["write-tree"]));
+    assert_eq!(tree.trim(), V0_19_0_TREE);
+    #[cfg(unix)]
+    {
+        let written = template::v0_19_0("written-v0-19-0");
+        let tree = stdout(&written.git(&["rev-parse", "HEAD^{tree}"]));
+        assert_eq!(tree.trim(), V0_19_0_TREE);
+    }
+}

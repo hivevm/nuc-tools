@@ -877,6 +877,24 @@ fn explain_names_both_kinds_of_tree_for_the_budget_rules() {
     }
 }
 
+/// `nuc explain upgrade/file` names the deletion of the budget list from a project without
+/// `TEMPLATE-SETUP.md` at a take-up of a release without the budget ADR.
+/// Verifies: API-upgrade-deletes-the-budget-list
+#[test]
+fn explain_names_the_deletion_of_the_budget_list_by_upgrade() {
+    let fixture = Fixture::new("explain-upgrade-budget");
+    let output = fixture.nuc(&["explain", "upgrade/file"]);
+    assert_eq!(code(&output), Some(0));
+    let out = stdout(&output).replace('\n', " ");
+    assert!(
+        out.contains(
+            "in a project without TEMPLATE-SETUP.md it deletes docs/budget.txt at a take-up of a \
+             release without the budget ADR"
+        ),
+        "{out}"
+    );
+}
+
 /// The boundary rule turned on.
 fn boundary_fixture(name: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"boundary/core\"]\n";
@@ -1728,6 +1746,91 @@ fn adr_refs_passes_a_pinned_or_generated_file_that_names_an_adr_the_tree_lacks()
         stderr(&output)
     );
     assert_eq!(code(&output), Some(1));
+}
+
+/// `docs/adr-refs` passes a mention of a `NUC-` ADR moved whole, with or without a clause, in a
+/// Markdown file and in a source file, where the tree holds the file of its own `OPS-` home; a twin
+/// without that file fails each mention `unmatched` as before, also where the tree holds the home
+/// of another ADR moved whole, and a missing ADR outside the list still fails where the home is a
+/// file.
+/// Verifies: API-adrs-moved-whole-stay-named
+#[test]
+fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-refs\"]\n";
+    let hooks = nuc::explain::HOOKS_RUN_NUC;
+    let unmatched = |file: &str, line: usize, id: &str| {
+        format!(
+            "{file}:{line}: docs/adr-refs: reference '{id}' matches no ADR file in docs/adr/ \
+             [docs/adr-refs:unmatched]\n"
+        )
+    };
+    for &(adr, home) in nuc::explain::MOVED_WHOLE {
+        // The homes the tree holds: the ADR's own, those of the other ADRs moved whole, none.
+        let others: Vec<&str> = nuc::explain::MOVED_WHOLE
+            .iter()
+            .map(|&(_, other)| other)
+            .filter(|&other| other != home)
+            .collect();
+        assert!(!others.is_empty(), "another ADR is moved whole");
+        for (held, homes) in [
+            ("own", vec![home]),
+            ("others", others),
+            ("none", Vec::new()),
+        ] {
+            let fixture = Fixture::project(&format!("moved-whole-{adr}-{held}"), config, README);
+            for id in &homes {
+                fixture.write(
+                    &format!("docs/adr/{id}.md"),
+                    &format!("# {id}: x\n\n- **Status:** 🟢 accepted\n"),
+                );
+            }
+            fixture
+                .write("notes.md", &format!("# N\n\nSee {adr}.\nSee {adr} §1.\n"))
+                .write(
+                    "src/lib.rs",
+                    &format!("// See {adr} §1, §2.\n// See ({adr}).\n"),
+                );
+            let output = fixture.nuc(&["check"]);
+            if held == "own" {
+                assert_eq!(stdout(&output), "", "{home}: {}", stderr(&output));
+                assert_eq!(code(&output), Some(0), "{home}");
+                // A missing ADR outside the list fails where the home is a file.
+                fixture.write("other.md", &format!("See {hooks} §3.\n"));
+                let out = stdout(&fixture.nuc(&["check"]));
+                assert_eq!(out, unmatched("other.md", 1, hooks), "{home}");
+                continue;
+            }
+            let want = [
+                unmatched("notes.md", 3, adr),
+                unmatched("notes.md", 4, adr),
+                unmatched("src/lib.rs", 1, adr),
+                unmatched("src/lib.rs", 2, adr),
+            ]
+            .concat();
+            assert_eq!(
+                stdout(&output),
+                want,
+                "{home} ({held}): {}",
+                stderr(&output)
+            );
+            assert_eq!(code(&output), Some(1), "{home} ({held})");
+        }
+    }
+    // The rule decides by this ADR, and its explain text names the pass.
+    let fixture = references("moved-whole-explain");
+    let output = fixture.nuc(&["explain", "docs/adr-refs"]);
+    let out = stdout(&output);
+    let rule = nuc::explain::all()
+        .into_iter()
+        .find(|d| d.id == "docs/adr-refs");
+    assert!(
+        rule.is_some_and(|rule| rule.decides.contains(&"API-adrs-moved-whole-stay-named")),
+        "decides"
+    );
+    assert!(
+        out.contains("A NUC- ADR moved whole passes where docs/adr/ holds its OPS- home."),
+        "{out}"
+    );
 }
 
 /// `docs/check-tables` holds the keyed checks of `scripts/` and those of a host's subdirectory of
@@ -4571,4 +4674,37 @@ fn a_tree_of_v0_15_0_without_the_runner_reads_what_takes_the_scripts_place() {
     fixture.write("docs/budget.txt", "2 AGENTS.md\n");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
+}
+
+/// A tree of template release v0.19.0, the copy of its tag, is checked as it is checked named
+/// v0.18.0: v0.19.0 changes no check, so the list of v0.17.0 checks it, and every finding stays
+/// (API-floor-at-v0-16-0 §3, API-gate-runs-lists-per-release §8). The same holds once the setup
+/// file is deleted, where the `template-identity` rules name each placeholder left.
+/// Verifies: API-floor-at-v0-16-0, API-gate-runs-lists-per-release
+#[test]
+fn a_tree_of_v0_19_0_is_checked_as_named_v0_18_0() {
+    let fixture = support::template::v0_19_0("check-v0-19-0");
+    let line = "- **Template release:** v0.19.0";
+    let readme = std::fs::read_to_string(fixture.root().join("README.md")).expect("README");
+    assert!(readme.contains(line), "the copy names v0.19.0");
+    let named = |release: &str| {
+        fixture.write(
+            "README.md",
+            &readme.replace(line, &format!("- **Template release:** {release}")),
+        );
+        let output = fixture.nuc(&["check"]);
+        (code(&output), stdout(&output), stderr(&output))
+    };
+    let nineteen = named("v0.19.0");
+    // Where the platform makes no links, the copy writes the links of `.claude/skills/` as files,
+    // and `docs/skill-pointers:copy` names each; the comparison holds there too.
+    #[cfg(unix)]
+    assert_eq!(nineteen.0, Some(0), "{}{}", nineteen.1, nineteen.2);
+    assert_eq!(nineteen, named("v0.18.0"));
+    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("removed");
+    fixture.git(&["add", "-A"]);
+    let nineteen = named("v0.19.0");
+    assert_eq!(nineteen.0, Some(1), "{}", nineteen.2);
+    assert!(nineteen.1.contains("/template-identity:"), "{}", nineteen.1);
+    assert_eq!(nineteen, named("v0.18.0"));
 }

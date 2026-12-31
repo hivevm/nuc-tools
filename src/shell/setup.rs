@@ -1,10 +1,10 @@
 //! `nuc setup --open|--close [--repo <path>]`: the shell of the template setup's two acts
-//! (API-setup-close-names-side-effects). It finds the repository, refuses a tree that still
+//! (API-setup-close-removes-budget-list). It finds the repository, refuses a tree that still
 //! ships either setup script before it reads anything else, reads what each part decides from, runs
 //! the rules of `nuc check` in-process on a view of the tree without the setup file, and prints the
 //! core's part, then the GitHub adapter's where the tree holds `.github/`. For `--close` it reads
 //! the values the core's plan is made of, adds the adapter's plan, refuses a path of either outside
-//! the repository, and then writes both (API-setup-close-names-side-effects §9).
+//! the repository, and then writes both (API-setup-close-removes-budget-list §9).
 
 use std::env;
 use std::fs;
@@ -29,7 +29,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     };
     let root = git::toplevel(&start)?;
     // A test of existence of each script, which reads nothing
-    // (API-setup-close-names-side-effects §2): a link counts, whatever it points at.
+    // (API-setup-close-removes-budget-list §2): a link counts, whatever it points at.
     let present: Vec<&str> = [setup::SCRIPT, github::SCRIPT]
         .into_iter()
         .filter(|script| fs::symlink_metadata(root.join(script)).is_ok())
@@ -166,7 +166,17 @@ fn close_core(tree: &Tree, readme: Option<&[u8]>) -> Result<close::Plan, String>
         config: config.as_deref(),
         added: added.as_deref(),
         listing: &listing,
+        budget_adr: budget_adr(tree)?,
     })
+}
+
+/// Whether something stands at the template's budget ADR, read without following a link: a tree
+/// before the cut of v0.19.0, which keeps the budget list (API-setup-close-removes-budget-list
+/// §6). Its directory resolves inside the repository, or the close refuses (Q-12).
+fn budget_adr(tree: &Tree) -> Result<bool, String> {
+    let dir = close::BUDGET_ADR_DIR;
+    tree.resolve_inside(&tree.path(dir), &|| outside(dir))?;
+    Ok(fs::symlink_metadata(tree.path(close::BUDGET_ADR)).is_ok())
 }
 
 /// The entry at `relative` under `docs/plan` or `docs/backlog`, and each below it where it is a

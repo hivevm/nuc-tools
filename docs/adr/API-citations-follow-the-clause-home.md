@@ -1,6 +1,6 @@
 # API-citations-follow-the-clause-home: `nuc`'s own citations, and `nuc explain`, name the home of a `NUC-` clause the tree's record lacks: a successor that keeps the clause numbers, or the `OPS-` ADR a moved clause went to
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-citations-name-the-clause-home
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the tables of successors and of moved clauses in `src/explain.rs`, the move of the citations in `cited` of `src/shell/mod.rs`, the citations in the findings and refusals of the rules `nuc check` and `nuc gate` run, the citation `src/budget.rs` holds, the `decides` of each rule and sensor of a moved clause among them `src/rules/budget_list.rs`, `src/rules/budget_size.rs`, `src/rules/docs_template_release.rs`, and `src/sense/review_binding.rs`, the reading of the successors in `src/rules/traceability_coverage.rs`, `nuc explain <ADR> [§n]` for a successor or a home, and their tests

@@ -10,7 +10,7 @@ mod support;
 #[path = "contract/repo_settings.rs"]
 mod repo_settings;
 
-/// `nuc setup` on fixture repositories (API-setup-close-names-side-effects).
+/// `nuc setup` on fixture repositories (API-setup-close-removes-budget-list).
 #[path = "contract/setup.rs"]
 mod setup;
 
@@ -525,7 +525,7 @@ fn shim_keys() -> Vec<(String, String)> {
 /// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]`,
 /// `[blobs/run:<reason>]` (API-blob-lists-written-and-pinned), `[budget/run:<reason>]`
 /// (API-budget-silent-on-derived-trees), and `[setup/<mode>:<reason>]`
-/// (API-setup-close-names-side-effects).
+/// (API-setup-close-removes-budget-list).
 fn run_keys() -> Vec<(String, String)> {
     let keyed = |run: &str, reasons: &[&str]| -> Vec<(String, String)> {
         reasons
@@ -565,8 +565,8 @@ fn branch_keys() -> Vec<(String, String)> {
 
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
 /// Verifies: API-toml-minimum-rules-workflows, API-sensors-ported-settings-read-inside
-/// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
-/// Verifies: API-setup-close-names-side-effects
+/// Verifies: API-upgrade-deletes-the-budget-list, API-floor-at-v0-16-0
+/// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     assert!(
@@ -4951,7 +4951,7 @@ fn read(fixture: &Fixture, path: &str) -> String {
     std::fs::read_to_string(fixture.root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup, G-4
+/// Verifies: API-upgrade-deletes-the-budget-list, G-4
 #[test]
 fn upgrade_replaces_the_base_and_moves_the_release_line() {
     let template = two_releases();
@@ -5001,7 +5001,7 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup, G-4
+/// Verifies: API-upgrade-deletes-the-budget-list, G-4
 #[test]
 fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5062,7 +5062,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 /// read in turn, and a file only it sources stays too. A word of another form sources
 /// nothing, nor does a file without `.sh` or a script the new release has, and a file the new
 /// release keeps is no judgment.
-/// Verifies: API-upgrade-merges-rules-and-setup, G-4
+/// Verifies: API-upgrade-deletes-the-budget-list, G-4
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     let project = support::upgrade::sourced_project();
@@ -5115,7 +5115,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     );
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5148,7 +5148,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     }
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5178,7 +5178,7 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_the_mode_of_the_new_release() {
@@ -5206,7 +5206,7 @@ fn upgrade_writes_the_mode_of_the_new_release() {
     );
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     let template = two_releases();
@@ -5232,7 +5232,7 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.17.0\n");
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
     use support::upgrade::template;
@@ -5391,7 +5391,7 @@ fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
 /// A write of the plan that fails once the run has written refuses it, `write`, and names what
 /// it wrote before: here a directory the user may not write to, which `scripts/check-docs.sh`
 /// of the new release stands in.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
@@ -5422,7 +5422,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
     );
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup, G-5
+/// Verifies: API-upgrade-deletes-the-budget-list, G-5
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
@@ -5474,7 +5474,7 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
 /// the reason `old`, exit 2, and `nuc` 0.14.0 named as the release that takes it up to v0.16.0,
 /// whatever release it asks for; so is a project of v0.16.0 or of `unreleased` with the runner,
 /// with the reason `floor`. Nothing is written.
-/// Verifies: API-upgrade-merges-rules-and-setup, API-floor-at-v0-16-0
+/// Verifies: API-upgrade-deletes-the-budget-list, API-floor-at-v0-16-0
 #[test]
 fn upgrade_refuses_a_project_below_the_floor() {
     let template = two_releases();
@@ -5531,7 +5531,7 @@ fn upgrade_refuses_a_project_below_the_floor() {
     }
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup, G-5
+/// Verifies: API-upgrade-deletes-the-budget-list, G-5
 #[test]
 fn upgrade_judges_nuc_toml_before_anything_else() {
     let template = two_releases();
@@ -5615,7 +5615,7 @@ fn recut() -> (Fixture, Fixture) {
     (template, project)
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     let (gone, kept) = recut_ids();
@@ -5711,7 +5711,7 @@ fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
 /// A hook the new release's blob list pins is another repository's, which `docs/adr-refs` does
 /// not read, so its citation of a removed ADR is none; a script of the project's with the same
 /// line is one.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
     let (gone, _) = recut_ids();
@@ -5735,7 +5735,7 @@ fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
 
 /// A file marked `linguist-generated` is still read for `upgrade/citation`, since `docs/adr-refs`
 /// reads it for an identifier that matches no ADR, which a removed ADR becomes.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_lists_a_citation_in_a_file_marked_generated() {
     let (gone, _) = recut_ids();
@@ -5759,7 +5759,7 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
 /// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
 /// pins is read for no citation, though the list as the plan leaves it does not pin it.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let (gone, _) = recut_ids();
@@ -5866,7 +5866,7 @@ fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fi
 /// hooks' blob list is written by the writer of `nuc blobs` from the new release's list, each hook
 /// line with the blob of the hook written, though that list's blobs are stale, so that it names the
 /// release of the hooks and `hooks/pin` passes; it is no judgment.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
     let release = support::SHIMS_RELEASE;
@@ -5891,7 +5891,7 @@ fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
 
 /// Where the working tree settles a hook the list names into a judgment, the list is not written by
 /// its hooks; where it settles the list itself into one, its own file stays as it was.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_writes_no_hooks_list_over_a_hook_or_a_list_the_working_tree_keeps() {
     let hook = ".githooks/reference-transaction";
@@ -5974,8 +5974,8 @@ fn checks_project(name: &str, checks: &str) -> Fixture {
 /// A check an interpreter runs on a deleted file is left as it was and listed at its `[[check]]`
 /// line, past `env` too; one whose program the release deletes is dropped whole with its comment
 /// and listed on `nuc.toml`; one that names a deleted file otherwise loses it from its run; and one
-/// `nuc upgrade` cannot edit is listed (API-upgrade-merges-rules-and-setup).
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// `nuc upgrade` cannot edit is listed (API-upgrade-deletes-the-budget-list).
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
     let checks = "\n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"x.sh\", \"docs/a.md\"]\n\
@@ -6032,7 +6032,7 @@ fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
 /// Each form of `source` the ADR reads keeps the library the release deletes and lists the line
 /// that holds the word, past a separator, a keyword, a continuation, in a heredoc, in a string,
 /// and after a separator in a comment; each form it leaves sources nothing, and the library goes.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
     use support::upgrade::template;
@@ -6121,7 +6121,7 @@ fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
     }
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
     let (_template, project) = recut();
@@ -6142,7 +6142,7 @@ fn upgrade_lists_a_take_up_that_skips_a_release() {
     );
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup, G-6
+/// Verifies: API-upgrade-deletes-the-budget-list, G-6
 #[test]
 fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
     let fixture = Fixture::project("upgrade-explain", UPGRADE_TOML, README);
@@ -12833,10 +12833,98 @@ fn nuc_sense_citations_shows_an_adr_cited_by_nuc_and_refuses_unread_markers() {
     );
 }
 
-/// The numbered clauses of the Decision of the ADR `id` in this repository's `docs/adr/`, and
+/// What is wrong with an entry of a `decides`, judged against the `docs/adr/` under `root`; none
+/// where it holds. A `NUC-` half of a row of the table of moved clauses is held to its copy of
+/// v0.18.0, whatever the tree holds; every other entry names an accepted ADR of `docs/adr/` and,
+/// where it names a clause, a numbered clause of its Decision.
+fn entry_wrong(root: &std::path::Path, entry: &str) -> Option<String> {
+    let (id, clause) = match entry.split_once(" §") {
+        Some((id, n)) => (id, Some(n.parse::<u32>().expect("a number"))),
+        None => (entry, None),
+    };
+    if let Some(row) = nuc::explain::MOVED
+        .iter()
+        .find(|row| row.adr == id && Some(row.clause) == clause)
+    {
+        let copy = support::TEMPLATE_COPIES.iter().find(|(adr, _)| *adr == id);
+        return (!copy.is_some_and(|(_, copy)| nuc::explain::holds_clause(copy.as_bytes(), row)))
+            .then(|| {
+                format!(
+                    "no copy of v0.18.0 holds clause {} as '{}'",
+                    row.clause, row.title
+                )
+            });
+    }
+    // The old ADR of a successor reads as the successor this record holds
+    // (API-citations-name-the-clause-home).
+    let id = successor_of(id);
+    match clauses_of(root, id) {
+        None => Some(format!("no file docs/adr/{id}.md")),
+        Some((_, false)) => Some("not accepted".to_owned()),
+        Some((numbers, true)) => clause
+            .is_some_and(|n| !numbers.contains(&n))
+            .then(|| "no such clause".to_owned()),
+    }
+}
+
+/// A `NUC-` half of `decides` with a row of the table of moved clauses passes by its copy on a tree
+/// without its file, and one without a row fails as before.
+/// Verifies: API-citations-name-the-clause-home §11
+#[test]
+fn a_nuc_half_of_decides_is_held_to_its_row_and_its_copy() {
+    let fixture = Fixture::new("decides-moved-row");
+    let empty = fixture.root();
+    std::fs::create_dir_all(empty.join("docs/adr")).expect("created");
+    let row = &nuc::explain::MOVED[0];
+    assert_eq!(
+        entry_wrong(empty, &format!("{} §{}", row.adr, row.clause)),
+        None
+    );
+    let id = row.adr;
+    for entry in [format!("{id} §{}", row.clause + 1), id.to_owned()] {
+        assert_eq!(
+            entry_wrong(empty, &entry),
+            Some(format!("no file docs/adr/{id}.md")),
+            "{entry}"
+        );
+    }
+}
+
+/// The test of the template copies in `src/explain.rs` includes the copies of v0.18.0 under
+/// `tests/support/`, the same files the contract of `decides` reads, and no file of `docs/adr/`;
+/// each copy names only ADRs the tree holds or ADRs moved whole.
+/// Verifies: API-citations-name-the-clause-home §12
+#[test]
+fn the_template_copies_are_read_from_tests_support() {
+    let source = std::fs::read_to_string("src/explain.rs").expect("read");
+    let included: Vec<&str> = source
+        .split("include_bytes!(\"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('"').map(|(path, _)| path))
+        .collect();
+    let want: Vec<String> = support::TEMPLATE_COPIES
+        .iter()
+        .map(|(adr, _)| format!("../tests/support/{adr}.v0-18-0"))
+        .collect();
+    assert_eq!(included, want);
+    // A copy names only ADRs the tree holds or ADRs moved whole.
+    let id = regex::Regex::new(r"[A-Z]{2,5}-[a-z0-9]+(?:-[a-z0-9]+)+").expect("pattern");
+    for (adr, copy) in support::TEMPLATE_COPIES {
+        for found in id.find_iter(copy) {
+            let named = found.as_str();
+            let moved = nuc::explain::MOVED_WHOLE.iter().any(|(a, _)| *a == named);
+            assert!(
+                moved || std::path::Path::new(&format!("docs/adr/{named}.md")).is_file(),
+                "{adr}: {named}"
+            );
+        }
+    }
+}
+
+/// The numbered clauses of the Decision of the ADR `id` in the `docs/adr/` under `root`, and
 /// whether it is accepted; none where it has no file.
-fn clauses_of(id: &str) -> Option<(Vec<u32>, bool)> {
-    let text = std::fs::read_to_string(format!("docs/adr/{id}.md")).ok()?;
+fn clauses_of(root: &std::path::Path, id: &str) -> Option<(Vec<u32>, bool)> {
+    let text = std::fs::read_to_string(root.join(format!("docs/adr/{id}.md"))).ok()?;
     let accepted = text
         .lines()
         .any(|line| line.starts_with("- **Status:** 🟢 accepted"));
@@ -12871,21 +12959,8 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
     let mut wrong = Vec::new();
     for decider in nuc::explain::all() {
         for entry in decider.decides {
-            let (id, clause) = match entry.split_once(" §") {
-                Some((id, n)) => (id, Some(n.parse::<u32>().expect("a number"))),
-                None => (*entry, None),
-            };
-            // The old ADR of a successor reads as the successor this record holds
-            // (API-citations-follow-the-clause-home).
-            let id = successor_of(id);
-            match clauses_of(id) {
-                None => wrong.push(format!("{}: {entry}: no file docs/adr/{id}.md", decider.id)),
-                Some((_, false)) => wrong.push(format!("{}: {entry}: not accepted", decider.id)),
-                Some((numbers, true)) => {
-                    if clause.is_some_and(|n| !numbers.contains(&n)) {
-                        wrong.push(format!("{}: {entry}: no such clause", decider.id));
-                    }
-                }
+            if let Some(why) = entry_wrong(std::path::Path::new("."), entry) {
+                wrong.push(format!("{}: {entry}: {why}", decider.id));
             }
         }
         for found in cite.captures_iter(decider.explain) {
@@ -12903,7 +12978,7 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
 /// A finding cites `NUC-hooks-and-index-run-nuc` in place of its old ADR where the tree's
 /// `docs/adr/` holds its file, and the old ADR where it does not; `nuc explain` of the successor
 /// answers as the old ADR for the clauses they share and exits 2 beyond them.
-/// Verifies: API-citations-follow-the-clause-home, G-6
+/// Verifies: API-citations-name-the-clause-home, G-6
 #[test]
 fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
     let (old, new, last) = nuc::explain::SUCCESSORS[0];
@@ -12948,7 +13023,7 @@ fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
 /// Where the tree holds the successor's file, a finding that quotes a citation of the old ADR from
 /// the tree quotes it as the line holds it: `docs/adr-refs` names the old identifier and its
 /// successor, never the successor twice.
-/// Verifies: API-citations-follow-the-clause-home
+/// Verifies: API-citations-name-the-clause-home
 #[test]
 fn a_finding_quotes_the_old_citation_the_tree_holds() {
     let (old, new, _) = nuc::explain::SUCCESSORS[0];
@@ -12994,7 +13069,7 @@ fn a_finding_quotes_the_old_citation_the_tree_holds() {
     );
 }
 
-/// The home of NUC-rule-text-is-budgeted, which clause 4 of API-citations-follow-the-clause-home
+/// The home of NUC-rule-text-is-budgeted, which clause 4 of API-citations-name-the-clause-home
 /// moves whole.
 const BUDGET_HOME: &str = "OPS-template-rule-text-is-budgeted";
 
@@ -13046,7 +13121,7 @@ fn agents_over(cite: &str) -> String {
 /// On a tree of template release v0.18.0, each finding of the budget rules is what nuc 0.16.9
 /// prints, byte for byte, the citation of NUC-rule-text-is-budgeted kept (a pin); so on a tree
 /// without the base list, the trees of the other contract tests.
-/// Verifies: API-citations-follow-the-clause-home §5, API-citations-follow-the-clause-home §6
+/// Verifies: API-citations-name-the-clause-home §5, API-citations-name-the-clause-home §6
 #[test]
 fn the_budget_findings_of_a_v0_18_0_tree_are_those_of_0_16_9() {
     let id = cat_id("NUC", "rule-text-is-budgeted");
@@ -13076,7 +13151,7 @@ fn the_budget_findings_of_a_v0_18_0_tree_are_those_of_0_16_9() {
 
 /// On a twin without NUC-rule-text-is-budgeted, each budget finding cites its `OPS-` home, and an
 /// item path that names the `NUC-` file stays as it is.
-/// Verifies: API-citations-follow-the-clause-home §6
+/// Verifies: API-citations-name-the-clause-home §6
 #[test]
 fn a_budget_finding_cites_the_home_where_the_tree_lacks_the_adr() {
     let id = cat_id("NUC", "rule-text-is-budgeted");
@@ -13101,10 +13176,51 @@ fn a_budget_finding_cites_the_home_where_the_tree_lacks_the_adr() {
     );
 }
 
+/// `nuc budget --lower` prints its rises in the form `budget/size` gives them, the citation moved
+/// as `nuc check` moves it: on a twin without NUC-rule-text-is-budgeted a rise left cites its
+/// `OPS-` home and the run exits 1, the gone line of the ADR deleted; on the tree that holds the
+/// ADR, every byte of the standard output is what 0.16.10 prints (a pin).
+/// Verifies: API-budget-silent-on-derived-trees, API-citations-name-the-clause-home §6
+#[test]
+fn nuc_budget_lower_cites_the_home_in_force() {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let fixture = budget_release_tree("budget-lower-with-adr");
+    let output = fixture.nuc(&["budget", "--lower"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "{}\ndocs/adr/{id}.md: budget/size: 10 words over its line of 1 — a rise is the \
+             human's to accept: raise the line in docs/budget.txt and name it in the hand-off \
+             ({id}) [budget/size:over]\n",
+            agents_over(&id)
+        )
+    );
+    let fixture = budget_release_tree("budget-lower-without-adr");
+    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
+    let output = fixture.nuc(&["budget", "--lower"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), format!("{}\n", agents_over(BUDGET_HOME)));
+    assert_eq!(budget_list(&fixture), "1 AGENTS.md\n");
+    // A refusal keeps its key and its words.
+    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("the setup goes");
+    let output = fixture.nuc(&["budget", "--lower"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).ends_with(
+            "TEMPLATE-SETUP.md: not found — docs/budget.txt is the template's, which a take-up of \
+             a release replaces in a project — not decided [budget/run:template]\n"
+        ),
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// A twin whose NUC-rule-text-is-budgeted holds clause 1 under another title, or the title under
 /// another number, or the title outside its Decision, holds no clause, and the finding cites the
 /// home; one whose file is no UTF-8, or cannot be read, keeps the `NUC-` citation.
-/// Verifies: API-citations-follow-the-clause-home §5
+/// Verifies: API-citations-name-the-clause-home §5
 #[test]
 fn a_budget_finding_cites_the_home_where_the_clause_is_not_held() {
     let id = cat_id("NUC", "rule-text-is-budgeted");
@@ -13162,7 +13278,7 @@ fn a_budget_finding_cites_the_home_where_the_clause_is_not_held() {
 
 /// A file of NUC-rule-text-is-budgeted that cannot be read, here a directory in its place, counts
 /// as holding the clause, so the finding keeps its citation.
-/// Verifies: API-citations-follow-the-clause-home §5
+/// Verifies: API-citations-name-the-clause-home §5
 #[test]
 fn an_unreadable_budget_adr_keeps_the_nuc_citation() {
     let id = cat_id("NUC", "rule-text-is-budgeted");
@@ -13183,7 +13299,7 @@ fn an_unreadable_budget_adr_keeps_the_nuc_citation() {
 
 /// `nuc explain` with NUC-rule-text-is-budgeted §1, and with its home's clause 1, lists both budget
 /// rules with their keys, the same lines.
-/// Verifies: API-citations-follow-the-clause-home §8
+/// Verifies: API-citations-name-the-clause-home §8
 #[test]
 fn nuc_explain_lists_the_budget_rules_under_either_home() {
     let fixture = Fixture::new("explain-budget-homes");
@@ -13208,7 +13324,7 @@ fn nuc_explain_lists_the_budget_rules_under_either_home() {
 
 /// `nuc explain` lists `docs/template-release` with its keys under the home of clause 8 of the
 /// release ADR, as under that clause.
-/// Verifies: API-citations-follow-the-clause-home §8
+/// Verifies: API-citations-name-the-clause-home §8
 #[test]
 fn nuc_explain_lists_the_release_rule_under_either_home() {
     let fixture = Fixture::new("explain-release-homes");
@@ -13237,7 +13353,7 @@ const MIXED_HEADLINE: &str = "Review binding sensor: 1 commit mixing ADR text wi
 /// `review-binding` keeps citing NUC-decisions-are-proposed-then-accepted §4 byte for byte, on a
 /// template tree with the base list and without the file of that ADR as on a tree with neither,
 /// and names no `OPS-` home of its third bullet (a pin).
-/// Verifies: API-citations-follow-the-clause-home §9
+/// Verifies: API-citations-name-the-clause-home §9
 #[cfg(unix)]
 #[test]
 fn review_binding_keeps_citing_the_clause_of_the_moved_bullet() {
@@ -13268,7 +13384,7 @@ fn review_binding_keeps_citing_the_clause_of_the_moved_bullet() {
 /// `nuc explain` with the `OPS-` home of the moved bullet of
 /// NUC-decisions-are-proposed-then-accepted §4 lists `nuc sense review-binding`, as `nuc explain`
 /// with the `NUC-` clause does.
-/// Verifies: API-citations-follow-the-clause-home §9
+/// Verifies: API-citations-name-the-clause-home §9
 #[test]
 fn nuc_explain_lists_review_binding_under_the_home_of_the_moved_bullet() {
     let fixture = Fixture::new("explain-moved-bullet");
@@ -13288,7 +13404,7 @@ fn nuc_explain_lists_review_binding_under_the_home_of_the_moved_bullet() {
 }
 
 /// Each decider of a moved bullet of a clause that stays, by its ID, with the `NUC-` clause and
-/// the bullet's `OPS-` home (API-citations-follow-the-clause-home §9).
+/// the bullet's `OPS-` home (API-citations-name-the-clause-home §9).
 const MOVED_BULLETS: &[(&str, &str, &str)] = &[(
     "review-binding",
     "NUC-decisions-are-proposed-then-accepted §4",
@@ -13298,8 +13414,8 @@ const MOVED_BULLETS: &[(&str, &str, &str)] = &[(
 /// Each rule and each sensor whose `decides` names a moved clause of `nuc::explain::MOVED` names
 /// its `OPS-` home too, and each that names the home names the `NUC-` clause; each decider of a
 /// moved bullet names both.
-/// Verifies: API-citations-follow-the-clause-home §8, API-citations-follow-the-clause-home §11
-/// Verifies: API-citations-follow-the-clause-home §9
+/// Verifies: API-citations-name-the-clause-home §8, API-citations-name-the-clause-home §11
+/// Verifies: API-citations-name-the-clause-home §9
 #[test]
 fn a_rule_that_decides_a_moved_clause_names_both_homes() {
     let mut wrong = Vec::new();
@@ -13335,7 +13451,7 @@ fn a_rule_that_decides_a_moved_clause_names_both_homes() {
 }
 
 /// The home of NUC-releases-are-semver-tags §8, which clause 4 of
-/// API-citations-follow-the-clause-home names.
+/// API-citations-name-the-clause-home names.
 const RELEASES_HOME: &str = "OPS-template-cuts-its-releases";
 
 /// A template tree of release v0.17.0 on main, whose change moves the release line to v0.18.0
@@ -13382,7 +13498,7 @@ fn proposed_on_a_moved_line(cite: &str) -> String {
 
 /// On a tree of template release v0.18.0 with a proposed `NUC-` ADR and a moved release line, the
 /// finding is what nuc 0.16.9 prints, byte for byte (a pin); so on a tree without the base list.
-/// Verifies: API-citations-follow-the-clause-home §5
+/// Verifies: API-citations-name-the-clause-home §5
 #[test]
 fn the_release_line_finding_of_a_v0_18_0_tree_is_that_of_0_16_9() {
     let id = cat_id("NUC", "releases-are-semver-tags");
@@ -13398,7 +13514,7 @@ fn the_release_line_finding_of_a_v0_18_0_tree_is_that_of_0_16_9() {
 
 /// On a twin without clause 8 under its title, or without the file, the finding cites the
 /// `OPS-` home's clause 4.
-/// Verifies: API-citations-follow-the-clause-home §5
+/// Verifies: API-citations-name-the-clause-home §5
 #[test]
 fn the_release_line_finding_cites_the_home_where_the_tree_lacks_clause_8() {
     let id = cat_id("NUC", "releases-are-semver-tags");
@@ -13424,6 +13540,53 @@ const NUC_DECIDES: &str = include_str!("contract.nuc-decides");
 /// Verifies: API-command-line-explains-clauses
 #[test]
 fn each_rule_a_nuc_adr_names_decides_that_adr() {
+    let dir = support::sources::root().join("docs/adr");
+    let mut adrs: Vec<(String, String)> = std::fs::read_dir(&dir)
+        .expect("docs/adr/ lists")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .into_string()
+                .expect("UTF-8")
+        })
+        .filter(|name| name.starts_with("NUC-") && name.ends_with(".md"))
+        .map(|name| {
+            let text = std::fs::read_to_string(dir.join(&name)).expect("the ADR reads");
+            (name.trim_end_matches(".md").to_owned(), text)
+        })
+        .collect();
+    adrs.sort();
+    let (missing, held) = undecided_namings(&adrs);
+    assert!(held > 0, "no rule named by a NUC- ADR in docs/adr/");
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
+/// The same on the `NUC-` ADRs of template release v0.19.0, the copy of its tag, which this
+/// repository takes up after nuc 0.16.11: its NUC-main-only-via-pr names `nuc sense
+/// repo-settings` in its Applies to, where v0.18.0 named the script of the template.
+/// Verifies: API-command-line-explains-clauses
+#[test]
+fn each_rule_a_nuc_adr_of_v0_19_0_names_decides_that_adr() {
+    let adrs: Vec<(String, String)> = support::template::entries()
+        .into_iter()
+        .filter_map(|entry| {
+            let name = entry.path.strip_prefix("docs/adr/")?;
+            let id = name
+                .strip_suffix(".md")
+                .filter(|id| id.starts_with("NUC-"))?;
+            Some((id.to_owned(), entry.text))
+        })
+        .collect();
+    let (missing, held) = undecided_namings(&adrs);
+    assert!(held > 0, "no rule named by a NUC- ADR of v0.19.0");
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
+/// Each rule and sensor that a `NUC-` ADR of `adrs`, each its identifier and its text, names
+/// where its `decides` lacks the ADR, but the pairs `contract.nuc-decides` excepts, and how many
+/// namings were held.
+fn undecided_namings(adrs: &[(String, String)]) -> (Vec<String>, usize) {
     let span = regex::Regex::new(r"`([a-z0-9-]+/[a-z0-9-]+)`").expect("pattern");
     // `the rules docs/adr-` or `the rules devcontainer/` names each rule the span starts.
     let prefix = regex::Regex::new(r"rules `([a-z0-9-]+/(?:[a-z0-9-]*-)?)`").expect("pattern");
@@ -13440,23 +13603,9 @@ fn each_rule_a_nuc_adr_names_decides_that_adr() {
         })
         .collect();
     let deciders = nuc::explain::all();
-    let dir = support::sources::root().join("docs/adr");
-    let mut adrs: Vec<_> = std::fs::read_dir(&dir)
-        .expect("docs/adr/ lists")
-        .map(|entry| {
-            entry
-                .expect("an entry")
-                .file_name()
-                .into_string()
-                .expect("UTF-8")
-        })
-        .filter(|name| name.starts_with("NUC-") && name.ends_with(".md"))
-        .collect();
-    adrs.sort();
     let (mut missing, mut held) = (Vec::new(), 0);
-    for name in &adrs {
-        let text = std::fs::read_to_string(dir.join(name)).expect("the ADR reads");
-        let id = name.trim_end_matches(".md");
+    for (id, text) in adrs {
+        let id = id.as_str();
         let status = text.lines().find(|l| l.starts_with("- **Status:**"));
         if status.and_then(|l| l.split_whitespace().last()) != Some("accepted") {
             continue;
@@ -13508,8 +13657,7 @@ fn each_rule_a_nuc_adr_names_decides_that_adr() {
     }
     missing.sort();
     missing.dedup();
-    assert!(held > 0, "no rule named by a NUC- ADR in docs/adr/");
-    assert!(missing.is_empty(), "{}", missing.join("\n"));
+    (missing, held)
 }
 
 /// An ADR that only a sensor decides lists that sensor, and its clause does too, instead of exiting
@@ -13638,7 +13786,7 @@ fn upgrade_setup_fixture(name: &str, minimum_new: &str, minimum_own: &str) -> su
 /// the rule it adds, the project's own rule, and without the rule the project turned off. In a
 /// project without `TEMPLATE-SETUP.md` it writes and deletes no setup part, and lists each the
 /// release adds or changes as `upgrade/file:setup`; one the release deletes stays unlisted.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_merges_the_rules_and_leaves_the_setup_parts_out() {
     let project = upgrade_setup_fixture("upgrade-rules-setup", "0.15.0", "0.0.0");
@@ -13676,9 +13824,194 @@ fn upgrade_merges_the_rules_and_leaves_the_setup_parts_out() {
     );
 }
 
+/// A take-up from v0.18.0 to v0.19.0 of the budget list: the template's v0.18.0 holds its budget
+/// ADR and the list `lists[0]`; its v0.19.0 holds the list `lists[1]`, and the budget ADR where
+/// `adr` says so. The project, derived from v0.18.0, holds the budget ADR, the list `lists[2]`,
+/// and `TEMPLATE-SETUP.md` where `set_up` says so; `prepare` changes it before its commit. Each
+/// list is its text, none where the tree has none.
+fn upgrade_budget_fixture(
+    name: &str,
+    lists: [Option<&str>; 3],
+    adr: bool,
+    set_up: bool,
+    prepare: impl FnOnce(&Fixture),
+) -> Fixture {
+    use support::upgrade::template;
+    let budget_adr = format!("docs/adr/{}.md", cat_id("NUC", "rule-text-is-budgeted"));
+    let list = "docs/budget.txt";
+    let readme = "# NUC\n\n- **Template release:** v0.18.0 — this release.\n";
+    let mut first = vec![
+        ("README.md", Some(readme)),
+        (budget_adr.as_str(), Some("# The budget\n")),
+    ];
+    first.extend(lists[0].map(|text| (list, Some(text))));
+    let mut second = vec![("AGENTS.md", Some("# Agents v0.19.0\n"))];
+    if !adr {
+        second.push((budget_adr.as_str(), None));
+    }
+    match (lists[0], lists[1]) {
+        (_, Some(text)) => second.push((list, Some(text))),
+        (Some(_), None) => second.push((list, None)),
+        (None, None) => {}
+    }
+    let template = template(&[("v0.18.0", &first), ("v0.19.0", &second)]);
+    let project = Fixture::project(
+        name,
+        UPGRADE_TOML,
+        "# Project\n\n- **Template release:** v0.18.0\n",
+    );
+    project.write(&budget_adr, "# The budget\n");
+    if let Some(text) = lists[2] {
+        project.write(list, text);
+    }
+    if set_up {
+        project.write("TEMPLATE-SETUP.md", "# Set up\n");
+    }
+    prepare(&project);
+    project.commit("Take up v0.18.0");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, &template, "v0.18.0");
+    fetch_release(&project, &template, "v0.19.0");
+    project
+}
+
+/// In a tree without `TEMPLATE-SETUP.md`, a take-up to a release without the budget ADR deletes
+/// the budget list whatever the releases hold, writes none where the project has none, and lists
+/// it only where an own script sources it or a link stands there; the summary counts the deletion.
+/// Verifies: API-upgrade-deletes-the-budget-list, G-4
+#[test]
+fn upgrade_deletes_the_budget_list_at_a_release_without_the_budget_adr() {
+    let (one, two, own) = (
+        Some("AGENTS.md 1\n"),
+        Some("AGENTS.md 2\n"),
+        Some("own 3\n"),
+    );
+    // Each case: its lists, its exit, and the count of paths deleted, the base's ADR among them.
+    let cases: [(&str, [Option<&str>; 3], i32, usize); 5] = [
+        ("kept", [one, one, one], 0, 2),
+        ("new", [one, two, two], 0, 2),
+        ("edited", [one, None, own], 0, 2),
+        ("exec", [one, one, one], 0, 2),
+        ("none", [one, two, None], 0, 1),
+    ];
+    for (case, lists, exit, deleted) in cases {
+        if case == "exec" && !cfg!(unix) {
+            continue;
+        }
+        let project = upgrade_budget_fixture(
+            &format!("upgrade-budget-{case}"),
+            lists,
+            false,
+            false,
+            |project| {
+                #[cfg(unix)]
+                if case == "exec" {
+                    support::write_script(&project.root().join("docs/budget.txt"), "AGENTS.md 1\n");
+                }
+                let _ = project;
+            },
+        );
+        if case == "exec" {
+            let mode = project.git(&["ls-files", "-s", "docs/budget.txt"]);
+            assert!(stdout(&mode).starts_with("100755 "), "{}", stdout(&mode));
+        }
+        let output = project.nuc(&["upgrade", "v0.19.0"]);
+        assert_eq!(code(&output), Some(exit), "{case}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "", "{case}");
+        assert!(
+            stderr(&output).contains(&format!(
+                "nuc upgrade v0.18.0 -> v0.19.0: 2 written, {deleted} deleted, 0 listed"
+            )),
+            "{case}: {}",
+            stderr(&output)
+        );
+        assert!(
+            std::fs::symlink_metadata(project.root().join("docs/budget.txt")).is_err(),
+            "{case}"
+        );
+    }
+}
+
+/// An own script that sources the budget list keeps it, and its line is listed as
+/// `upgrade/file:sourced`; a link at the list is listed as `upgrade/file:link` and stays.
+/// Verifies: API-upgrade-deletes-the-budget-list, G-4
+#[test]
+fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
+    let one = Some("AGENTS.md 1\n");
+    let project = upgrade_budget_fixture(
+        "upgrade-budget-sourced",
+        [one, one, one],
+        false,
+        false,
+        |project| {
+            project.write("scripts/own.sh", "set -e\nsource docs/budget.txt\n");
+        },
+    );
+    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert_eq!(out.lines().count(), 1, "{out}");
+    assert_eq!(
+        out,
+        "scripts/own.sh:2: upgrade/file: sources docs/budget.txt, which nuc upgrade deletes at the \
+         take-up of v0.19.0; nuc upgrade keeps it: keep it as the project's own, or change the \
+         script [upgrade/file:sourced]\n"
+    );
+    assert_eq!(read(&project, "docs/budget.txt"), "AGENTS.md 1\n");
+    if !cfg!(unix) {
+        return;
+    }
+    let project = upgrade_budget_fixture(
+        "upgrade-budget-link",
+        [one, one, None],
+        false,
+        false,
+        |project| {
+            project.write("docs/counts.txt", "AGENTS.md 1\n");
+            #[cfg(unix)]
+            std::os::unix::fs::symlink("counts.txt", project.root().join("docs/budget.txt"))
+                .expect("the link");
+        },
+    );
+    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(
+        out.starts_with("docs/budget.txt: upgrade/file: ")
+            && out.trim_end().ends_with("[upgrade/file:link]")
+            && out.lines().count() == 1,
+        "{out}"
+    );
+    assert!(
+        std::fs::symlink_metadata(project.root().join("docs/budget.txt"))
+            .is_ok_and(|meta| meta.is_symlink())
+    );
+}
+
+/// A take-up to a release that still holds the budget ADR replaces a kept list, as before; in a
+/// tree with `TEMPLATE-SETUP.md`, the list is decided as every other path, at a release without
+/// the budget ADR too.
+/// Verifies: API-upgrade-deletes-the-budget-list
+#[test]
+fn upgrade_replaces_the_budget_list_before_the_cut_and_in_the_setup() {
+    let (one, two) = (Some("AGENTS.md 1\n"), Some("AGENTS.md 2\n"));
+    for (case, adr, set_up) in [("adr", true, false), ("setup", false, true)] {
+        let project = upgrade_budget_fixture(
+            &format!("upgrade-budget-before-{case}"),
+            [one, two, one],
+            adr,
+            set_up,
+            |_| {},
+        );
+        let output = project.nuc(&["upgrade", "v0.19.0"]);
+        assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+        assert_eq!(read(&project, "docs/budget.txt"), "AGENTS.md 2\n", "{case}");
+    }
+}
+
 /// `minimum` merges as one value: where only one side changed it, that side's value stands; where
 /// both changed it to different values, the project's stays and its line is judged `both`.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_merges_the_minimum_as_one_value() {
     let merged = ["docs/links", "docs/adr-refs", "shell/mode"];
@@ -13722,7 +14055,7 @@ fn upgrade_merges_the_minimum_as_one_value() {
 /// still written, and a comment on a kept rule's line stays. A setup table the release adds is
 /// listed as `upgrade/file:setup` in a tree without `TEMPLATE-SETUP.md`, and written with the setup
 /// parts in a tree with it.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_template_setup() {
     use support::upgrade::template;
@@ -13794,7 +14127,7 @@ fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_te
 /// In a tree with `TEMPLATE-SETUP.md` whose `nuc.toml` rest is the old release's, the merged file
 /// is the new release's text: a setup table the release adds is written, and a citation of a
 /// `NUC-` ADR the release drops, which only the project's old text named, is no finding.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
     use support::upgrade::template;
@@ -13851,7 +14184,7 @@ fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
 
 /// A project whose `rules` array holds two rules on one line is out of the merge's form: its
 /// `nuc.toml` is decided as every other path, and the judgment says why its rules were not merged.
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-deletes-the-budget-list
 #[test]
 fn upgrade_says_why_a_nuc_toml_out_of_the_form_is_not_merged() {
     use support::upgrade::template;

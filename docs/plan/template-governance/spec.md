@@ -55,7 +55,7 @@ its maintainer merges them.
   NUC-template-learns-from-projects §4 and §6. Both clauses stay, so these rules do not change.
   This shrinks the list of step 5 of #300.
 - The table of successors in the explain module moves a citation to a successor that keeps the
-  clause numbers (API-citations-follow-the-clause-home §1). Before ticket 04 it knew no clause
+  clause numbers (API-citations-name-the-clause-home §1). Before ticket 04 it knew no clause
   that moves to an ADR of another record.
 - One contract test holds each rule that a `NUC-` ADR names to name that ADR in its `decides`.
   A unit test of the explain module holds each entry of `decides` to one ADR with at most one
@@ -147,8 +147,9 @@ until the human lands them in the specification (NUC-documents-are-fixed §2).
 - **The citation.** The explain module holds a table of moved clauses: the `NUC-` ADR, the clause
   number, its bold title, and the `OPS-` home. A finding cites the `NUC-` clause where the tree
   holds that ADR and its Decision holds that clause under that title. Otherwise it cites the
-  `OPS-` home. The tracer ticket proposes this as an ADR, API-citations-follow-the-clause-home. It
-  supersedes the ADR on the successors, since it widens that ADR's table.
+  `OPS-` home. The tracer ticket proposes this as an ADR,
+  API-citations-follow-the-clause-home (now API-citations-name-the-clause-home). It supersedes the
+  ADR on the successors, since it widens that ADR's table.
 - **A moved bullet.** Only the third bullet of NUC-decisions-are-proposed-then-accepted §4 moves,
   and the clause keeps its number and title. So `nuc sense review-binding` keeps citing the clause
   byte for byte. It only adds the `OPS-` home
@@ -191,8 +192,8 @@ until the human lands them in the specification (NUC-documents-are-fixed §2).
   the tag, so that `nuc` carries v0.19.0 when it is cut (G-14).
 - Deleting the budget list from a derived project's tree. A project made from v0.19.0 carries the
   list until `nuc setup --close` removes it. The take-up spec of v0.19.0 adds that removal
-  (API-setup-close-names-side-effects) and the deletion in projects already set up. This
-  repository keeps its own list and its budget rules until then.
+  (API-setup-close-names-side-effects, now API-setup-close-removes-budget-list) and the deletion in
+  projects already set up. This repository keeps its own list and its budget rules until then.
 - The contract test that holds each clause in `decides` to a clause of an accepted ADR. Once this
   repository takes up v0.19.0, the `NUC-` halves of the two-home entries fail it. The take-up spec
   of v0.19.0 handles that.
@@ -203,7 +204,7 @@ until the human lands them in the specification (NUC-documents-are-fixed §2).
 
 ## ADR impact
 
-Bound by API-citations-follow-the-clause-home, API-budget-silent-on-derived-trees,
+Bound by API-citations-name-the-clause-home, API-budget-silent-on-derived-trees,
 API-command-line-explains-clauses, API-sensors-ported-settings-read-inside, API-floor-at-v0-16-0,
 OPS-nuc-minor-names-its-floor, OPS-release-tag-on-pinned-commit, and DEV-one-agent-one-ticket.
 Of the template's: the six ADRs whose clauses move, NUC-main-only-via-pr, NUC-base-is-fixed, and
@@ -212,8 +213,8 @@ NUC-documents-are-fixed.
 New ADRs are due before the work starts:
 
 - the governance ADR, and the `OPS-` home of each moved decision (tickets 01 and 02);
-- the citation of a moved clause, API-citations-follow-the-clause-home, which supersedes the ADR on
-  the successors, since it widens its table (ticket 04);
+- the citation of a moved clause, which supersedes the ADR on the successors, since it widens its
+  table: API-citations-follow-the-clause-home (now API-citations-name-the-clause-home) (ticket 04);
 - the budget on a derived tree, API-budget-silent-on-derived-trees (ticket 06);
 - the release sum in `nuc sense release-notes` (ticket 07). API-sensors-ported-settings-read-inside
   holds each sensor's standard output byte for byte to the bash's. The new ADR narrows that clause

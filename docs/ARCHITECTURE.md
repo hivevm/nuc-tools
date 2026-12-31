@@ -247,7 +247,7 @@ golden path and the test pattern an agent copies from are named here.
   of a moved clause names both homes in its `decides`, so `nuc explain` answers for either. A
   moved bullet of a clause that stays has no row: its sensor, `review-binding`, keeps its citation
   and only adds the home to its `decides`
-  ([API-citations-follow-the-clause-home](adr/API-citations-follow-the-clause-home.md)).
+  ([API-citations-name-the-clause-home](adr/API-citations-name-the-clause-home.md)).
   Since this repository's record holds the old ADR superseded, the source spells it in two parts,
   `explain::HOOKS_RUN_NUC` for a message and the macro `hooks_run_nuc!` for a `decides` entry, and
   the rules that cite it import them from `src/explain.rs`.
@@ -392,7 +392,7 @@ golden path and the test pattern an agent copies from are named here.
   ported
   ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-merges-rules-and-setup](adr/API-upgrade-merges-rules-and-setup.md)): from the
+  ([API-upgrade-deletes-the-budget-list](adr/API-upgrade-deletes-the-budget-list.md)): from the
   README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the trees of
   both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
   judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
@@ -407,13 +407,17 @@ golden path and the test pattern an agent copies from are named here.
   judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does;
   `nuc.toml` decided by its parts in `src/upgrade/toml.rs`, its `rules` merged three ways, its
   `minimum` as one value, and its setup tables left out of a project without `TEMPLATE-SETUP.md`,
-  as the setup parts `plan` leaves out and lists; each line
+  as the setup parts `plan` leaves out and lists; in such a project, at a take-up of a release
+  without the template's budget ADR, the budget list `docs/budget.txt` deleted before the guard
+  that skips a path the release left, and judged only where `HEAD` holds a link or a submodule
+  there ([API-upgrade-deletes-the-budget-list](adr/API-upgrade-deletes-the-budget-list.md)); each
+  line
   of a file outside the base that names a `NUC-` ADR the new release lacks, read as the rule
   `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-merges-rules-and-setup](adr/API-upgrade-merges-rules-and-setup.md)); the rule
+  ([API-upgrade-deletes-the-budget-list](adr/API-upgrade-deletes-the-budget-list.md)); the rule
   `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
@@ -448,7 +452,7 @@ golden path and the test pattern an agent copies from are named here.
   script does. `nuc gate` never runs it.
 - **Setup** — `src/setup.rs` is the core's part of `nuc setup`, which does the template setup's
   two acts as its two setup scripts of v0.18.0 did
-  ([API-setup-close-names-side-effects](adr/API-setup-close-names-side-effects.md)): it reads
+  ([API-setup-close-removes-budget-list](adr/API-setup-close-removes-budget-list.md)): it reads
   the arguments, words the refusal of a tree that still ships a script, and turns what `nuc check`
   writes on the view without `TEMPLATE-SETUP.md`, `nuc.toml`, the specification, and the overview
   into the lines of `--open`, as the core's script's grep, awk, and sed keep them. It names no
@@ -460,12 +464,16 @@ golden path and the test pattern an agent copies from are named here.
   written (Q-8), and prints the core's lines, then the adapter's where the tree holds `.github/`.
   `src/setup/close.rs` plans the core's part of `--close` from values: the README,
   `CONTRIBUTING.md`, `nuc.toml`, the listing of `docs/plan/` and `docs/backlog/`, and the paths the
-  commit of the setup file added. It returns the removals and the rewritten files as a plan, as
-  the core of `nuc upgrade` does. `src/setup/github.rs` plans the adapter's part, the removal of
-  the issue template for findings. `shell::setup` reads those values and adds the adapter's plan
-  where the tree holds `.github/`. It refuses each path of either that resolves outside the
-  repository, and each path that stands beside a file it edits, and then writes both in order, so
-  a refusal of either part writes nothing. It writes each file through `shell::whole`.
+  commit of the setup file added, and whether something stands at the template's budget ADR, read
+  without following a link. It returns the removals and the rewritten files as a plan, as the
+  core of `nuc upgrade` does; the removal of `docs/budget.txt`, where nothing stands at the budget
+  ADR, is its last step and prints no line
+  ([API-setup-close-removes-budget-list](adr/API-setup-close-removes-budget-list.md)).
+  `src/setup/github.rs` plans the adapter's part, the removal of the issue template for findings.
+  `shell::setup` reads those values and adds the adapter's plan where the tree holds `.github/`.
+  It refuses each path of either that resolves outside the repository, and each path that stands
+  beside a file it edits, and then writes both in order, so a refusal of either part writes
+  nothing. It writes each file through `shell::whole`.
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
   ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)).
