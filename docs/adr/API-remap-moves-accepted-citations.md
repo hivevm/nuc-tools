@@ -87,16 +87,20 @@ This repository took up v0.19.0 the same day, with `nuc` 0.16.12 and the map of 
 
 - 103 in accepted ADRs;
 - 68 in superseded ADRs;
-- 1 in the index.
+- 1 in the index, in the row of an accepted ADR, which mirrors that ADR's *Applies to*.
 
 A superseded or rejected ADR binds nothing ([`AGENTS.md` §2](../../AGENTS.md#2-start-here)).
 `docs/adr-refs` and `docs/links` read neither, so its old citation fails no check. Its text is
-history, and a move makes that history false. The index mirrors the header of each ADR, and a
-move there breaks the mirror. The clause on immutability lets a take-up move such a citation in
-an ADR whose text it fixes, and in no other file (NUC-decisions-are-proposed-then-accepted §6).
+history, and a move makes that history false. A row of the index mirrors the title and the
+*Applies to* of its ADR, and `docs/adr-index` holds the two equal. So a row moves with its ADR,
+and only then. The clause on immutability lets a take-up move such a citation in an accepted
+project ADR. Its text is otherwise fixed (NUC-decisions-are-proposed-then-accepted §6).
 
 The same rule moves a criterion in each file under `docs/adr/`, the base among them. A criterion
-in the base would then differ from the release's bytes, which `docs/base-blobs` fails.
+in the base would then differ from the release's bytes, which `docs/base-blobs` fails. A map line
+of a criterion is the project's own, at a normalization or a change of its specification. A
+normalization deletes the superseded and rejected ADRs, so their criteria need no rule of their
+own.
 
 The maintainer's rule of 2026-12-27 makes a change of a clause in force a supersession that
 restates the old ADR whole. So this ADR restates API-remap-moves-base-citations whole, with
@@ -135,10 +139,11 @@ accepted ADRs under `docs/adr/` too, and name each way it differs.
    - A file is written only when the map changes its text, and then keeps every other byte.
    - Under `docs/adr/`, a map line moves an ADR identifier or clause only where two things hold.
      Its old identifier is of the category `NUC-`. The tree holds the file of each new identifier.
-   - Such a line moves only in a project ADR whose status is accepted.
-   - Every other file under `docs/adr/` keeps its identifiers and clauses. These are the base, a
-     proposed, superseded, or rejected ADR, the index, and `docs/adr/template.md`. The base is
-     each `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`.
+   - Such a line moves only in a project ADR whose status is accepted, and in the row of the
+     index that names that ADR.
+   - Every other file and row under `docs/adr/` keeps its identifiers and clauses. These are the
+     base, a proposed, superseded, or rejected ADR, its row of the index, the rest of the index,
+     and `docs/adr/template.md`. The base is each `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`.
    - A map line whose old identifier is of another category moves no identifier or clause under
      `docs/adr/`.
    - It rewrites no criterion in `docs/SPECIFICATION.md` and none in the base. A criterion in
@@ -266,8 +271,7 @@ None.
 - **Every project file under `docs/adr/` but the base** — what API-remap-moves-base-citations
   decided. It held that `docs/links` fails on each old citation in a superseded ADR. But
   `docs/links` and `docs/adr-refs` read no superseded or rejected ADR. The take-up of v0.19.0 here
-  listed 69 such lines of 172, in superseded ADRs and the index. Each would make history false or
-  break the mirror of a header.
+  listed 68 such lines of 172, in superseded ADRs. Each would make history false.
 - **Accepted and proposed ADRs** — a proposed ADR binds the work that implements it. But its
   text is a draft its author revises by hand before the acceptance. A take-up rarely meets one.
   The clause on immutability names only the ADRs whose text it fixes
@@ -314,8 +318,8 @@ None.
   is moved too. The hand restores it after the apply, as for every other file.
 - Negative: a proposed ADR that cites the old `NUC-` file fails `docs/links` after the take-up,
   until the hand moves its citation.
-- Positive: a superseded or rejected ADR and the index keep their bytes at a take-up. A criterion
-  of the base keeps the release's bytes.
+- Positive: a superseded or rejected ADR and its row of the index keep their bytes at a take-up.
+  A criterion of the base keeps the release's bytes.
 - Follow-ups: the template's normalize skill, whose step 5 of section 7 moves the citations by
   hand. Its propose-adr skill, which says that `nuc remap` reads no file under `docs/adr/`.
 
@@ -333,8 +337,9 @@ Contract tests in `tests/remap.rs` cite this ADR by its identifier in a `Verifie
   project ADR under `docs/adr/`. The file of its link moves too. So does a line of a `NUC-` clause.
   The same test asserts that `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs` stay byte for byte, and
   that `--check` prints the line it would move there.
-- A contract test asserts that the same line leaves a proposed, a superseded, and a rejected ADR,
-  the index, and `docs/adr/template.md` byte for byte.
+- A contract test asserts that the same line moves the index row of each accepted ADR it moves.
+- A contract test asserts that the same line leaves a proposed, a superseded, and a rejected ADR
+  byte for byte. Their rows of the index and `docs/adr/template.md` stay too.
 - A contract test asserts that a map line of a criterion leaves a base file byte for byte.
 - A contract test asserts that a `NUC-` line whose new file the tree lacks moves nothing under
   `docs/adr/`.

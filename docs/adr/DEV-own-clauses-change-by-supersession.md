@@ -8,12 +8,11 @@
 ## Context
 
 The maintainer decided on 2026-12-27 that a change of a clause of an ADR in force of this
-repository is a supersession, not a narrowing. That rule stands in no clause. Three *Context*
-sections state it:
+repository is a supersession, not a narrowing. That rule stands in no clause:
 
-- DEV-checks-change-here-against-copies;
-- API-floor-at-v0-16-0;
-- API-remap-moves-base-citations.
+- DEV-checks-change-here-against-copies and API-remap-moves-base-citations state it in their
+  *Context*;
+- API-floor-at-v0-16-0 states it under its alternatives, for the ADRs it supersedes.
 
 The rule file, the conventions, and the mechanics of the record do not name it. A session that
 drafts an ADR reads the ADRs that bind its paths. It finds none of those three by the paths of a
@@ -25,15 +24,17 @@ API-setup-close-names-side-effects, and of API-upgrade-merges-rules-and-setup. T
 ruled each a supersession. Ticket 01 of that plan then drafted three successors, each restating its
 old ADR whole.
 
-Three accepted ADRs set aside one item of another ADR of this repository without superseding it:
+Two ADRs in force set aside one item of another ADR of this repository without superseding it:
 
-- API-tests-kept-skips-the-plan;
 - API-release-notes-sum-the-budget;
 - API-review-binding-passes-adr-removal, of 2026-12-31.
 
 Each names the item in its *Context*. The item is *Standard output* of
 API-sensors-ported-settings-read-inside, set aside for one sensor. The other ADR's text stays true
-for every other sensor. The field `Narrows:` names only a clause of a `NUC-` ADR
+for every other sensor. The plan take-up-v0-19-0 listed the second as one that narrows the item
+for its sensor, as the first did. The maintainer decided that plan with the rule on supersessions.
+No decision of the maintainer states clause 2 below. It records what those two ADRs did. The field
+`Narrows:` names only a clause of a `NUC-` ADR
 (NUC-base-is-fixed §1), so none of them carries one.
 
 NUC-documents-are-fixed §6 says that a convention that constrains future choices must become an
@@ -47,8 +48,9 @@ only for named cases.
 1. **A change is a supersession.** An ADR may change what a clause of an ADR of this repository
    in force decides. It must then supersede that ADR. It must restate the old ADR whole. Each
    clause it keeps must keep its number.
-2. **A case set aside.** An ADR may set aside one item of another ADR of this repository for the
-   rule IDs, sensors, or commands it names. The other ADR's text must stay true for every case
+2. **A case set aside.** An item is a point that a clause names in bold or as a list entry. An ADR
+   may set aside one item of another ADR of this repository for the rule IDs, sensors, or commands
+   it names. The other ADR's text must stay true for every case
    the new ADR does not name. The new ADR's *Context* must name the item and the ADR that holds it.
 3. **The draft says which.** A draft may change or set aside a clause of another ADR of this
    repository. Its *Context* must then say whether clause 1 or clause 2 applies.
@@ -66,25 +68,25 @@ None.
 
 ## Alternatives considered
 
-- **Supersession always** — one rule, no judgment on what a case is. But the three ADRs that set
+- **Supersession always** — one rule, no judgment on what a case is. But the two ADRs that set
   aside an item for one sensor would each have restated a long ADR of the ports whole. Their
   change binds one sensor alone.
 - **A convention in `docs/CONVENTIONS.md`** — no ADR. But a convention holds how code and tests
   are written. A rule that constrains every later ADR must be an ADR (NUC-documents-are-fixed §6).
-- **Leave the rule in the three *Context* sections** — no new text. A drafter then meets it only
+- **Leave the rule where those three ADRs state it** — no new text. A drafter then meets it only
   by chance, as the plan take-up-v0-19-0 did.
 
 ## Sources / Prior art
 
 - The maintainer's rule of 2026-12-27, as DEV-checks-change-here-against-copies records it.
 - The plan take-up-v0-19-0, its questions 1 to 4 and the decisions of 2026-12-31.
-- API-tests-kept-skips-the-plan, API-release-notes-sum-the-budget, and
-  API-review-binding-passes-adr-removal, which set aside an item for one sensor.
+- API-release-notes-sum-the-budget and API-review-binding-passes-adr-removal, which set aside an
+  item for one sensor.
 
 ## Consequences
 
 - Positive: a drafter of this repository reads the rule in the record, by the ADRs in force.
-- Positive: the three ADRs that set aside an item stand under clause 2.
+- Positive: the two ADRs that set aside an item stand under clause 2.
 - Negative: a supersession restates a long ADR whole for a change of one clause.
 - Negative: whether a change is one of a clause or one of a case is a judgment of the drafter and
   of the review.
