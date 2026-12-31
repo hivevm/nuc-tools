@@ -21,10 +21,10 @@ would change what the list of v0.19.0 runs, which the spec decides is v0.17.0's 
 tree of v0.16.0 to v0.18.0 keeps its findings byte for byte (Q-6). So the ticket adds no rule and
 no ADR (spec, decision 11).
 
-The fixture copies the template's files from the cut's `main`, read in the clone `/tmp/nuc-cut`, or
-from the local tag v0.19.0 that ticket 05 makes. The copies keep their identifiers as the template
-wrote them (TEST-copies-keep-foreign-identifiers), and the tests write them through the support of
-the tests (TEST-copies-keep-foreign-identifiers §5). With tests only, the five fit one session.
+The fixture copies the template's files from its tag v0.19.0, fetched to `refs/template/v0.19.0`.
+The copies keep their identifiers as the template wrote them
+(TEST-copies-keep-foreign-identifiers), and the tests write them through the support of the tests
+(TEST-copies-keep-foreign-identifiers §5). With tests only, the five fit one session.
 Core case 5 has no test that walks the setup to a green `nuc gate` yet. It copies
 `close_removes_what_the_core_s_script_removed_and_keeps_the_project_s_own` of the contract tests
 of `nuc setup`, and runs the gate as the support of the gate tests does.
@@ -45,7 +45,7 @@ of `nuc setup`, and runs the gate as the support of the gate tests does.
 - The deleted self-tests, at `refs/template/v0.18.0`:
   `.agents/skills/setup-project/test-setup.sh` and `.github/scripts/test-setup.sh`.
 - NUC-host-is-an-adapter §6, NUC-template-learns-from-projects §2, and
-  API-setup-close-names-side-effects (now API-setup-close-removes-budget-list).
+  API-setup-close-removes-budget-list.
 - TEST-copies-keep-foreign-identifiers.
 - The golden path: `close_removes_what_the_core_s_script_removed_and_keeps_the_project_s_own`;
   the seam: the contract tests of `nuc setup`, `tests/contract/setup.rs`.
