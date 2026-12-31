@@ -53,7 +53,7 @@ pub const BOTH: &str = "both";
 /// A path the template changed that the project lacks.
 pub const DELETED: &str = "deleted";
 
-/// A path the template removes that the project changed.
+/// A path or a check table of `nuc.toml` the template removes that the project changed.
 pub const KEPT: &str = "kept";
 
 /// A line of an own script that sources a file the plan keeps for it.
@@ -77,7 +77,10 @@ pub const FILE: Rule = Rule {
               TEMPLATE-SETUP.md it never writes or deletes a setup part, and lists each the \
               release adds or changes; it merges the rules of nuc.toml three ways, keeping the \
               project's own rules and leaving out those it turned off, and its minimum as one \
-              value; it keeps a file the release deletes that an own script sources, and lists \
+              value; it drops a check table the release drops where the project kept it as the \
+              old release had it, lists one the project changed, and keeps the project's own \
+              tables, at the end of a file written from the release's text; it keeps a file the \
+              release deletes that an own script sources, and lists \
               each line that sources it; it \
               writes the hooks' blob list with the hooks it writes; it drops from nuc.toml a \
               check whose program the release deletes and each deleted argument of another, and \
