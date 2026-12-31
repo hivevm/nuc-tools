@@ -240,7 +240,9 @@ golden path and the test pattern an agent copies from are named here.
   and its `NUC-` ADR holds no line `n. **<title>.**` in its Decision, `cited` moves a citation of
   the clause, and `(<NUC>)` of an ADR moved whole, to the home; it reads that ADR through the tree
   once per run, and only for a message that cites it. The rows go first, then the successors. A rule
-  of a moved clause names both homes in its `decides`, so `nuc explain` answers for either
+  of a moved clause names both homes in its `decides`, so `nuc explain` answers for either. A
+  moved bullet of a clause that stays has no row: its sensor, `review-binding`, keeps its citation
+  and only adds the home to its `decides`
   ([API-citations-follow-the-clause-home](adr/API-citations-follow-the-clause-home.md)).
   Since this repository's record holds the old ADR superseded, the source spells it in two parts,
   `explain::HOOKS_RUN_NUC` for a message and the macro `hooks_run_nuc!` for a `decides` entry, and
