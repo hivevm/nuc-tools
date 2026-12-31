@@ -414,14 +414,12 @@ golden path and the test pattern an agent copies from are named here.
   `minimum` as one value, its setup tables left out of a project without `TEMPLATE-SETUP.md`, as
   the setup parts `plan` leaves out and lists, each check table the release drops left out where
   the project kept it as the old release had it, and the project's own tables after the release's
-  text; in such a project, at a take-up of a release
-  without the template's budget ADR, the budget list `docs/budget.txt` deleted before the guard
-  that skips a path the release left, and judged only where `HEAD` holds a link or a submodule
-  there
+  text; in such a project, at a take-up of a release without the template's budget ADR, the budget
+  list `docs/budget.txt` deleted before the guard that skips a path the release left, and judged
+  only where `HEAD` holds a link or a submodule there
   ([API-upgrade-drops-unchanged-template-tables](adr/API-upgrade-drops-unchanged-template-tables.md));
   each line of a file outside the base that names a `NUC-` ADR the old release has and the new
-  release lacks, read as the rule
-  `docs/adr-refs` reads a reference;
+  release lacks, read as the rule `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.15.0, which takes it up to v0.16.0

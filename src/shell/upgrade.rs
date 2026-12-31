@@ -1,10 +1,9 @@
 //! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-drops-unchanged-template-tables). It
-//! reads
-//! `nuc.toml` as `nuc check` does where the project has one, the release the README names, the two
-//! template tags under `refs/template/`, and the trees of both and of `HEAD`; the core decides the
-//! plan; the shell refuses before the first write what the plan or the working tree does not
-//! allow, reads every blob the plan writes, then writes the plan, moves the release line, and
-//! prints the judgments.
+//! reads `nuc.toml` as `nuc check` does where the project has one, the release the README names,
+//! the two template tags under `refs/template/`, and the trees of both and of `HEAD`; the core
+//! decides the plan; the shell refuses before the first write what the plan or the working tree
+//! does not allow, reads every blob the plan writes, then writes the plan, moves the release line,
+//! and prints the judgments.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -125,9 +124,8 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
 
 /// `nuc.toml` decided by its parts where the old release, the new one, and `HEAD` each hold it as
 /// a regular file in the form the merge reads (API-upgrade-drops-unchanged-template-tables): the
-/// path
-/// rule's change and judgments on it are dropped from the plan, and its judgments added. None, and
-/// the plan as it was, where one of them does not.
+/// path rule's change and judgments on it are dropped from the plan, and its judgments added. None,
+/// and the plan as it was, where one of them does not.
 fn merge_toml(
     root: &Path,
     plan: &mut Plan,

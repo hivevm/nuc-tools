@@ -19,8 +19,8 @@ hook.rs merge_sides fs::write
 # Writes the plan of nuc upgrade into the working tree, below the root at the paths the core
 # allows, each directory above which was read as no symbolic link: deletes files and the
 # directories they leave empty, makes the missing directories, writes the files and the README,
-# and sets each file's mode (API-upgrade-drops-unchanged-template-tables); the budget list it deletes from
-# a derived tree among them (API-upgrade-drops-unchanged-template-tables).
+# and sets each file's mode (API-upgrade-drops-unchanged-template-tables); the budget list it
+# deletes from a derived tree among them (API-upgrade-drops-unchanged-template-tables).
 upgrade.rs write_plan fs::remove_file fs::remove_dir fs::create_dir_all fs::write fs::set_permissions
 # Makes the directory of the lock of nuc gate and writes the process id of the run that holds
 # it there, in the common git directory, or where NUC_GATE_LOCK names, the user's own choice
@@ -32,8 +32,7 @@ gate.rs Lock::drop fs::remove_file
 # (API-branch-handoff-fills-measures §1).
 gate.rs write_record fs::create_dir_all fs::write
 # Writes the files of the working tree nuc remap changed, each at the path git lists below the root,
-# which is no symbolic link and was read inside the repository (API-remap-moves-base-citations
-# §4).
+# which is no symbolic link and was read inside the repository (API-remap-moves-base-citations §4).
 remap.rs write_file fs::write
 # Writes the plan of nuc setup --close into the working tree, each path of it found inside the
 # repository first: removes the setup file, the template's plan and backlog files and the

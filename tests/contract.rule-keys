@@ -5,11 +5,11 @@
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
 # (API-sensors-ported-settings-read-inside),
 # and every key of `nuc upgrade`, its judgments and its refusals
-# (API-upgrade-drops-unchanged-template-tables), and the key of the floor of `nuc check`, `nuc gate`, and
-# every `nuc hook` (API-floor-at-v0-16-0). Of `nuc branch`, the keys of the refusals of the
-# hand-off's sections and of its lane (API-ready-judges-base-and-main). The keys of the refusals of
-# `nuc blobs` (API-blob-lists-written-and-pinned). The keys of the refusals of `nuc setup`
-# (API-setup-close-removes-budget-list).
+# (API-upgrade-drops-unchanged-template-tables), and the key of the floor of `nuc check`,
+# `nuc gate`, and every `nuc hook` (API-floor-at-v0-16-0). Of `nuc branch`, the keys of the
+# refusals of the hand-off's sections and of its lane (API-ready-judges-base-and-main). The keys of
+# the refusals of `nuc blobs` (API-blob-lists-written-and-pinned). The keys of the refusals of
+# `nuc setup` (API-setup-close-removes-budget-list).
 
 blobs/run:hash
 blobs/run:missing

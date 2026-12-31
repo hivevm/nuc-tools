@@ -1,10 +1,9 @@
 //! The declared checks of `nuc.toml` that name a file the take-up deletes
 //! (API-upgrade-drops-unchanged-template-tables): a check whose program the release deletes is
-//! dropped
-//! whole; one an interpreter runs on a deleted file is left to the hand; any other loses each
-//! deleted argument; and a table this reading cannot edit so is left to the hand. The text is read
-//! by its lines, as `config` reads it: a `[[check]]` table runs to the next header, its strings are
-//! plain, without escapes, and a `#` outside a string opens a comment.
+//! dropped whole; one an interpreter runs on a deleted file is left to the hand; any other loses
+//! each deleted argument; and a table this reading cannot edit so is left to the hand. The text is
+//! read by its lines, as `config` reads it: a `[[check]]` table runs to the next header, its
+//! strings are plain, without escapes, and a `#` outside a string opens a comment.
 
 use std::collections::BTreeSet;
 
@@ -340,11 +339,10 @@ fn decide(
 
 /// The `nuc.toml` the plan leaves, `text`, with the checks that name a file the plan deletes edited
 /// (API-upgrade-drops-unchanged-template-tables): the bytes to write where they change, and the
-/// judgments
-/// of reason `check` added to the plan. Where `nuc.toml` carries a judgment of reason `both` on its
-/// rest, without a line, nothing of it is edited, and that judgment's message names each check
-/// this would edit, drop, or list; a judgment of another reason on it does not stop the edit
-/// (API-upgrade-drops-unchanged-template-tables).
+/// judgments of reason `check` added to the plan. Where `nuc.toml` carries a judgment of reason
+/// `both` on its rest, without a line, nothing of it is edited, and that judgment's message names
+/// each check this would edit, drop, or list; a judgment of another reason on it does not stop the
+/// edit (API-upgrade-drops-unchanged-template-tables).
 ///
 /// Where `readable`, the reading of `config`, reads the text and not the edited one, nothing is
 /// edited, and one judgment on `nuc.toml` names the checks to edit by hand.

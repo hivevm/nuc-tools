@@ -1,8 +1,7 @@
 //! The commands of a script that may source a file, as `nuc upgrade` reads them
 //! (API-upgrade-drops-unchanged-template-tables): a line ending in `\` is joined to the next, and
-//! the
-//! joined line is split into commands at each `&&`, `||`, and `;`, reading no quote, heredoc, or
-//! comment, so that the reader errs toward keeping a file. A command whose first word is `then`,
+//! the joined line is split into commands at each `&&`, `||`, and `;`, reading no quote, heredoc,
+//! or comment, so that the reader errs toward keeping a file. A command whose first word is `then`,
 //! `do`, `else`, or `{` is read from its next word.
 
 /// Each command of the text with the 1-based line its first word stands on. Where lines were
