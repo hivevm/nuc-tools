@@ -425,38 +425,47 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
    `origin/main` lacks, takes up the remote's `main`, and deletes the local branch; then the
    `git push origin --delete feat/<topic>` it names.
 
-## Cutting a release
+## Cutting a template release
 
-A human cuts a release
-([NUC-releases-are-semver-tags §2](docs/adr/NUC-releases-are-semver-tags.md)). Its notes say what
-changed and what a derived project does to take it up. Every hand-off says the latter under
-Doubts, in the field "A derived project acts on".
+This repository governs the template, hivevm/nuc
+([OPS-nuc-tools-governs-the-template](docs/adr/OPS-nuc-tools-governs-the-template.md)). A human, the
+template's maintainer, cuts each of its releases in the template's repository
+([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)), and a session
+prepares the cut in a clone of it. The notes say what changed and what a derived project does to
+take it up. Every hand-off says the latter under Doubts, in the field "A derived project acts on".
+These steps are this repository's own; the releases of `nuc` itself are not cut by them.
 
-1. Open a pull request into `main` that moves the `Template release` line of the README to
-   `vX.Y.Z`. The maintainer picks the version by
-   [NUC-releases-are-semver-tags §3](docs/adr/NUC-releases-are-semver-tags.md).
-2. Once it has merged, run
-   `nuc sense release-notes` on `main`, after
-   `git fetch --tags origin`. It lists that field for each merge into `main` since the last tag
-   `v*`, from the hand-off commit of its branch, else from its merge message, and says which.
-   `--since <tag>` names another tag.
-3. Write the notes from what changed and from that list. Where the release merges, splits, or
+1. Open a pull request into the template's `main` that moves the `Template release` line of its
+   README to `vX.Y.Z`. The maintainer picks the version
+   ([OPS-template-cuts-its-releases §2](docs/adr/OPS-template-cuts-its-releases.md)), and the
+   release carries no `proposed` `NUC-` ADR
+   ([OPS-template-cuts-its-releases §4](docs/adr/OPS-template-cuts-its-releases.md)).
+2. Before the cut, ask the maintainer whether the pace of releases resumes, and record the answer
+   in the notes
+   ([OPS-template-pace-suspended-until-asked §3](docs/adr/OPS-template-pace-suspended-until-asked.md)).
+3. Once the pull request has merged, run `git fetch --tags origin`, then
+   `nuc sense release-notes` on the template's `main`. It lists the field "A derived project acts
+   on" for each merge into `main` since the last tag `v*`, from the hand-off commit of its branch,
+   else from its merge message, and says which; `--since <tag>` names another tag. It also prints
+   the release sum of `docs/budget.txt`.
+4. Write the notes from what changed and from that list. Where the release merges, splits, or
    removes a `NUC-` ADR, the notes carry the map from each old identifier and clause to its new
-   home ([NUC-releases-are-semver-tags §7](docs/adr/NUC-releases-are-semver-tags.md)). Where the
-   release changes the form of a row of a fixture table, the notes give the new form: a project's
-   own rows in the old form stop the table's self-test. The notes may quote the first line of
-   `nuc sense rule-load` on `main`, and that of the same
-   sensor with `--repo` on a worktree of the last tag: the words a session starts from, before
-   and after.
-4. Follow the draft notes in a clone of a derived project on the last tag, and correct what they
-   miss, before a review reads them.
-5. Tag the merge commit of the pull request of step 1 with those notes as its annotation:
-   `git tag -a vX.Y.Z -F .scratch/<notes>.md <merge>`, then `git push origin vX.Y.Z`.
-6. Build the GitHub release from that tag, with the same notes.
-
-The sensor reads git only, so `nuc gate` runs it and prints
-its list on every run; step 2 runs it alone, after the tags are fetched, or with `--since <tag>`.
-A derived project that ships releases of its own reads that list for their notes.
+   home ([OPS-template-cuts-its-releases §3](docs/adr/OPS-template-cuts-its-releases.md)). They
+   name each line of the budget list that rose or entered since the last release, with its rise,
+   as the sensor prints it
+   ([OPS-template-rule-text-is-budgeted §5](docs/adr/OPS-template-rule-text-is-budgeted.md)).
+   Where the release changes the form of a row of a fixture table, the notes give the new form.
+   They may quote the first line of `nuc sense rule-load` on `main`, and that of the same sensor
+   with `--repo` on a worktree of the last tag: the words a session starts from, before and after.
+5. Follow the draft notes in a clone of a derived project on the last tag, and correct what they
+   miss, before a review reads them
+   ([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)).
+6. The maintainer tags the merge commit of the pull request of step 1 with those notes as its
+   annotation, `git tag -a vX.Y.Z -F .scratch/<notes>.md <merge>`, and pushes the tag:
+   `git push origin vX.Y.Z`
+   ([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)).
+7. Build the GitHub release of hivevm/nuc from that tag, with the same notes
+   ([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)).
 
 ## Repository settings
 
