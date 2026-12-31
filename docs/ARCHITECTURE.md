@@ -98,8 +98,7 @@ golden path and the test pattern an agent copies from are named here.
   (API-floor-at-v0-16-0); `github/check-lists` alone reads the release, for the list `nuc`
   carries of it. Every tree the floor keeps is held to that list, as `gate::lists::held_to`
   decides: `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage`
-  read what takes the scripts' place there, and `budget/size` counts only the base where
-  `TEMPLATE-SETUP.md` is gone, by `budget::is_base_item`
+  read what takes the scripts' place there
   ([API-check-lists-hold-all-gates](adr/API-check-lists-hold-all-gates.md)). `nuc gate`
   takes its list by the same reading, and so do the sensors rule-load and review-binding and `nuc
   upgrade`. A later release at which a check changes would be a constant beside `rules::RELEASES`,
@@ -137,7 +136,10 @@ golden path and the test pattern an agent copies from are named here.
   ([API-blob-lists-written-and-pinned](adr/API-blob-lists-written-and-pinned.md)); a release adds
   its row in the change that releases it. The rules of
   `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the list
-  `docs/budget.txt` (`budget::LIST`) and of the words of the rule text in `src/budget.rs`. The
+  `docs/budget.txt` (`budget::LIST`) and of the words of the rule text in `src/budget.rs`. They
+  hold the template's tree alone: where `TEMPLATE-SETUP.md` is gone, the shell reads neither the
+  list nor an item for them, and both report nothing
+  ([API-budget-silent-on-derived-trees](adr/API-budget-silent-on-derived-trees.md)). The
   rules of the GitHub adapter's check,
   `github/check-lists`, `github/template-identity`, and `github/opens-no-issue`, read the GitHub
   side of what the documentation rules `docs/check-lists`, `docs/template-identity`, and
