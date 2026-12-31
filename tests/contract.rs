@@ -13229,6 +13229,7 @@ fn nuc_explain_lists_the_release_rule_under_either_home() {
 
 /// The headline `review-binding` prints, as nuc 0.16.9 does, over one commit that mixes ADR text
 /// with other paths.
+#[cfg(unix)]
 const MIXED_HEADLINE: &str = "Review binding sensor: 1 commit mixing ADR text with other paths, \
                               which NUC-decisions-are-proposed-then-accepted §4 keeps in commits \
                               apart:\n";
