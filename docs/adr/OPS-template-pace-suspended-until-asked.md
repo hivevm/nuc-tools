@@ -1,6 +1,6 @@
 # OPS-template-pace-suspended-until-asked: The template's pace of two weeks per minor is suspended until the maintainer resumes it, and its record normalizes only after `nuc` has taken up its latest minor
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the tags of the template repository hivevm/nuc, the patches cut between its minors, the hand-off and the notes of each template release, and each normalization of its record
