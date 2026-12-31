@@ -4823,3 +4823,99 @@ fn a_tree_of_v0_19_0_is_checked_as_named_v0_18_0() {
     assert!(nineteen.1.contains("/template-identity:"), "{}", nineteen.1);
     assert_eq!(nineteen, named("v0.18.0"));
 }
+
+/// A tree for `docs/adr-supersessions` alone: a `NUC-` ADR whose Decision holds clause 1, an old
+/// `SEC-` ADR with the status and the header field given, and, where the status names it, its
+/// accepted successor. The identifiers are assembled, so that the gate's checks read no reference
+/// here.
+fn fields_of(name: &str, status: &str, field: &str) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-supersessions\"]\n";
+    let fixture = Fixture::project(name, config, README);
+    let base = cat_id("NUC", "base-rule");
+    let (old, new) = (cat_id("SEC", "old-rule"), cat_id("SEC", "new-rule"));
+    fixture.write(
+        &format!("docs/adr/{base}.md"),
+        &format!(
+            "# {base}: b\n\n- **Status:** 🟢 accepted\n- **Applies to:** x\n\n## Decision\n\n\
+             1. **One.** A rule.\n"
+        ),
+    );
+    fixture.write(
+        &format!("docs/adr/{old}.md"),
+        &format!("# {old}: o\n\n- **Status:** {status}\n- **Applies to:** x\n{field}"),
+    );
+    if status.contains(&new) {
+        fixture.write(
+            &format!("docs/adr/{new}.md"),
+            &format!(
+                "# {new}: n\n\n- **Status:** 🟢 accepted\n- **Applies to:** x\n\
+                 - **Supersedes:** [{old}]({old}.md)\n"
+            ),
+        );
+    }
+    fixture
+}
+
+/// `docs/adr-supersessions` does not read the `Extends:` and `Narrows:` fields of a superseded
+/// or rejected ADR: a field naming a clause the base lacks, or no clause, passes there, and fails
+/// `clause` or `field` as before in an accepted or proposed ADR.
+/// Verifies: API-inactive-adr-fields-unread
+#[test]
+fn adr_supersessions_does_not_read_the_fields_of_a_superseded_or_rejected_adr() {
+    let (base, old, new) = (
+        cat_id("NUC", "base-rule"),
+        cat_id("SEC", "old-rule"),
+        cat_id("SEC", "new-rule"),
+    );
+    let superseded = format!("⚪ superseded by {new}");
+    let was_proposed = format!("⚪ superseded by {new}, was 🟡 proposed");
+    let mut n = 0;
+    for name in ["Extends", "Narrows"] {
+        let missing = format!("- **{name}:** {base} §5\n");
+        let none = format!("- **{name}:** {base}\n");
+        // Not read where the status holds ⚪ or 🔴, a 🟡 beside the ⚪ included.
+        for status in [superseded.as_str(), was_proposed.as_str(), "🔴 rejected"] {
+            for field in [&missing, &none] {
+                n += 1;
+                let output =
+                    fields_of(&format!("inactive-fields-{n}"), status, field).nuc(&["check"]);
+                assert_eq!(stdout(&output), "", "{status} {field}: {}", stderr(&output));
+                assert_eq!(code(&output), Some(0), "{status} {field}");
+            }
+        }
+        // Read as before where the ADR is in force.
+        for status in ["🟢 accepted", "🟡 proposed"] {
+            n += 1;
+            let output =
+                fields_of(&format!("inactive-fields-{n}"), status, &missing).nuc(&["check"]);
+            assert_eq!(
+                stdout(&output),
+                format!(
+                    "docs/adr/{old}.md: docs/adr-supersessions: {name} {base} §5, a clause its \
+                     Decision does not have [docs/adr-supersessions:clause]\n"
+                ),
+                "{status}"
+            );
+            assert_eq!(code(&output), Some(1), "{status}");
+            n += 1;
+            let output = fields_of(&format!("inactive-fields-{n}"), status, &none).nuc(&["check"]);
+            assert!(
+                stdout(&output).contains("[docs/adr-supersessions:field]"),
+                "{status}: {}",
+                stdout(&output)
+            );
+            assert_eq!(code(&output), Some(1), "{status}");
+        }
+    }
+    // The explain text names the skip. The `decides` names this ADR from its acceptance on, since
+    // every entry of a `decides` names an accepted ADR.
+    let output = fields_of("inactive-fields-explain", "🟢 accepted", "")
+        .nuc(&["explain", "docs/adr-supersessions"]);
+    let out = stdout(&output);
+    assert!(
+        out.contains(
+            "The Extends and Narrows fields of an ADR whose status holds ⚪ or 🔴 are not read."
+        ),
+        "{out}"
+    );
+}
