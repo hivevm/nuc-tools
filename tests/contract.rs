@@ -12872,22 +12872,22 @@ fn entry_wrong(root: &std::path::Path, entry: &str) -> Option<String> {
 /// Verifies: API-citations-name-the-clause-home §11
 #[test]
 fn a_nuc_half_of_decides_is_held_to_its_row_and_its_copy() {
-    let empty = std::env::temp_dir().join(format!("nuc-decides-{}", std::process::id()));
+    let fixture = Fixture::new("decides-moved-row");
+    let empty = fixture.root();
     std::fs::create_dir_all(empty.join("docs/adr")).expect("created");
     let row = &nuc::explain::MOVED[0];
     assert_eq!(
-        entry_wrong(&empty, &format!("{} §{}", row.adr, row.clause)),
+        entry_wrong(empty, &format!("{} §{}", row.adr, row.clause)),
         None
     );
     let id = row.adr;
     for entry in [format!("{id} §{}", row.clause + 1), id.to_owned()] {
         assert_eq!(
-            entry_wrong(&empty, &entry),
+            entry_wrong(empty, &entry),
             Some(format!("no file docs/adr/{id}.md")),
             "{entry}"
         );
     }
-    std::fs::remove_dir_all(&empty).expect("removed");
 }
 
 /// The test of the template copies in `src/explain.rs` includes the copies of v0.18.0 under
