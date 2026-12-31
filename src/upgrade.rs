@@ -78,7 +78,10 @@ pub const FILE: Rule = Rule {
               each line that sources it; it \
               writes the hooks' blob list with the hooks it writes; it drops from nuc.toml a \
               check whose program the release deletes and each deleted argument of another, and \
-              lists a check it drops or cannot edit so; it lists each other path for the \
+              lists a check it drops or cannot edit so; in a project without \
+              TEMPLATE-SETUP.md it deletes docs/budget.txt at a take-up of a release without \
+              the budget ADR, writes none, and lists it only where it is a link or a submodule \
+              there (API-upgrade-deletes-the-budget-list); it lists each other path for the \
               maintainer to take up by hand, and leaves its bytes as they are \
               (API-upgrade-merges-rules-and-setup).",
     decides: &[],
@@ -353,6 +356,14 @@ fn template_work(
 /// other path (API-upgrade-merges-rules-and-setup).
 pub const TEMPLATE_SETUP: &str = "TEMPLATE-SETUP.md";
 
+/// The template's budget list, which a take-up deletes from a project without
+/// `TEMPLATE-SETUP.md` once the new release has no budget ADR
+/// (API-upgrade-deletes-the-budget-list).
+pub const BUDGET_LIST: &str = crate::budget::LIST;
+
+/// The template's budget ADR, whose file in the new release keeps the list a path as every other.
+pub const BUDGET_ADR: &str = concat!("docs/adr/NUC-", "rule-text-is-budgeted", ".md");
+
 /// Whether the path is a setup part: `TEMPLATE-SETUP.md`, the setup skill, the setup scripts, and
 /// the issue form of a template finding (API-upgrade-merges-rules-and-setup). The setup tables of
 /// `nuc.toml` are parts too, which `upgrade::toml` decides.
@@ -386,6 +397,17 @@ fn setup_part(path: &str, was: Option<&Entry>, (from, to): (&str, &str)) -> Find
     )
 }
 
+/// The judgment `link` at the path, where a tree holds a symbolic link or a submodule.
+fn linked_judgment(path: &str) -> Finding {
+    judgment(
+        path,
+        LINK,
+        "a symbolic link or a submodule in the old release, the new one, or the project; take \
+         the path up by hand"
+            .to_owned(),
+    )
+}
+
 /// A judgment of `upgrade/file` at the path.
 fn judgment(path: &str, reason: &'static str, message: String) -> Finding {
     Finding {
@@ -399,7 +421,10 @@ fn judgment(path: &str, reason: &'static str, message: String) -> Finding {
 
 /// The take-up from `old` to `new` of the project at `head`, the releases named for the messages.
 /// A path of the template's own work is never written or deleted, and is a judgment where the two
-/// releases differ, before any other rule and the links. The base takes the new release's entry,
+/// releases differ, before any other rule and the links. In a project without `TEMPLATE-SETUP.md`,
+/// at a take-up of a release without the budget ADR, the budget list is deleted where the project
+/// holds a regular file, and is a judgment where it holds a link or a submodule, whatever the
+/// releases hold (API-upgrade-deletes-the-budget-list). The base takes the new release's entry,
 /// whatever the project holds, and a base path the new release lacks is deleted. Every other path
 /// takes the new release's entry, or is deleted, where the project's entry equals the old
 /// release's, a missing one equal to a missing one; where the template left it, or the project
@@ -418,6 +443,7 @@ pub fn plan(
     let (from, to) = (tag(releases.0), tag(releases.1));
     let paths: BTreeSet<&String> = old.keys().chain(new.keys()).chain(head.keys()).collect();
     let set_up = !head.contains_key(TEMPLATE_SETUP);
+    let budget_leaves = set_up && !new.contains_key(BUDGET_ADR);
     for path in paths {
         let (was, now, have) = (old.get(path), new.get(path), head.get(path));
         if is_template_work(path) {
@@ -435,6 +461,20 @@ pub fn plan(
             }
             continue;
         }
+        // The budget list of a project set up already, at a take-up of a release without the
+        // budget ADR: deleted where the project holds a regular file, nothing where it holds
+        // none, and a judgment where it holds a link or a submodule, whatever the releases hold
+        // (API-upgrade-deletes-the-budget-list). This decides before the guard below.
+        if budget_leaves && path == BUDGET_LIST {
+            match have {
+                Some(entry) if entry.kind.regular() => {
+                    plan.changes.insert(path.clone(), Change::Delete);
+                }
+                Some(_) => plan.judgments.push(linked_judgment(path)),
+                None => {}
+            }
+            continue;
+        }
         if now == have || (now == was && !is_base(path)) {
             continue;
         }
@@ -443,13 +483,7 @@ pub fn plan(
             .flatten()
             .any(|entry| matches!(entry.kind, Kind::Link | Kind::Submodule));
         if linked {
-            plan.judgments.push(judgment(
-                path,
-                LINK,
-                "a symbolic link or a submodule in the old release, the new one, or the project; \
-                 take the path up by hand"
-                    .to_owned(),
-            ));
+            plan.judgments.push(linked_judgment(path));
             continue;
         }
         if !is_base(path) && have != was {
@@ -2406,5 +2440,120 @@ mod tests {
                 .reason,
             "path"
         );
+    }
+
+    /// The trees of the budget list's cases: `old` and `new` hold the list as given, the old
+    /// release its budget ADR, and the new release its budget ADR where `adr` says so.
+    fn budget_releases(was: Option<Entry>, now: Option<Entry>, adr: bool) -> (Tree, Tree) {
+        let mut old = tree(&[(BUDGET_ADR, file("a"))]);
+        let mut new = if adr { old.clone() } else { Tree::new() };
+        old.extend(was.map(|entry| (BUDGET_LIST.to_owned(), entry)));
+        new.extend(now.map(|entry| (BUDGET_LIST.to_owned(), entry)));
+        (old, new)
+    }
+
+    // Verifies: API-upgrade-deletes-the-budget-list
+    // In a tree without TEMPLATE-SETUP.md, a take-up to a release without the budget ADR deletes a
+    // regular list whatever the releases hold, writes none where the project has none, and judges
+    // a link or a submodule alone; it decides before the guard that skips a path whose new entry
+    // equals the project's or the old release's.
+    #[test]
+    fn the_budget_list_leaves_a_derived_tree_at_a_release_without_the_budget_adr() {
+        let exec = Entry {
+            kind: Kind::Executable,
+            object: "l1".to_owned(),
+        };
+        let link = Entry {
+            kind: Kind::Link,
+            object: "l".to_owned(),
+        };
+        let module = Entry {
+            kind: Kind::Submodule,
+            object: "c".to_owned(),
+        };
+        let (one, two) = (Some(file("l1")), Some(file("l2")));
+        let cases = [
+            // Both releases hold the same list, and the project kept it.
+            (
+                "kept",
+                one.clone(),
+                one.clone(),
+                one.clone(),
+                Some(Change::Delete),
+                None,
+            ),
+            // The project holds the new release's list.
+            (
+                "new",
+                one.clone(),
+                two.clone(),
+                two.clone(),
+                Some(Change::Delete),
+                None,
+            ),
+            // The new release lacks the list, and the project edited it: no kept.
+            (
+                "edited",
+                one.clone(),
+                None,
+                two.clone(),
+                Some(Change::Delete),
+                None,
+            ),
+            // The project's list has mode 100755.
+            (
+                "exec",
+                one.clone(),
+                one.clone(),
+                Some(exec),
+                Some(Change::Delete),
+                None,
+            ),
+            // The project has no list, and the new release changed it.
+            ("none", one.clone(), two.clone(), None, None, None),
+            // A link or a submodule at the path, whatever the releases hold.
+            (
+                "link",
+                one.clone(),
+                one.clone(),
+                Some(link),
+                None,
+                Some(LINK),
+            ),
+            ("module", None, None, Some(module), None, Some(LINK)),
+        ];
+        for (name, was, now, have, change, reason) in cases {
+            let (old, new) = budget_releases(was, now, false);
+            let mut head = tree(&[(BUDGET_ADR, file("a"))]);
+            head.extend(have.map(|entry| (BUDGET_LIST.to_owned(), entry)));
+            let plan = plan(&old, &new, &head, R, true);
+            assert_eq!(plan.changes.get(BUDGET_LIST), change.as_ref(), "{name}");
+            let judged: Vec<&str> = plan.judgments.iter().map(|j| j.reason).collect();
+            assert_eq!(judged, Vec::from_iter(reason), "{name}");
+        }
+    }
+
+    // Verifies: API-upgrade-deletes-the-budget-list
+    // A take-up to a release with the budget ADR replaces a kept list as every other path, and so
+    // does a tree with TEMPLATE-SETUP.md at a release without it.
+    #[test]
+    fn the_budget_list_is_every_other_path_before_the_cut_or_in_the_setup() {
+        let (one, two) = (Some(file("l1")), Some(file("l2")));
+        let (old, new) = budget_releases(one.clone(), two.clone(), true);
+        let head = tree(&[(BUDGET_ADR, file("a")), (BUDGET_LIST, file("l1"))]);
+        let plan = plan(&old, &new, &head, R, true);
+        assert_eq!(
+            plan.changes.get(BUDGET_LIST),
+            Some(&Change::Write(file("l2")))
+        );
+        let (old, new) = budget_releases(one.clone(), one, false);
+        let mut head = head.clone();
+        head.insert(TEMPLATE_SETUP.to_owned(), file("s"));
+        let plan = super::plan(&old, &new, &head, R, true);
+        assert_eq!(plan.changes.get(BUDGET_LIST), None);
+        assert!(plan.judgments.is_empty(), "{:?}", plan.judgments);
+        let (old, new) = budget_releases(two.clone(), None, false);
+        let plan = super::plan(&old, &new, &head, R, true);
+        assert_eq!(plan.judgments[0].reason, KEPT);
     }
 }

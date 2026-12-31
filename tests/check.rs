@@ -877,6 +877,24 @@ fn explain_names_both_kinds_of_tree_for_the_budget_rules() {
     }
 }
 
+/// `nuc explain upgrade/file` names the deletion of the budget list from a project without
+/// `TEMPLATE-SETUP.md` at a take-up of a release without the budget ADR.
+/// Verifies: API-upgrade-deletes-the-budget-list
+#[test]
+fn explain_names_the_deletion_of_the_budget_list_by_upgrade() {
+    let fixture = Fixture::new("explain-upgrade-budget");
+    let output = fixture.nuc(&["explain", "upgrade/file"]);
+    assert_eq!(code(&output), Some(0));
+    let out = stdout(&output).replace('\n', " ");
+    assert!(
+        out.contains(
+            "in a project without TEMPLATE-SETUP.md it deletes docs/budget.txt at a take-up of a \
+             release without the budget ADR"
+        ),
+        "{out}"
+    );
+}
+
 /// The boundary rule turned on.
 fn boundary_fixture(name: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"boundary/core\"]\n";

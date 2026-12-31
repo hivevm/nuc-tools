@@ -13676,6 +13676,195 @@ fn upgrade_merges_the_rules_and_leaves_the_setup_parts_out() {
     );
 }
 
+/// A take-up from v0.18.0 to v0.19.0 of the budget list: the template's v0.18.0 holds its budget
+/// ADR and the list `lists[0]`; its v0.19.0 holds the list `lists[1]`, and the budget ADR where
+/// `adr` says so. The project, derived from v0.18.0, holds the budget ADR, the list `lists[2]`,
+/// and `TEMPLATE-SETUP.md` where `set_up` says so; `prepare` changes it before its commit. Each
+/// list is its text, none where the tree has none.
+fn upgrade_budget_fixture(
+    name: &str,
+    lists: [Option<&str>; 3],
+    adr: bool,
+    set_up: bool,
+    prepare: impl FnOnce(&Fixture),
+) -> Fixture {
+    use support::upgrade::template;
+    let budget_adr = format!("docs/adr/{}.md", cat_id("NUC", "rule-text-is-budgeted"));
+    let list = "docs/budget.txt";
+    let readme = "# NUC\n\n- **Template release:** v0.18.0 — this release.\n";
+    let mut first = vec![
+        ("README.md", Some(readme)),
+        (budget_adr.as_str(), Some("# The budget\n")),
+    ];
+    first.extend(lists[0].map(|text| (list, Some(text))));
+    let mut second = vec![("AGENTS.md", Some("# Agents v0.19.0\n"))];
+    if !adr {
+        second.push((budget_adr.as_str(), None));
+    }
+    match (lists[0], lists[1]) {
+        (_, Some(text)) => second.push((list, Some(text))),
+        (Some(_), None) => second.push((list, None)),
+        (None, None) => {}
+    }
+    let template = template(&[("v0.18.0", &first), ("v0.19.0", &second)]);
+    let project = Fixture::project(
+        name,
+        UPGRADE_TOML,
+        "# Project\n\n- **Template release:** v0.18.0\n",
+    );
+    project.write(&budget_adr, "# The budget\n");
+    if let Some(text) = lists[2] {
+        project.write(list, text);
+    }
+    if set_up {
+        project.write("TEMPLATE-SETUP.md", "# Set up\n");
+    }
+    prepare(&project);
+    project.commit("Take up v0.18.0");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, &template, "v0.18.0");
+    fetch_release(&project, &template, "v0.19.0");
+    project
+}
+
+/// In a tree without `TEMPLATE-SETUP.md`, a take-up to a release without the budget ADR deletes
+/// the budget list whatever the releases hold, writes none where the project has none, and lists
+/// it only where an own script sources it or a link stands there; the summary counts the deletion.
+/// Verifies: API-upgrade-deletes-the-budget-list, G-4
+#[test]
+fn upgrade_deletes_the_budget_list_at_a_release_without_the_budget_adr() {
+    let (one, two, own) = (
+        Some("AGENTS.md 1\n"),
+        Some("AGENTS.md 2\n"),
+        Some("own 3\n"),
+    );
+    // Each case: its lists, its exit, and the count of paths deleted, the base's ADR among them.
+    let cases: [(&str, [Option<&str>; 3], i32, usize); 5] = [
+        ("kept", [one, one, one], 0, 2),
+        ("new", [one, two, two], 0, 2),
+        ("edited", [one, None, own], 0, 2),
+        ("exec", [one, one, one], 0, 2),
+        ("none", [one, two, None], 0, 1),
+    ];
+    for (case, lists, exit, deleted) in cases {
+        if case == "exec" && !cfg!(unix) {
+            continue;
+        }
+        let project = upgrade_budget_fixture(
+            &format!("upgrade-budget-{case}"),
+            lists,
+            false,
+            false,
+            |project| {
+                #[cfg(unix)]
+                if case == "exec" {
+                    use std::os::unix::fs::PermissionsExt;
+                    std::fs::set_permissions(
+                        project.root().join("docs/budget.txt"),
+                        std::fs::Permissions::from_mode(0o755),
+                    )
+                    .expect("chmod");
+                }
+                let _ = project;
+            },
+        );
+        if case == "exec" {
+            let mode = project.git(&["ls-files", "-s", "docs/budget.txt"]);
+            assert!(stdout(&mode).starts_with("100755 "), "{}", stdout(&mode));
+        }
+        let output = project.nuc(&["upgrade", "v0.19.0"]);
+        assert_eq!(code(&output), Some(exit), "{case}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "", "{case}");
+        assert!(
+            stderr(&output).contains(&format!(
+                "nuc upgrade v0.18.0 -> v0.19.0: 2 written, {deleted} deleted, 0 listed"
+            )),
+            "{case}: {}",
+            stderr(&output)
+        );
+        assert!(
+            std::fs::symlink_metadata(project.root().join("docs/budget.txt")).is_err(),
+            "{case}"
+        );
+    }
+}
+
+/// An own script that sources the budget list keeps it, and its line is listed as
+/// `upgrade/file:sourced`; a link at the list is listed as `upgrade/file:link` and stays.
+/// Verifies: API-upgrade-deletes-the-budget-list, G-4
+#[test]
+fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
+    let one = Some("AGENTS.md 1\n");
+    let project = upgrade_budget_fixture(
+        "upgrade-budget-sourced",
+        [one, one, one],
+        false,
+        false,
+        |project| {
+            project.write("scripts/own.sh", "set -e\nsource docs/budget.txt\n");
+        },
+    );
+    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert_eq!(out.lines().count(), 1, "{out}");
+    assert!(
+        out.starts_with("scripts/own.sh:2: upgrade/file: ")
+            && out.trim_end().ends_with("[upgrade/file:sourced]"),
+        "{out}"
+    );
+    assert_eq!(read(&project, "docs/budget.txt"), "AGENTS.md 1\n");
+    if !cfg!(unix) {
+        return;
+    }
+    let project = upgrade_budget_fixture(
+        "upgrade-budget-link",
+        [one, one, None],
+        false,
+        false,
+        |project| {
+            project.write("docs/counts.txt", "AGENTS.md 1\n");
+            #[cfg(unix)]
+            std::os::unix::fs::symlink("counts.txt", project.root().join("docs/budget.txt"))
+                .expect("the link");
+        },
+    );
+    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(
+        out.starts_with("docs/budget.txt: upgrade/file: ")
+            && out.trim_end().ends_with("[upgrade/file:link]")
+            && out.lines().count() == 1,
+        "{out}"
+    );
+    assert!(
+        std::fs::symlink_metadata(project.root().join("docs/budget.txt"))
+            .is_ok_and(|meta| meta.is_symlink())
+    );
+}
+
+/// A take-up to a release that still holds the budget ADR replaces a kept list, as before; in a
+/// tree with `TEMPLATE-SETUP.md`, the list is decided as every other path, at a release without
+/// the budget ADR too.
+/// Verifies: API-upgrade-deletes-the-budget-list
+#[test]
+fn upgrade_replaces_the_budget_list_before_the_cut_and_in_the_setup() {
+    let (one, two) = (Some("AGENTS.md 1\n"), Some("AGENTS.md 2\n"));
+    for (case, adr, set_up) in [("adr", true, false), ("setup", false, true)] {
+        let project = upgrade_budget_fixture(
+            &format!("upgrade-budget-before-{case}"),
+            [one, two, one],
+            adr,
+            set_up,
+            |_| {},
+        );
+        let output = project.nuc(&["upgrade", "v0.19.0"]);
+        assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
+        assert_eq!(read(&project, "docs/budget.txt"), "AGENTS.md 2\n", "{case}");
+    }
+}
+
 /// `minimum` merges as one value: where only one side changed it, that side's value stands; where
 /// both changed it to different values, the project's stays and its line is judged `both`.
 /// Verifies: API-upgrade-merges-rules-and-setup

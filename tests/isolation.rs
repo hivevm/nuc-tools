@@ -1683,6 +1683,59 @@ fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
     );
 }
 
+/// The deletion of the budget list from a project without `TEMPLATE-SETUP.md`, at a take-up of a
+/// release without the budget ADR, removes the entry in the working tree alone: a hard link there
+/// to a file outside the repository goes, and the file outside keeps its bytes.
+/// Verifies: API-upgrade-deletes-the-budget-list, Q-8
+#[cfg(unix)]
+#[test]
+fn upgrade_deletes_the_budget_list_and_nothing_outside() {
+    use support::upgrade::{UPGRADE_TOML, fetch_release, template};
+    let adr = format!(
+        "docs/adr/{}.md",
+        support::cat_id("NUC", "rule-text-is-budgeted")
+    );
+    let readme = "# NUC\n\n- **Template release:** v0.18.0 — this release.\n";
+    let template = template(&[
+        (
+            "v0.18.0",
+            &[
+                ("README.md", Some(readme)),
+                (adr.as_str(), Some("# The budget\n")),
+                ("docs/budget.txt", Some("AGENTS.md 1\n")),
+            ],
+        ),
+        ("v0.19.0", &[(adr.as_str(), None)]),
+    ]);
+    let outside = support::Fixture::new("upgrade-budget-outside");
+    outside.write("budget.txt", "AGENTS.md 1\n");
+    let project = support::Fixture::project(
+        "upgrade-budget-hard-link",
+        UPGRADE_TOML,
+        "# Project\n\n- **Template release:** v0.18.0\n",
+    );
+    project.write(&adr, "# The budget\n");
+    std::fs::create_dir_all(project.root().join("docs")).expect("the directory");
+    std::fs::hard_link(
+        outside.root().join("budget.txt"),
+        project.root().join("docs/budget.txt"),
+    )
+    .expect("linked");
+    project.commit("Take up v0.18.0");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&project, &template, "v0.18.0");
+    fetch_release(&project, &template, "v0.19.0");
+    let before = support::snapshot(outside.root());
+    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(!project.root().join("docs/budget.txt").exists());
+    assert_eq!(support::snapshot(outside.root()), before);
+    assert_eq!(
+        std::fs::read_to_string(outside.root().join("budget.txt")).expect("read"),
+        "AGENTS.md 1\n"
+    );
+}
+
 /// Verifies: API-upgrade-merges-rules-and-setup, Q-9
 #[test]
 fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
