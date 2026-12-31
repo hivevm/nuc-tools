@@ -2,8 +2,9 @@
 //! (API-budget-silent-on-derived-trees). It finds the root of the working tree and refuses it where
 //! `nuc check` refuses it, and a tree without `TEMPLATE-SETUP.md`; reads the list and its items as
 //! the budget rules read them; and writes the one file the core gives, through no symbolic link.
-//! The standard output carries the rises, each as the rule that names it gives it; the standard
-//! error names the list and what changed. It writes nothing when it refuses.
+//! The standard output carries the rises, each as the rule that names it gives it, its citation
+//! moved by `cited` as `nuc check` moves it; the standard error names the list and what changed.
+//! It writes nothing when it refuses.
 
 use std::env;
 use std::path::Path;
@@ -70,7 +71,9 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let lowered = lower(&budget)
         .ok_or_else(|| unreadable(format!("{LIST}: unreadable")))?
         .map_err(unreadable)?;
-    let rises = rises(&budget, &lowered.list);
+    // The rises cite the home in force, as the findings of `nuc check` do
+    // (API-citations-follow-the-clause-home §6, §7).
+    let (rises, _) = super::cited(&tree, Ok((rises(&budget, &lowered.list), Vec::new())))?;
     if budget.list.as_deref() != Some(lowered.list.as_slice()) {
         write(&path, &lowered.list)?;
         for (item, was, now) in &lowered.lowered {

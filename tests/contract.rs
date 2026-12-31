@@ -13101,6 +13101,47 @@ fn a_budget_finding_cites_the_home_where_the_tree_lacks_the_adr() {
     );
 }
 
+/// `nuc budget --lower` prints its rises in the form `budget/size` gives them, the citation moved
+/// as `nuc check` moves it: on a twin without NUC-rule-text-is-budgeted a rise left cites its
+/// `OPS-` home and the run exits 1, the gone line of the ADR deleted; on the tree that holds the
+/// ADR, every byte of the standard output is what 0.16.10 prints (a pin).
+/// Verifies: API-budget-silent-on-derived-trees, API-citations-follow-the-clause-home §6
+#[test]
+fn nuc_budget_lower_cites_the_home_in_force() {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let fixture = budget_release_tree("budget-lower-with-adr");
+    let output = fixture.nuc(&["budget", "--lower"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "{}\ndocs/adr/{id}.md: budget/size: 10 words over its line of 1 — a rise is the \
+             human's to accept: raise the line in docs/budget.txt and name it in the hand-off \
+             ({id}) [budget/size:over]\n",
+            agents_over(&id)
+        )
+    );
+    let fixture = budget_release_tree("budget-lower-without-adr");
+    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
+    let output = fixture.nuc(&["budget", "--lower"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), format!("{}\n", agents_over(BUDGET_HOME)));
+    assert_eq!(budget_list(&fixture), "1 AGENTS.md\n");
+    // A refusal keeps its key and its words.
+    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("the setup goes");
+    let output = fixture.nuc(&["budget", "--lower"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert!(
+        stderr(&output).ends_with(
+            "TEMPLATE-SETUP.md: not found — docs/budget.txt is the template's, which a take-up of \
+             a release replaces in a project — not decided [budget/run:template]\n"
+        ),
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// A twin whose NUC-rule-text-is-budgeted holds clause 1 under another title, or the title under
 /// another number, or the title outside its Decision, holds no clause, and the finding cites the
 /// home; one whose file is no UTF-8, or cannot be read, keeps the `NUC-` citation.
