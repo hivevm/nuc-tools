@@ -12934,6 +12934,53 @@ fn an_unreadable_budget_adr_keeps_the_nuc_citation() {
     );
 }
 
+/// `nuc explain` with NUC-rule-text-is-budgeted §1, and with its home's clause 1, lists both budget
+/// rules with their keys, the same lines.
+/// Verifies: API-citations-follow-the-clause-home §8
+#[test]
+fn nuc_explain_lists_the_budget_rules_under_either_home() {
+    let fixture = Fixture::new("explain-budget-homes");
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let nuc = fixture.nuc(&["explain", &id, "§1"]);
+    let home = fixture.nuc(&["explain", BUDGET_HOME, "§1"]);
+    assert_eq!(code(&home), Some(0), "{}", stderr(&home));
+    assert_eq!(stdout(&home), stdout(&nuc));
+    for rule in ["budget/list", "budget/size"] {
+        let line = stdout(&home)
+            .lines()
+            .find(|line| line.starts_with(&format!("{rule} ")))
+            .map(str::to_owned);
+        assert!(
+            line.as_deref()
+                .is_some_and(|l| l.contains(&format!("[{rule}:"))),
+            "{rule}: {}",
+            stdout(&home)
+        );
+    }
+}
+
+/// Each rule and each sensor whose `decides` names a moved clause of `nuc::explain::MOVED` names
+/// its `OPS-` home too, and each that names the home names the `NUC-` clause.
+/// Verifies: API-citations-follow-the-clause-home §8, API-citations-follow-the-clause-home §11
+#[test]
+fn a_rule_that_decides_a_moved_clause_names_both_homes() {
+    let mut wrong = Vec::new();
+    let mut held = 0;
+    for decider in nuc::explain::all() {
+        for row in nuc::explain::MOVED {
+            let old = format!("{} §{}", row.adr, row.clause);
+            let home = format!("{} §{}", row.home, row.home_clause);
+            let names = |entry: &str| decider.decides.contains(&entry);
+            if names(&old) != names(&home) {
+                wrong.push(format!("{}: names one of {old} and {home}", decider.id));
+            }
+            held += usize::from(names(&old));
+        }
+    }
+    assert!(held >= 2, "no rule decides a moved clause");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// The pairs of a `NUC-` ADR and a rule whose `decides` need not name it, each with its reason.
 const NUC_DECIDES: &str = include_str!("contract.nuc-decides");
 
