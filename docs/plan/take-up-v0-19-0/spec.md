@@ -45,18 +45,29 @@ the answers to 1 to 4 call for. The other tickets read the answers as decisions.
    A `NUC-` half passes where the table of moved clauses holds its row and the test copy of v0.18.0
    holds the clause under the row's title. The two copies that the explain unit test reads from
    `docs/adr/` today move under the tests, as TEST-copies-keep-foreign-identifiers §5 says.
+
+   **Decided on 2026-12-31 for questions 1 and 2:** a change of a clause of an ADR in force here is
+   a supersession. API-citations-name-the-clause-home supersedes
+   API-citations-follow-the-clause-home and changes its clauses 4, 6, and 11. A superseded ADR is
+   no longer read, so its line on the old ADR of the hooks no longer fails.
+   API-adrs-moved-whole-stay-named keeps only the pass of `docs/adr-refs`, and narrows
+   NUC-adrs-are-named-by-category §6. Both are accepted in one commit.
 3. **`docs/budget.txt` leaves derived projects. What applies.** Ticket 09 of template-governance
    names two ways: `nuc setup --close` removes the list, and the take-up deletes it in projects
    already set up. API-budget-silent-on-derived-trees leaves "the list itself" to this take-up.
    But OPS-template-rule-text-is-budgeted §2 says that "a take-up replaces it". As it stands,
    `nuc upgrade` writes the template's list into every project that kept it unchanged. A project
-   that deleted it gets a judgment. **Recommended:** one `API-` ADR with three parts:
-   - `nuc setup --close` removes `docs/budget.txt`, as part of the core (it narrows
-     API-setup-close-names-side-effects §6);
+   that deleted it gets a judgment. **Decided on 2026-12-31:** two `API-` ADRs that supersede, since
+   a change of a clause of an ADR in force here is a supersession:
+   - `nuc setup --close` removes `docs/budget.txt` as part of the core, where the tree holds no
+     `docs/adr/NUC-rule-text-is-budgeted.md` (API-setup-close-removes-budget-list supersedes
+     API-setup-close-names-side-effects);
    - on a tree without `TEMPLATE-SETUP.md`, `nuc upgrade` deletes `docs/budget.txt` whatever it
-     holds, writes no list there, and lists no judgment for it (it narrows
-     API-upgrade-merges-rules-and-setup on every other path);
-   - OPS-template-rule-text-is-budgeted §2 is narrowed to the template's tree.
+     holds, writes no list there, and lists no judgment for it, where the new release holds no
+     `docs/adr/NUC-rule-text-is-budgeted.md` (API-upgrade-deletes-the-budget-list supersedes
+     API-upgrade-merges-rules-and-setup). A take-up to v0.17.0 or v0.18.0 still replaces the list;
+   - OPS-template-rule-text-is-budgeted binds the template's tree alone, by its *Applies to* and
+     its Out of scope, so it changes no word.
 
    `nuc setup --open` lists nothing new. This repository deletes its own list at its take-up. The
    budget rules are silent on its tree since 0.16.10, and the sensors read a list only where one
@@ -295,15 +306,17 @@ Binding:
 
 New ADRs are due before their tickets' code, drafted by ticket 01 through `propose-adr`:
 
-- the budget list leaves a derived tree (question 3). It narrows
-  API-setup-close-names-side-effects §6, API-upgrade-merges-rules-and-setup, and
-  OPS-template-rule-text-is-budgeted §2;
-- review-binding passes a correction that removes a `NUC-` ADR (question 4). It narrows
-  API-sensors-ported-settings-read-inside for that sensor;
-- this repository's record names the ADRs moved whole (questions 1 and 2). It narrows
-  API-citations-follow-the-clause-home §4 and §11, and what `docs/adr-refs` reads
+- the budget list leaves a derived tree (question 3): API-setup-close-removes-budget-list
+  supersedes API-setup-close-names-side-effects, and API-upgrade-deletes-the-budget-list supersedes
+  API-upgrade-merges-rules-and-setup;
+- review-binding passes a correction that removes a `NUC-` ADR (question 4):
+  API-review-binding-passes-adr-removal narrows API-sensors-ported-settings-read-inside for that
+  sensor, as API-release-notes-sum-the-budget did;
+- this repository's record names the ADRs moved whole (questions 1 and 2):
+  API-citations-name-the-clause-home supersedes API-citations-follow-the-clause-home, and
+  API-adrs-moved-whole-stay-named narrows what `docs/adr-refs` reads
   (NUC-adrs-are-named-by-category §6);
 - none for `nuc budget --lower`, a bug fix under decision 5.
 
-Each narrows and supersedes nothing, as API-release-notes-sum-the-budget did. The five cases of
-the deleted self-tests need none, since they become tests and no rule (decision 11).
+A change of a clause of an ADR in force here is a supersession (decided on 2026-12-31). The five
+cases of the deleted self-tests need none, since they become tests and no rule (decision 11).
