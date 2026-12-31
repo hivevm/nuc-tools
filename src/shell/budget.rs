@@ -72,7 +72,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         .ok_or_else(|| unreadable(format!("{LIST}: unreadable")))?
         .map_err(unreadable)?;
     // The rises cite the home in force, as the findings of `nuc check` do
-    // (API-citations-follow-the-clause-home §6, §7).
+    // (API-citations-name-the-clause-home §6, §7).
     let (rises, _) = super::cited(&tree, Ok((rises(&budget, &lowered.list), Vec::new())))?;
     if budget.list.as_deref() != Some(lowered.list.as_slice()) {
         write(&path, &lowered.list)?;

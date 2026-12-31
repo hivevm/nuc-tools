@@ -1748,6 +1748,79 @@ fn adr_refs_passes_a_pinned_or_generated_file_that_names_an_adr_the_tree_lacks()
     assert_eq!(code(&output), Some(1));
 }
 
+/// `docs/adr-refs` passes a mention of a `NUC-` ADR moved whole, with or without a clause, in a
+/// Markdown file and in a source file, where the tree holds the file of its `OPS-` home; a twin
+/// without the home's file fails each mention `unmatched` as before, and a missing ADR outside
+/// the list still fails where both homes are files.
+/// Verifies: API-adrs-moved-whole-stay-named
+#[test]
+fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-refs\"]\n";
+    let hooks = nuc::explain::HOOKS_RUN_NUC;
+    let unmatched = |file: &str, line: usize, id: &str| {
+        format!(
+            "{file}:{line}: docs/adr-refs: reference '{id}' matches no ADR file in docs/adr/ \
+             [docs/adr-refs:unmatched]\n"
+        )
+    };
+    for &(adr, home) in nuc::explain::MOVED_WHOLE {
+        for held in [true, false] {
+            let fixture = Fixture::project(&format!("moved-whole-{adr}-{held}"), config, README);
+            if held {
+                for id in nuc::explain::MOVED_WHOLE.iter().map(|(_, home)| home) {
+                    fixture.write(
+                        &format!("docs/adr/{id}.md"),
+                        &format!("# {id}: x\n\n- **Status:** 🟢 accepted\n"),
+                    );
+                }
+            }
+            fixture
+                .write("notes.md", &format!("# N\n\nSee {adr}.\nSee {adr} §1.\n"))
+                .write(
+                    "src/lib.rs",
+                    &format!("// See {adr} §1, §2.\n// See ({adr}).\n"),
+                );
+            let output = fixture.nuc(&["check"]);
+            let want = if held {
+                String::new()
+            } else {
+                [
+                    unmatched("notes.md", 3, adr),
+                    unmatched("notes.md", 4, adr),
+                    unmatched("src/lib.rs", 1, adr),
+                    unmatched("src/lib.rs", 2, adr),
+                ]
+                .concat()
+            };
+            let mut out = stdout(&output);
+            if held {
+                // A missing ADR outside the list fails where both homes are files.
+                fixture.write("other.md", &format!("See {hooks} §3.\n"));
+                out = stdout(&fixture.nuc(&["check"]));
+                assert_eq!(out, unmatched("other.md", 1, hooks), "{home}");
+                continue;
+            }
+            assert_eq!(out, want, "{home}: {}", stderr(&output));
+            assert_eq!(code(&output), Some(1), "{home}");
+        }
+    }
+    // The rule decides by this ADR, and its explain text names the pass.
+    let fixture = references("moved-whole-explain");
+    let output = fixture.nuc(&["explain", "docs/adr-refs"]);
+    let out = stdout(&output);
+    let rule = nuc::explain::all()
+        .into_iter()
+        .find(|d| d.id == "docs/adr-refs");
+    assert!(
+        rule.is_some_and(|rule| rule.decides.contains(&"API-adrs-moved-whole-stay-named")),
+        "decides"
+    );
+    assert!(
+        out.contains("A NUC- ADR moved whole passes where docs/adr/ holds its OPS- home."),
+        "{out}"
+    );
+}
+
 /// `docs/check-tables` holds the keyed checks of `scripts/` and those of a host's subdirectory of
 /// `scripts/host/`: a check without a table is `absent`, one whose self-test names its table only
 /// in a comment `unread`, and one without a self-test `untested`.

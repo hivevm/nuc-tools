@@ -150,7 +150,7 @@ pub fn cited_by_nuc(base: &super::docs_base_blobs::Base) -> Vec<String> {
     };
     let listed = crate::adr::base_list(list);
     // The old ADR of a successor counts by the successor's markers, which carry its clauses
-    // (API-citations-follow-the-clause-home).
+    // (API-citations-name-the-clause-home).
     let counts = |id: &str| {
         CITED_BY_NUC.contains(&id)
             || crate::explain::SUCCESSORS
@@ -446,7 +446,7 @@ mod tests {
 
     /// The old ADR of a successor the set holds counts as cited on a tree that lacks the
     /// successor, as a tree of v0.16.0 or v0.17.0 does.
-    /// Verifies: API-citations-follow-the-clause-home
+    /// Verifies: API-citations-name-the-clause-home
     #[test]
     fn the_old_adr_of_a_successor_counts_by_the_successor() {
         let (old, new, _) = crate::explain::SUCCESSORS[0];

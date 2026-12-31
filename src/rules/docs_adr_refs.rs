@@ -19,8 +19,7 @@ pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["unmatched", "unlisted", "inactive", "status"],
     explain: "Every '<CAT>-<slug>' reference of a record category in a text file names an ADR file \
-              that exists in docs/adr/. A follow-up that does not exist yet is described by topic, \
-              never by an identifier. A reference has no letter, digit, '-', or '_' beside it, and \
+              that exists in docs/adr/; a missing follow-up is named by topic. A reference has no letter, digit, '-', or '_' beside it, and \
               a Markdown code span is not read. The template and superseded or rejected ADRs are \
               not read. Each rule key of \
               scripts/check-docs.sh the Applies to of an ADR in force names is one the script's \
@@ -31,8 +30,12 @@ pub const RULE: Rule = Rule {
               change. A file .gitattributes marks 'linguist-generated' is not read, nor a pinned \
               hook. Each identifier \
               fails at most once a line. A proposed ADR fails a sentence that cites \
-              another ADR and holds 'proposed' or 'accepted'.",
-    decides: &["NUC-adrs-are-named-by-category §6"],
+              another ADR and holds 'proposed' or 'accepted'. A NUC- ADR moved whole passes \
+              where docs/adr/ holds its OPS- home.",
+    decides: &[
+        "NUC-adrs-are-named-by-category §6",
+        "API-adrs-moved-whole-stay-named",
+    ],
     reads: &[
         Input::Adr,
         Input::TextFiles,
@@ -132,7 +135,7 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             for reference in adr::named_references(&line, &categories) {
                 let reference = show(reference);
                 if !known.contains(reference.as_str()) {
-                    if seen.contains(&reference) {
+                    if seen.contains(&reference) || moved_home_held(&reference, &known) {
                         continue;
                     }
                     seen.push(reference.clone());
@@ -193,6 +196,14 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
     found.extend(status_words(inputs, &categories));
     found.extend(unlisted_keys(inputs));
     found
+}
+
+/// Whether `reference` names an ADR moved whole whose `OPS-` home is an ADR file of the tree, so
+/// that a mention of it names that file (API-adrs-moved-whole-stay-named §1, §3).
+fn moved_home_held(reference: &str, known: &std::collections::BTreeSet<&str>) -> bool {
+    crate::explain::MOVED_WHOLE
+        .iter()
+        .any(|(adr, home)| *adr == reference && known.contains(home))
 }
 
 /// Each sentence below the header of a proposed ADR that cites another ADR and holds the word

@@ -247,7 +247,7 @@ golden path and the test pattern an agent copies from are named here.
   of a moved clause names both homes in its `decides`, so `nuc explain` answers for either. A
   moved bullet of a clause that stays has no row: its sensor, `review-binding`, keeps its citation
   and only adds the home to its `decides`
-  ([API-citations-follow-the-clause-home](adr/API-citations-follow-the-clause-home.md)).
+  ([API-citations-name-the-clause-home](adr/API-citations-name-the-clause-home.md)).
   Since this repository's record holds the old ADR superseded, the source spells it in two parts,
   `explain::HOOKS_RUN_NUC` for a message and the macro `hooks_run_nuc!` for a `decides` entry, and
   the rules that cite it import them from `src/explain.rs`.

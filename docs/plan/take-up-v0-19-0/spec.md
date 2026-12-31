@@ -10,7 +10,7 @@ the answers to 1 to 4 call for. The other tickets read the answers as decisions.
    hooks from `docs/adr/` (`NUC-hooks-run-nuc`, superseded by NUC-hooks-and-index-run-nuc).
    A dry run on a clone of `main`, with the three files deleted, fails
    `docs/adr-refs:unmatched` on 34 lines of 8 accepted ADRs:
-   - API-citations-follow-the-clause-home;
+   - API-citations-follow-the-clause-home (now API-citations-name-the-clause-home);
    - OPS-template-bash-moves-into-nuc;
    - OPS-template-rule-text-is-budgeted;
    - ARCH-rules-ported-gh-for-settings;
@@ -29,7 +29,7 @@ the answers to 1 to 4 call for. The other tickets read the answers as decisions.
    - (b) Normalize this repository's record with the take-up. The pending ticket
      `revision-2026-12-29/08-the-next-normalization` would join. This is the largest option.
    - (c) **Recommended:** one `API-` ADR that narrows what `docs/adr-refs` reads. A mention of a
-     `NUC-` ADR that nuc's list of ADRs moved whole (API-citations-follow-the-clause-home §4) names
+     `NUC-` ADR that nuc's list of ADRs moved whole (API-citations-name-the-clause-home §4) names
      passes where the tree holds that ADR's `OPS-` home. The list widens to every ADR that
      OPS-nuc-tools-governs-the-template §1 moves whole, the bash ADR among them.
      - Only this repository holds an `OPS-` home, so no derived tree changes (Q-6).
@@ -37,19 +37,21 @@ the answers to 1 to 4 call for. The other tickets read the answers as decisions.
      - The one line on the old ADR of the hooks moves by the map to NUC-hooks-and-index-run-nuc.
        Its hand-off lists the line for the next normalization, as the take-up of v0.18.0 did.
 2. **The contract of `decides` once the `NUC-` halves are gone.** Clause 11 of
-   API-citations-follow-the-clause-home holds each clause in `decides` to a clause of an accepted
-   ADR of the tree. Its *Out of scope* hands the `NUC-` halves to this spec. After the take-up,
-   `NUC-rule-text-is-budgeted §1` names no file, and `NUC-releases-are-semver-tags §8` names a
-   clause the file lacks. The halves must stay, so that trees of v0.16.0 to v0.18.0 keep their
-   citations and `nuc explain`. **Recommended:** the ADR of question 1 narrows that clause as well.
-   A `NUC-` half passes where the table of moved clauses holds its row and the test copy of v0.18.0
-   holds the clause under the row's title. The two copies that the explain unit test reads from
-   `docs/adr/` today move under the tests, as TEST-copies-keep-foreign-identifiers §5 says.
+   API-citations-follow-the-clause-home (now API-citations-name-the-clause-home) holds each clause
+   in `decides` to a clause of an accepted ADR of the tree. Its *Out of scope* hands the `NUC-`
+   halves to this spec. After the take-up, `NUC-rule-text-is-budgeted §1` names no file, and
+   `NUC-releases-are-semver-tags §8` names a clause the file lacks. The halves must stay, so that
+   trees of v0.16.0 to v0.18.0 keep their citations and `nuc explain`. **Recommended:** the ADR of
+   question 1 narrows that clause as well. A `NUC-` half passes where the table of moved clauses
+   holds its row and the test copy of v0.18.0 holds the clause under the row's title. The two
+   copies that the explain unit test reads from `docs/adr/` today move under the tests, as
+   TEST-copies-keep-foreign-identifiers §5 says.
 
    **Decided on 2026-12-31 for questions 1 and 2:** a change of a clause of an ADR in force here is
    a supersession. API-citations-name-the-clause-home supersedes
-   API-citations-follow-the-clause-home and changes its clauses 4, 6, and 11. A superseded ADR is
-   no longer read, so its line on the old ADR of the hooks no longer fails.
+   API-citations-follow-the-clause-home (now API-citations-name-the-clause-home) and changes its
+   clauses 4, 6, and 11. A superseded ADR is no longer read, so its line on the old ADR of the
+   hooks no longer fails.
    API-adrs-moved-whole-stay-named keeps only the pass of `docs/adr-refs`, and narrows
    NUC-adrs-are-named-by-category §6. Both are accepted in one commit.
 3. **`docs/budget.txt` leaves derived projects. What applies.** Ticket 09 of template-governance
@@ -85,7 +87,7 @@ the answers to 1 to 4 call for. The other tickets read the answers as decisions.
 5. **`nuc budget --lower` cites the removed ADR.** **Recommended:** no new ADR. Its findings go
    through `cited`, as the findings of `nuc check` do. API-budget-silent-on-derived-trees §15
    already asks for "the form … that `budget/size` gives it". On the template's tree at v0.19.0,
-   that form is `(OPS-template-rule-text-is-budgeted)`, by API-citations-follow-the-clause-home §6.
+   that form is `(OPS-template-rule-text-is-budgeted)`, by API-citations-name-the-clause-home §6.
    So this is a bug fix with a regression test. If the human wants it decided explicitly, ticket 01
    drafts a short narrowing ADR instead.
 6. **Where the template's release procedure lives.** Template v0.19.0 removes *Cutting a release*
@@ -296,7 +298,7 @@ Binding:
 
 - API-floor-at-v0-16-0, API-gate-runs-lists-per-release, OPS-nuc-minor-names-its-floor, and
   OPS-release-tag-on-pinned-commit;
-- API-citations-follow-the-clause-home, API-budget-silent-on-derived-trees,
+- API-citations-name-the-clause-home, API-budget-silent-on-derived-trees,
   API-setup-close-names-side-effects (now API-setup-close-removes-budget-list),
   API-upgrade-merges-rules-and-setup (now API-upgrade-deletes-the-budget-list),
   API-sensors-ported-settings-read-inside, and API-release-notes-sum-the-budget;

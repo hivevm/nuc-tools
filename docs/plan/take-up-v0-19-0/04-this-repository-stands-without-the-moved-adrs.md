@@ -29,7 +29,7 @@ the base files that the take-up replaces. It does three things:
       clause, then it passes. When it has no row, then it fails as today.
 - [ ] Given a clone of the branch with the three `NUC-` files deleted, when `nuc check` runs, then
       no finding remains outside the base files, `docs/adr/NUC.blobs`, `docs/budget.txt`, and the
-      one line on `NUC-hooks-run-nuc` that the map moves (`API-citations-follow-the-clause-home`).
+      one line on `NUC-hooks-run-nuc` that the map moves (`API-citations-name-the-clause-home`).
       The files of `docs/plan/template-governance/` pass under the ADR of ticket 01. The hand-off
       names what remains.
 
@@ -38,7 +38,7 @@ the base files that the take-up replaces. It does three things:
 - Touches: `src/rules/docs_adr_refs.rs`, `src/explain.rs`, `tests/contract.rs`, `tests/check.rs`,
   `tests/support/`,
   `src/testing.rs`, `tests/tables.cases` (where a case of `docs/adr-refs` moves)
-- The ADR of ticket 01 on the ADRs moved whole; API-citations-follow-the-clause-home §4, §5, and
+- The ADR of ticket 01 on the ADRs moved whole; API-citations-name-the-clause-home §4, §5, and
   clause 11; TEST-copies-keep-foreign-identifiers; DEV-checks-change-here-against-copies, for a
   change of `docs/adr-refs`.
 - The test `the_template_copy_holds_each_moved_clause_by_its_title`, and the contract tests
