@@ -184,12 +184,12 @@ from the threats below.
 - **Q-12** — Reads stay inside: no command of `nuc` reads a file or lists a directory of the tree
   that resolves outside the repository; a fixture whose link, symbolic link, or listed path leads a
   read outside shows exit 2 and a message naming it. `nuc remap` shows exit 1 there, since its
-  exit 2 means references left (API-remap-moves-base-citations). A test of existence, as the bash's
-  `-e`, follows the path and reads nothing. Git's own configuration, attribute, and exclude files
-  are git's to read. Outside the repository, `nuc` reads only what an ADR in force names:
+  exit 2 means references left (API-remap-moves-accepted-citations). A test of existence, as the
+  bash's `-e`, follows the path and reads nothing. Git's own configuration, attribute, and exclude
+  files are git's to read. Outside the repository, `nuc` reads only what an ADR in force names:
   `nuc measure` the transcripts of a harness in one directory, where a symbolic link shows exit 2 as
   in the tree (API-reads-outside-measure-alone), and `nuc remap` the one map file its argument names
-  (API-remap-moves-base-citations §3).
+  (API-remap-moves-accepted-citations §3).
 - **Q-13** — The rule text a session of a derived project starts from, as `nuc sense rule-load`
   counts it, does not grow from one template release to the next but by a rise the maintainer
   accepted; each release names its figure.

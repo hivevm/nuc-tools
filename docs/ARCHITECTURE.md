@@ -450,15 +450,17 @@ golden path and the test pattern an agent copies from are named here.
   the list through no symbolic link.
 - **Remap** — `src/remap.rs` ports `.agents/skills/normalize/remap.sh` of template release v0.17.0
   with its contract
-  ([API-remap-moves-base-citations](adr/API-remap-moves-base-citations.md)): it reads
+  ([API-remap-moves-accepted-citations](adr/API-remap-moves-accepted-citations.md)): it reads
   the arguments, judges the map into one refusal line per bad line, and rewrites the bytes of one
   file as the script's awk program does under `LC_ALL=C`, match by match, with the moves `--check`
   lists and the references left for the hand. `Map::holding` marks the lines of a `NUC-` ADR that
-  also move under `docs/adr/`, outside the base, by the files the shell lists. `shell::remap` reads
-  the map from the working directory in `read_map`, the tree's files as `git ls-files` lists them,
-  each it does not skip through the tree, and writes those the core changed in `write_file`, after
-  every file was read. It reads no `nuc.toml`, prints on the streams the script prints on, and
-  exits 0, 2, or 1 as the script does. `nuc gate` never runs it.
+  also move under `docs/adr/`, by the files the shell lists, and `Map::accepting` the accepted
+  project ADRs they move in, in each file and in its row of the index. `shell::remap` reads the map
+  from the working directory in `read_map`, and in `read_files` the tree's files as
+  `git ls-files` lists them, each it does not skip through the tree. It reads every status before
+  it rewrites a file, and writes those the core changed in `write_file`, after every file was read.
+  It reads no `nuc.toml`, prints on the streams the script prints on, and exits 0, 2, or 1 as the
+  script does. `nuc gate` never runs it.
 - **Setup** — `src/setup.rs` is the core's part of `nuc setup`, which does the template setup's
   two acts as its two setup scripts of v0.18.0 did
   ([API-setup-close-removes-budget-list](adr/API-setup-close-removes-budget-list.md)): it reads

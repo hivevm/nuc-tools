@@ -32,9 +32,10 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   NUC-template-learns-from-projects §5 in its clause 1 names as its home
   OPS-template-findings-are-read, now OPS-template-findings-get-answered (hand-off of #312). The
   design revision of take-up-v0-19-0 took this entry over from the review of #312.
-- **API-remap-moves-base-citations**, line 64: a quoted former citation in a code span, which the
-  take-up of v0.19.0 moved by the map, so its history names NUC-hooks-and-index-run-nuc where
-  the old ADR of the hooks stood (#318, *Unsure*). The successor proposed as
+- **API-remap-moves-base-citations** (now API-remap-moves-accepted-citations), line 64: a quoted
+  former citation in a code span, which the take-up of v0.19.0 moved by the map, so its history
+  names NUC-hooks-and-index-run-nuc where the old ADR of the hooks stood (#318, *Unsure*). The
+  successor proposed as
   API-remap-moves-accepted-citations restates it right.
 - **API-citations-name-the-clause-home** lines 63 and 258, **API-adrs-moved-whole-stay-named**
   lines 49 and 110, **API-setup-close-removes-budget-list** lines 88 and 289, and
