@@ -11,10 +11,11 @@
 //! line, which names no adapter's script to run, and the two scripts, which removed the adapter's
 //! (API-setup-close-removes-budget-list §7, §10, §12).
 //!
-//! The core's case 2 on the template's own copy is not shown: it runs `nuc check` on the whole
-//! tree of the release, whose findings depend on each of its files, its ADRs, skills, and scripts
-//! among them, and CI fetches no tag of the template. A copy of that tree in the tests would be a
-//! second template the suite carries.
+//! The template-level cases of the two self-tests, which read the template's own tree, run on the
+//! copy of the tag v0.19.0 under `tests/support/v0-19-0/`, since CI fetches no tag of the template:
+//! the end of the core's case 3, its cases 4 and 5, and the adapter's cases 4 and 5. Each names
+//! its case where it fails. The core's case 2 on that copy is not shown: its listing is what
+//! `nuc setup --open` prints, which the cases above on fixtures of their own hold.
 //! Verifies: API-setup-close-removes-budget-list, G-13
 
 use std::process::Output;
@@ -1432,4 +1433,628 @@ fn open_prints_the_same_lines_with_the_budget_list() {
 /// The text of the file at `path` in the fixture.
 fn read(fixture: &Fixture, path: &str) -> String {
     std::fs::read_to_string(fixture.root().join(path)).expect("a file")
+}
+
+// The five template-level cases of the deleted self-tests of the template's two setup scripts,
+// which no check holds since v0.19.0 deleted them with the scripts. Each runs on the copy of the
+// tag v0.19.0 (`support::template`), as the self-tests ran on the template's own tree, and names
+// its case in each failure; each test also breaks the copy once and sees the case fail. They cite
+// no `NUC-` ADR: the `NUC-` ADRs this repository's markers cite are those `nuc` counts as tested
+// on a derived tree (`CITED_BY_NUC`), and a new one would change what `traceability/coverage`
+// reports there.
+
+/// The cases, as the self-tests of v0.18.0 numbered them.
+const CORE_3: &str = "core case 3";
+const CORE_4: &str = "core case 4";
+const CORE_5: &str = "core case 5";
+const ADAPTER_4: &str = "adapter case 4";
+const ADAPTER_5: &str = "adapter case 5";
+
+/// The setup file of the template.
+const SETUP_FILE: &str = "TEMPLATE-SETUP.md";
+
+/// A pattern of the self-tests, `^` and `$` at each line.
+fn re(pattern: &str) -> regex::Regex {
+    regex::Regex::new(&format!("(?m){pattern}")).expect("a pattern")
+}
+
+/// Fails with every failure, each naming its case, where there is one.
+fn holds(failures: &[String]) {
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Fails unless the case fails on the broken copy, and each failure names it.
+fn breaks(case: &str, failures: &[String]) {
+    assert!(!failures.is_empty(), "{case} holds on the broken copy");
+    for failure in failures {
+        assert!(failure.starts_with(case), "{failure}");
+    }
+}
+
+/// The paths git lists in the fixture, tracked and new ones it does not ignore, as the self-tests
+/// listed the tree.
+fn listed(fixture: &Fixture, under: &[&str]) -> Vec<String> {
+    let mut args = vec![
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+    ];
+    args.extend_from_slice(under);
+    stdout(&fixture.git(&args))
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+// Core case 3, its end: the setup file says, in its opening paragraph, that the close removes the
+// template's files under docs/plan/ and docs/backlog/.
+fn core_case_3(fixture: &Fixture) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(fixture.root().join(SETUP_FILE)) else {
+        return vec![format!("{CORE_3}: the copy has no {SETUP_FILE}")];
+    };
+    // The lines after the title and its blank line, up to the next blank one.
+    let opening: Vec<&str> = text
+        .lines()
+        .skip(2)
+        .take_while(|line| !line.is_empty())
+        .collect();
+    let opening = opening.join("\n");
+    if opening.contains("docs/plan/") && opening.contains("docs/backlog/") {
+        Vec::new()
+    } else {
+        vec![format!(
+            "{CORE_3}: the opening paragraph of {SETUP_FILE} does not name the plan and backlog"
+        )]
+    }
+}
+
+/// The 'Use this template' copy of v0.19.0.
+#[test]
+fn core_case_3_the_setup_file_names_the_plan_and_the_backlog_it_closes() {
+    holds(&core_case_3(&support::template::v0_19_0("case-core-3")));
+    let broken = support::template::v0_19_0("case-core-3-broken");
+    let text = read(&broken, SETUP_FILE);
+    let (opening, rest) = text
+        .split_once("\n\n## ")
+        .expect("a section after the opening");
+    broken.write(
+        SETUP_FILE,
+        &format!(
+            "{}\n\n## {rest}",
+            opening.replace("docs/backlog/", "the backlog")
+        ),
+    );
+    breaks(CORE_3, &core_case_3(&broken));
+}
+
+/// What marks a placeholder of the scaffold, and the files that may carry one: both the
+/// template's own, as core case 4 of the self-test named them.
+const TOKENS: &str = concat!(
+    r"<Project Name>|TODO: add a |^- \*\*<[A-Z][a-z]+>\*\*|@owner$|\*\*NUC\*\*|NUC DevContainer",
+    r"|^## Why NUC$|^Describe what this project|^TODO — show",
+);
+const SCAFFOLD: &str = concat!(
+    r"^(README|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT|AGENTS)\.md$|^LICENSE$|^docs/[A-Z]+\.md$",
+    r"|^\.github/CODEOWNERS$|^\.devcontainer/devcontainer\.json$",
+);
+
+/// Every file of the scaffold that still carries a placeholder.
+fn scaffold_tokens(fixture: &Fixture) -> Vec<String> {
+    let (tokens, scaffold) = (re(TOKENS), re(SCAFFOLD));
+    listed(fixture, &[])
+        .into_iter()
+        .filter(|path| scaffold.is_match(path))
+        .filter(|path| {
+            std::fs::read_to_string(fixture.root().join(path))
+                .is_ok_and(|text| tokens.is_match(&text))
+        })
+        .collect()
+}
+
+/// Whether `text` holds `datum` with no ASCII letter, digit, `-`, or `_` on either side, as the
+/// self-tests' `table_datum` read a field.
+fn holds_datum(text: &str, datum: &str) -> bool {
+    let word =
+        |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    text.match_indices(datum).any(|(at, _)| {
+        !word(text[..at].chars().next_back()) && !word(text[at + datum.len()..].chars().next())
+    })
+}
+
+// Core case 4: the setup file deleted and nothing else done, each file of the scaffold that carries
+// a placeholder is named by a finding of a `<area>/template-identity` rule, as a datum before its
+// key, so a placeholder added to a file no rule reads fails.
+fn core_case_4(fixture: &Fixture) -> Vec<String> {
+    let carrying = scaffold_tokens(fixture);
+    let _ = std::fs::remove_file(fixture.root().join(SETUP_FILE));
+    fixture.git(&["add", "-A"]);
+    let output = fixture.nuc(&["check"]);
+    let finding = re(r"^(.*)\[[a-z]+/template-identity:[a-z]+\]$");
+    let found = stdout(&output);
+    carrying
+        .into_iter()
+        .filter(|path| {
+            !finding
+                .captures_iter(&found)
+                .any(|line| holds_datum(&line[1], path))
+        })
+        .map(|path| {
+            format!(
+                "{CORE_4}: {path} carries a placeholder of the scaffold, and no template-identity \
+                 rule names it"
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn core_case_4_each_placeholder_is_read_by_a_template_identity_rule() {
+    let fixture = support::template::v0_19_0("case-core-4");
+    assert!(
+        scaffold_tokens(&fixture).len() > 1,
+        "the copy carries the scaffold's placeholders"
+    );
+    holds(&core_case_4(&fixture));
+    let broken = support::template::v0_19_0("case-core-4-broken");
+    let agents = read(&broken, "AGENTS.md");
+    broken.write("AGENTS.md", &format!("{agents}\nAsk @owner\n"));
+    breaks(CORE_4, &core_case_4(&broken));
+}
+
+/// The file at `path` edited by `change`, where it exists; it keeps its mode.
+fn edit(fixture: &Fixture, path: &str, change: impl FnOnce(&str) -> String) {
+    if let Ok(text) = std::fs::read_to_string(fixture.root().join(path)) {
+        std::fs::write(fixture.root().join(path), change(&text)).expect("the edit is written");
+    }
+}
+
+/// `text` with each match of `pattern` replaced by `with`, as the self-tests' `sed s/…/…/`.
+fn sub(text: &str, pattern: &str, with: &str) -> String {
+    re(pattern).replace_all(text, with).into_owned()
+}
+
+/// `text` without the lines from one that matches `start` to the next that matches `end`, that
+/// one kept where `keep_end`, as `sed '/start/,/end/d'` and `sed '/start/,/end/{/end/!d;}'`; an
+/// `end` that never matches deletes to the end.
+fn delete_range(text: &str, start: &str, end: &str, keep_end: bool) -> String {
+    let (start, end) = (re(start), re(end));
+    let mut out = String::new();
+    let mut inside = false;
+    for line in text.split_inclusive('\n') {
+        let bare = line.strip_suffix('\n').unwrap_or(line);
+        if inside {
+            if end.is_match(bare) {
+                inside = false;
+                if keep_end {
+                    out.push_str(line);
+                }
+            }
+        } else if start.is_match(bare) {
+            inside = true;
+        } else {
+            out.push_str(line);
+        }
+    }
+    out
+}
+
+/// Whether an accepted ADR of the fixture fills `role`: the header fields above its first section,
+/// as `docs/template-identity` reads them.
+fn role_filled(fixture: &Fixture, role: &str) -> bool {
+    listed(fixture, &["docs/adr"]).iter().any(|path| {
+        let Some(text) = path.ends_with(".md").then(|| read(fixture, path)) else {
+            return false;
+        };
+        let header: Vec<&str> = text.lines().take_while(|l| !l.starts_with("## ")).collect();
+        let roled = header.iter().any(|line| {
+            line.strip_prefix("- **Role:**")
+                .is_some_and(|value| value.trim() == role)
+        });
+        let accepted = header
+            .iter()
+            .any(|line| re(r"^- \*\*Status:\*\*[ \t]*🟢").is_match(line));
+        roled && accepted
+    })
+}
+
+/// An accepted ADR of the fixture that fills `role`, with its row in the Binding table of the
+/// index, as step 4 asks for the harness and the toolchain.
+fn role_adr(fixture: &Fixture, id: &str, role: &str) {
+    fixture.write(
+        &format!("docs/adr/{id}.md"),
+        &format!(
+            "# {id}: The {role}\n\n- **Status:** 🟢 accepted\n- **Role:** {role}\n\
+             - **Applies to:** the {role}\n\n## Enforcement\n\n\
+             **Not mechanically decidable:** the fixture.\n"
+        ),
+    );
+    let row = format!("| [{id}]({id}.md) | The {role} | the {role} | 🟢 accepted |\n");
+    edit(fixture, "docs/adr/README.md", |text| {
+        let mut out = String::new();
+        let (mut binding, mut done) = (false, false);
+        for line in text.split_inclusive('\n') {
+            let bare = line.trim_end_matches('\n');
+            binding |= bare.starts_with("### Binding");
+            if binding && !done && bare == "None yet." {
+                out.push_str("| ADR | Title | Applies to | Status |\n");
+                out.push_str("|-----|-------|------------|--------|\n");
+                out.push_str(&row);
+                done = true;
+                continue;
+            }
+            out.push_str(line);
+            if binding && !done && bare.starts_with("|-----") {
+                out.push_str(&row);
+                done = true;
+            }
+        }
+        out
+    });
+}
+
+/// Step 1 after the close: the rest of the project's identity, the README's, the Dev Container's,
+/// the licence's, the code owners', and the contacts'.
+fn step_1_identity(fixture: &Fixture) {
+    edit(fixture, "README.md", |t| {
+        let t = sub(
+            t,
+            r"^\*\*NUC\*\* is named after.*",
+            "**Fixture** answers questions.",
+        );
+        let t = delete_range(&t, r"^## Why NUC$", r"^## Overview$", true);
+        sub(&t, r"^\[!\[.*hivevm/nuc.*\n", "")
+    });
+    edit(fixture, ".devcontainer/devcontainer.json", |t| {
+        t.replace(r#""name": "NUC DevContainer""#, r#""name": "Fixture""#)
+    });
+    edit(fixture, "LICENSE", |t| {
+        sub(t, r"^(Copyright .*) Maintainer$", "$1 Fixture Owner")
+    });
+    edit(fixture, ".github/CODEOWNERS", |t| {
+        let t = sub(t, r"^# (/docs/[^ ]*) @owner$", "$1 @fixture");
+        delete_range(
+            &t,
+            r"^# TODO: add a code owner",
+            r"^# would enforce nothing",
+            false,
+        )
+    });
+    edit(fixture, "SECURITY.md", |t| {
+        t.replace(
+            "<!-- TODO: add a security contact address -->",
+            "security@example.invalid",
+        )
+    });
+    edit(fixture, "CODE_OF_CONDUCT.md", |t| {
+        sub(
+            t,
+            r"<!-- TODO: add a contact address[^>]*-->",
+            "conduct@example.invalid",
+        )
+    });
+}
+
+/// Step 3: the project idea, and the documents of docs/ named and without scaffold entries.
+fn step_3_documents(fixture: &Fixture) {
+    for doc in ["SPECIFICATION", "ARCHITECTURE", "GLOSSARY", "CONVENTIONS"] {
+        edit(fixture, &format!("docs/{doc}.md"), |t| {
+            let (first, rest) = t.split_once('\n').unwrap_or((t, ""));
+            format!("{}\n{rest}", first.replacen("<Project Name>", "Fixture", 1))
+        });
+    }
+    edit(fixture, "docs/SPECIFICATION.md", |t| {
+        let t = sub(
+            t,
+            r"\*\*(G-[0-9]*)\*\* — …$",
+            "**$1** — When asked, the system shall answer.",
+        );
+        sub(&t, r"<Quality, e\.g\. [^>]*>", "Simplicity")
+    });
+    edit(fixture, "docs/ARCHITECTURE.md", |t| {
+        delete_range(t, r"^- \*\*<Part>\*\*", r"^$", false)
+    });
+    edit(fixture, "docs/GLOSSARY.md", |t| {
+        delete_range(t, r"^- \*\*<Term>\*\*", r"\A\z", false)
+    });
+    edit(fixture, "docs/CONVENTIONS.md", |t| {
+        sub(t, r"^- \*\*<Convention>\*\*.*\n", "")
+    });
+}
+
+/// The setup's steps done in the copy as an agent does them from their wording, and the setup
+/// closed by `nuc setup --close` once step 1 named the project and the copy is committed, as
+/// `Use this template` commits it; the failures of the close. An edit that finds nothing to
+/// change does nothing.
+fn setup_steps(fixture: &Fixture, case: &str) -> Vec<String> {
+    let mut failures = Vec::new();
+    // Step 1: the project's identity, its title first, since the close refuses before it.
+    edit(fixture, "README.md", |t| {
+        sub(t, r"^# NUC — .*", "# Fixture")
+    });
+    fixture.commit("template");
+    let output = setup(fixture, &["--close"]);
+    if code(&output) != Some(0) {
+        failures.push(format!(
+            "{case}: the close of the setup exits {:?}: {}",
+            code(&output),
+            stderr(&output)
+        ));
+    }
+    step_1_identity(fixture);
+    step_3_documents(fixture);
+    // Step 4: an accepted ADR for each role, harness and toolchain, but where one fills it already.
+    for role in ["harness", "toolchain"] {
+        if !role_filled(fixture, role) {
+            role_adr(
+                fixture,
+                &support::cat_id("OPS", &format!("fixture-{role}")),
+                role,
+            );
+        }
+    }
+    // Step 5: the README's Overview and Usage, and "none" where there is nothing to run.
+    edit(fixture, "README.md", |t| {
+        let mut t = sub(
+            t,
+            r"^Describe what this project does.*",
+            "Fixture answers questions.",
+        );
+        t = sub(&t, r"^TODO — show a minimal example.*", "Run fixture ask.");
+        for field in ["Build", "Test", "Lint", "Run"] {
+            t = sub(
+                &t,
+                &format!(r"^- \*\*{field}:\*\* TODO.*"),
+                &format!("- **{field}:** none"),
+            );
+        }
+        t
+    });
+    // Step 7: the project's first part at the top level, named in the Project Layout once.
+    fixture.write("src/fixture.sh", "#!/usr/bin/env bash\necho fixture\n");
+    edit(fixture, "CONTRIBUTING.md", |t| {
+        if re(r"^src/ ").is_match(t) {
+            return t.to_owned();
+        }
+        let mut out = String::new();
+        let mut done = false;
+        for line in t.split_inclusive('\n') {
+            out.push_str(line);
+            if !done && line.starts_with("README.md ") {
+                out.push_str("src/                  # the fixture's code\n");
+                done = true;
+            }
+        }
+        out
+    });
+    fixture.git(&["add", "-A"]);
+    failures
+}
+
+/// The failures of `nuc gate` in the fixture once its setup is closed, its output's findings and
+/// failed checks among them.
+fn gate_fails(fixture: &Fixture, case: &str) -> Vec<String> {
+    if fixture.root().join(SETUP_FILE).exists() {
+        return vec![format!(
+            "{case}: the setup is not closed, so nuc gate does not run"
+        )];
+    }
+    let output = fixture.nuc(&["gate"]);
+    if code(&output) == Some(0) {
+        return Vec::new();
+    }
+    let shown = re(r"\]$|FAIL|^  - ");
+    let lines: Vec<String> = format!("{}{}", stdout(&output), stderr(&output))
+        .lines()
+        .filter(|line| shown.is_match(line))
+        .map(|line| format!("    {line}"))
+        .collect();
+    vec![format!(
+        "{case}: nuc gate exits {:?}\n{}",
+        code(&output),
+        lines.join("\n")
+    )]
+}
+
+// Core case 5: every step done by edits that follow the steps' wording, and the setup closed by
+// `nuc setup --close`: the close exits 0, no placeholder is left, and `nuc gate` passes. v0.19.0
+// declares no [[check]] table, so the gate runs the list and the sensors alone.
+fn core_case_5(fixture: &Fixture) -> Vec<String> {
+    let case = format!("{CORE_5} (every step done)");
+    let mut failures = setup_steps(fixture, &case);
+    let left = scaffold_tokens(fixture);
+    if !left.is_empty() {
+        failures.push(format!(
+            "{case}: placeholders no step of the setup replaces, in: {}",
+            left.join(" ")
+        ));
+    }
+    failures.extend(gate_fails(fixture, &case));
+    failures
+}
+
+#[test]
+fn core_case_5_every_step_done_and_the_gate_green() {
+    assert!(
+        !support::template::file("nuc.toml")
+            .lines()
+            .any(|line| line == "[[check]]"),
+        "v0.19.0 declares no check"
+    );
+    holds(&core_case_5(&support::template::v0_19_0("case-core-5")));
+    let broken = support::template::v0_19_0("case-core-5-broken");
+    let spec = read(&broken, "docs/SPECIFICATION.md");
+    broken.write(
+        "docs/SPECIFICATION.md",
+        &format!("{spec}\nThe <Project Name> answers.\n"),
+    );
+    breaks(CORE_5, &core_case_5(&broken));
+}
+
+// Core case 5, partway through the setup: a copy whose own accepted ADR fills the harness role
+// already gets no second one, since a second fails as several, and the gate passes.
+#[test]
+fn core_case_5_partway_with_a_harness_adr_of_the_copy_s_own() {
+    let case = format!("{CORE_5} (partway, with a harness ADR of the copy's own)");
+    let fixture = support::template::v0_19_0("case-core-5-partway");
+    role_adr(&fixture, &support::cat_id("OPS", "own-harness"), "harness");
+    let mut failures = setup_steps(&fixture, &case);
+    let second = support::cat_id("OPS", "fixture-harness");
+    if fixture
+        .root()
+        .join(format!("docs/adr/{second}.md"))
+        .exists()
+    {
+        failures.push(format!(
+            "{case}: the steps add a second harness ADR beside the copy's own"
+        ));
+    }
+    failures.extend(gate_fails(&fixture, &case));
+    holds(&failures);
+}
+
+// Core case 5 on the path of 'A small project' without a Dev Container: .devcontainer/ deleted and
+// the rest of what the container brings removed as the path lists it, nothing superseded. The
+// rules devcontainer/ stay on and pass.
+#[test]
+fn core_case_5_without_a_dev_container() {
+    let case = format!("{CORE_5} (the path without a Dev Container)");
+    let fixture = support::template::v0_19_0("case-core-5-no-container");
+    let mut failures = setup_steps(&fixture, &case);
+    std::fs::remove_dir_all(fixture.root().join(".devcontainer")).expect("removed");
+    edit(&fixture, ".vscode/settings.json", |t| {
+        delete_range(t, r"^  // Manage the \*host", r"^  }$", false)
+    });
+    edit(&fixture, ".gitignore", |t| {
+        delete_range(
+            t,
+            r"^# Dev Container:",
+            r"\(NUC-container-hides-host-daemon §3\)\.$",
+            false,
+        )
+    });
+    edit(&fixture, "CONTRIBUTING.md", |t| {
+        let t = delete_range(t, r"^## Dev Container$", r"^## Coding Agents$", true);
+        let t = sub(&t, r"^\.devcontainer/ .*\n", "");
+        delete_range(&t, r"^This Dev Container preinstalls", r"^$", false)
+    });
+    edit(&fixture, "SECURITY.md", |t| {
+        delete_range(
+            t,
+            r"^- \*\*The Dev Container has no access",
+            r"^- \*\*Nothing leaves",
+            true,
+        )
+    });
+    fixture.git(&["add", "-A"]);
+    failures.extend(gate_fails(&fixture, &case));
+    holds(&failures);
+}
+
+/// The fields of a form: its `## ` headings.
+fn fields(text: &str) -> Vec<&str> {
+    text.lines()
+        .filter(|line| line.starts_with("## "))
+        .collect()
+}
+
+// Adapter case 4: the fields of the issue template for findings about the template are the
+// fields of the first code block of the design-revision skill's template-findings.md, which the
+// skill's section on cost names; a project on another host has removed the issue template, and the
+// skill alone carries the form (NUC-host-is-an-adapter §6).
+fn adapter_case_4(fixture: &Fixture) -> Vec<String> {
+    let mut failures = Vec::new();
+    let skill = read(fixture, ".agents/skills/design-revision/SKILL.md");
+    let heading = re(r"^## [0-9]+\. What the work cost and what slowed it$");
+    match heading.find(&skill) {
+        None => failures.push(format!(
+            "{ADAPTER_4}: the design-revision skill has no section on what the work cost and what \
+             slowed it"
+        )),
+        Some(found) => {
+            let section = skill[found.end()..]
+                .split("\n## ")
+                .next()
+                .unwrap_or_default();
+            if !section.contains("(template-findings.md)") {
+                failures.push(format!(
+                    "{ADAPTER_4}: the design-revision skill's section on cost does not name \
+                     template-findings.md"
+                ));
+            }
+        }
+    }
+    let form = std::fs::read_to_string(fixture.root().join(FINDING_FORM)).unwrap_or_default();
+    let form_fields = fields(&form);
+    if form_fields.is_empty() {
+        failures.push(format!(
+            "{ADAPTER_4}: the issue template {FINDING_FORM} is missing or has no field"
+        ));
+    }
+    let findings = read(
+        fixture,
+        ".agents/skills/design-revision/template-findings.md",
+    );
+    let block = findings
+        .split("\n```")
+        .nth(1)
+        .and_then(|block| block.split_once('\n'))
+        .map_or("", |(_, body)| body);
+    let skill_fields = fields(block);
+    for field in &form_fields {
+        if !skill_fields.contains(field) {
+            failures.push(format!(
+                "{ADAPTER_4}: the design-revision skill does not carry the field of the issue \
+                 template: {field}"
+            ));
+        }
+    }
+    for field in &skill_fields {
+        if !form_fields.contains(field) {
+            failures.push(format!(
+                "{ADAPTER_4}: the design-revision skill carries a field the issue template lacks: \
+                 {field}"
+            ));
+        }
+    }
+    failures
+}
+
+#[test]
+fn adapter_case_4_the_form_of_a_finding_stands_in_the_skill_too() {
+    holds(&adapter_case_4(&support::template::v0_19_0(
+        "case-adapter-4",
+    )));
+    let broken = support::template::v0_19_0("case-adapter-4-broken");
+    let form = read(&broken, FINDING_FORM);
+    broken.write(FINDING_FORM, &format!("{form}\n## Severity\n"));
+    breaks(ADAPTER_4, &adapter_case_4(&broken));
+}
+
+// Adapter case 5: a project on another host deletes the adapter by the setup file's word
+// (NUC-host-is-an-adapter §6), so the setup file names each path of .github/, whole and in
+// backticks: a file added to the adapter fails until the setup file says what it is.
+fn adapter_case_5(fixture: &Fixture) -> Vec<String> {
+    let Ok(setup_file) = std::fs::read_to_string(fixture.root().join(SETUP_FILE)) else {
+        return vec![format!("{ADAPTER_5}: the copy has no {SETUP_FILE}")];
+    };
+    listed(fixture, &[".github"])
+        .into_iter()
+        .filter(|path| !setup_file.contains(&format!("`{path}`")))
+        .map(|path| format!("{ADAPTER_5}: {SETUP_FILE} does not name the adapter's path {path}"))
+        .collect()
+}
+
+#[test]
+fn adapter_case_5_the_setup_file_names_every_path_of_the_adapter() {
+    let fixture = support::template::v0_19_0("case-adapter-5");
+    assert!(
+        listed(&fixture, &[".github"]).len() > 1,
+        "the copy has .github/"
+    );
+    holds(&adapter_case_5(&fixture));
+    let broken = support::template::v0_19_0("case-adapter-5-broken");
+    broken.write(".github/FUNDING.yml", "github: [fixture]\n");
+    breaks(ADAPTER_5, &adapter_case_5(&broken));
 }
