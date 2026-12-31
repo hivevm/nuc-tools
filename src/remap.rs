@@ -1,12 +1,12 @@
 //! `nuc remap`: the port of `.agents/skills/normalize/remap.sh` of template release v0.17.0, with
-//! its contract (API-remap-names-its-differences). The core reads the arguments, judges the
+//! its contract (API-remap-moves-base-citations). The core reads the arguments, judges the
 //! map, and rewrites the bytes of one file as the script's awk program rewrites them; the shell
 //! reads the map and the files, writes what changed, and prints.
 //!
 //! The script's awk runs under `LC_ALL=C`, so every reading here is of bytes: the clause sign `§`
 //! is the two bytes of its UTF-8, and a byte no character encodes passes through as it was.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::bash::{awk_fields, awk_lines, contains, find, read_pair};
 
@@ -72,6 +72,31 @@ pub const OUTSIDE: &str = "remap: not inside a git repository";
 pub struct Map {
     adr: HashMap<Vec<u8>, Vec<u8>>,
     crit: HashMap<Vec<u8>, Vec<u8>>,
+    /// The old identifiers and clauses that also move under `docs/adr/`, outside the base: each
+    /// of the category `NUC-` whose every new identifier has its file in the tree.
+    held: HashSet<Vec<u8>>,
+}
+
+impl Map {
+    /// The map with the lines that move under `docs/adr/` too: each whose old identifier is of
+    /// the category `NUC-` and whose every new identifier `has_file` finds as
+    /// `docs/adr/<ID>.md` (API-remap-moves-base-citations §4). A line `-` names no new one.
+    #[must_use]
+    pub fn holding(mut self, has_file: impl Fn(&[u8]) -> bool) -> Self {
+        self.held = self
+            .adr
+            .iter()
+            .filter(|(old, new)| {
+                old.starts_with(b"NUC-")
+                    && awk_fields(new)
+                        .iter()
+                        .filter(|&&target| target != b"-")
+                        .all(|target| has_file(&[b"docs/adr/", word(target), b".md"].concat()))
+            })
+            .map(|(old, _)| old.clone())
+            .collect();
+        self
+    }
 }
 
 /// Whether the bytes are a criterion, `^[GQ]-[0-9]+$`.
@@ -147,7 +172,11 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<Vec<u8>>> {
         if lead == line.len() || line[lead] == b'#' {
             continue;
         }
-        let (old, new) = read_pair(&line);
+        // A field that starts with `#` ends the line: the rest is a comment.
+        let end = (lead..line.len())
+            .find(|&at| line[at] == b'#' && matches!(line[at - 1], b' ' | b'\t' | b'\n'))
+            .unwrap_or(line.len());
+        let (old, new) = read_pair(&line[..end]);
         let targets = awk_fields(&new);
         if targets.is_empty() {
             err(b"expected 'OLD NEW'");
@@ -225,11 +254,22 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<Vec<u8>>> {
     Ok(map)
 }
 
-/// Which kinds of reference a file may have rewritten, by its path, as the script sets them.
+/// Which ADR identifiers and clauses a file may have rewritten, by its path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Adr {
+    /// Every line of the map: a file outside `docs/adr/`.
+    All,
+    /// The lines the map holds under `docs/adr/`: a file there outside the base.
+    Held,
+    /// None: the base, each `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`.
+    None,
+}
+
+/// Which kinds of reference a file may have rewritten, by its path.
 #[derive(Clone, Copy, Debug)]
 pub struct Kinds {
-    /// ADR identifiers and clauses: not under `docs/adr/`.
-    pub adr: bool,
+    /// ADR identifiers and clauses: all outside `docs/adr/`, the held ones there, none in the base.
+    pub adr: Adr,
     /// Criteria: not in `docs/SPECIFICATION.md`.
     pub crit: bool,
     /// Criteria on every line, not only on a marker line: in Markdown.
@@ -240,7 +280,18 @@ impl Kinds {
     /// The kinds of the file at the path git lists.
     pub fn of(path: &[u8]) -> Self {
         Self {
-            adr: !path.starts_with(b"docs/adr/"),
+            adr: match path.strip_prefix(b"docs/adr/") {
+                None => Adr::All,
+                Some(b"NUC.blobs") => Adr::None,
+                Some(name)
+                    if name.starts_with(b"NUC-")
+                        && name.ends_with(b".md")
+                        && !name.contains(&b'/') =>
+                {
+                    Adr::None
+                }
+                Some(_) => Adr::Held,
+            },
             crit: path != b"docs/SPECIFICATION.md",
             all_crit: path.ends_with(b".md"),
         }
@@ -391,13 +442,18 @@ impl Line<'_> {
                 if do_crit && let Some(to) = map.crit.get(&tok) {
                     rep = self.resolve(&tok, to);
                 }
-            } else if kinds.adr {
+            } else if kinds.adr != Adr::None {
                 let (id, clause) = match find(&tok, b" \xc2\xa7") {
                     Some(sp) => (tok[..sp].to_vec(), tok[sp + 3..].to_vec()),
                     None => (tok.clone(), Vec::new()),
                 };
                 let key = [id.as_slice(), SIGN, clause.as_slice()].concat();
-                if let Some(to) = map.adr.get(&key).filter(|_| !clause.is_empty()) {
+                let get = |old: &[u8]| {
+                    map.adr
+                        .get(old)
+                        .filter(|_| kinds.adr == Adr::All || map.held.contains(old))
+                };
+                if let Some(to) = get(&key).filter(|_| !clause.is_empty()) {
                     let r = self.resolve(&tok, to);
                     if r != tok {
                         rep = if r.is_empty() {
@@ -413,7 +469,7 @@ impl Line<'_> {
                             line = moved_link(&line, at + len, &id, word(&r));
                         }
                     }
-                } else if let Some(to) = map.adr.get(&id) {
+                } else if let Some(to) = get(&id) {
                     let r = self.resolve(&id, to);
                     if r != id {
                         rep = if r.is_empty() || clause.is_empty() {

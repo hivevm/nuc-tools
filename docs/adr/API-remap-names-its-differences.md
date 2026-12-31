@@ -1,6 +1,6 @@
 # API-remap-names-its-differences: `nuc remap` ports the template's map script with its arguments, map format, output, and exit codes, and names each way it differs from the script
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-remap-moves-base-citations
 - **Date:** 2026-12-27
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc remap` command, its source in the shell and in the core, the files it reads and rewrites, its output and its exit codes, and the contract tests that hold it to the cases of the template's `test-remap.sh`

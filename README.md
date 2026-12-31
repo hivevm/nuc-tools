@@ -537,11 +537,13 @@ risky = [".github/", "src/core/**"]
 - `nuc remap [--check] <map file> [--repo <path>]` applies a map of ADR identifiers, clauses, and
   criteria to every reference in the tree, as `.agents/skills/normalize/remap.sh` of template
   release v0.17.0 does, with its contract
-  ([API-remap-names-its-differences](docs/adr/API-remap-names-its-differences.md)). The
-  map is a file of lines `OLD NEW`, read from the working directory; the files are those
-  `git ls-files` lists, but the map, a symbolic link, a file with a NUL byte, and a file the hooks'
-  blob list pins. No ADR identifier moves under `docs/adr/`, and no criterion in
-  `docs/SPECIFICATION.md`. It prints each file it changed, or with `--check` each move as
+  ([API-remap-moves-base-citations](docs/adr/API-remap-moves-base-citations.md)). The
+  map is a file of lines `OLD NEW`, read from the working directory, where a field that starts
+  with `#` ends the line; the files are those `git ls-files` lists, but the map, a symbolic link, a
+  file with a NUL byte, and a file the hooks' blob list pins. Under `docs/adr/`, an ADR identifier
+  or clause moves only by a line whose old one is a `NUC-` one and whose every new one has its file
+  in the tree, and never in the base, `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`. No criterion
+  moves in `docs/SPECIFICATION.md`. It prints each file it changed, or with `--check` each move as
   `file:line: OLD -> NEW` and changes nothing; a reference it leaves for the hand follows the line
   `remap: references left to rewrite by hand:` on the standard error. It exits 0 where every
   reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
