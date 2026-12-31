@@ -540,8 +540,9 @@ risky = [".github/", "src/core/**"]
   with `#` ends the line; the files are those `git ls-files` lists, but the map, a symbolic link, a
   file with a NUL byte, and a file the hooks' blob list pins. Under `docs/adr/`, an ADR identifier
   or clause moves only by a line whose old one is a `NUC-` one and whose every new one has its file
-  in the tree, and never in the base, `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`. No criterion
-  moves in `docs/SPECIFICATION.md`. It prints each file it changed, or with `--check` each move as
+  in the tree, and only in an accepted project ADR and the row of the index that names it. No
+  criterion moves in `docs/SPECIFICATION.md` or in the base, `docs/adr/NUC-*.md` and
+  `docs/adr/NUC.blobs`. It prints each file it changed, or with `--check` each move as
   `file:line: OLD -> NEW` and changes nothing; a reference it leaves for the hand follows the line
   `remap: references left to rewrite by hand:` on the standard error. It exits 0 where every
   reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
