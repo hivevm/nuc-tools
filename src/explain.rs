@@ -167,6 +167,10 @@ pub struct Moved {
 /// The home of NUC-rule-text-is-budgeted, which moves whole.
 pub const BUDGET_HOME: &str = "OPS-template-rule-text-is-budgeted";
 
+/// The home of clause 8 of the release ADR, in clause 4 of the home
+/// (OPS-nuc-tools-governs-the-template §1).
+pub const RELEASES_HOME: &str = "OPS-template-cuts-its-releases";
+
 /// The moved clauses `nuc` cites; no `NUC-` ADR of [`SUCCESSORS`] stands among them
 /// (API-citations-follow-the-clause-home §4).
 pub const MOVED: &[Moved] = &[
@@ -178,10 +182,10 @@ pub const MOVED: &[Moved] = &[
         home_clause: 1,
     },
     Moved {
-        adr: "NUC-releases-are-semver-tags",
+        adr: crate::rules::docs_template_release::RELEASES_ADR,
         clause: 8,
         title: "Accepted only",
-        home: "OPS-template-cuts-its-releases",
+        home: RELEASES_HOME,
         home_clause: 4,
     },
 ];

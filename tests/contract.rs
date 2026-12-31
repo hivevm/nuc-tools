@@ -12953,6 +12953,27 @@ fn nuc_explain_lists_the_budget_rules_under_either_home() {
     }
 }
 
+/// `nuc explain` lists `docs/template-release` with its keys under the home of clause 8 of the
+/// release ADR, as under that clause.
+/// Verifies: API-citations-follow-the-clause-home §8
+#[test]
+fn nuc_explain_lists_the_release_rule_under_either_home() {
+    let fixture = Fixture::new("explain-release-homes");
+    let id = cat_id("NUC", "releases-are-semver-tags");
+    let nuc = fixture.nuc(&["explain", &id, "§8"]);
+    let home = fixture.nuc(&["explain", RELEASES_HOME, "§4"]);
+    assert_eq!(code(&home), Some(0), "{}", stderr(&home));
+    assert_eq!(stdout(&home), stdout(&nuc));
+    let rule = "docs/template-release";
+    assert!(
+        stdout(&home)
+            .lines()
+            .any(|l| l.starts_with(&format!("{rule} ")) && l.contains(&format!("[{rule}:"))),
+        "{}",
+        stdout(&home)
+    );
+}
+
 /// The headline `review-binding` prints, as nuc 0.16.9 does, over one commit that mixes ADR text
 /// with other paths.
 const MIXED_HEADLINE: &str = "Review binding sensor: 1 commit mixing ADR text with other paths, \
@@ -13012,6 +13033,14 @@ fn nuc_explain_lists_review_binding_under_the_home_of_the_moved_bullet() {
     );
 }
 
+/// Each decider of a moved bullet of a clause that stays, by its ID, with the `NUC-` clause and
+/// the bullet's `OPS-` home (API-citations-follow-the-clause-home §9).
+const MOVED_BULLETS: &[(&str, &str, &str)] = &[(
+    "review-binding",
+    "NUC-decisions-are-proposed-then-accepted §4",
+    "OPS-template-corrects-in-place §1",
+)];
+
 /// Each rule and each sensor whose `decides` names a moved clause of `nuc::explain::MOVED` names
 /// its `OPS-` home too, and each that names the home names the `NUC-` clause; each decider of a
 /// moved bullet names both.
@@ -13020,19 +13049,21 @@ fn nuc_explain_lists_review_binding_under_the_home_of_the_moved_bullet() {
 #[test]
 fn a_rule_that_decides_a_moved_clause_names_both_homes() {
     let mut wrong = Vec::new();
-    let mut held = 0;
-    for decider in nuc::explain::all() {
-        for row in nuc::explain::MOVED {
-            let old = format!("{} §{}", row.adr, row.clause);
-            let home = format!("{} §{}", row.home, row.home_clause);
+    for row in nuc::explain::MOVED {
+        let old = format!("{} §{}", row.adr, row.clause);
+        let home = format!("{} §{}", row.home, row.home_clause);
+        let mut held = false;
+        for decider in nuc::explain::all() {
             let names = |entry: &str| decider.decides.contains(&entry);
             if names(&old) != names(&home) {
                 wrong.push(format!("{}: names one of {old} and {home}", decider.id));
             }
-            held += usize::from(names(&old));
+            held |= names(&old);
+        }
+        if !held {
+            wrong.push(format!("{old}: no rule decides it"));
         }
     }
-    assert!(held >= 2, "no rule decides a moved clause");
     // A moved bullet of a clause that stays has no row; its deciders, by name, name both homes.
     for (id, old, home) in MOVED_BULLETS {
         match nuc::explain::all().into_iter().find(|d| d.id == *id) {
@@ -13048,14 +13079,6 @@ fn a_rule_that_decides_a_moved_clause_names_both_homes() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
-
-/// Each decider of a moved bullet of a clause that stays, by its ID, with the `NUC-` clause and
-/// the bullet's `OPS-` home (API-citations-follow-the-clause-home §9).
-const MOVED_BULLETS: &[(&str, &str, &str)] = &[(
-    "review-binding",
-    "NUC-decisions-are-proposed-then-accepted §4",
-    "OPS-template-corrects-in-place §1",
-)];
 
 /// The home of NUC-releases-are-semver-tags §8, which clause 4 of
 /// API-citations-follow-the-clause-home names.
