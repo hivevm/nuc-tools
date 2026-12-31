@@ -507,6 +507,25 @@ fn budget_reports_a_line_that_names_no_item_in_the_template_alone() {
     );
 }
 
+/// A derived tree, without `TEMPLATE-SETUP.md`, gets no budget finding: without a list, with a
+/// malformed line, and with a line whose item rose it exits 0 with nothing on the standard output.
+/// Verifies: API-budget-silent-on-derived-trees
+#[test]
+fn budget_reports_nothing_on_a_derived_tree() {
+    let fixture = budget_fixture("budget-silent", false, "3 x y\n");
+    fixture.write("AGENTS.md", "a b c d\n");
+    for list in [None, Some("3 x y\n"), Some("1 AGENTS.md\n")] {
+        let path = fixture.root().join("docs/budget.txt");
+        match list {
+            None => std::fs::remove_file(&path).expect("removed"),
+            Some(list) => std::fs::write(&path, list).expect("written"),
+        }
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(0), "{list:?}: {}", stderr(&output));
+        assert_eq!(stdout(&output), "", "{list:?}");
+    }
+}
+
 /// A superseded `NUC-` ADR is no item of the rule text: the template's list needs no line of it,
 /// and `docs/adr-refs` finds no citation of it there; a `NUC-` ADR in force without its line still
 /// fails.
@@ -556,10 +575,20 @@ fn budget_needs_no_line_of_a_superseded_adr() {
 /// carriage return, a vertical tab, and a form feed part words, eight words as the template's bash
 /// counts them under `LC_ALL=C`; the byte 0xA0, of U+00A0 and of `à`, parts no word, as the bash
 /// counts by bytes, two words; a NUL byte in the list or in an ADR, which `read` and awk read
-/// otherwise, is not decided.
+/// otherwise, is not decided. These counts and refusals are the template's; a derived tree counts
+/// nothing and reads neither the list nor an item, so each of its trees exits 0.
+/// Verifies: API-budget-silent-on-derived-trees
 #[test]
 fn budget_counts_words_as_wc_and_refuses_a_nul_byte_read_and_awk_read_otherwise() {
-    let fixture = budget_fixture("budget-bytes", false, "1 AGENTS.md\n");
+    let fixture = budget_fixture("budget-bytes", true, "1 AGENTS.md\n");
+    let derived = |fixture: &Fixture| {
+        let setup = fixture.root().join("TEMPLATE-SETUP.md");
+        std::fs::remove_file(&setup).expect("removed");
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        assert_eq!(stdout(&output), "");
+        std::fs::write(&setup, "").expect("written");
+    };
     let agents = fixture.root().join("AGENTS.md");
     std::fs::write(
         &agents,
@@ -573,6 +602,7 @@ fn budget_counts_words_as_wc_and_refuses_a_nul_byte_read_and_awk_read_otherwise(
         "{}",
         stdout(&output)
     );
+    derived(&fixture);
     std::fs::write(&agents, "a\u{a0}b voilàx\n").expect("written");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
@@ -581,9 +611,11 @@ fn budget_counts_words_as_wc_and_refuses_a_nul_byte_read_and_awk_read_otherwise(
         "{}",
         stdout(&output)
     );
+    derived(&fixture);
     std::fs::write(&agents, "a\n").expect("written");
     std::fs::write(fixture.root().join("docs/budget.txt"), b"1 AGENTS.md\n\0\n").expect("w");
     assert_eq!(code(&fixture.nuc(&["check"])), Some(2));
+    derived(&fixture);
     std::fs::write(
         fixture.root().join("docs/budget.txt"),
         b"1 docs/adr/NUC-x.md\n",
@@ -598,6 +630,7 @@ fn budget_counts_words_as_wc_and_refuses_a_nul_byte_read_and_awk_read_otherwise(
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(2), "{}", stdout(&output));
     assert!(stderr(&output).contains("NUL byte"), "{}", stderr(&output));
+    derived(&fixture);
 }
 
 /// A skill's Markdown files are read as `find` lists them below the skill's directory: one
@@ -606,9 +639,10 @@ fn budget_counts_words_as_wc_and_refuses_a_nul_byte_read_and_awk_read_otherwise(
 /// the directory itself is followed where it is a link, as its trailing `/` makes `find` do. The
 /// order is that of the whole paths' bytes, `a.md` before `a/b.md`, so that a file that starts
 /// with a space between two that do not parts its words from the one before alone. A directory of
-/// `.agents/skills/` whose name starts with `.` is no item, and a derived project's ADR no line
-/// names is not read, so its NUL byte refuses nothing, and its skills count for nothing; the
-/// template's counts are those its bash names on the same trees.
+/// `.agents/skills/` whose name starts with `.` is no item. The template's counts are those its
+/// bash names on the same trees. A derived project reads no item, so its ADR's NUL byte refuses
+/// nothing, and its skills count for nothing.
+/// Verifies: API-budget-silent-on-derived-trees
 #[cfg(unix)]
 #[test]
 fn budget_reads_a_skill_as_find_lists_its_markdown_files() {
@@ -653,15 +687,9 @@ fn budget_reads_a_skill_as_find_lists_its_markdown_files() {
         }
         let output = fixture.nuc(&["check"]);
         if !template {
-            // A derived project counts the base alone, AGENTS.md and the NUC- ADRs
-            // (API-check-lists-hold-all-gates): its skills' lines count for nothing.
-            assert_eq!(
-                code(&output),
-                Some(0),
-                "{}{}",
-                stdout(&output),
-                stderr(&output)
-            );
+            // A derived project counts no item (API-budget-silent-on-derived-trees).
+            assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+            assert_eq!(stdout(&output), "");
             continue;
         }
         assert_eq!(code(&output), Some(1), "{}", stderr(&output));
@@ -716,15 +744,24 @@ fn budget_reads_no_item_without_a_list() {
     assert!(out.ends_with("[budget/list:absent]\n"), "{out}");
 }
 
-/// A skill linked outside the repository is tested as `-d` tests it, which reads nothing: a derived
-/// project whose list does not name it passes, as its bash does, and one whose list names it,
-/// whose bash reads it there, is not decided.
+/// A skill linked outside the repository is tested as `-d` tests it, which reads nothing, and is
+/// not decided where its text is read: in the template, which reads every item. A derived project
+/// reads no item, so it passes whether its list names the skill or not.
+/// Verifies: API-budget-silent-on-derived-trees
 #[cfg(unix)]
 #[test]
 fn budget_refuses_a_skill_outside_the_repository_only_where_it_reads_it() {
     let outside = Fixture::new("budget-outside-skill");
     outside.write("shared/SKILL.md", "a b\n");
-    let fixture = budget_fixture("budget-linked-skill", false, "1 AGENTS.md\n");
+    let fixture = budget_fixture("budget-linked-skill", true, "1 AGENTS.md\n");
+    let setup = fixture.root().join("TEMPLATE-SETUP.md");
+    let derived = |fixture: &Fixture| {
+        std::fs::remove_file(&setup).expect("removed");
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+        assert_eq!(stdout(&output), "");
+        std::fs::write(&setup, "").expect("written");
+    };
     fixture.write("AGENTS.md", "x\n");
     std::fs::create_dir_all(fixture.root().join(".agents/skills")).expect("skills");
     std::os::unix::fs::symlink(
@@ -732,8 +769,7 @@ fn budget_refuses_a_skill_outside_the_repository_only_where_it_reads_it() {
         fixture.root().join(".agents/skills/shared"),
     )
     .expect("a link");
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    derived(&fixture);
     fixture.write("docs/budget.txt", "1 AGENTS.md\n1 .agents/skills/shared/\n");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(2), "{}", stdout(&output));
@@ -742,9 +778,11 @@ fn budget_refuses_a_skill_outside_the_repository_only_where_it_reads_it() {
         "{}",
         stderr(&output)
     );
+    derived(&fixture);
     // `AGENTS.md` linked outside is not decided even where no line names it, by the decision of
     // review 1 of ticket 14: the shell tests it as the other rules test the files they read.
     fixture.write("docs/budget.txt", "");
+    std::fs::remove_file(fixture.root().join(".agents/skills/shared")).expect("removed");
     std::fs::remove_file(fixture.root().join("AGENTS.md")).expect("removed");
     outside.write("AGENTS.md", "x\n");
     std::os::unix::fs::symlink(
@@ -759,6 +797,7 @@ fn budget_refuses_a_skill_outside_the_repository_only_where_it_reads_it() {
         "{}",
         stderr(&output)
     );
+    derived(&fixture);
 }
 
 /// A skill's directory whose name ends in a line break is named as `$(basename "$d")` names it,
@@ -802,6 +841,27 @@ fn explain_gives_the_reason_of_the_budget_rules() {
         "{}",
         stdout(&output)
     );
+}
+
+/// Each budget rule's explanation names both kinds of tree: every finding on the template's,
+/// with `TEMPLATE-SETUP.md`, and none on a derived project's.
+/// Verifies: API-budget-silent-on-derived-trees
+#[test]
+fn explain_names_both_kinds_of_tree_for_the_budget_rules() {
+    let fixture = Fixture::new("explain-budget-trees");
+    for rule in ["budget/list", "budget/size"] {
+        let output = fixture.nuc(&["explain", rule]);
+        assert_eq!(code(&output), Some(0));
+        let out = stdout(&output);
+        assert!(
+            out.contains("On the template's tree, where TEMPLATE-SETUP.md exists,"),
+            "{out}"
+        );
+        assert!(
+            out.contains("on a derived project's tree, without it, the rule reports nothing"),
+            "{out}"
+        );
+    }
 }
 
 /// The boundary rule turned on.
@@ -4464,9 +4524,10 @@ fn vs_code_settings_that_link_outside_the_repository_are_not_decided() {
     );
 }
 
-/// On a tree of v0.16.0 without `scripts/check-all.sh`, the budget is read at `docs/budget.txt`, a
-/// `scripts/budget.txt` left behind counts for nothing, and `docs/check-lists` reports nothing.
-/// Verifies: API-check-lists-hold-all-gates
+/// On a tree of v0.16.0 without `scripts/check-all.sh`, the template's budget is read at
+/// `docs/budget.txt`, a `scripts/budget.txt` left behind counts for nothing, and
+/// `docs/check-lists` reports nothing. A derived tree gets no budget finding at all.
+/// Verifies: API-check-lists-hold-all-gates, API-budget-silent-on-derived-trees
 #[test]
 fn a_tree_of_v0_15_0_without_the_runner_reads_what_takes_the_scripts_place() {
     let config =
@@ -4475,6 +4536,10 @@ fn a_tree_of_v0_15_0_without_the_runner_reads_what_takes_the_scripts_place() {
     fixture
         .write("AGENTS.md", "a b\n")
         .write("scripts/budget.txt", "2 AGENTS.md\n");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    fixture.write("TEMPLATE-SETUP.md", "");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert_eq!(

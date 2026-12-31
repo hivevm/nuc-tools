@@ -1,8 +1,8 @@
 //! The rule `budget/list` of the template's `scripts/check-budget.sh`: the list
-//! `docs/budget.txt` exists, and each of its lines that is no comment is `<count> <item>`. In
-//! the template, where `TEMPLATE-SETUP.md` is a file, each line names an item of the rule text, and
-//! each item has a line. A superseded or rejected `NUC-` ADR is no item
-//! (API-budget-silent-on-derived-trees).
+//! `docs/budget.txt` exists, each of its lines that is no comment is `<count> <item>`, each line
+//! names an item of the rule text, and each item has a line. It holds the template's tree, where
+//! `TEMPLATE-SETUP.md` is a file, and reports nothing on a derived project's. A superseded or
+//! rejected `NUC-` ADR is no item (API-budget-silent-on-derived-trees).
 
 use std::collections::BTreeSet;
 
@@ -19,9 +19,11 @@ pub const RULE: Rule = Rule {
               rule text: AGENTS.md, each skill under .agents/skills/ with all its Markdown files, \
               and the Decision and Enforcement of each NUC- ADR in force; a superseded or rejected \
               ADR is no rule, and so no item (API-budget-silent-on-derived-trees). A comment and a \
-              blank line are skipped. In the template, where TEMPLATE-SETUP.md exists, each line \
-              names an item and each item has a line; a derived project's list may name items the \
-              project lacks. A list that drifts from the items holds no budget.",
+              blank line are skipped. Each line names an item and each item has a line, since a \
+              list that drifts from the items holds no budget. On the template's tree, where \
+              TEMPLATE-SETUP.md exists, the rule reports every finding; on a derived project's \
+              tree, without it, the rule reports nothing, a missing list and a malformed line \
+              among them, since the project does not own the text the list counts.",
     decides: &[
         "NUC-rule-text-is-budgeted §1",
         "OPS-template-rule-text-is-budgeted §1",
@@ -42,6 +44,10 @@ fn finding(reason: &'static str, file: &str, line: Option<usize>, message: Strin
 }
 
 fn check(inputs: &Inputs) -> Outcome {
+    // A derived tree gets no finding (API-budget-silent-on-derived-trees §4).
+    if !inputs.setup_file {
+        return Outcome::default();
+    }
     let budget = &inputs.budget;
     let at = crate::budget::LIST;
     let Some(list) = &budget.list else {
@@ -55,7 +61,6 @@ fn check(inputs: &Inputs) -> Outcome {
         )]
         .into();
     };
-    let template = inputs.setup_file;
     let no_items = no_items(budget);
     let mut findings = Vec::new();
     let mut seen = BTreeSet::new();
@@ -72,7 +77,7 @@ fn check(inputs: &Inputs) -> Outcome {
             )),
             Line::Entry { number, item, .. } => {
                 seen.insert(item);
-                if template && self::item(budget, &no_items, item).is_none() {
+                if self::item(budget, &no_items, item).is_none() {
                     findings.push(finding(
                         "gone",
                         at,
@@ -86,27 +91,25 @@ fn check(inputs: &Inputs) -> Outcome {
             }
         }
     }
-    if template {
-        for (name, text) in &budget.items {
-            if seen.contains(name.as_bytes()) || no_items.contains(name) {
-                continue;
-            }
-            let count = match words(name, text.as_deref()) {
-                Ok(count) => count,
-                Err(refusal) => {
-                    return Outcome {
-                        refusal: Some(refusal),
-                        ..Outcome::default()
-                    };
-                }
-            };
-            findings.push(finding(
-                "missing",
-                name,
-                None,
-                format!("no line in {at} — add '{count} {name}', and name it in the hand-off"),
-            ));
+    for (name, text) in &budget.items {
+        if seen.contains(name.as_bytes()) || no_items.contains(name) {
+            continue;
         }
+        let count = match words(name, text.as_deref()) {
+            Ok(count) => count,
+            Err(refusal) => {
+                return Outcome {
+                    refusal: Some(refusal),
+                    ..Outcome::default()
+                };
+            }
+        };
+        findings.push(finding(
+            "missing",
+            name,
+            None,
+            format!("no line in {at} — add '{count} {name}', and name it in the hand-off"),
+        ));
     }
     findings.into()
 }
@@ -148,6 +151,7 @@ mod tests {
         }
     }
 
+    /// Verifies: API-budget-silent-on-derived-trees
     #[test]
     fn the_template_names_each_item_and_each_line_an_item() {
         let tree = budget(
@@ -167,18 +171,10 @@ mod tests {
                 "docs/adr/NUC-y.md missing no line in docs/budget.txt — add '1 docs/adr/NUC-y.md', and name it in the hand-off",
             ]
         );
-        // A derived project compares only the items it has with their lines.
-        assert_eq!(
-            keys(&inputs(tree, false)),
-            ["docs/budget.txt:3 malformed '3' is no line '<count> <item>'"]
-        );
+        // A derived project gets no finding, a malformed line and a missing list among them.
+        assert!(keys(&inputs(tree, false)).is_empty());
         let absent = budget(None, &[("AGENTS.md", "a")]);
-        assert_eq!(
-            keys(&inputs(absent, false)),
-            [format!(
-                "docs/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
-            )]
-        );
+        assert!(keys(&inputs(absent, false)).is_empty());
     }
 
     #[test]
@@ -195,27 +191,30 @@ mod tests {
         assert!(outcome.refusal.is_some_and(|r| r.contains("did not read")));
     }
 
-    /// On a tree held to the list `nuc` carries, the list is `docs/budget.txt`: without it the
-    /// rule reports it `absent`, and each finding of a list names it.
-    /// Verifies: API-check-lists-hold-all-gates
+    /// On a tree held to the list `nuc` carries, the list is `docs/budget.txt`: in the template
+    /// the rule reports it `absent` without it, and each finding of a list names it; a derived
+    /// project gets neither finding.
+    /// Verifies: API-check-lists-hold-all-gates, API-budget-silent-on-derived-trees
     #[test]
     fn a_moved_list_is_read_and_named_at_docs_budget_txt() {
         let tree = budget(None, &[("AGENTS.md", "a")]);
-        let held = |tree| inputs(tree, false);
+        let held = |tree| inputs(tree, true);
         assert_eq!(
             keys(&held(tree.clone())),
             [format!(
                 "docs/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
             )]
         );
+        assert!(keys(&inputs(tree.clone(), false)).is_empty());
         let tree = Budget {
-            list: Some(b"3\n".to_vec()),
+            list: Some(b"3\n1 AGENTS.md\n".to_vec()),
             ..tree
         };
         assert_eq!(
-            keys(&held(tree)),
+            keys(&held(tree.clone())),
             ["docs/budget.txt:1 malformed '3' is no line '<count> <item>'"]
         );
+        assert!(keys(&inputs(tree, false)).is_empty());
     }
 
     /// The items of a template whose `NUC-y` reads superseded and whose `NUC-r` reads rejected,

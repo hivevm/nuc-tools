@@ -283,9 +283,10 @@ fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, Strin
         inputs.skills = tree.read_skills()?;
     }
     let setup_file = tree.is_file(&tree.root.join("TEMPLATE-SETUP.md"));
-    // The bash holds the rule text to its budget, the template's every item.
-    if needs(Input::Budget) {
-        inputs.budget = tree.read_budget(setup_file)?;
+    // The budget rules hold the template's tree alone, so a derived tree's list and items are
+    // read for no rule (API-budget-silent-on-derived-trees §4).
+    if needs(Input::Budget) && setup_file {
+        inputs.budget = tree.read_budget()?;
     }
     if needs(Input::CoreScripts) {
         inputs.core_scripts = tree.read_core_scripts()?;

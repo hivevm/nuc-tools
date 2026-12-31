@@ -66,7 +66,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
             &format!("{LIST}: not found — it holds one line '<count> <item>' per item"),
         ));
     }
-    let budget = tree.read_budget(true).map_err(unreadable)?;
+    let budget = tree.read_budget().map_err(unreadable)?;
     let lowered = lower(&budget)
         .ok_or_else(|| unreadable(format!("{LIST}: unreadable")))?
         .map_err(unreadable)?;

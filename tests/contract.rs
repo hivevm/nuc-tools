@@ -12871,9 +12871,15 @@ fn a_budget_finding_cites_the_home_where_the_clause_is_not_held() {
     let id = cat_id("NUC", "rule-text-is-budgeted");
     let path = format!("docs/adr/{id}.md");
     let fixture = budget_release_tree("budget-clause-moved");
-    // A derived tree, which asks no line of the ADR's.
-    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("the setup file goes");
-    std::fs::write(fixture.root().join("docs/budget.txt"), "1 AGENTS.md\n").expect("written");
+    // The template's tree, the one the budget rules hold (API-budget-silent-on-derived-trees §4);
+    // the finding on AGENTS.md is the one read, whatever the list asks of the ADR.
+    let agents = |output: &std::process::Output| -> Vec<String> {
+        stdout(output)
+            .lines()
+            .filter(|line| line.starts_with("AGENTS.md:"))
+            .map(str::to_owned)
+            .collect()
+    };
     for (item, cite) in [
         ("1. **Ratchet.** r", id.as_str()),
         ("1. **Ratchets.** r", BUDGET_HOME),
@@ -12885,32 +12891,20 @@ fn a_budget_finding_cites_the_home_where_the_clause_is_not_held() {
     ] {
         fixture.write(&path, &budgeted_adr(item));
         let output = fixture.nuc(&["check"]);
-        assert_eq!(
-            stdout(&output),
-            format!("{}\n", agents_over(cite)),
-            "{item}"
-        );
+        assert_eq!(agents(&output), [agents_over(cite)], "{item}");
     }
     // A file without a Decision heading holds no clause.
     fixture.write(
         &path,
         &budgeted_adr("1. **Ratchet.** r").replace("## Decision", "## Choice"),
     );
-    assert_eq!(
-        stdout(&fixture.nuc(&["check"])),
-        format!("{}\n", agents_over(BUDGET_HOME))
-    );
+    assert_eq!(agents(&fixture.nuc(&["check"])), [agents_over(BUDGET_HOME)]);
     // A file that is no UTF-8 counts as holding it.
     let mut bytes = budgeted_adr("1. **Budget.** r").into_bytes();
     bytes.extend(b"\xff\n");
     std::fs::write(fixture.root().join(&path), bytes).expect("written");
     let output = fixture.nuc(&["check"]);
-    assert_eq!(
-        stdout(&output),
-        format!("{}\n", agents_over(&id)),
-        "{}",
-        stderr(&output)
-    );
+    assert_eq!(agents(&output), [agents_over(&id)], "{}", stderr(&output));
 }
 
 /// A file of NUC-rule-text-is-budgeted that cannot be read, here a directory in its place, counts
@@ -12920,7 +12914,7 @@ fn a_budget_finding_cites_the_home_where_the_clause_is_not_held() {
 fn an_unreadable_budget_adr_keeps_the_nuc_citation() {
     let id = cat_id("NUC", "rule-text-is-budgeted");
     let fixture = budget_release_tree("budget-adr-unreadable");
-    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("the setup file goes");
+    // The template's tree, where a directory in the ADR's place is no item of the rule text.
     std::fs::write(fixture.root().join("docs/budget.txt"), "1 AGENTS.md\n").expect("written");
     let path = fixture.root().join(format!("docs/adr/{id}.md"));
     std::fs::remove_file(&path).expect("the ADR goes");

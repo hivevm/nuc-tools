@@ -1,10 +1,12 @@
 //! The rule `budget/size` of the template's `scripts/check-budget.sh`: each item of the rule text
 //! that a line of `docs/budget.txt` names has the count of words the line records, counted by
 //! bytes, the count read as bash's arithmetic reads it. A line of a superseded or rejected `NUC-`
-//! ADR, which is no item, is not counted (API-budget-silent-on-derived-trees).
+//! ADR, which is no item, is not counted. It counts on the template's tree, where
+//! `TEMPLATE-SETUP.md` is a file, and counts nothing on a derived project's
+//! (API-budget-silent-on-derived-trees).
 
 use super::{Input, Inputs, Outcome, Rule};
-use crate::budget::{ADR, Line, is_base_item, item, lines, no_items, words};
+use crate::budget::{ADR, Line, item, lines, no_items, words};
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "budget/size";
@@ -19,8 +21,10 @@ pub const RULE: Rule = Rule {
               (API-budget-silent-on-derived-trees). A word is a run of bytes between ASCII white \
               space. A rise waits for the human to accept it, and a cut lowers its line in the \
               change that makes it, so the rule text grows only on purpose. The list is \
-              docs/budget.txt; in a project without TEMPLATE-SETUP.md, only the base counts, \
-              AGENTS.md and the NUC- ADRs.",
+              docs/budget.txt. On the template's tree, where TEMPLATE-SETUP.md exists, the rule \
+              reports every finding; on a derived project's tree, without it, the rule reports \
+              nothing and counts no item, since the project does not own the text the list \
+              counts.",
     decides: &[
         "NUC-rule-text-is-budgeted §1",
         "OPS-template-rule-text-is-budgeted §1",
@@ -42,14 +46,15 @@ fn finding(reason: &'static str, file: &str, message: String) -> Finding {
 }
 
 fn check(inputs: &Inputs) -> Outcome {
+    // A derived tree counts no item (API-budget-silent-on-derived-trees §4).
+    if !inputs.setup_file {
+        return Outcome::default();
+    }
     let budget = &inputs.budget;
     let Some(list) = &budget.list else {
         return Outcome::default();
     };
     let at = crate::budget::LIST;
-    // A project counts only the base, the template's in every project
-    // (API-check-lists-hold-all-gates).
-    let base_only = !inputs.setup_file;
     let no_items = no_items(budget);
     let mut findings = Vec::new();
     for line in lines(list) {
@@ -62,9 +67,6 @@ fn check(inputs: &Inputs) -> Outcome {
         let Some((name, text)) = item(budget, &no_items, name) else {
             continue;
         };
-        if base_only && !is_base_item(name) {
-            continue;
-        }
         let got = match words(name, text) {
             Ok(got) => got,
             Err(refusal) => {
@@ -108,8 +110,10 @@ mod tests {
     use super::*;
     use crate::budget::Budget;
 
+    /// The template's tree, which counts every item a line names.
     fn inputs(list: &str, items: &[(&str, &str)]) -> Inputs {
         Inputs {
+            setup_file: true,
             budget: Budget {
                 list: Some(list.as_bytes().to_vec()),
                 items: items
@@ -142,10 +146,8 @@ mod tests {
             ),
         ];
         let list = "3 AGENTS.md\n4 .agents/skills/a/\n3 docs/adr/NUC-x.md\n9 docs/adr/NUC-z.md\n";
-        let mut template = inputs(list, &items);
-        template.setup_file = true;
         assert_eq!(
-            keys(&template),
+            keys(&inputs(list, &items)),
             [
                 format!(
                     ".agents/skills/a/ over 5 words over its line of 4 — a rise is the human's to \
@@ -188,8 +190,8 @@ mod tests {
         assert!(keys(&newest).is_empty());
     }
 
-    /// A line that names a superseded or rejected ADR is not counted, in a derived project and in
-    /// the template.
+    /// A line that names a superseded or rejected ADR is not counted in the template, and a derived
+    /// project counts no line at all.
     /// Verifies: API-budget-silent-on-derived-trees
     #[test]
     fn a_line_of_an_adr_that_is_no_item_is_not_counted() {
@@ -205,30 +207,25 @@ mod tests {
             .collect();
         let items: Vec<(&str, &str)> = items.iter().map(|(n, t)| (n.as_str(), *t)).collect();
         let list = "9 docs/adr/NUC-x.md\n9 docs/adr/NUC-y.md\n9 docs/adr/NUC-r.md\n";
-        for template in [false, true] {
-            let mut held = inputs(list, &items);
-            held.setup_file = template;
-            let found = keys(&held);
-            assert_eq!(found.len(), 1, "{template}: {found:?}");
-            assert!(found[0].starts_with("docs/adr/NUC-x.md under"), "{found:?}");
-        }
-    }
-
-    /// On a tree held to the list `nuc` carries without `TEMPLATE-SETUP.md`, a line of a skill is
-    /// skipped and a line of the base still counts; in the template each counts.
-    /// Verifies: API-check-lists-hold-all-gates
-    #[test]
-    fn a_project_held_to_the_list_counts_only_the_base() {
-        let items = [("AGENTS.md", "a"), (".agents/skills/a/", "w w w")];
-        let list = "2 AGENTS.md
-1 .agents/skills/a/
-";
         let mut held = inputs(list, &items);
         let found = keys(&held);
-        assert_eq!(found.len(), 1);
-        assert!(found[0].starts_with("AGENTS.md under"), "{found:?}");
-        held.setup_file = true;
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].starts_with("docs/adr/NUC-x.md under"), "{found:?}");
+        held.setup_file = false;
+        assert!(keys(&held).is_empty());
+    }
+
+    /// Without `TEMPLATE-SETUP.md`, a derived project counts no item: a line of the base or of a
+    /// skill whose item rose, or fell, reports nothing; in the template each counts.
+    /// Verifies: API-budget-silent-on-derived-trees, API-check-lists-hold-all-gates
+    #[test]
+    fn a_derived_tree_counts_no_item() {
+        let items = [("AGENTS.md", "a"), (".agents/skills/a/", "w w w")];
+        let list = "2 AGENTS.md\n1 .agents/skills/a/\n";
+        let mut held = inputs(list, &items);
         assert_eq!(keys(&held).len(), 2);
+        held.setup_file = false;
+        assert!(keys(&held).is_empty());
     }
 
     /// On a tree held to the list `nuc` carries, the list is `docs/budget.txt`, and the findings
@@ -256,8 +253,7 @@ mod tests {
             (".agents/skills/s/", "changed by the project"),
             (".agents/skills/own/", "the project's own"),
         ];
-        let mut held = inputs("1 AGENTS.md\n2 .agents/skills/s/\n", &items);
-        held.setup_file = true;
+        let held = inputs("1 AGENTS.md\n2 .agents/skills/s/\n", &items);
         let found = keys(&held);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(

@@ -89,27 +89,6 @@ pub fn lines(list: &[u8]) -> Vec<Line<'_>> {
     found
 }
 
-/// The items the entries of the list name, for the shell, which reads the text of an item only
-/// where the bash counts it.
-pub fn listed(list: &[u8]) -> BTreeSet<Vec<u8>> {
-    lines(list)
-        .into_iter()
-        .filter_map(|line| match line {
-            Line::Entry { item, .. } => Some(item.to_vec()),
-            Line::Malformed { .. } => None,
-        })
-        .collect()
-}
-
-/// Whether the item is one of the base, which every project keeps as the template's
-/// (NUC-base-is-fixed): `AGENTS.md`, or a `NUC-` ADR.
-pub fn is_base_item(name: &str) -> bool {
-    name == "AGENTS.md"
-        || name
-            .strip_prefix("docs/adr/NUC-")
-            .is_some_and(|rest| rest.ends_with(".md") && !rest.contains('/'))
-}
-
 /// The `NUC-` ADRs of the tree that are no item of the rule text: an ADR is one only while its
 /// status reads neither superseded nor rejected, as `docs/adr-refs` reads a status
 /// (API-budget-silent-on-derived-trees §2). The status is read from the text the shell read, which
@@ -282,10 +261,6 @@ mod tests {
             ]
         );
         assert!(lines(b"").is_empty());
-        assert_eq!(
-            listed(b"1 a\n2 b\nx\n"),
-            [b"a".to_vec(), b"b".to_vec()].into()
-        );
     }
 
     fn budget(list: &str, items: &[(&str, &str)]) -> Budget {
