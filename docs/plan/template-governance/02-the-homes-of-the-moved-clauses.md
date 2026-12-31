@@ -40,7 +40,7 @@ clauses from these names.
 
 ## Blocked by
 
-- docs/plan/template-governance/01-the-governance-adr.md
+- None (can start immediately)
 
 ## Mode
 
