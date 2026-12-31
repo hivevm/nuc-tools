@@ -1550,8 +1550,9 @@ fn work_measures_reports_the_merges_as_the_bash() {
 /// `nuc sense release-notes` on v0.16.0 reads the field of each merge since the tag from the
 /// hand-off commit of its branch, else from the merge message, and says where neither has it; the
 /// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
-/// `--since` a name that is no tag exits 2.
-/// Verifies: API-sensors-ported-settings-read-inside
+/// `--since` a name that is no tag exits 2. With every tag on `main`, the last release is the tag
+/// 0.16.9 named.
+/// Verifies: API-sensors-ported-settings-read-inside, API-release-notes-sum-the-budget
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
     let fixture = merges_fixture("sense-notes", "v0.16.0");
