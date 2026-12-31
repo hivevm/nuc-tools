@@ -744,6 +744,11 @@ mod tests {
                 )
             )
         );
+        // A project that holds neither table takes up the new release's text, and lists nothing.
+        let head = toml("1.0.0", &["a/x"], "\n# The checks.\n");
+        let out = merged(&old, &new, &head);
+        assert_eq!(out.text, new);
+        assert!(out.judgments.is_empty(), "{:?}", out.judgments);
     }
 
     /// Verifies: API-upgrade-drops-unchanged-template-tables
