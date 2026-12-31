@@ -4663,3 +4663,37 @@ fn a_tree_of_v0_15_0_without_the_runner_reads_what_takes_the_scripts_place() {
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
 }
+
+/// A tree of template release v0.19.0, the copy of its tag, is checked as it is checked named
+/// v0.18.0: v0.19.0 changes no check, so the list of v0.17.0 checks it, and every finding stays
+/// (API-floor-at-v0-16-0 §3, API-gate-runs-lists-per-release §8). The same holds once the setup
+/// file is deleted, where the `template-identity` rules name each placeholder left.
+/// Verifies: API-floor-at-v0-16-0, API-gate-runs-lists-per-release
+#[test]
+fn a_tree_of_v0_19_0_is_checked_as_named_v0_18_0() {
+    let fixture = support::template::v0_19_0("check-v0-19-0");
+    let line = "- **Template release:** v0.19.0";
+    let readme = std::fs::read_to_string(fixture.root().join("README.md")).expect("README");
+    assert!(readme.contains(line), "the copy names v0.19.0");
+    let named = |release: &str| {
+        fixture.write(
+            "README.md",
+            &readme.replace(line, &format!("- **Template release:** {release}")),
+        );
+        let output = fixture.nuc(&["check"]);
+        (code(&output), stdout(&output), stderr(&output))
+    };
+    let nineteen = named("v0.19.0");
+    assert_eq!(nineteen.0, Some(0), "{}{}", nineteen.1, nineteen.2);
+    assert_eq!(nineteen, named("v0.18.0"));
+    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("removed");
+    fixture.git(&["add", "-A"]);
+    let nineteen = named("v0.19.0");
+    assert_eq!(nineteen.0, Some(1), "{}", nineteen.2);
+    assert!(
+        nineteen.1.contains("/template-identity:"),
+        "{}",
+        nineteen.1
+    );
+    assert_eq!(nineteen, named("v0.18.0"));
+}
