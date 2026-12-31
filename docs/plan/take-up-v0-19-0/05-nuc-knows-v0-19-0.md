@@ -15,10 +15,16 @@ clone outside this checkout. After the listed judgments, the twin passes `nuc ga
 
 - the three removed `NUC-` files are deleted;
 - the budget list is gone (ticket 02);
-- each moved clause is cited at its `OPS-` home.
+- each own citation of a moved clause is dropped or names its home in a code span, as step 4 of
+  the notes says. A derived twin has no `OPS-` file.
 
 Each step of the notes of v0.19.0 that `nuc upgrade` does not do is named in the hand-off. These
 steps are candidates for the notes or for a finding (G-15).
+
+The two template-governance tickets that block this one close once the cut's pull requests are
+merged on the template's `main`; the tag is not needed. Once `gh pr view` shows them merged, the
+first commit of this ticket deletes `docs/plan/template-governance/09-the-cut-in-the-template.md`
+and `docs/plan/template-governance/10-the-template-takes-up-the-commands.md`.
 
 ## Acceptance criteria
 
@@ -50,9 +56,6 @@ steps are candidates for the notes or for a finding (G-15).
 - docs/plan/take-up-v0-19-0/02-tracer-the-budget-list-leaves-a-derived-tree.md
 - docs/plan/template-governance/09-the-cut-in-the-template.md
 - docs/plan/template-governance/10-the-template-takes-up-the-commands.md
-
-The two template-governance tickets close once the cut's pull requests are merged on the template's
-`main`. The tag is not needed.
 
 ## Mode
 

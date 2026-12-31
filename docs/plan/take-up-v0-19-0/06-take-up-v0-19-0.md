@@ -2,13 +2,18 @@
 
 ## What to build
 
+Step 2 of the spec's decision 7: this ticket runs after this repository pins nuc 0.16.11, on a
+branch and pull request of its own. It also needs the tag v0.19.0 of hivevm/nuc, which the
+template's maintainer cuts; the session checks it with `git ls-remote --tags` before it starts.
+Where the take-up needs a change of nuc, a patch 0.16.12 follows.
+
 This repository carries template release v0.19.0. It follows section 7 of the `normalize` skill and
 the notes of v0.19.0, as a derived project, with what is its own:
 
 - **The base.** `nuc upgrade v0.19.0` from `refs/template/v0.19.0` replaces the `NUC-` files,
   `AGENTS.md`, and `docs/adr/NUC.blobs`. It deletes NUC-rule-text-is-budgeted,
   NUC-template-bash-moves-into-nuc, and the old ADR of the hooks
-  (NUC-hooks-run-nuc, superseded by NUC-hooks-and-index-run-nuc).
+  (`NUC-hooks-run-nuc`, superseded by NUC-hooks-and-index-run-nuc).
 - **The other files.** `CONTRIBUTING.md` and the skills `design-revision` and `normalize` are
   merged by hand, each file `nuc upgrade` lists as a judgment. The README's `Template release` line
   names v0.19.0.
@@ -18,6 +23,9 @@ the notes of v0.19.0, as a derived project, with what is its own:
   OPS-template-pace-suspended-until-asked (the step that asks whether the pace resumes), and
   OPS-template-rule-text-is-budgeted §5 (the release sum that `nuc sense release-notes` prints).
   This follows the spec's question 6.
+- **The minimum.** `nuc.toml` keeps this repository's minimum (at least 0.16.10, by then 0.16.11).
+  The judgment that `nuc upgrade` lists on it is taken by keeping it. The Dev Container lock keeps
+  this repository's pin of the nuc Feature, newer than the template's.
 - **The budget list.** This repository's own `docs/budget.txt` is deleted, as on a derived tree.
   `budget/list` and `budget/size` stay in `nuc.toml`, silent here.
 - **The citations.** The citations of moved clauses that this repository's own files make move by
@@ -33,8 +41,7 @@ the notes of v0.19.0, as a derived project, with what is its own:
 - **The specification.** Q-15's citation of NUC-template-work-is-paced §1 moves to
   OPS-template-pace-suspended-until-asked §1 in a commit of its own, for the human to land
   (NUC-documents-are-fixed §2).
-- **The plan of template-governance.** Its files that name a removed ADR are already deleted by
-  its closed tickets, or the hand-off names them for its design revision.
+- **The plan of template-governance.** Its files pass under the ADR of ticket 01.
 
 ## Acceptance criteria
 
@@ -55,8 +62,8 @@ the notes of v0.19.0, as a derived project, with what is its own:
 
 - Touches: `docs/adr/` (the `NUC-` files, `NUC.blobs`, the index, the citing ADRs), `AGENTS.md`,
   `CONTRIBUTING.md`, `.agents/skills/design-revision/`, `.agents/skills/normalize/`, `README.md`,
-  `docs/budget.txt`, `nuc.toml`, `docs/SPECIFICATION.md` (a draft commit only), `src/`, and
-  `tests/`, where a citation moves
+  `docs/budget.txt`, `nuc.toml`, `.devcontainer/devcontainer-lock.json`, `docs/SPECIFICATION.md`
+  (a draft commit only), `src/`, and `tests/`, where a citation moves
 - Skill `normalize`, section 7; the notes of template release v0.19.0;
   `.scratch/cut-v0-19-0-handoff.md`, *The map of v0.19.0* and *Findings for nuc-tools* (the text of
   the release procedure).
@@ -69,8 +76,7 @@ the notes of v0.19.0, as a derived project, with what is its own:
 
 - docs/plan/take-up-v0-19-0/04-this-repository-stands-without-the-moved-adrs.md
 - docs/plan/take-up-v0-19-0/05-nuc-knows-v0-19-0.md
-- The tag v0.19.0 of hivevm/nuc, which the template's maintainer cuts. It is not a ticket. The
-  session checks with `git ls-remote --tags` before it starts.
+- docs/plan/take-up-v0-19-0/07-release-0-16-11.md
 
 ## Mode
 

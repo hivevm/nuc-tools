@@ -28,6 +28,9 @@ three:
   - `docs/adr-refs` passes a mention of such an ADR where the tree holds its `OPS-` home.
   - The contract of `decides` passes a `NUC-` half where the table of moved clauses holds its row
     and the test copy of v0.18.0 holds the clause under the row's title.
+  - The ADR states that the bash ADR has no row in the table of clause 4 of
+    API-citations-follow-the-clause-home, since no message of `nuc` cites it, and that the
+    citation without a clause of its clause 6 changes no byte.
 
 Where the human answered a question otherwise, the ticket drafts what the answer asks: successors,
 no ADR, or an ADR for `nuc budget --lower`.

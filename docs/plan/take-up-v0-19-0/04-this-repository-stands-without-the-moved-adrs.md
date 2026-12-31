@@ -5,7 +5,7 @@
 The preparation of the take-up, which needs no tag. The ticket implements the ADR of ticket 01 on
 the ADRs moved whole. Afterwards, the take-up deletes NUC-rule-text-is-budgeted and
 NUC-template-bash-moves-into-nuc from `docs/adr/`, and also the old ADR of the hooks
-(NUC-hooks-run-nuc, superseded by NUC-hooks-and-index-run-nuc). That leaves the gate red only on
+(`NUC-hooks-run-nuc`, superseded by NUC-hooks-and-index-run-nuc). That leaves the gate red only on
 the base files that the take-up replaces. It does three things:
 
 - `docs/adr-refs` passes a mention of an ADR moved whole where the tree holds its `OPS-` home. The
@@ -28,13 +28,15 @@ the base files that the take-up replaces. It does three things:
 - [ ] Given the contract test of `decides`, when a `NUC-` half has a row and its copy holds the
       clause, then it passes. When it has no row, then it fails as today.
 - [ ] Given a clone of the branch with the three `NUC-` files deleted, when `nuc check` runs, then
-      no finding remains outside the base files, `docs/budget.txt`, and the files of
-      `docs/plan/template-governance/`, which the take-up replaces or deletes. The hand-off names
-      what remains.
+      no finding remains outside the base files, `docs/adr/NUC.blobs`, `docs/budget.txt`, and the
+      one line on `NUC-hooks-run-nuc` that the map moves (`API-citations-follow-the-clause-home`).
+      The files of `docs/plan/template-governance/` pass under the ADR of ticket 01. The hand-off
+      names what remains.
 
 ## Read first
 
-- Touches: `src/rules/docs_adr_refs.rs`, `src/explain.rs`, `tests/contract.rs`, `tests/support/`,
+- Touches: `src/rules/docs_adr_refs.rs`, `src/explain.rs`, `tests/contract.rs`, `tests/check.rs`,
+  `tests/support/`,
   `src/testing.rs`, `tests/tables.cases` (where a case of `docs/adr-refs` moves)
 - The ADR of ticket 01 on the ADRs moved whole; API-citations-follow-the-clause-home §4, §5, and
   clause 11; TEST-copies-keep-foreign-identifiers; DEV-checks-change-here-against-copies, for a

@@ -7,7 +7,7 @@ the answers to 1 to 4 call for. The other tickets read the answers as decisions.
 
 1. **The mentions of the removed `NUC-` ADRs in this repository's own accepted ADRs.** The take-up
    deletes NUC-rule-text-is-budgeted, NUC-template-bash-moves-into-nuc, and the old ADR of the
-   hooks from `docs/adr/` (NUC-hooks-run-nuc, superseded by NUC-hooks-and-index-run-nuc).
+   hooks from `docs/adr/` (`NUC-hooks-run-nuc`, superseded by NUC-hooks-and-index-run-nuc).
    A dry run on a clone of `main`, with the three files deleted, fails
    `docs/adr-refs:unmatched` on 34 lines of 8 accepted ADRs:
    - API-citations-follow-the-clause-home;
@@ -87,13 +87,16 @@ the answers to 1 to 4 call for. The other tickets read the answers as decisions.
    - No skill either: NUC-procedures-are-skills §1 covers the procedures of the rule file.
    - The steps of nuc's own release chain are not written down in 0.16.11. Writing them is a
      backlog candidate.
-7. **The order around the tag.** The take-up of this repository needs the tag v0.19.0, since
-   `nuc upgrade` reads `refs/template/v0.19.0`. **Recommended:** tickets 01 to 05 run before the
-   tag. Ticket 06 waits for it. All tickets gather on one `feat/nuc-0-16-11` branch and one pull
-   request. 0.16.11 is released after that pull request merges. Then the released nuc has passed
-   `nuc gate` on a tree of v0.19.0, this repository's own. The other way is to release 0.16.11
-   before the tag, without the take-up. That is faster if the tag slips, but it ships an untested
-   placement.
+7. **The order: two steps.** CI runs the pinned, released nuc (clauses 3 and 5 of
+   SEC-gates-run-a-released-nuc), and the narrowed `docs/adr-refs` ships only in 0.16.11. A
+   take-up in the same pull request would fail CI on every mention of the deleted ADRs. So the
+   maintainer decided on 2026-12-31:
+   - **Step 1.** Tickets 01 to 05 and 08 land on `feat/nuc-0-16-11` in one pull request. Then nuc
+     0.16.11 is released and pinned (ticket 07).
+   - **Step 2.** Ticket 06, the take-up of v0.19.0, comes after that pin, in its own pull request on
+     its own branch. It also needs the tag v0.19.0, since `nuc upgrade` reads
+     `refs/template/v0.19.0`.
+   - Where step 2 needs a change of nuc, a patch 0.16.12 follows.
 8. **nuc knows v0.19.0 in 0.16.11.** **Recommended:** yes, as 0.16.5 did for v0.18.0. It is a
    patch, and the floor stays v0.16.0. v0.19.0 is checked by v0.17.0's list unless the template
    changed a check, which ticket 05 verifies.
@@ -139,7 +142,8 @@ v0.19.0 with a green gate:
 - its own budget list is gone;
 - its `CONTRIBUTING.md` holds the procedure of a template release.
 
-A derived project takes up v0.19.0 with one update of `nuc` and one `nuc upgrade`.
+A derived project takes up v0.19.0 with one update of `nuc`, one `nuc upgrade`, the judgments it
+lists, and the citations its notes ask it to move by hand.
 
 ## Existing behaviour
 
@@ -225,10 +229,13 @@ A derived project takes up v0.19.0 with one update of `nuc` and one `nuc upgrade
   - the README's `Template release` line at v0.19.0.
 - **The template's release procedure** goes into this repository's `CONTRIBUTING.md`, as question 6
   decides.
-- **Branch and merges.** The plan lands through its own pull request first. Then the tickets gather
-  one at a time on `feat/nuc-0-16-11`, one pull request, which the maintainer merges. The release
-  pull request, the Features pull request, and the pin pull request follow under the standing
-  approval of the release chain.
+- **Branch and merges.** The plan lands through its own pull request first. Then, in the two steps
+  of decision 7:
+  - tickets 01 to 05 and 08 gather one at a time on `feat/nuc-0-16-11`, one pull request, which the
+    maintainer merges;
+  - the release pull request, the Features pull request, and the pin pull request of 0.16.11 follow
+    under the standing approval of the release chain (ticket 07);
+  - ticket 06 then takes up v0.19.0 on a branch and pull request of its own.
 
 ## Testing decisions
 
@@ -256,6 +263,11 @@ A derived project takes up v0.19.0 with one update of `nuc` and one `nuc upgrade
 - The written steps of nuc's own release chain.
 - A change of the specification beyond the draft of question 9.
 - The design revision of template-governance and of this spec.
+- Two doubts of the cut's hand-off, handed to the design revision of template-governance:
+  - the template's correction is handled in three ways: dropped from section 3 of `AGENTS.md`,
+    kept with its `OPS-` home cited elsewhere, and dropped from one *Out of scope*;
+  - step 6 of the `design-revision` skill keeps "In the template's own repository, such a cause is
+    a candidate for a ticket of step 7", which is no moved clause.
 
 ## ADR impact
 
