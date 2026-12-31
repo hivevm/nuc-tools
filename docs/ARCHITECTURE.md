@@ -344,7 +344,10 @@ golden path and the test pattern an agent copies from are named here.
   bash sensor reads git's exit: refused on any exit but 0; read by the exit alone; its output read
   where git exits 0, none on any other exit; its output read whatever git exits with, refused where
   git failed after it wrote; and `merge-base` read as none where it exits 1 without output, refused
-  on any other failure. The *Core* of
+  on any other failure, as release-notes reads `merge-base --is-ancestor` too. release-notes finds
+  the last release beside `main`, and reads `docs/budget.txt` at it and at `HEAD` through git, a
+  regular file alone, for the release sum its core prints after the merges
+  ([API-release-notes-sum-the-budget](adr/API-release-notes-sum-the-budget.md)). The *Core* of
   [API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md) allows
   that where gathering up front would read more than the bash and no value of the core can tell the
   shell what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
