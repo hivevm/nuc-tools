@@ -1395,3 +1395,49 @@ fn a_comment_ends_a_map_line_and_a_third_field_is_still_a_split() {
         "{out}"
     );
 }
+
+/// A map line `NUC-<old> -`, which names no new identifier, and a split whose new files the tree
+/// holds, each list a citation in a project ADR under `docs/adr/` for the hand and exit 2; the
+/// base stays byte for byte and is not listed.
+/// Verifies: API-remap-moves-base-citations
+#[test]
+fn a_base_line_without_successor_or_split_lists_a_citation_under_docs_adr() {
+    let own = format!("docs/adr/{}.md", id("own"));
+    let new = format!("docs/adr/{}.md", base("new"));
+    for (name, line, listed) in [
+        (
+            "base-none",
+            format!("{} -", base("old")),
+            format!("{own}:3: {} has no successor", base("old")),
+        ),
+        (
+            "base-split",
+            format!("{} {} {}", base("old"), base("new"), id("one")),
+            format!(
+                "{own}:3: {} is split into {} {}",
+                base("old"),
+                base("new"),
+                id("one")
+            ),
+        ),
+    ] {
+        let d = moved_base(name);
+        let maps = Outside::new(&d);
+        let own_before = bytes(&d, &own);
+        let new_before = bytes(&d, &new);
+        let map = maps.map(&format!("map-{name}"), &[&line]);
+        let output = d.nuc(&["remap", &map]);
+        let out = both(&output);
+        assert_eq!(code(&output), Some(2), "{name}: references are left: {out}");
+        assert!(
+            out.contains(&listed),
+            "{name}: the citation is listed: {out}"
+        );
+        assert!(
+            !out.contains(&format!("{new}:")) && !out.contains("docs/adr/NUC.blobs:"),
+            "{name}: nothing of the base is listed: {out}"
+        );
+        assert_eq!(bytes(&d, &own), own_before, "{name}: the project ADR stays");
+        assert_eq!(bytes(&d, &new), new_before, "{name}: the base ADR stays");
+    }
+}
