@@ -23,6 +23,7 @@ pub const RULE: Rule = Rule {
     decides: &[
         "NUC-releases-are-semver-tags §4",
         "NUC-releases-are-semver-tags §8",
+        "OPS-template-cuts-its-releases §4",
     ],
     reads: &[Input::Readme, Input::Adr, Input::ReleaseBase],
     since: EARLIEST,

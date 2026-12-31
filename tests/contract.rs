@@ -12981,6 +12981,86 @@ fn a_rule_that_decides_a_moved_clause_names_both_homes() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// The home of NUC-releases-are-semver-tags §8, which clause 4 of
+/// API-citations-follow-the-clause-home names.
+const RELEASES_HOME: &str = "OPS-template-cuts-its-releases";
+
+/// A template tree of release v0.17.0 on main, whose change moves the release line to v0.18.0
+/// while a `NUC-` ADR is proposed: its base list, and its NUC-releases-are-semver-tags with
+/// `item` in place of clause 8's line.
+fn release_moved_tree(name: &str, item: &str) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
+    let readme = |release: &str| format!("# Fixture\n\n- **Template release:** {release}\n");
+    let fixture = Fixture::project(name, config, &readme("v0.17.0"));
+    let id = cat_id("NUC", "releases-are-semver-tags");
+    let proposed = cat_id("NUC", "a-rule");
+    fixture
+        .write("TEMPLATE-SETUP.md", "# Setup\n")
+        .write(
+            "docs/adr/NUC.blobs",
+            &format!("0123456789012345678901234567890123456789 {id}.md\n"),
+        )
+        .write(
+            &format!("docs/adr/{id}.md"),
+            &format!(
+                "# {id}: T\n\n- **Status:** 🟢 accepted\n\n## Context\n\n8. **Accepted only.** \
+                 not here\n\n## Decision\n\nWe will tag.\n\n7. **Re-cut.** r\n{item}\n\n\
+                 ## Enforcement\n\nend\n"
+            ),
+        )
+        .write(
+            &format!("docs/adr/{proposed}.md"),
+            &format!("# {proposed}: X\n\n- **Status:** 🟡 proposed\n"),
+        )
+        .write("README.md", &readme("v0.18.0"));
+    fixture
+}
+
+/// What nuc 0.16.9 prints for `docs/template-release` on the proposed ADR of
+/// [`release_moved_tree`], with the citation `cite` stands for.
+fn proposed_on_a_moved_line(cite: &str) -> String {
+    format!(
+        "docs/adr/{}.md: docs/template-release: proposed, and the change moves the Template \
+         release line from v0.17.0 to v0.18.0 — a release carries only accepted NUC- ADRs \
+         ({cite}) [docs/template-release:proposed]\n",
+        cat_id("NUC", "a-rule")
+    )
+}
+
+/// On a tree of template release v0.18.0 with a proposed `NUC-` ADR and a moved release line, the
+/// finding is what nuc 0.16.9 prints, byte for byte (a pin); so on a tree without the base list.
+/// Verifies: API-citations-follow-the-clause-home §5
+#[test]
+fn the_release_line_finding_of_a_v0_18_0_tree_is_that_of_0_16_9() {
+    let id = cat_id("NUC", "releases-are-semver-tags");
+    let fixture = release_moved_tree("release-v0-18-0", "8. **Accepted only.** a");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let kept = proposed_on_a_moved_line(&format!("{id} §8"));
+    assert_eq!(stdout(&output), kept);
+    std::fs::remove_file(fixture.root().join("docs/adr/NUC.blobs")).expect("the list goes");
+    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
+    assert_eq!(stdout(&fixture.nuc(&["check"])), kept);
+}
+
+/// On a twin without clause 8 under its title, or without the file, the finding cites the
+/// `OPS-` home's clause 4.
+/// Verifies: API-citations-follow-the-clause-home §5
+#[test]
+fn the_release_line_finding_cites_the_home_where_the_tree_lacks_clause_8() {
+    let id = cat_id("NUC", "releases-are-semver-tags");
+    let home = proposed_on_a_moved_line(&format!("{RELEASES_HOME} §4"));
+    for item in ["8. **Accepted.** a", "9. **Accepted only.** a", ""] {
+        let fixture = release_moved_tree("release-clause-8-moved", item);
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+        assert_eq!(stdout(&output), home, "{item}");
+    }
+    let fixture = release_moved_tree("release-without-adr", "8. **Accepted only.** a");
+    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
+    assert_eq!(stdout(&fixture.nuc(&["check"])), home);
+}
+
 /// The pairs of a `NUC-` ADR and a rule whose `decides` need not name it, each with its reason.
 const NUC_DECIDES: &str = include_str!("contract.nuc-decides");
 

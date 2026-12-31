@@ -169,13 +169,22 @@ pub const BUDGET_HOME: &str = "OPS-template-rule-text-is-budgeted";
 
 /// The moved clauses `nuc` cites; no `NUC-` ADR of [`SUCCESSORS`] stands among them
 /// (API-citations-follow-the-clause-home §4).
-pub const MOVED: &[Moved] = &[Moved {
-    adr: crate::budget::ADR,
-    clause: 1,
-    title: "Ratchet",
-    home: BUDGET_HOME,
-    home_clause: 1,
-}];
+pub const MOVED: &[Moved] = &[
+    Moved {
+        adr: crate::budget::ADR,
+        clause: 1,
+        title: "Ratchet",
+        home: BUDGET_HOME,
+        home_clause: 1,
+    },
+    Moved {
+        adr: "NUC-releases-are-semver-tags",
+        clause: 8,
+        title: "Accepted only",
+        home: "OPS-template-cuts-its-releases",
+        home_clause: 4,
+    },
+];
 
 /// The `NUC-` ADRs OPS-nuc-tools-governs-the-template §1 moves whole that a message of `nuc` cites
 /// without a clause, each with its home; each has a row of [`MOVED`]
@@ -421,17 +430,29 @@ mod tests {
     #[test]
     fn the_moved_clauses_and_the_successors_share_no_adr() {
         let budget = ["NUC", "rule", "text", "is", "budgeted"].join("-");
-        let row = MOVED[0];
-        assert_eq!(MOVED.len(), 1);
+        let releases = ["NUC", "releases", "are", "semver", "tags"].join("-");
+        let rows: Vec<_> = MOVED
+            .iter()
+            .map(|r| (r.adr, r.clause, r.title, r.home, r.home_clause))
+            .collect();
         assert_eq!(
-            (row.adr, row.clause, row.title, row.home, row.home_clause),
-            (
-                budget.as_str(),
-                1,
-                "Ratchet",
-                "OPS-template-rule-text-is-budgeted",
-                1
-            )
+            rows,
+            [
+                (
+                    budget.as_str(),
+                    1,
+                    "Ratchet",
+                    "OPS-template-rule-text-is-budgeted",
+                    1
+                ),
+                (
+                    releases.as_str(),
+                    8,
+                    "Accepted only",
+                    "OPS-template-cuts-its-releases",
+                    4
+                ),
+            ]
         );
         assert_eq!(MOVED_WHOLE, [(budget.as_str(), BUDGET_HOME)]);
         for row in MOVED {
@@ -476,15 +497,30 @@ mod tests {
         assert!(holds_clause(&bytes, row));
     }
 
-    /// The copy of the template's budget ADR that this repository carries, that of v0.18.0, holds
-    /// each moved clause by the title its row names. A take-up that drops the clause from that copy
-    /// fails this case, and so moves it to the release that still holds the clause.
+    /// The copies of the template's `NUC-` ADRs that this repository carries, those of v0.18.0,
+    /// hold each moved clause by the title its row names; each row has a copy. A take-up that drops
+    /// the clause from that copy fails this case, and so moves it to the release that still holds
+    /// the clause.
     /// Verifies: API-citations-follow-the-clause-home §5
     #[test]
     fn the_template_copy_holds_each_moved_clause_by_its_title() {
-        let copy = include_bytes!("../docs/adr/NUC-rule-text-is-budgeted.md");
-        for row in MOVED.iter().filter(|row| row.adr == crate::budget::ADR) {
-            assert!(holds_clause(copy, row), "{}", row.title);
+        let copies: [(&str, &[u8]); 2] = [
+            (
+                crate::budget::ADR,
+                include_bytes!("../docs/adr/NUC-rule-text-is-budgeted.md"),
+            ),
+            (
+                "NUC-releases-are-semver-tags",
+                include_bytes!("../docs/adr/NUC-releases-are-semver-tags.md"),
+            ),
+        ];
+        for row in MOVED {
+            let copy = copies.iter().find(|(adr, _)| *adr == row.adr);
+            assert!(
+                copy.is_some_and(|(_, copy)| holds_clause(copy, row)),
+                "{}",
+                row.title
+            );
         }
     }
 
