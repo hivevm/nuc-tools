@@ -3,8 +3,8 @@
 ## What to build
 
 The tracer bullet of the moved clauses. First `propose-adr` drafts how `nuc` cites a clause that
-moved to an ADR of another record. The proposal on the table supersedes
-API-own-citations-follow-the-successor, since it widens that ADR's table:
+moved to an ADR of another record. That ADR, API-citations-follow-the-clause-home, supersedes
+the ADR on the successors, since it widens that ADR's table:
 
 - the explain module holds a table of moved clauses: the `NUC-` ADR, the clause number, its bold
   title, and the `OPS-` home;
@@ -36,7 +36,7 @@ both homes in `decides` and cite as the ADR says.
   `src/rules/traceability_coverage.rs` (its reading of the successor table), `tests/contract.rs`,
   `docs/adr/`,
   `docs/ARCHITECTURE.md` (the explain paragraph of *Building blocks*)
-- API-own-citations-follow-the-successor, API-command-line-explains-clauses, and the `OPS-` ADRs of
+- API-citations-follow-the-clause-home, API-command-line-explains-clauses, and the `OPS-` ADRs of
   tickets 01 and 02.
 - `src/rules/traceability_coverage.rs`: it reads the successor table, and its set of ADRs cited by
   `nuc` holds NUC-releases-are-semver-tags, whose clause 8 moves.

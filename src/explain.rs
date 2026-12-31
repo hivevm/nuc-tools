@@ -104,7 +104,7 @@ pub fn all() -> Vec<Decider> {
 /// The old ADR of NUC-hooks-and-index-run-nuc, which the messages of `nuc` cite on a tree that
 /// lacks its successor. It is spelt in two parts, since the record of this repository holds it
 /// superseded and the docs check fails on a citation of it
-/// (API-own-citations-follow-the-successor).
+/// (API-citations-follow-the-clause-home).
 macro_rules! hooks_run_nuc {
     () => {
         concat!("NUC-", "hooks-run-nuc")
@@ -122,7 +122,7 @@ pub const SUCCESSORS: &[(&str, &str, u32)] = &[(HOOKS_RUN_NUC, "NUC-hooks-and-in
 /// `message` with each citation of an old ADR of [`SUCCESSORS`] moved to its successor, where
 /// `present` holds the successor's file under `docs/adr/` of the tree. A citation is the
 /// identifier followed by a space and `§`, as `nuc`'s own messages cite; the identifier alone, as
-/// a finding quotes it from the tree, stays (API-own-citations-follow-the-successor §1).
+/// a finding quotes it from the tree, stays (API-citations-follow-the-clause-home §1).
 pub fn cite_in_force(message: &str, present: impl Fn(&str) -> bool) -> String {
     let mut text = message.to_owned();
     for (old, new, _) in SUCCESSORS {
@@ -153,7 +153,7 @@ pub fn cite_in_force(message: &str, present: impl Fn(&str) -> bool) -> String {
 
 /// The ADR `nuc explain` looks up for `adr` and `clause`: the old ADR of a successor of
 /// [`SUCCESSORS`] for a clause they share or for the whole ADR, `None` for a clause beyond them,
-/// and `adr` itself otherwise (API-own-citations-follow-the-successor §2).
+/// and `adr` itself otherwise (API-citations-follow-the-clause-home §2).
 pub fn looked_up(adr: &str, clause: Option<u32>) -> Option<&str> {
     match SUCCESSORS.iter().find(|(_, new, _)| *new == adr) {
         Some((old, _, last)) => clause.is_none_or(|c| c <= *last).then_some(*old),
@@ -224,7 +224,7 @@ mod tests {
 
     /// A message cites the successor where its file is in the tree, and the old ADR elsewhere; a
     /// longer identifier that starts with the old one stays.
-    /// Verifies: API-own-citations-follow-the-successor
+    /// Verifies: API-citations-follow-the-clause-home
     #[test]
     fn a_message_cites_the_successor_where_its_file_is_present() {
         assert_eq!(HOOKS_RUN_NUC, ["NUC", "hooks", "run", "nuc"].join("-"));
@@ -244,7 +244,7 @@ mod tests {
 
     /// The identifier without a clause, as a finding quotes it from the tree, stays where the
     /// successor's file is present; the citation with a clause in the same message moves.
-    /// Verifies: API-own-citations-follow-the-successor
+    /// Verifies: API-citations-follow-the-clause-home
     #[test]
     fn a_quote_of_the_tree_keeps_the_old_identifier() {
         let (old, new, _) = SUCCESSORS[0];
@@ -258,7 +258,7 @@ mod tests {
 
     /// `nuc explain` reads a successor as its old ADR for the clauses they share, and finds nothing
     /// for a clause beyond them.
-    /// Verifies: API-own-citations-follow-the-successor
+    /// Verifies: API-citations-follow-the-clause-home
     #[test]
     fn explain_reads_a_successor_as_its_old_adr_for_the_shared_clauses() {
         let (old, new, last) = SUCCESSORS[0];

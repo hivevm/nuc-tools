@@ -19,11 +19,6 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   identifier pushed past the width (ticket 03): **SEC-gates-run-a-released-nuc** lines 32, 40,
   64, 128, and 137; **API-blob-lists-written-and-pinned** line 14;
   **API-hook-fixups-v0-14-2** line 38; **API-pre-push-names-uncommitted-paths** lines 48 and 57.
-- **API-own-citations-follow-the-successor**: its *Context* says that this repository's record
-  lacks the successor and that the source spells the successor in two parts; since #283 the
-  record holds the successor and the source spells the old ADR in two parts. Its *Follow-ups*
-  name the coverage of the successor, which #283 landed, and the wording of `hooks/pin`
-  (ticket 04). A restatement states the ADR as it stands in force.
 
 - **API-sensors-ported-settings-read-inside**: its title repeats word for word the title of
   API-sensors-ported-settings-through-gh, superseded by API-sensors-ported-settings-read-inside.

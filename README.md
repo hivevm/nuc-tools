@@ -279,7 +279,7 @@ risky = [".github/", "src/core/**"]
   answers `nuc explain <ADR>`, not a clause. An ADR that names only sensors is not held yet. A
   successor that keeps the clause numbers, such as `NUC-hooks-and-index-run-nuc`, answers as the
   ADR it supersedes for the clauses they share, and where a tree holds its file the findings cite it
-  ([API-own-citations-follow-the-successor](docs/adr/API-own-citations-follow-the-successor.md)).
+  ([API-citations-follow-the-clause-home](docs/adr/API-citations-follow-the-clause-home.md)).
 - `nuc gate [--changed] [--verbose] [--findings] [--only <label>]`, or `nuc gate [--verbose]
   [--findings] --ci <target> <base> <head>`, runs the list `nuc` carries for the template release
   the README names, the checks of the last runner in their order under its labels

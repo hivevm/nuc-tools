@@ -235,7 +235,7 @@ golden path and the test pattern an agent copies from are named here.
   citations of the old ADR in the rules' findings and refusals to it, each the identifier followed
   by a clause; the identifier alone, as a finding quotes it from the tree, stays. `nuc explain`
   answers for the successor as for the old ADR, up to the last clause they share
-  ([API-own-citations-follow-the-successor](adr/API-own-citations-follow-the-successor.md)).
+  ([API-citations-follow-the-clause-home](adr/API-citations-follow-the-clause-home.md)).
   Since this repository's record holds the old ADR superseded, the source spells it in two parts,
   `explain::HOOKS_RUN_NUC` for a message and the macro `hooks_run_nuc!` for a `decides` entry, and
   the rules that cite it import them from `src/explain.rs`.

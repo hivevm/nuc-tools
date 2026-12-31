@@ -12637,7 +12637,7 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
                 None => (*entry, None),
             };
             // The old ADR of a successor reads as the successor this record holds
-            // (API-own-citations-follow-the-successor).
+            // (API-citations-follow-the-clause-home).
             let id = successor_of(id);
             match clauses_of(id) {
                 None => wrong.push(format!("{}: {entry}: no file docs/adr/{id}.md", decider.id)),
@@ -12664,7 +12664,7 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
 /// A finding cites `NUC-hooks-and-index-run-nuc` in place of its old ADR where the tree's
 /// `docs/adr/` holds its file, and the old ADR where it does not; `nuc explain` of the successor
 /// answers as the old ADR for the clauses they share and exits 2 beyond them.
-/// Verifies: API-own-citations-follow-the-successor, G-6
+/// Verifies: API-citations-follow-the-clause-home, G-6
 #[test]
 fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
     let (old, new, last) = nuc::explain::SUCCESSORS[0];
@@ -12709,7 +12709,7 @@ fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
 /// Where the tree holds the successor's file, a finding that quotes a citation of the old ADR from
 /// the tree quotes it as the line holds it: `docs/adr-refs` names the old identifier and its
 /// successor, never the successor twice.
-/// Verifies: API-own-citations-follow-the-successor
+/// Verifies: API-citations-follow-the-clause-home
 #[test]
 fn a_finding_quotes_the_old_citation_the_tree_holds() {
     let (old, new, _) = nuc::explain::SUCCESSORS[0];
