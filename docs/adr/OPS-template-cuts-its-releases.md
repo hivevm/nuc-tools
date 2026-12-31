@@ -1,6 +1,6 @@
 # OPS-template-cuts-its-releases: Only a human cuts a template release, picks its version by the change, maps a re-cut record, and ships no undecided `NUC-` ADR
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the tags of the template repository hivevm/nuc, the pull request that lands a template release, its version, and the notes of the tag and of the host's release

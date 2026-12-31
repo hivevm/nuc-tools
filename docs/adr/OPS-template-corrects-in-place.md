@@ -1,6 +1,6 @@
 # OPS-template-corrects-in-place: The template corrects its own `NUC-` ADRs in place, with the text that cites them and their budget lines, and a release ships the correction
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** each commit of hivevm/nuc that corrects one of its NUC- ADRs, and the template release that ships it

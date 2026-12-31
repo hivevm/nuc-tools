@@ -1,6 +1,6 @@
 # OPS-template-rule-text-is-budgeted: The template's rule text changes size only with its recorded baseline, a small rise needs no stop of its own, a release names its rises, and a clause a check decides states only its intent
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule text of hivevm/nuc, which is its AGENTS.md, its skills, and the Decision and Enforcement of its NUC- ADRs, its budget list, every clause a check decides there, and the notes of each template release

@@ -1,6 +1,6 @@
 # OPS-template-releases-keep-a-pace: The template cuts a minor at most every two weeks, and normalizes its record only after `nuc` has taken up its latest minor
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the tags of the template repository hivevm/nuc, the patches cut between its minors, and each normalization of its record
