@@ -32,17 +32,17 @@ force.
 
 Clause 1 of NUC-base-is-fixed lets a project ADR extend or narrow a clause, named in such a field.
 The rule holds that each named clause exists. A change of what the rule decides needs an ADR of
-this repository, by clause 2 of DEV-checks-change-here-against-copies. The `Narrows:` field names
-a clause of a `NUC-` ADR alone. No ADR of this repository in force decides how the rule reads the
-fields, so no supersession is due.
+this repository, by clause 2 of DEV-checks-change-here-against-copies. A `Narrows:` field names a
+clause of a `NUC-` ADR alone, so this header names NUC-base-is-fixed §1. No ADR of this repository
+in force decides how the rule reads the fields, so no supersession is due.
 
 The maintainer decided on 2026-12-31 that nuc 0.16.12 carries the change. That release merges and
 ships first, and the take-up of v0.19.0 follows on its pin.
 
 ## Decision
 
-We will have `docs/adr-supersessions` read the `Extends:` and `Narrows:` fields of an accepted or
-proposed ADR alone.
+We will have `docs/adr-supersessions` read the `Extends:` and `Narrows:` fields of an ADR whose
+status holds neither `⚪` nor `🔴`.
 
 1. **The reading.** In clause 1 of NUC-base-is-fixed, a field `Extends:` or `Narrows:` binds while
    its ADR is in force. The rule holds the clauses of such a field in an ADR in force.
@@ -72,7 +72,8 @@ None.
 ## Alternatives considered
 
 - **Normalize this repository's record with the take-up.** A normalization deletes the superseded
-  file and its field. It is the largest option, and it would join a take-up with risks of its own.
+  file and its field. It runs only on a human's instruction and rewrites every ADR of the record,
+  far beyond one field.
 - **Edit the fixed text of the superseded ADR.** It removes the field in one line. Outside a
   normalization, a take-up moves only a citation in such a text, by the map of the release.
 - **Move the field's citation by the map of v0.19.0.** The map's home of clause 5 is
@@ -97,8 +98,8 @@ None.
 
 - `src/rules/docs_adr_supersessions.rs` and `src/rules/docs_adr_refs.rs` as they stand at nuc
   0.16.11.
-- The stop of ticket 06 of the plan `take-up-v0-19-0`, with the finding of `nuc gate` on nuc
-  0.16.11.
+- The finding `docs/adr-supersessions:clause` on `docs/adr/OPS-template-findings-are-read.md`,
+  from `nuc gate` on nuc 0.16.11 in the take-up of v0.19.0.
 - API-adrs-moved-whole-stay-named, a narrowing of a rule of the record for the same take-up.
 
 ## Consequences
@@ -124,6 +125,7 @@ The cases of `docs/adr-supersessions` in `tests/check.rs` must cite this ADR wit
 - that the same holds for a `Narrows:` field and for a rejected ADR;
 - that the same field in an accepted ADR fails `clause` as before;
 - that a field naming no clause fails `field` in an ADR in force and passes in a superseded one;
+- that a superseded ADR whose status also holds `🟡` passes;
 - that the `decides` of `docs/adr-supersessions` names this ADR;
 - that `nuc explain docs/adr-supersessions` names the skip.
 
