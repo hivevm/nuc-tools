@@ -22,6 +22,23 @@ none. Few entries that hold beat many that are skimmed; which go is
   release are read from that field through `nuc sense release-notes`. The normalization of
   2026-12-29 renamed `API-` ADRs that `nuc`'s messages cite and said "none", and the review of the
   release 0.16.5 found its draft notes silent on it.
+- **A quoted former citation carries no link** — an ADR that quotes a citation as history names
+  the identifier and its clause, without a link to its file. `docs/links` reads a link inside a
+  code span too. A release that deletes the file then breaks the quote, and the take-up's map moves
+  it to the successor. The take-up of v0.19.0 moved such a quote in
+  API-remap-moves-base-citations, whose sentence now names the successor where the old ADR stood.
+- **A decision made to clear a finding is tried first** — before the human accepts an ADR drafted
+  to clear a finding, its session runs the check that reports the finding. It runs it on a copy of
+  the tree with the decision in place, with the `nuc` built from the branch where the decision
+  changes `nuc`. OPS-template-findings-get-answered superseded its predecessor to clear a finding
+  of the trial take-up of v0.19.0. The check reads the fields of a superseded ADR too. So the
+  take-up stopped on the same finding after 0.16.11 shipped, and 0.16.12 followed.
+- **A clone for a branch is cloned from the host** — a session that works a branch in a clone
+  under `/tmp` clones it from the host, not from the local checkout. `nuc branch handoff` names
+  the merge base with `origin/main` as `Reviewed-base:`. On 2026-12-31 a clone of the checkout
+  named the checkout's stale `main` in the first hand-off of 0.16.12, which was written again.
+  The tokens still read `-` in such a clone, since the transcripts stand under the checkout's
+  directory; its hand-off names them from `nuc measure` where the human asks.
 - **A rule changes everywhere it is stated** — a change to a rule, a step, or a name searches
   the tree for its old wording and corrects it in the same change. A link check sees an anchor,
   and `tests/adr_citations.rs` a citation of a superseded or rejected ADR; neither sees a sentence
