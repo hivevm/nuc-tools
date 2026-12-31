@@ -35,7 +35,7 @@ names a gap of the last tag that touches the sum too.
 
 ## Blocked by
 
-- docs/plan/template-governance/02-the-homes-of-the-moved-clauses.md
+- None (can start immediately)
 
 ## Mode
 

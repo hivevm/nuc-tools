@@ -47,7 +47,7 @@ both homes in `decides` and cite as the ADR says.
 
 ## Blocked by
 
-- docs/plan/template-governance/02-the-homes-of-the-moved-clauses.md
+- None (can start immediately)
 
 ## Mode
 
