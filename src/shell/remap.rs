@@ -5,6 +5,7 @@
 //! same streams. It reads no `nuc.toml`, as the script reads none, and exits with the script's
 //! codes: every refusal prints its `remap: ` lines on the standard error and exits 1.
 
+use std::collections::BTreeSet;
 use std::env;
 use std::fs;
 use std::io::{self, Write};
@@ -32,8 +33,8 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     }
 }
 
-/// A file the run rewrites: its path as git lists it, where it stands, and its new bytes.
-struct Written {
+/// A file of the run: its path as git lists it, where it stands, and its bytes, read or rewritten.
+struct Entry {
     listed: Vec<u8>,
     path: PathBuf,
     bytes: Vec<u8>,
@@ -84,38 +85,31 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<Vec<u8>>> {
     let listed = listed(&tree).map_err(undecided)?;
     // A line of a base ADR moves under docs/adr/ where the tree lists the file of each successor.
     let map = map.holding(|file| listed.binary_search_by(|p| p.as_slice().cmp(file)).is_ok());
+    let read = read_files(&tree, listed, own.as_deref(), &pinned).map_err(undecided)?;
+    // A held line moves in an accepted project ADR and its row of the index alone, so every
+    // status is read before the first file is rewritten.
+    let accepted = read
+        .iter()
+        .filter_map(|file| remap::accepted_adr(&file.listed, &file.bytes))
+        .collect();
+    let map = map.accepting(accepted);
     let mut changed = false;
     let mut moves = Vec::new();
     let mut left = Vec::new();
     let mut written = Vec::new();
-    for raw in listed {
-        if own.as_deref() == Some(raw.as_slice())
-            || pinned.iter().any(|path| path.as_bytes() == raw)
-        {
-            continue;
-        }
-        let Some(path) = git::relative_path(&tree.root, &raw) else {
-            continue;
-        };
-        // The script's `-f` and `-L` on the path as git lists it. Only the path's own metadata is
-        // read here: `Tree::read_bytes` below resolves it and refuses one outside the repository
-        // before a byte of it is read.
-        if !path.is_file() || path.is_symlink() {
-            continue;
-        }
-        let Some(bytes) = tree.read_bytes(&path).map_err(undecided)? else {
-            continue;
-        };
-        if !remap::is_text(&bytes) {
-            continue;
-        }
+    for Entry {
+        listed: raw,
+        path,
+        bytes,
+    } in read
+    {
         let rewritten = remap::rewrite(&map, &raw, &bytes, check);
         moves.extend(rewritten.moves);
         left.extend(rewritten.left);
         if rewritten.bytes != bytes {
             changed = true;
             if !check {
-                written.push(Written {
+                written.push(Entry {
                     listed: raw,
                     path,
                     bytes: rewritten.bytes,
@@ -146,6 +140,44 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<Vec<u8>>> {
         }
     }
     Ok(remap::exit(check, changed, !left.is_empty()))
+}
+
+/// Each listed file the run reads, as the script reads it: its path as git lists it, where it
+/// stands, and its bytes. It skips the map, a pinned hook, a symbolic link, a path that is no
+/// regular file, and a file that is no text.
+fn read_files(
+    tree: &Tree,
+    listed: Vec<Vec<u8>>,
+    own: Option<&[u8]>,
+    pinned: &BTreeSet<String>,
+) -> Result<Vec<Entry>, String> {
+    let mut read = Vec::new();
+    for raw in listed {
+        if own == Some(raw.as_slice()) || pinned.iter().any(|path| path.as_bytes() == raw) {
+            continue;
+        }
+        let Some(path) = git::relative_path(&tree.root, &raw) else {
+            continue;
+        };
+        // The script's `-f` and `-L` on the path as git lists it. Only the path's own metadata is
+        // read here: `Tree::read_bytes` below resolves it and refuses one outside the repository
+        // before a byte of it is read.
+        if !path.is_file() || path.is_symlink() {
+            continue;
+        }
+        let Some(bytes) = tree.read_bytes(&path)? else {
+            continue;
+        };
+        if !remap::is_text(&bytes) {
+            continue;
+        }
+        read.push(Entry {
+            listed: raw,
+            path,
+            bytes,
+        });
+    }
+    Ok(read)
 }
 
 /// The files of the tree as `git ls-files` lists them, in the order of their bytes, each once.

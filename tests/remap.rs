@@ -1217,9 +1217,48 @@ fn base(word: &str) -> String {
     format!("{}-rule-{word}", "NUC")
 }
 
-/// A derived tree whose base moved: the base ADR of the successor and the base's blob list, a
-/// project ADR that cites the old base ADR by a clause, its link, and a clause line of the map,
-/// and the index.
+/// A project ADR of the fixtures with its status, citing the old base ADR by a clause and its
+/// link, and by another clause, on its fifth line.
+fn status_adr(word: &str, status: &str) -> String {
+    format!(
+        "# {}: o\n\n- **Status:** {status}\n\nRests on [{} {S}4]({}.md), and on {} {S}2.\n",
+        id(word),
+        base("old"),
+        base("old"),
+        base("old")
+    )
+}
+
+/// The row of the index for the project ADR, its *Applies to* citing the old base ADR.
+fn row(word: &str, status: &str) -> String {
+    format!(
+        "| [{}]({}.md) | t | after {} {S}2 | {status} |\n",
+        id(word),
+        id(word),
+        base("old")
+    )
+}
+
+/// The index of [`moved_base`]: a line of prose, the row of the base ADR, and a row of each
+/// project ADR.
+fn index() -> String {
+    format!(
+        "The base: {}.\n\n| [{}]({}.md) |\n{}{}{}{}{}",
+        base("old"),
+        base("old"),
+        base("old"),
+        row("own", "🟢 accepted"),
+        row("also", "🟢 accepted"),
+        row("prop", "🟡 proposed"),
+        row("sup", "⚪ superseded"),
+        row("rej", "🔴 rejected"),
+    )
+}
+
+/// A derived tree whose base moved: the base ADR of the successor and the base's blob list, two
+/// accepted project ADRs that each cite the old base ADR by a clause, its link, and a clause line
+/// of the map, a proposed, a superseded, and a rejected one that cite it alike, the template, and
+/// the index.
 fn moved_base(name: &str) -> Fixture {
     let d = repo(name);
     d.write(
@@ -1232,33 +1271,63 @@ fn moved_base(name: &str) -> Fixture {
     )
     .write(
         &format!("docs/adr/{}.md", id("own")),
-        &format!(
-            "# {}: o\n\nRests on [{} {S}4]({}.md), and on {} {S}2.\n",
-            id("own"),
-            base("old"),
-            base("old"),
-            base("old")
-        ),
+        &status_adr("own", "🟢 accepted"),
     )
     .write(
-        "docs/adr/README.md",
-        &format!("| [{}]({}.md) |\n", base("old"), base("old")),
-    );
+        &format!("docs/adr/{}.md", id("also")),
+        &status_adr("also", "🟢 accepted"),
+    )
+    .write(
+        &format!("docs/adr/{}.md", id("prop")),
+        &status_adr("prop", "🟡 proposed"),
+    )
+    .write(
+        &format!("docs/adr/{}.md", id("sup")),
+        &status_adr("sup", &format!("⚪ superseded by {}", id("own"))),
+    )
+    .write(
+        &format!("docs/adr/{}.md", id("rej")),
+        &status_adr("rej", "🔴 rejected"),
+    )
+    .write(
+        "docs/adr/template.md",
+        &format!("Cite as [{} {S}4]({}.md).\n", base("old"), base("old")),
+    )
+    .write("docs/adr/README.md", &index());
     d
 }
 
-/// A map line `NUC-<old> NUC-<new>` moves a citation in a project ADR under `docs/adr/`, the file
-/// of its link, and a clause line of the map, and `--check` prints the line it would move there;
-/// the base, each `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`, stays byte for byte.
-/// Verifies: API-remap-moves-base-citations
+/// The files under `docs/adr/` that a `NUC-` line leaves byte for byte: the base, each project ADR
+/// not accepted, and the template.
+fn kept(d: &Fixture) -> Vec<(String, Vec<u8>)> {
+    [
+        format!("docs/adr/{}.md", base("new")),
+        "docs/adr/NUC.blobs".to_owned(),
+        format!("docs/adr/{}.md", id("prop")),
+        format!("docs/adr/{}.md", id("sup")),
+        format!("docs/adr/{}.md", id("rej")),
+        "docs/adr/template.md".to_owned(),
+    ]
+    .into_iter()
+    .map(|path| {
+        let before = bytes(d, &path);
+        (path, before)
+    })
+    .collect()
+}
+
+/// A map line `NUC-<old> NUC-<new>` moves a citation in an accepted project ADR under
+/// `docs/adr/`, the file of its link, and a clause line of the map, and `--check` prints the line
+/// it would move there. It moves the index row of each accepted ADR. The base, a proposed, a
+/// superseded, and a rejected ADR, their rows, the rest of the index, and the template stay byte
+/// for byte.
+/// Verifies: API-remap-moves-accepted-citations
 #[test]
-fn a_base_line_moves_a_citation_under_docs_adr_but_not_in_the_base() {
+fn a_base_line_moves_a_citation_only_in_an_accepted_adr_and_its_row() {
     let d = moved_base("base-moves");
     let maps = Outside::new(&d);
     let own = format!("docs/adr/{}.md", id("own"));
-    let new = format!("docs/adr/{}.md", base("new"));
-    let new_before = bytes(&d, &new);
-    let blobs_before = bytes(&d, "docs/adr/NUC.blobs");
+    let kept = kept(&d);
     let map = maps.map(
         "map-base",
         &[
@@ -1277,20 +1346,22 @@ fn a_base_line_moves_a_citation_under_docs_adr_but_not_in_the_base() {
     assert!(
         has_line(
             &out,
-            &format!("{own}:3: {} {S}2 -> {} {S}3", base("old"), base("new"))
+            &format!("{own}:5: {} {S}2 -> {} {S}3", base("old"), base("new"))
         ),
-        "--check prints the move in the project ADR: {out}"
+        "--check prints the move in the accepted ADR: {out}"
     );
-    assert!(
-        !out.contains(&format!("{new}:")) && !out.contains("docs/adr/NUC.blobs:"),
-        "--check prints no move in the base: {out}"
-    );
+    for (path, _) in &kept {
+        assert!(
+            !out.contains(&format!("{path}:")),
+            "--check prints no move in {path}: {out}"
+        );
+    }
     let output = d.nuc(&["remap", &map]);
     assert_eq!(code(&output), Some(0), "{}", both(&output));
     assert_eq!(
         read(&d, &own),
         format!(
-            "# {}: o\n\nRests on [{} {S}4]({}.md), and on {} {S}3.\n",
+            "# {}: o\n\n- **Status:** 🟢 accepted\n\nRests on [{} {S}4]({}.md), and on {} {S}3.\n",
             id("own"),
             base("new"),
             base("new"),
@@ -1298,17 +1369,34 @@ fn a_base_line_moves_a_citation_under_docs_adr_but_not_in_the_base() {
         ),
         "the citation, the file of its link, and the clause line move"
     );
+    let moved_row = |word: &str| {
+        format!(
+            "| [{}]({}.md) | t | after {} {S}3 | 🟢 accepted |\n",
+            id(word),
+            id(word),
+            base("new")
+        )
+    };
     assert_eq!(
         read(&d, "docs/adr/README.md"),
-        format!("| [{}]({}.md) |\n", base("new"), base("new")),
-        "the index under docs/adr/ moves too"
+        index()
+            .replace(&row("own", "🟢 accepted"), &moved_row("own"))
+            .replace(&row("also", "🟢 accepted"), &moved_row("also")),
+        "the row of each accepted ADR moves, the rest of the index stays"
     );
-    assert_eq!(bytes(&d, &new), new_before, "a base ADR stays");
     assert_eq!(
-        bytes(&d, "docs/adr/NUC.blobs"),
-        blobs_before,
-        "the base's blob list stays"
+        read(&d, &format!("docs/adr/{}.md", id("also"))),
+        status_adr("also", "🟢 accepted")
+            .replace(&base("old"), &base("new"))
+            .replace(
+                &format!("{} {S}2", base("new")),
+                &format!("{} {S}3", base("new"))
+            ),
+        "the second accepted ADR moves too"
     );
+    for (path, before) in &kept {
+        assert_eq!(&bytes(&d, path), before, "{path} stays byte for byte");
+    }
     assert!(
         read(&d, &format!("docs/adr/{}.md", id("one"))).contains(&format!(
             "See [{}]({}.md).",
@@ -1316,6 +1404,45 @@ fn a_base_line_moves_a_citation_under_docs_adr_but_not_in_the_base() {
             id("two")
         )),
         "the rest of the record stays"
+    );
+}
+
+/// A map line of a criterion leaves a base file byte for byte, and moves the criterion in another
+/// file under `docs/adr/`, a proposed ADR and the template among them.
+/// Verifies: API-remap-moves-accepted-citations
+#[test]
+fn a_criterion_moves_under_docs_adr_but_not_in_the_base() {
+    let d = moved_base("base-criterion");
+    let maps = Outside::new(&d);
+    let base_adr = format!("docs/adr/{}.md", base("new"));
+    let prop = format!("docs/adr/{}.md", id("prop"));
+    d.write(&base_adr, &format!("# {}: n\n\nServes G-1.\n", base("new")))
+        .write("docs/adr/NUC.blobs", "G-1 0123\n")
+        .write(&prop, &format!("# {}: p\n\nServes G-1.\n", id("prop")))
+        .write("docs/adr/template.md", "Serves G-1.\n");
+    let base_before = bytes(&d, &base_adr);
+    let blobs_before = bytes(&d, "docs/adr/NUC.blobs");
+    let map = maps.map("map-criterion", &["G-1 G-2"]);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(
+        bytes(&d, &base_adr),
+        base_before,
+        "a base ADR keeps its criterion"
+    );
+    assert_eq!(
+        bytes(&d, "docs/adr/NUC.blobs"),
+        blobs_before,
+        "the base's blob list keeps its criterion"
+    );
+    assert!(
+        read(&d, &prop).contains("Serves G-2."),
+        "a criterion in a proposed ADR moves"
+    );
+    assert_eq!(
+        read(&d, "docs/adr/template.md"),
+        "Serves G-2.\n",
+        "a criterion in the template moves"
     );
 }
 
@@ -1397,24 +1524,23 @@ fn a_comment_ends_a_map_line_and_a_third_field_is_still_a_split() {
 }
 
 /// A map line `NUC-<old> -`, which names no new identifier, and a split whose new files the tree
-/// holds, each list a citation in a project ADR under `docs/adr/` for the hand and exit 2; the
-/// base stays byte for byte and is not listed.
+/// holds, each list a citation in an accepted project ADR under `docs/adr/` for the hand and exit
+/// 2; the base and each ADR not accepted stay byte for byte and are not listed.
 /// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_base_line_without_successor_or_split_lists_a_citation_under_docs_adr() {
     let own = format!("docs/adr/{}.md", id("own"));
-    let new = format!("docs/adr/{}.md", base("new"));
     for (name, line, listed) in [
         (
             "base-none",
             format!("{} -", base("old")),
-            format!("{own}:3: {} has no successor", base("old")),
+            format!("{own}:5: {} has no successor", base("old")),
         ),
         (
             "base-split",
             format!("{} {} {}", base("old"), base("new"), id("one")),
             format!(
-                "{own}:3: {} is split into {} {}",
+                "{own}:5: {} is split into {} {}",
                 base("old"),
                 base("new"),
                 id("one")
@@ -1424,7 +1550,7 @@ fn a_base_line_without_successor_or_split_lists_a_citation_under_docs_adr() {
         let d = moved_base(name);
         let maps = Outside::new(&d);
         let own_before = bytes(&d, &own);
-        let new_before = bytes(&d, &new);
+        let kept = kept(&d);
         let map = maps.map(&format!("map-{name}"), &[&line]);
         let output = d.nuc(&["remap", &map]);
         let out = both(&output);
@@ -1433,11 +1559,13 @@ fn a_base_line_without_successor_or_split_lists_a_citation_under_docs_adr() {
             out.contains(&listed),
             "{name}: the citation is listed: {out}"
         );
-        assert!(
-            !out.contains(&format!("{new}:")) && !out.contains("docs/adr/NUC.blobs:"),
-            "{name}: nothing of the base is listed: {out}"
-        );
         assert_eq!(bytes(&d, &own), own_before, "{name}: the project ADR stays");
-        assert_eq!(bytes(&d, &new), new_before, "{name}: the base ADR stays");
+        for (path, before) in &kept {
+            assert!(
+                !out.contains(&format!("{path}:")),
+                "{name}: nothing of {path} is listed: {out}"
+            );
+            assert_eq!(&bytes(&d, path), before, "{name}: {path} stays");
+        }
     }
 }

@@ -8,6 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::adr;
 use crate::bash::{awk_fields, awk_lines, contains, find, read_pair};
 
 /// The clause sign as the bytes of its UTF-8.
@@ -72,9 +73,13 @@ pub const OUTSIDE: &str = "remap: not inside a git repository";
 pub struct Map {
     adr: HashMap<Vec<u8>, Vec<u8>>,
     crit: HashMap<Vec<u8>, Vec<u8>>,
-    /// The old identifiers and clauses that also move under `docs/adr/`, outside the base: each
-    /// of the category `NUC-` whose every new identifier has its file in the tree.
+    /// The old identifiers and clauses that also move under `docs/adr/`, in an accepted project
+    /// ADR and its row of the index: each of the category `NUC-` whose every new identifier has
+    /// its file in the tree.
     held: HashSet<Vec<u8>>,
+    /// The identifiers of the accepted project ADRs, in whose files and rows of the index the
+    /// held lines move.
+    accepted: HashSet<Vec<u8>>,
 }
 
 impl Map {
@@ -97,6 +102,32 @@ impl Map {
             .collect();
         self
     }
+
+    /// The map with the identifiers of the accepted project ADRs, in whose files and rows of the
+    /// index the held lines move (API-remap-moves-base-citations §4).
+    #[must_use]
+    pub fn accepting(mut self, accepted: HashSet<Vec<u8>>) -> Self {
+        self.accepted = accepted;
+        self
+    }
+}
+
+/// The identifier of the project ADR at the path, where its text names it accepted: a file
+/// directly in `docs/adr/` named by category, outside the base, whose status is accepted.
+pub fn accepted_adr(path: &[u8], bytes: &[u8]) -> Option<Vec<u8>> {
+    let name = path.strip_prefix(b"docs/adr/")?;
+    let status = adr::named_header(bytes, None);
+    (adr::is_listed_adr(path)
+        && !name.starts_with(b"NUC-")
+        && adr::names_accepted(status.field("Status").unwrap_or(b"")))
+    .then(|| adr::identifier(path))
+}
+
+/// The identifier a row of the index names, `| [<ID>](`, where the line is one.
+fn row_identifier(line: &[u8]) -> Option<&[u8]> {
+    let rest = line.strip_prefix(b"| [")?;
+    let end = find(rest, b"](")?;
+    Some(&rest[..end])
 }
 
 /// Whether the bytes are a criterion, `^[GQ]-[0-9]+$`.
@@ -259,43 +290,52 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<Vec<u8>>> {
 pub enum Adr {
     /// Every line of the map: a file outside `docs/adr/`.
     All,
-    /// The lines the map holds under `docs/adr/`: a file there outside the base.
+    /// The lines the map holds under `docs/adr/`: an accepted project ADR, and its row of the
+    /// index.
     Held,
-    /// None: the base, each `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`.
+    /// None: every other file and row under `docs/adr/`.
     None,
 }
 
-/// Which kinds of reference a file may have rewritten, by its path.
+/// Where a file stands, by its path, for the ADR identifiers and clauses it may have rewritten.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// Outside `docs/adr/`.
+    Outside,
+    /// The base, each `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`.
+    Base,
+    /// The index, `docs/adr/README.md`.
+    Index,
+    /// Any other file under `docs/adr/`, an ADR of the project among them.
+    Record,
+}
+
+impl Place {
+    fn of(path: &[u8]) -> Self {
+        match path.strip_prefix(b"docs/adr/") {
+            None => Self::Outside,
+            Some(b"NUC.blobs") => Self::Base,
+            Some(b"README.md") => Self::Index,
+            Some(name)
+                if name.starts_with(b"NUC-") && name.ends_with(b".md") && !name.contains(&b'/') =>
+            {
+                Self::Base
+            }
+            Some(_) => Self::Record,
+        }
+    }
+}
+
+/// Which kinds of reference a line may have rewritten, by its file and, in the index, its row.
 #[derive(Clone, Copy, Debug)]
 pub struct Kinds {
-    /// ADR identifiers and clauses: all outside `docs/adr/`, the held ones there, none in the base.
+    /// ADR identifiers and clauses: all outside `docs/adr/`, the held ones in an accepted project
+    /// ADR and its row of the index, none elsewhere under `docs/adr/`.
     pub adr: Adr,
-    /// Criteria: not in `docs/SPECIFICATION.md`.
+    /// Criteria: neither in `docs/SPECIFICATION.md` nor in the base.
     pub crit: bool,
     /// Criteria on every line, not only on a marker line: in Markdown.
     pub all_crit: bool,
-}
-
-impl Kinds {
-    /// The kinds of the file at the path git lists.
-    pub fn of(path: &[u8]) -> Self {
-        Self {
-            adr: match path.strip_prefix(b"docs/adr/") {
-                None => Adr::All,
-                Some(b"NUC.blobs") => Adr::None,
-                Some(name)
-                    if name.starts_with(b"NUC-")
-                        && name.ends_with(b".md")
-                        && !name.contains(&b'/') =>
-                {
-                    Adr::None
-                }
-                Some(_) => Adr::Held,
-            },
-            crit: path != b"docs/SPECIFICATION.md",
-            all_crit: path.ends_with(b".md"),
-        }
-    }
 }
 
 /// A file rewritten: its new bytes, and the lines of `--check`'s moves and of the references left,
@@ -558,7 +598,23 @@ fn moved_link(line: &[u8], end: usize, id: &[u8], to: &[u8]) -> Vec<u8> {
 /// The bytes of the file at `path` rewritten by the map, as the script's awk writes them: each
 /// line as awk reads it, a missing final newline kept. With `check`, the moves are listed.
 pub fn rewrite(map: &Map, path: &[u8], bytes: &[u8], check: bool) -> Rewritten {
-    let kinds = Kinds::of(path);
+    let place = Place::of(path);
+    let held = |accepted: bool| if accepted { Adr::Held } else { Adr::None };
+    let file_adr = match place {
+        Place::Outside => Adr::All,
+        Place::Base | Place::Index => Adr::None,
+        Place::Record => {
+            held(adr::is_listed_adr(path) && map.accepted.contains(&adr::identifier(path)))
+        }
+    };
+    let kinds = |line: &[u8]| Kinds {
+        adr: match place {
+            Place::Index => held(row_identifier(line).is_some_and(|id| map.accepted.contains(id))),
+            _ => file_adr,
+        },
+        crit: path != b"docs/SPECIFICATION.md" && place != Place::Base,
+        all_crit: path.ends_with(b".md"),
+    };
     let mut moves = Vec::new();
     let mut left = Vec::new();
     let lines: Vec<Vec<u8>> = awk_lines(bytes)
@@ -575,7 +631,7 @@ pub fn rewrite(map: &Map, path: &[u8], bytes: &[u8], check: bool) -> Rewritten {
                 moves: &mut moves,
                 left: &mut left,
             }
-            .rewrite(kinds)
+            .rewrite(kinds(orig))
         })
         .collect();
     let mut out = lines.join(&b'\n');

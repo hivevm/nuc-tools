@@ -370,6 +370,11 @@ pub fn names_in_force(status: &[u8]) -> bool {
     contains(status, STATUS_EMOJI[0].as_bytes()) || contains(status, STATUS_EMOJI[1].as_bytes())
 }
 
+/// Whether the status names the ADR accepted: its first status emoji is `🟢`.
+pub fn names_accepted(status: &[u8]) -> bool {
+    status_emoji(status).0 == Some(STATUS_EMOJI[0])
+}
+
 /// Whether the status names the ADR superseded or rejected: it holds `⚪` or `🔴` anywhere, as
 /// `is_inactive_adr` reads it, whatever else it holds.
 pub fn names_inactive(status: &[u8]) -> bool {
