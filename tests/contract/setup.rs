@@ -1032,8 +1032,9 @@ fn close_refuses_the_template_s_title_and_a_copy_no_commit_holds() {
 // A path the close would read or remove that resolves outside the repository refuses the close,
 // naming it, and nothing is changed, inside the repository or outside it (Q-12): a ticket of the
 // template's that links outside, the skill below a directory that does, the README, the
-// adapter's issue template for findings below a directory that does, and the budget list
-// (API-setup-close-removes-budget-list §8).
+// adapter's issue template for findings below a directory that does, the budget list, and the
+// directory of the budget ADR, whose presence the close reads (API-setup-close-removes-budget-list
+// §8).
 /// Verifies: Q-12, API-setup-close-removes-budget-list
 #[cfg(unix)]
 #[test]
@@ -1046,6 +1047,7 @@ fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
         ("setup", "TEMPLATE-SETUP.md"),
         ("pointer", ".claude/skills/setup-project"),
         ("budget", "docs/budget.txt"),
+        ("adr", "docs/adr"),
     ] {
         let fixture = closable(&format!("setup-close-outside-{case}"));
         fixture.commit("template");
@@ -1075,6 +1077,7 @@ fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
                 outside.join("skills/setup-project"),
             ),
             "budget" => link("docs/budget.txt", outside.join("file.md")),
+            "adr" => link("docs/adr", outside.clone()),
             _ => link("README.md", outside.join("file.md")),
         }
         let before_outside = support::snapshot(&outside);
