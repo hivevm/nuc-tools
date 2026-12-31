@@ -14,6 +14,7 @@ pub mod bait;
 pub mod branch;
 pub mod gate;
 pub mod sources;
+pub mod template;
 pub mod upgrade;
 
 use std::fs;
