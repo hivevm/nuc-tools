@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 use crate::finding::Finding;
 
-use super::{CHECK, Change, FILE, MODE, Plan};
+use super::{BOTH, CHECK, Change, FILE, Plan};
 
 /// The file the checks stand in.
 pub const TOML: &str = "nuc.toml";
@@ -21,12 +21,14 @@ pub const INTERPRETERS: [&str; 9] = [
 ];
 
 /// The checks as the take-up leaves them: the new text, the judgments on the tables it dropped or
-/// cannot edit, and the label of each table it would edit.
+/// cannot edit, the label of each table it would edit or drop, and the label of each table it
+/// would edit, drop, or list, in the file's order.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Checks {
     pub text: String,
     pub judgments: Vec<Finding>,
     pub edited: Vec<String>,
+    pub touched: Vec<String>,
 }
 
 /// A string of an array: the line it stands on, its byte range there, quotes included, and its
@@ -200,7 +202,11 @@ pub fn drop_deleted(text: &str, deleted: &BTreeSet<&str>) -> Checks {
     let mut out: Vec<Option<String>> = lines.iter().map(|line| Some((*line).to_owned())).collect();
     let mut checks = Checks::default();
     for table in tables(&lines) {
+        let before = (checks.edited.len(), checks.judgments.len());
         decide(&lines, &table, deleted, &mut out, &mut checks);
+        if before != (checks.edited.len(), checks.judgments.len()) {
+            checks.touched.push(table.label.clone());
+        }
     }
     checks.text = out.into_iter().flatten().collect::<Vec<_>>().join("\n");
     checks
@@ -335,8 +341,10 @@ fn decide(
 /// The `nuc.toml` the plan leaves, `text`, with the checks that name a file the plan deletes edited
 /// (API-upgrade-drops-unchanged-template-tables): the bytes to write where they change, and the
 /// judgments
-/// of reason `check` added to the plan. Where `nuc.toml` carries a judgment of an earlier reason,
-/// nothing of it is edited, and that judgment's message names the checks this would edit.
+/// of reason `check` added to the plan. Where `nuc.toml` carries a judgment of reason `both` on its
+/// rest, without a line, nothing of it is edited, and that judgment's message names each check
+/// this would edit, drop, or list; a judgment of another reason on it does not stop the edit
+/// (API-upgrade-drops-unchanged-template-tables).
 ///
 /// Where `readable`, the reading of `config`, reads the text and not the edited one, nothing is
 /// edited, and one judgment on `nuc.toml` names the checks to edit by hand.
@@ -359,12 +367,12 @@ pub fn declared(
     let earlier = |judgment: &Finding| {
         judgment.rule == FILE.id
             && judgment.file == TOML
-            && judgment.reason != CHECK
-            && judgment.reason != MODE
+            && judgment.reason == BOTH
+            && judgment.line.is_none()
     };
     if plan.judgments.iter().any(earlier) {
-        if !checks.edited.is_empty() {
-            let named: Vec<String> = checks.edited.iter().map(|l| format!("'{l}'")).collect();
+        if !checks.touched.is_empty() {
+            let named: Vec<String> = checks.touched.iter().map(|l| format!("'{l}'")).collect();
             let sentence = format!(
                 "; the release deletes files its checks name, which nuc upgrade left as they \
                  are: {}",
@@ -615,6 +623,52 @@ mod tests {
         );
         assert!(
             plan.judgments[0].message.contains("'Lint'"),
+            "{}",
+            plan.judgments[0].message
+        );
+    }
+
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    #[test]
+    fn only_a_both_on_the_rest_leaves_the_checks_unedited_and_names_each_it_would_touch() {
+        let text = format!(
+            "{HEAD}\n[[check]]\nlabel = \"Lint\"\nrun = [\"shellcheck\", \"a.sh\"]\n\
+             \n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"a.sh\"]\n"
+        );
+        let edited = format!(
+            "{HEAD}\n[[check]]\nlabel = \"Lint\"\nrun = [\"shellcheck\"]\n\
+             \n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"a.sh\"]\n"
+        );
+        let judged = |reason: &'static str, line: Option<usize>| {
+            let mut plan = Plan::default();
+            plan.changes.insert("a.sh".to_owned(), Change::Delete);
+            plan.judgments.push(Finding {
+                rule: FILE.id,
+                reason,
+                file: TOML.to_owned(),
+                line,
+                message: "judged".to_owned(),
+            });
+            plan
+        };
+        for (reason, line) in [
+            (super::super::BOTH, Some(1)),
+            (super::super::KEPT, None),
+            (super::super::SETUP, None),
+        ] {
+            let mut plan = judged(reason, line);
+            assert_eq!(
+                declared(&mut plan, Some(text.as_bytes()), |_| true).as_deref(),
+                Some(edited.as_bytes()),
+                "{reason}"
+            );
+            assert_eq!(plan.judgments.len(), 2, "{reason}: {:?}", plan.judgments);
+        }
+        let mut plan = judged(super::super::BOTH, None);
+        assert_eq!(declared(&mut plan, Some(text.as_bytes()), |_| true), None);
+        assert_eq!(plan.judgments.len(), 1);
+        assert!(
+            plan.judgments[0].message.ends_with(": 'Lint', 'Bash'"),
             "{}",
             plan.judgments[0].message
         );
