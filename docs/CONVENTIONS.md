@@ -33,6 +33,12 @@ none. Few entries that hold beat many that are skimmed; which go is
   changes `nuc`. OPS-template-findings-get-answered superseded its predecessor to clear a finding
   of the trial take-up of v0.19.0. The check reads the fields of a superseded ADR too. So the
   take-up stopped on the same finding after 0.16.11 shipped, and 0.16.12 followed.
+- **A clone for a branch is cloned from the host** — a session that works a branch in a clone
+  under `/tmp` clones it from the host, not from the local checkout. `nuc branch handoff` names
+  the merge base with `origin/main` as `Reviewed-base:`. On 2026-12-31 a clone of the checkout
+  named the checkout's stale `main` in the first hand-off of 0.16.12, which was written again.
+  The tokens still read `-` in such a clone, since the transcripts stand under the checkout's
+  directory; its hand-off names them from `nuc measure` where the human asks.
 - **A rule changes everywhere it is stated** — a change to a rule, a step, or a name searches
   the tree for its old wording and corrects it in the same change. A link check sees an anchor,
   and `tests/adr_citations.rs` a citation of a superseded or rejected ADR; neither sees a sentence
