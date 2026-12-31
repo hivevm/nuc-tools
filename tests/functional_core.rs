@@ -532,7 +532,8 @@ fn a_rule_module_without_exactly_one_well_formed_id_is_found() {
     }
 }
 
-/// Verifies: API-upgrade-merges-rules-and-setup
+/// Verifies: API-upgrade-merges-rules-and-setup, API-upgrade-deletes-the-budget-list
+/// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn the_core_names_no_effect() {
     let src = root().join("src");
@@ -569,7 +570,7 @@ fn uncommented(source: &str) -> String {
 /// The core of `nuc setup` has no effect, and its core's part names no path of the host: no
 /// string of `src/setup.rs` or of `src/setup/close.rs` holds `.github`, and their code calls
 /// nothing of the adapter's module, which the shell runs after it (NUC-host-is-an-adapter §5).
-/// Verifies: API-setup-close-names-side-effects, G-13
+/// Verifies: API-setup-close-names-side-effects, G-13, API-setup-close-removes-budget-list
 #[test]
 fn the_core_of_setup_has_no_effect_and_its_core_s_part_names_no_host() {
     let src = root().join("src");
@@ -957,7 +958,8 @@ fn the_shell_reads_only_through_the_guard() {
     );
 }
 
-/// Verifies: Q-8, API-upgrade-merges-rules-and-setup
+/// Verifies: Q-8, API-upgrade-merges-rules-and-setup, API-upgrade-deletes-the-budget-list
+/// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn the_shell_writes_only_where_its_list_says() {
     let found = shell_calls_outside(

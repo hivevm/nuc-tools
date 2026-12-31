@@ -19,7 +19,8 @@ hook.rs merge_sides fs::write
 # Writes the plan of nuc upgrade into the working tree, below the root at the paths the core
 # allows, each directory above which was read as no symbolic link: deletes files and the
 # directories they leave empty, makes the missing directories, writes the files and the README,
-# and sets each file's mode (API-upgrade-merges-rules-and-setup).
+# and sets each file's mode (API-upgrade-merges-rules-and-setup); the budget list it deletes from
+# a derived tree among them (API-upgrade-deletes-the-budget-list).
 upgrade.rs write_plan fs::remove_file fs::remove_dir fs::create_dir_all fs::write fs::set_permissions
 # Makes the directory of the lock of nuc gate and writes the process id of the run that holds
 # it there, in the common git directory, or where NUC_GATE_LOCK names, the user's own choice
@@ -36,10 +37,10 @@ gate.rs write_record fs::create_dir_all fs::write
 remap.rs write_file fs::write
 # Writes the plan of nuc setup --close into the working tree, each path of it found inside the
 # repository first: removes the setup file, the template's plan and backlog files and the
-# directories they leave empty, the setup skill with its pointer, and the adapter's issue template
-# for findings, and writes the README, CONTRIBUTING.md, and nuc.toml whole, each where it
-# resolves, keeping its mode, through whole.rs write
-# (API-setup-close-names-side-effects §9).
+# directories they leave empty, the setup skill with its pointer, the budget list on a tree without
+# the budget ADR, and the adapter's issue template for findings, and writes the README,
+# CONTRIBUTING.md, and nuc.toml whole, each where it resolves, keeping its mode, through whole.rs
+# write (API-setup-close-names-side-effects §9, API-setup-close-removes-budget-list §9).
 setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
 # The one writer of a file of the working tree whole, at a path inside the repository its caller
 # found and read, which for nuc blobs and nuc budget --lower is no symbolic link nor below one:

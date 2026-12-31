@@ -407,7 +407,11 @@ golden path and the test pattern an agent copies from are named here.
   judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does;
   `nuc.toml` decided by its parts in `src/upgrade/toml.rs`, its `rules` merged three ways, its
   `minimum` as one value, and its setup tables left out of a project without `TEMPLATE-SETUP.md`,
-  as the setup parts `plan` leaves out and lists; each line
+  as the setup parts `plan` leaves out and lists; in such a project, at a take-up of a release
+  without the template's budget ADR, the budget list `docs/budget.txt` deleted before the guard
+  that skips a path the release left, and judged only where `HEAD` holds a link or a submodule
+  there ([API-upgrade-deletes-the-budget-list](adr/API-upgrade-deletes-the-budget-list.md)); each
+  line
   of a file outside the base that names a `NUC-` ADR the new release lacks, read as the rule
   `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
@@ -460,12 +464,16 @@ golden path and the test pattern an agent copies from are named here.
   written (Q-8), and prints the core's lines, then the adapter's where the tree holds `.github/`.
   `src/setup/close.rs` plans the core's part of `--close` from values: the README,
   `CONTRIBUTING.md`, `nuc.toml`, the listing of `docs/plan/` and `docs/backlog/`, and the paths the
-  commit of the setup file added. It returns the removals and the rewritten files as a plan, as
-  the core of `nuc upgrade` does. `src/setup/github.rs` plans the adapter's part, the removal of
-  the issue template for findings. `shell::setup` reads those values and adds the adapter's plan
-  where the tree holds `.github/`. It refuses each path of either that resolves outside the
-  repository, and each path that stands beside a file it edits, and then writes both in order, so
-  a refusal of either part writes nothing. It writes each file through `shell::whole`.
+  commit of the setup file added, and whether something stands at the template's budget ADR, read
+  without following a link. It returns the removals and the rewritten files as a plan, as the
+  core of `nuc upgrade` does; the removal of `docs/budget.txt`, where nothing stands there, is its
+  last step and prints no line
+  ([API-setup-close-removes-budget-list](adr/API-setup-close-removes-budget-list.md)).
+  `src/setup/github.rs` plans the adapter's part, the removal of the issue template for findings.
+  `shell::setup` reads those values and adds the adapter's plan where the tree holds `.github/`.
+  It refuses each path of either that resolves outside the repository, and each path that stands
+  beside a file it edits, and then writes both in order, so a refusal of either part writes
+  nothing. It writes each file through `shell::whole`.
 - **Branch** — `src/branch.rs` lists the subcommands of `nuc branch`, `branch::ALL`, each the port
   of one of the template's git workflow scripts and a module beside it, as `src/branch/drop.rs`
   ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)).
