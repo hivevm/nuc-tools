@@ -5,7 +5,8 @@ name: Release test
 # SHA256SUMS is written with release/sums.sh, and the installer the Action runs installs the binary
 # through file:// and refuses it once one byte of it differs. Nothing is published. It is no
 # required check: it runs only when these paths change, and a required check that does not run
-# blocks the merge.
+# blocks the merge. A pull request that moves only the gate's pin under release/gate/ changes no
+# build, so it does not run this workflow; the job checks of every pull request installs the pin.
 #
 # Verifies: OPS-release-tag-on-pinned-commit
 
@@ -15,6 +16,7 @@ on:
       - .github/workflows/release.yml
       - .github/workflows/release-test.yml
       - release/**
+      - '!release/gate/**'
       - scripts/test-release.sh
       - scripts/lib/**
       - action.yml
