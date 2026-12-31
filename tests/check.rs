@@ -1749,9 +1749,10 @@ fn adr_refs_passes_a_pinned_or_generated_file_that_names_an_adr_the_tree_lacks()
 }
 
 /// `docs/adr-refs` passes a mention of a `NUC-` ADR moved whole, with or without a clause, in a
-/// Markdown file and in a source file, where the tree holds the file of its `OPS-` home; a twin
-/// without the home's file fails each mention `unmatched` as before, and a missing ADR outside
-/// the list still fails where both homes are files.
+/// Markdown file and in a source file, where the tree holds the file of its own `OPS-` home; a twin
+/// without that file fails each mention `unmatched` as before, also where the tree holds the home
+/// of another ADR moved whole, and a missing ADR outside the list still fails where the home is a
+/// file.
 /// Verifies: API-adrs-moved-whole-stay-named
 #[test]
 fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
@@ -1764,15 +1765,24 @@ fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
         )
     };
     for &(adr, home) in nuc::explain::MOVED_WHOLE {
-        for held in [true, false] {
+        // The homes the tree holds: the ADR's own, those of the other ADRs moved whole, none.
+        let others: Vec<&str> = nuc::explain::MOVED_WHOLE
+            .iter()
+            .map(|&(_, other)| other)
+            .filter(|&other| other != home)
+            .collect();
+        assert!(!others.is_empty(), "another ADR is moved whole");
+        for (held, homes) in [
+            ("own", vec![home]),
+            ("others", others),
+            ("none", Vec::new()),
+        ] {
             let fixture = Fixture::project(&format!("moved-whole-{adr}-{held}"), config, README);
-            if held {
-                for id in nuc::explain::MOVED_WHOLE.iter().map(|(_, home)| home) {
-                    fixture.write(
-                        &format!("docs/adr/{id}.md"),
-                        &format!("# {id}: x\n\n- **Status:** 🟢 accepted\n"),
-                    );
-                }
+            for id in &homes {
+                fixture.write(
+                    &format!("docs/adr/{id}.md"),
+                    &format!("# {id}: x\n\n- **Status:** 🟢 accepted\n"),
+                );
             }
             fixture
                 .write("notes.md", &format!("# N\n\nSee {adr}.\nSee {adr} §1.\n"))
@@ -1781,27 +1791,29 @@ fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
                     &format!("// See {adr} §1, §2.\n// See ({adr}).\n"),
                 );
             let output = fixture.nuc(&["check"]);
-            let want = if held {
-                String::new()
-            } else {
-                [
-                    unmatched("notes.md", 3, adr),
-                    unmatched("notes.md", 4, adr),
-                    unmatched("src/lib.rs", 1, adr),
-                    unmatched("src/lib.rs", 2, adr),
-                ]
-                .concat()
-            };
-            let mut out = stdout(&output);
-            if held {
-                // A missing ADR outside the list fails where both homes are files.
+            if held == "own" {
+                assert_eq!(stdout(&output), "", "{home}: {}", stderr(&output));
+                assert_eq!(code(&output), Some(0), "{home}");
+                // A missing ADR outside the list fails where the home is a file.
                 fixture.write("other.md", &format!("See {hooks} §3.\n"));
-                out = stdout(&fixture.nuc(&["check"]));
+                let out = stdout(&fixture.nuc(&["check"]));
                 assert_eq!(out, unmatched("other.md", 1, hooks), "{home}");
                 continue;
             }
-            assert_eq!(out, want, "{home}: {}", stderr(&output));
-            assert_eq!(code(&output), Some(1), "{home}");
+            let want = [
+                unmatched("notes.md", 3, adr),
+                unmatched("notes.md", 4, adr),
+                unmatched("src/lib.rs", 1, adr),
+                unmatched("src/lib.rs", 2, adr),
+            ]
+            .concat();
+            assert_eq!(
+                stdout(&output),
+                want,
+                "{home} ({held}): {}",
+                stderr(&output)
+            );
+            assert_eq!(code(&output), Some(1), "{home} ({held})");
         }
     }
     // The rule decides by this ADR, and its explain text names the pass.
