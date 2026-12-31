@@ -107,6 +107,12 @@ the answers to 1 to 4 call for. The other tickets read the answers as decisions.
     or delete it". **Recommended:** correct step 3 before the tag to "delete `docs/budget.txt`". The
     reason: nuc 0.16.10 needs no list on a derived tree, and from 0.16.11 on, `nuc upgrade` deletes
     it. The text is the maintainer's to cut, not a ticket of this plan.
+11. **The five cases of the deleted self-tests.** The template's setup self-tests leave with the
+    scripts, and five of their template-level cases are held by nothing since. The maintainer
+    decided on 2026-12-31 that `nuc` holds them, as tests of this repository on a fixture of
+    v0.19.0, not as rules of `nuc check`. So no new rule and no ADR is due, the list of v0.19.0
+    stays v0.17.0's (decision 8), and trees of v0.16.0 to v0.18.0 keep their findings byte for
+    byte (Q-6). Ticket 08 writes them.
 
 ## Problem
 
@@ -250,6 +256,8 @@ lists, and the citations its notes ask it to move by hand.
   - by `nuc gate` on this repository and by CI;
   - by `nuc upgrade` on a twin of a derived project on v0.18.0, which passes `nuc gate` after the
     listed judgments and keeps no budget list.
+- The five cases of the deleted self-tests (decision 11) are tests on a fixture of v0.19.0, at the
+  seam of the contract tests of `nuc setup`, `tests/contract/setup.rs`.
 - The dry run of question 1, a clone with the three `NUC-` files deleted, is the demo of ticket 04.
 
 ## Out of scope
@@ -295,7 +303,7 @@ New ADRs are due before their tickets' code, drafted by ticket 01 through `propo
 - this repository's record names the ADRs moved whole (questions 1 and 2). It narrows
   API-citations-follow-the-clause-home §4 and §11, and what `docs/adr-refs` reads
   (NUC-adrs-are-named-by-category §6);
-- a fourth for `nuc budget --lower`, only if the answer to question 5 asks for one.
+- none for `nuc budget --lower`, a bug fix under decision 5.
 
-Each narrows and supersedes nothing, as API-release-notes-sum-the-budget did. Where the human
-prefers a supersession, the ticket drafts the successor instead.
+Each narrows and supersedes nothing, as API-release-notes-sum-the-budget did. The five cases of
+the deleted self-tests need none, since they become tests and no rule (decision 11).

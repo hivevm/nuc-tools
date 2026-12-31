@@ -24,7 +24,9 @@ steps are candidates for the notes or for a finding (G-15).
 The two template-governance tickets that block this one close once the cut's pull requests are
 merged on the template's `main`; the tag is not needed. Once `gh pr view` shows them merged, the
 first commit of this ticket deletes `docs/plan/template-governance/09-the-cut-in-the-template.md`
-and `docs/plan/template-governance/10-the-template-takes-up-the-commands.md`.
+and `docs/plan/template-governance/10-the-template-takes-up-the-commands.md`. Those two files are
+still in the tree when this ticket is claimed, so the plan frontier shows it as blocked. It is
+claimed by the maintainer's instruction, and its hand-off names that.
 
 ## Acceptance criteria
 

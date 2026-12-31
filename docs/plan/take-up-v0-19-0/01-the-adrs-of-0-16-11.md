@@ -2,10 +2,9 @@
 
 ## What to build
 
-Through `propose-adr`, this ticket proposes the ADRs that the human's answers to the spec's open
-questions 1 to 5 call for. Each is reviewed, so that its ticket can implement it while it is still
-proposed (NUC-decisions-are-proposed-then-accepted §4). With the recommended answers, there are
-three:
+Through `propose-adr`, this ticket proposes the ADRs that the spec's decisions 1 to 4 call for.
+Each is reviewed, so that its ticket can implement it while it is still proposed
+(NUC-decisions-are-proposed-then-accepted §4). There are three:
 
 - **The budget list leaves a derived tree.** Working title `API-budget-list-leaves-derived-trees`.
   - `nuc setup --close` removes `docs/budget.txt`.
@@ -32,14 +31,13 @@ three:
     API-citations-follow-the-clause-home, since no message of `nuc` cites it, and that the
     citation without a clause of its clause 6 changes no byte.
 
-Where the human answered a question otherwise, the ticket drafts what the answer asks: successors,
-no ADR, or an ADR for `nuc budget --lower`.
+Decision 5 needs no ADR: `nuc budget --lower` is a bug fix of ticket 03.
 
 ## Acceptance criteria
 
-- [ ] Given the spec's answers, when the session ends, then each ADR they call for is `proposed`
+- [ ] Given the spec's decisions, when the session ends, then each ADR they call for is `proposed`
       under `docs/adr/` with its index row. Each names what it narrows and its alternatives, the
-      options of the open questions among them.
+      options the spec's decisions weighed among them.
 - [ ] Given each proposed ADR, when `nuc gate` and `nuc sense plain-rules --require` run, then
       neither reports it.
 - [ ] Given the review of the `propose-adr` skill, when it has run, then each must-fix is fixed and
@@ -51,7 +49,7 @@ no ADR, or an ADR for `nuc budget --lower`.
 ## Read first
 
 - Touches: `docs/adr/` (new ADRs and `docs/adr/README.md`'s index)
-- The spec of this directory, its open questions and *ADR impact*.
+- The spec of this directory, its decisions and *ADR impact*.
 - `propose-adr` skill; the narrowing precedent API-release-notes-sum-the-budget.
 - API-setup-close-names-side-effects §6 and §12, API-upgrade-merges-rules-and-setup (*every other
   path*), OPS-template-rule-text-is-budgeted §2, API-budget-silent-on-derived-trees *Out of

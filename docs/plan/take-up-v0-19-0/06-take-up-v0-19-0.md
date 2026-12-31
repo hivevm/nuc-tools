@@ -74,8 +74,6 @@ the notes of v0.19.0, as a derived project, with what is its own:
 
 ## Blocked by
 
-- docs/plan/take-up-v0-19-0/04-this-repository-stands-without-the-moved-adrs.md
-- docs/plan/take-up-v0-19-0/05-nuc-knows-v0-19-0.md
 - docs/plan/take-up-v0-19-0/07-release-0-16-11.md
 
 ## Mode
