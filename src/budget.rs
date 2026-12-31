@@ -11,9 +11,11 @@ use crate::bash::{awk_lines, byte_words, is_space};
 /// `scripts/`, it stands in `docs/` (API-check-lists-hold-every-gate §4).
 pub const LIST: &str = "docs/budget.txt";
 
-/// The ADR the check's messages cite, the template's, which this repository does not carry. It is
-/// assembled so that this file cites none: a copied message's identifier is no citation of this
-/// record (TEST-copies-keep-foreign-identifiers §2).
+/// The ADR the check's messages cite without a clause, the template's. It is assembled so that this
+/// file cites none: a copied message's identifier is no citation of this record
+/// (TEST-copies-keep-foreign-identifiers §2). It keeps the `NUC-` identifier, which `cited` of the
+/// shell moves to its `OPS-` home where the tree holds the base list and not the ADR's clause 1
+/// (API-citations-follow-the-clause-home §6).
 pub const ADR: &str = concat!("NUC-", "rule-text-is-budgeted");
 
 /// The ID of the refusals of `nuc budget --lower`, `[budget/run:<reason>]`

@@ -12755,6 +12755,185 @@ fn a_finding_quotes_the_old_citation_the_tree_holds() {
     );
 }
 
+/// The home of NUC-rule-text-is-budgeted, which clause 4 of API-citations-follow-the-clause-home
+/// moves whole.
+const BUDGET_HOME: &str = "OPS-template-rule-text-is-budgeted";
+
+/// The text of NUC-rule-text-is-budgeted as v0.16.0 to v0.18.0 carry it, its Decision cut to the
+/// numbered lines this test reads, with `item` in place of clause 1's line.
+fn budgeted_adr(item: &str) -> String {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    format!(
+        "# {id}: T\n\n- **Status:** 🟢 accepted\n\n## Context\n\n1. **Ratchet.** not here\n\n\
+         ## Decision\n\nWe will budget.\n\n{item}\n2. **Baseline.** b\n\n## Enforcement\n\nend\n"
+    )
+}
+
+/// A template tree of release v0.18.0 with the two budget rules on: its base list, its
+/// NUC-rule-text-is-budgeted, and a budget list whose two lines are too low, so that `budget/size`
+/// finds each over its line.
+fn budget_release_tree(name: &str) -> Fixture {
+    let config = "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\"]\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.18.0\n";
+    let fixture = Fixture::project(name, config, readme);
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    fixture
+        .write("TEMPLATE-SETUP.md", "# Setup\n")
+        .write("AGENTS.md", "# Agents\n")
+        .write(
+            "docs/adr/NUC.blobs",
+            &format!("0123456789012345678901234567890123456789 {id}.md\n"),
+        )
+        .write(
+            &format!("docs/adr/{id}.md"),
+            &budgeted_adr("1. **Ratchet.** r"),
+        )
+        .write(
+            "docs/budget.txt",
+            &format!("1 AGENTS.md\n1 docs/adr/{id}.md\n"),
+        );
+    fixture
+}
+
+/// What nuc 0.16.9 prints for `budget/size` on AGENTS.md of two words over a line of 1, with the
+/// citation `cite` stands for.
+fn agents_over(cite: &str) -> String {
+    format!(
+        "AGENTS.md: budget/size: 2 words over its line of 1 — a rise is the human's to accept: \
+         raise the line in docs/budget.txt and name it in the hand-off ({cite}) [budget/size:over]"
+    )
+}
+
+/// On a tree of template release v0.18.0, each finding of the budget rules is what nuc 0.16.9
+/// prints, byte for byte, the citation of NUC-rule-text-is-budgeted kept (a pin); so on a tree
+/// without the base list, the trees of the other contract tests.
+/// Verifies: API-citations-follow-the-clause-home §5, API-citations-follow-the-clause-home §6
+#[test]
+fn the_budget_findings_of_a_v0_18_0_tree_are_those_of_0_16_9() {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let fixture = budget_release_tree("budget-v0-18-0");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "{}\ndocs/adr/{id}.md: budget/size: 10 words over its line of 1 — a rise is the \
+             human's to accept: raise the line in docs/budget.txt and name it in the hand-off \
+             ({id}) [budget/size:over]\n",
+            agents_over(&id)
+        )
+    );
+    std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("the list goes");
+    let absent = format!(
+        "docs/budget.txt: budget/list: not found — it holds one line '<count> <item>' per item of \
+         the rule text ({id}) [budget/list:absent]\n"
+    );
+    assert_eq!(stdout(&fixture.nuc(&["check"])), absent);
+    // Without the base list the citation stays, whatever the tree holds of the ADR.
+    std::fs::remove_file(fixture.root().join("docs/adr/NUC.blobs")).expect("the list goes");
+    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
+    assert_eq!(stdout(&fixture.nuc(&["check"])), absent);
+}
+
+/// On a twin without NUC-rule-text-is-budgeted, each budget finding cites its `OPS-` home, and an
+/// item path that names the `NUC-` file stays as it is.
+/// Verifies: API-citations-follow-the-clause-home §6
+#[test]
+fn a_budget_finding_cites_the_home_where_the_tree_lacks_the_adr() {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let fixture = budget_release_tree("budget-without-adr");
+    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "docs/budget.txt:2: budget/list: names docs/adr/{id}.md, which is no item of the \
+             rule text — remove the line [budget/list:gone]\n{}\n",
+            agents_over(BUDGET_HOME)
+        )
+    );
+    std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("the list goes");
+    assert_eq!(
+        stdout(&fixture.nuc(&["check"])),
+        format!(
+            "docs/budget.txt: budget/list: not found — it holds one line '<count> <item>' per \
+             item of the rule text ({BUDGET_HOME}) [budget/list:absent]\n"
+        )
+    );
+}
+
+/// A twin whose NUC-rule-text-is-budgeted holds clause 1 under another title, or the title under
+/// another number, or the title outside its Decision, holds no clause, and the finding cites the
+/// home; one whose file is no UTF-8, or cannot be read, keeps the `NUC-` citation.
+/// Verifies: API-citations-follow-the-clause-home §5
+#[test]
+fn a_budget_finding_cites_the_home_where_the_clause_is_not_held() {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let path = format!("docs/adr/{id}.md");
+    let fixture = budget_release_tree("budget-clause-moved");
+    // A derived tree, which asks no line of the ADR's.
+    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("the setup file goes");
+    std::fs::write(fixture.root().join("docs/budget.txt"), "1 AGENTS.md\n").expect("written");
+    for (item, cite) in [
+        ("1. **Ratchet.** r", id.as_str()),
+        ("1. **Ratchets.** r", BUDGET_HOME),
+        ("1. **Budget.** r", BUDGET_HOME),
+        ("7. **Ratchet.** r", BUDGET_HOME),
+        ("11. **Ratchet.** r", BUDGET_HOME),
+        (" 1. **Ratchet.** r", BUDGET_HOME),
+        ("1. Ratchet. r", BUDGET_HOME),
+    ] {
+        fixture.write(&path, &budgeted_adr(item));
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(
+            stdout(&output),
+            format!("{}\n", agents_over(cite)),
+            "{item}"
+        );
+    }
+    // A file without a Decision heading holds no clause.
+    fixture.write(
+        &path,
+        &budgeted_adr("1. **Ratchet.** r").replace("## Decision", "## Choice"),
+    );
+    assert_eq!(
+        stdout(&fixture.nuc(&["check"])),
+        format!("{}\n", agents_over(BUDGET_HOME))
+    );
+    // A file that is no UTF-8 counts as holding it.
+    let mut bytes = budgeted_adr("1. **Budget.** r").into_bytes();
+    bytes.extend(b"\xff\n");
+    std::fs::write(fixture.root().join(&path), bytes).expect("written");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output),
+        format!("{}\n", agents_over(&id)),
+        "{}",
+        stderr(&output)
+    );
+}
+
+/// A file of NUC-rule-text-is-budgeted that cannot be read, here a directory in its place, counts
+/// as holding the clause, so the finding keeps its citation.
+/// Verifies: API-citations-follow-the-clause-home §5
+#[test]
+fn an_unreadable_budget_adr_keeps_the_nuc_citation() {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    let fixture = budget_release_tree("budget-adr-unreadable");
+    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("the setup file goes");
+    std::fs::write(fixture.root().join("docs/budget.txt"), "1 AGENTS.md\n").expect("written");
+    let path = fixture.root().join(format!("docs/adr/{id}.md"));
+    std::fs::remove_file(&path).expect("the ADR goes");
+    std::fs::create_dir(&path).expect("a directory in its place");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output),
+        format!("{}\n", agents_over(&id)),
+        "{}",
+        stderr(&output)
+    );
+}
+
 /// The pairs of a `NUC-` ADR and a rule whose `decides` need not name it, each with its reason.
 const NUC_DECIDES: &str = include_str!("contract.nuc-decides");
 
