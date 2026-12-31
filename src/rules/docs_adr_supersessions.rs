@@ -3,7 +3,8 @@
 //! that matches no file is the reference rule's. The old line flips when a human accepts the new
 //! ADR: a proposed or rejected one names old ADRs that keep their status, and an old ADR names no
 //! successor that is not accepted. One superseded in its turn counts as accepted, so a chain stays
-//! whole.
+//! whole. The `Extends:` and `Narrows:` fields of a superseded or rejected ADR are not read
+//! (API-inactive-adr-fields-unread).
 
 use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
@@ -28,12 +29,14 @@ pub const RULE: Rule = Rule {
               missing. Every name of a Supersedes field counts, on whichever line it sits. The \
               old line flips only when a human accepts the new ADR, so a proposed one leaves the \
               old ones in force. No project ADR supersedes an ADR of the base, and each clause an \
-              Extends or Narrows field names is a numbered clause of that ADR's Decision.",
+              Extends or Narrows field names is a numbered clause of that ADR's Decision. The \
+              Extends and Narrows fields of an ADR whose status holds ⚪ or 🔴 are not read.",
     decides: &[
         "NUC-adrs-are-named-by-category §4",
         "NUC-base-is-fixed §1",
         "NUC-base-is-fixed §2",
         "NUC-base-is-fixed §3",
+        "API-inactive-adr-fields-unread",
     ],
     reads: &[Input::Adr],
     since: EARLIEST,
@@ -47,8 +50,8 @@ fn accepted_or_superseded(status: &[u8]) -> bool {
 
 /// The check by identifier: once an ADR is accepted, each it supersedes says it is superseded by
 /// it; a superseded one names its successor, which claims it and is accepted; no project ADR
-/// supersedes the base; and an Extends or Narrows field names clauses of the base that its
-/// Decision has.
+/// supersedes the base; and an Extends or Narrows field of an ADR that is neither superseded nor
+/// rejected names clauses of the base that its Decision has.
 fn check(inputs: &Inputs) -> Vec<Finding> {
     let headers = adr::named_headers(&inputs.adr);
     let categories = adr::categories(inputs.adr.get("README.md").map(Vec::as_slice));
@@ -112,7 +115,8 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             }
         }
         for (field, text) in [("Extends", &header.extends), ("Narrows", &header.narrows)] {
-            if text.is_empty() {
+            // A superseded or rejected ADR binds nothing, so its fields name no clause in force.
+            if text.is_empty() || adr::names_inactive(status) {
                 continue;
             }
             let named = adr::clauses(text);

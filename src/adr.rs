@@ -370,6 +370,12 @@ pub fn names_in_force(status: &[u8]) -> bool {
     contains(status, STATUS_EMOJI[0].as_bytes()) || contains(status, STATUS_EMOJI[1].as_bytes())
 }
 
+/// Whether the status names the ADR superseded or rejected: it holds `⚪` or `🔴` anywhere, as
+/// `is_inactive_adr` reads it, whatever else it holds.
+pub fn names_inactive(status: &[u8]) -> bool {
+    contains(status, "⚪".as_bytes()) || contains(status, "🔴".as_bytes())
+}
+
 /// Whether the line continues a field: POSIX space, then something else.
 fn continues(line: &[u8]) -> bool {
     let spaces = line.iter().take_while(|&&b| is_space(b)).count();
@@ -395,10 +401,7 @@ pub fn named_headers(dir: &Dir) -> BTreeMap<&str, Header> {
 pub fn named_inactive_paths(dir: &Dir) -> BTreeSet<String> {
     named_headers(dir)
         .into_iter()
-        .filter(|(_, header)| {
-            let status = header.field("Status").unwrap_or(b"");
-            contains(status, "⚪".as_bytes()) || contains(status, "🔴".as_bytes())
-        })
+        .filter(|(_, header)| names_inactive(header.field("Status").unwrap_or(b"")))
         .map(|(name, _)| format!("docs/adr/{name}"))
         .collect()
 }
@@ -837,6 +840,15 @@ mod tests {
         assert!(names_in_force("🟢 accepted".as_bytes()));
         assert!(names_in_force("⚪ superseded, was 🟡".as_bytes()));
         assert!(!names_in_force("🔴 rejected".as_bytes()));
+    }
+
+    /// Verifies: API-inactive-adr-fields-unread
+    #[test]
+    fn a_status_is_inactive_with_either_emoji_anywhere() {
+        assert!(names_inactive("🔴 rejected".as_bytes()));
+        assert!(names_inactive("⚪ superseded, was 🟡".as_bytes()));
+        assert!(!names_inactive("🟢 accepted".as_bytes()));
+        assert!(!names_inactive(b"no emoji"));
     }
 
     #[test]

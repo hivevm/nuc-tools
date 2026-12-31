@@ -1,7 +1,7 @@
 //! The commands of a script that may source a file, as `nuc upgrade` reads them
-//! (API-upgrade-deletes-the-budget-list): a line ending in `\` is joined to the next, and the
-//! joined line is split into commands at each `&&`, `||`, and `;`, reading no quote, heredoc, or
-//! comment, so that the reader errs toward keeping a file. A command whose first word is `then`,
+//! (API-upgrade-drops-unchanged-template-tables): a line ending in `\` is joined to the next, and
+//! the joined line is split into commands at each `&&`, `||`, and `;`, reading no quote, heredoc,
+//! or comment, so that the reader errs toward keeping a file. A command whose first word is `then`,
 //! `do`, `else`, or `{` is read from its next word.
 
 /// Each command of the text with the 1-based line its first word stands on. Where lines were
@@ -170,7 +170,7 @@ pub fn sourced_path(script: &str, line: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    /// Verifies: API-upgrade-deletes-the-budget-list
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]
     fn a_command_stands_at_the_line_of_its_first_word() {
         let text = b"a && \\\nsource x\r\nif y; then . z; fi\nsource \\\n  w\n";

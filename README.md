@@ -490,30 +490,34 @@ risky = [".github/", "src/core/**"]
   read. It writes one empty commit, prints `handoff: <commit>`, runs no hook, and pushes nothing
   ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-deletes-the-budget-list](docs/adr/API-upgrade-deletes-the-budget-list.md)). On a
-  branch of its own, with a clean working tree, fetch the release the README's `Template release`
-  line names and the one to take up, each into `refs/template/`:
+  ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)).
+  On a branch of its own, with a clean working tree, fetch the release the README's `Template
+  release` line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
   `nuc upgrade` then writes the base, the `NUC-` ADRs, `AGENTS.md`, and `docs/adr/NUC.blobs`, as
   the release has them, takes up each other file the project left as its release had it, moves
   the release line, and writes nothing else: no index, no ref, no commit. It never writes or
   deletes a path under `docs/plan/` or `docs/backlog/`, the template's own work, and lists each
-  such path the release adds, changes, or deletes as `upgrade/file:template`. In a project without
-  `TEMPLATE-SETUP.md` it writes or deletes no setup part, the setup skill, the setup scripts, the
-  issue form of a template finding, and the `Setup ` checks of `nuc.toml`, and lists each the
-  release adds or changes as `upgrade/file:setup`. It merges the `rules` of `nuc.toml` three ways:
-  the release's list without the rules the project turned off, then the project's own; `minimum`
-  is the side's that changed it, and judged where both did. Each change it cannot
-  decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a file
-  both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the release
-  lacks, but none in a hook the blob list of the release or of the plan pins
-  ([API-upgrade-deletes-the-budget-list](docs/adr/API-upgrade-deletes-the-budget-list.md)), and the
-  notes of the releases a take-up skips. A file the release deletes that an own script, a `.sh`
-  file the release does not have, sources by `source` or `.` stays, and each line that sources it
-  is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`, `||`, or `;`,
-  a leading `then`, `do`, `else`, or `{` skipped, a line ending in `\` joined to the next, and is
-  read in a heredoc, a string, or after a separator in a comment too; the word names the file
-  from the root, behind
+  such path the release adds, changes, or deletes as `upgrade/file:template`, unless the project
+  holds it as the new release does. In a project without `TEMPLATE-SETUP.md` it writes or deletes
+  no setup part, the setup skill, the setup scripts, the issue form of a template finding, and the
+  `Setup ` checks of `nuc.toml`, and lists each the release adds or changes as
+  `upgrade/file:setup`. It merges the `rules` of `nuc.toml` three ways: the release's list without
+  the rules the project turned off, then the project's own; `minimum` is the side's that changed
+  it, and judged where both did. A check table the release drops goes where the project kept it as
+  the old release had it, and is listed as `upgrade/file:kept` where the project changed it; the
+  project's own tables follow at the end of a file written from the release's text. Each change it
+  cannot decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a
+  file both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the old
+  release has and the new one lacks, but none in a hook the blob list of the release or of the
+  plan pins
+  ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)),
+  and the notes of the releases a take-up skips. A file the release deletes that an own script, a
+  `.sh` file the release does not have, sources by `source` or `.` stays, and each line that
+  sources it is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`,
+  `||`, or `;`, a leading `then`, `do`, `else`, or `{` skipped, a line ending in `\` joined to the
+  next, and is read in a heredoc, a string, or after a separator in a comment too; the word names
+  the file from the root, behind
   `"$(dirname "${BASH_SOURCE[0]}")/"`, or behind `"$ROOT/"` or `"${ROOT}/"`. A library kept this
   way is an own script too, so the files it sources stay as well. A script listed for another
   reason keeps that reason alone, and its message names the files its lines keep. Where it writes
@@ -531,11 +535,13 @@ risky = [".github/", "src/core/**"]
 - `nuc remap [--check] <map file> [--repo <path>]` applies a map of ADR identifiers, clauses, and
   criteria to every reference in the tree, as `.agents/skills/normalize/remap.sh` of template
   release v0.17.0 does, with its contract
-  ([API-remap-names-its-differences](docs/adr/API-remap-names-its-differences.md)). The
-  map is a file of lines `OLD NEW`, read from the working directory; the files are those
-  `git ls-files` lists, but the map, a symbolic link, a file with a NUL byte, and a file the hooks'
-  blob list pins. No ADR identifier moves under `docs/adr/`, and no criterion in
-  `docs/SPECIFICATION.md`. It prints each file it changed, or with `--check` each move as
+  ([API-remap-moves-base-citations](docs/adr/API-remap-moves-base-citations.md)). The
+  map is a file of lines `OLD NEW`, read from the working directory, where a field that starts
+  with `#` ends the line; the files are those `git ls-files` lists, but the map, a symbolic link, a
+  file with a NUL byte, and a file the hooks' blob list pins. Under `docs/adr/`, an ADR identifier
+  or clause moves only by a line whose old one is a `NUC-` one and whose every new one has its file
+  in the tree, and never in the base, `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`. No criterion
+  moves in `docs/SPECIFICATION.md`. It prints each file it changed, or with `--check` each move as
   `file:line: OLD -> NEW` and changes nothing; a reference it leaves for the hand follows the line
   `remap: references left to rewrite by hand:` on the standard error. It exits 0 where every
   reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
@@ -640,6 +646,10 @@ A tree without `.devcontainer/` has no Dev Container and is held to nothing,
 its settings included, and a tree with it is held to its settings only with `.vscode/`.
 `checks/declared` is `nuc`'s own and ports no bash check: it holds each check `nuc.toml` declares
 to a step of `checks.yml`, the fourth list beside the three of `docs/check-lists`.
+From 0.16.12, `docs/adr-clauses` is `nuc`'s own as well, and off until `nuc.toml` names it: outside
+`docs/adr/`, it fails a citation such as `NUC-<slug> §2` of a clause the Decision of the tree's
+file of that ADR does not hold, which a template release may empty while it keeps the file
+([API-clause-citations-name-held-clauses](docs/adr/API-clause-citations-name-held-clauses.md)).
 `comments/width` is `nuc`'s own too: it holds a comment line of code to the 100 columns of
 `docs/prose-width`, in the `//` family of `.rs`, `.ts`, and `.js` and their kin, and the `#`
 family of `.sh`, `.yml`, `.toml`, and their kin. From 0.16.0 it leaves out a file `.gitattributes`

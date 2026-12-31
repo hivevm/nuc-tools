@@ -1,7 +1,7 @@
 //! `nuc upgrade <tag>`: the take-up of a template release, decided from three trees, the old
 //! release's, the new release's, and the project's `HEAD`, as a plan the shell writes into the
-//! working tree once no refusal stands (API-upgrade-deletes-the-budget-list). Every function here
-//! is pure; the shell reads the trees and the README, and carries out the plan.
+//! working tree once no refusal stands (API-upgrade-drops-unchanged-template-tables). Every
+//! function here is pure; the shell reads the trees and the README, and carries out the plan.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -29,7 +29,8 @@ pub struct Rule {
 }
 
 /// A path of the template's own work, under `docs/plan/` or `docs/backlog/`, that the release
-/// adds, changes, or deletes; `nuc upgrade` never writes or deletes it.
+/// adds, changes, or deletes, where the project's entry differs from the new release's; `nuc
+/// upgrade` never writes or deletes it.
 pub const TEMPLATE: &str = "template";
 
 /// A setup part that the release adds or changes, in a project without `TEMPLATE-SETUP.md`.
@@ -51,7 +52,7 @@ pub const BOTH: &str = "both";
 /// A path the template changed that the project lacks.
 pub const DELETED: &str = "deleted";
 
-/// A path the template removes that the project changed.
+/// A path or a check table of `nuc.toml` the template removes that the project changed.
 pub const KEPT: &str = "kept";
 
 /// A line of an own script that sources a file the plan keeps for it.
@@ -70,20 +71,24 @@ pub const FILE: Rule = Rule {
     explain: "nuc upgrade takes up a path of a template release only where the project left it as \
               its release had it, and writes regular files only; it never writes or deletes a \
               path of the template's own plan or backlog, under docs/plan/ or docs/backlog/, and \
-              lists each such path the release adds, changes, or deletes; in a project without \
+              lists each such path the release adds, changes, or deletes, unless the project \
+              holds it as the new release does; in a project without \
               TEMPLATE-SETUP.md it never writes or deletes a setup part, and lists each the \
               release adds or changes; it merges the rules of nuc.toml three ways, keeping the \
               project's own rules and leaving out those it turned off, and its minimum as one \
-              value; it keeps a file the release deletes that an own script sources, and lists \
+              value; it drops a check table the release drops where the project kept it as the \
+              old release had it, lists one the project changed, and keeps the project's own \
+              tables, at the end of a file written from the release's text; it keeps a file the \
+              release deletes that an own script sources, and lists \
               each line that sources it; it \
               writes the hooks' blob list with the hooks it writes; it drops from nuc.toml a \
               check whose program the release deletes and each deleted argument of another, and \
               lists a check it drops or cannot edit so; in a project without \
               TEMPLATE-SETUP.md it deletes docs/budget.txt at a take-up of a release without \
               the budget ADR, writes none, and lists it only where it is a link or a submodule \
-              there (API-upgrade-deletes-the-budget-list); it lists each other path for the \
-              maintainer to take up by hand, and leaves its bytes as they are \
-              (API-upgrade-deletes-the-budget-list).",
+              there (API-upgrade-drops-unchanged-template-tables); it lists each other path for \
+              the maintainer to take up by hand, and leaves its bytes as they are \
+              (API-upgrade-drops-unchanged-template-tables).",
     decides: &[],
 };
 
@@ -94,11 +99,12 @@ pub const REMOVED: &str = "removed";
 pub const CITATION: Rule = Rule {
     id: "upgrade/citation",
     reasons: &[REMOVED],
-    explain: "a line of the project names a NUC- ADR the new release no longer has; nuc upgrade \
-              moves no citation, and the maintainer moves it by the map in the release's notes \
-              (API-upgrade-deletes-the-budget-list). A file the hooks' blob list pins, of the new \
-              release or as the plan leaves it, docs/adr/template.md, and a superseded or \
-              rejected ADR hold none, as docs/adr-refs reads none of them.",
+    explain: "a line of the project names a NUC- ADR the old release has and the new release no \
+              longer has; nuc upgrade moves no citation, and the maintainer moves it by the map \
+              in the release's notes (API-upgrade-drops-unchanged-template-tables). A file the \
+              hooks' blob list pins, of the new release or as the plan leaves it, \
+              docs/adr/template.md, and a superseded or rejected ADR hold none, as docs/adr-refs \
+              reads none of them.",
     decides: &[],
 };
 
@@ -110,21 +116,21 @@ pub const NOTES: Rule = Rule {
     id: "upgrade/notes",
     reasons: &[SKIPPED],
     explain: "the take-up skips releases between the two, whose notes may ask for more than files; \
-              the maintainer reads each (API-upgrade-deletes-the-budget-list).",
+              the maintainer reads each (API-upgrade-drops-unchanged-template-tables).",
     decides: &[],
 };
 
 /// The lines of the project's runner across the cut, the release without
 /// `scripts/check-all.sh`, which `nuc` 0.14.0 lists and this `nuc` never reports: it takes up no
-/// release before v0.15.0 (API-upgrade-deletes-the-budget-list). Its keys stay, as a key stays once
-/// listed.
+/// release before v0.15.0 (API-upgrade-drops-unchanged-template-tables). Its keys stay, as a key
+/// stays once listed.
 pub const RUNNER_RULE: Rule = Rule {
     id: "upgrade/runner",
     reasons: &["dropped", "unmoved"],
     explain: "This nuc takes up no release before v0.15.0, so it reports nothing under this \
-              rule (API-upgrade-deletes-the-budget-list). nuc 0.14.0 takes a project across the \
-              cut, the release without scripts/check-all.sh, and lists the run lines of its \
-              runner it cannot move into nuc.toml.",
+              rule (API-upgrade-drops-unchanged-template-tables). nuc 0.14.0 takes a project \
+              across the cut, the release without scripts/check-all.sh, and lists the run lines \
+              of its runner it cannot move into nuc.toml.",
     decides: &[],
 };
 
@@ -141,8 +147,8 @@ pub const RUN_REASONS: &[&str] = &[
 ];
 
 /// The earliest release a take-up starts from, the earliest `nuc` decides
-/// (API-upgrade-deletes-the-budget-list): a project before it takes up v0.15.0 with `nuc` 0.14.0
-/// first.
+/// (API-upgrade-drops-unchanged-template-tables): a project before it takes up v0.15.0 with `nuc`
+/// 0.14.0 first.
 pub const EARLIEST: Version = crate::rules::EARLIEST;
 
 /// The refusal of a project whose tree has the runner, `scripts/check-all.sh`, whatever its README
@@ -323,7 +329,7 @@ pub fn is_base(path: &str) -> bool {
 }
 
 /// Whether the path is the template's own work, its plan or its backlog, which a take-up never
-/// writes or deletes (API-upgrade-deletes-the-budget-list).
+/// writes or deletes (API-upgrade-drops-unchanged-template-tables).
 fn is_template_work(path: &str) -> bool {
     path.starts_with("docs/plan/") || path.starts_with("docs/backlog/")
 }
@@ -353,20 +359,20 @@ fn template_work(
 }
 
 /// The file whose presence in the project's `HEAD` makes it take up the setup parts as every
-/// other path (API-upgrade-deletes-the-budget-list).
+/// other path (API-upgrade-drops-unchanged-template-tables).
 pub const TEMPLATE_SETUP: &str = "TEMPLATE-SETUP.md";
 
 /// The template's budget list, which a take-up deletes from a project without
 /// `TEMPLATE-SETUP.md` once the new release has no budget ADR
-/// (API-upgrade-deletes-the-budget-list).
+/// (API-upgrade-drops-unchanged-template-tables).
 pub const BUDGET_LIST: &str = crate::budget::LIST;
 
 /// The template's budget ADR, whose file in the new release keeps the list a path as every other.
 pub const BUDGET_ADR: &str = concat!("docs/adr/NUC-", "rule-text-is-budgeted", ".md");
 
 /// Whether the path is a setup part: `TEMPLATE-SETUP.md`, the setup skill, the setup scripts, and
-/// the issue form of a template finding (API-upgrade-deletes-the-budget-list). The setup tables of
-/// `nuc.toml` are parts too, which `upgrade::toml` decides.
+/// the issue form of a template finding (API-upgrade-drops-unchanged-template-tables). The setup
+/// tables of `nuc.toml` are parts too, which `upgrade::toml` decides.
 pub fn is_setup_part(path: &str) -> bool {
     path == TEMPLATE_SETUP
         || path.starts_with(".agents/skills/setup-project/")
@@ -421,10 +427,12 @@ fn judgment(path: &str, reason: &'static str, message: String) -> Finding {
 
 /// The take-up from `old` to `new` of the project at `head`, the releases named for the messages.
 /// A path of the template's own work is never written or deleted, and is a judgment where the two
-/// releases differ, before any other rule and the links. In a project without `TEMPLATE-SETUP.md`,
+/// releases differ and the project's entry differs from the new release's, before any other rule
+/// and the links. In a project without `TEMPLATE-SETUP.md`,
 /// at a take-up of a release without the budget ADR, the budget list is deleted where the project
 /// holds a regular file, and is a judgment where it holds a link or a submodule, whatever the
-/// releases hold (API-upgrade-deletes-the-budget-list). The base takes the new release's entry,
+/// releases hold (API-upgrade-drops-unchanged-template-tables). The base takes the new release's
+/// entry,
 /// whatever the project holds, and a base path the new release lacks is deleted. Every other path
 /// takes the new release's entry, or is deleted, where the project's entry equals the old
 /// release's, a missing one equal to a missing one; where the template left it, or the project
@@ -447,14 +455,15 @@ pub fn plan(
     for path in paths {
         let (was, now, have) = (old.get(path), new.get(path), head.get(path));
         if is_template_work(path) {
-            if now != was {
+            if now != was && have != now {
                 plan.judgments
                     .push(template_work(path, was, now, (&from, &to)));
             }
             continue;
         }
         // A setup part of a project set up already is never written or deleted; one the release
-        // adds or changes is listed, one it deletes is not (API-upgrade-deletes-the-budget-list).
+        // adds or changes is listed, one it deletes is not
+        // (API-upgrade-drops-unchanged-template-tables).
         if set_up && is_setup_part(path) {
             if now.is_some() && now != was {
                 plan.judgments.push(setup_part(path, was, (&from, &to)));
@@ -464,7 +473,7 @@ pub fn plan(
         // The budget list of a project set up already, at a take-up of a release without the
         // budget ADR: deleted where the project holds a regular file, nothing where it holds
         // none, and a judgment where it holds a link or a submodule, whatever the releases hold
-        // (API-upgrade-deletes-the-budget-list). This decides before the guard below.
+        // (API-upgrade-drops-unchanged-template-tables). This decides before the guard below.
         if budget_leaves && path == BUDGET_LIST {
             match have {
                 Some(entry) if entry.kind.regular() => {
@@ -542,14 +551,14 @@ pub fn plan(
 }
 
 /// Whether the file at `path` is an own script against the new release `new`: its path ends in
-/// `.sh`, and the new release has no file there (API-upgrade-deletes-the-budget-list).
+/// `.sh`, and the new release has no file there (API-upgrade-drops-unchanged-template-tables).
 fn own_script(path: &str, new: &Tree) -> bool {
     path.ends_with(".sh") && !new.contains_key(path)
 }
 
 /// The files `keep_sourced` may read, each by path with its object: the own scripts of the tree as
 /// the plan leaves it, and each own script the plan deletes outside the base, which a line that
-/// sources it may keep (API-upgrade-deletes-the-budget-list).
+/// sources it may keep (API-upgrade-drops-unchanged-template-tables).
 pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, String> {
     let mut files = kept_files(plan, head);
     for (path, change) in &plan.changes {
@@ -578,12 +587,12 @@ fn deleted_by(target: &str, release: Version) -> String {
 }
 
 /// The deletions the plan drops where an own script sources the file, each line that sources it a
-/// judgment `sourced` at its `file:line` (API-upgrade-deletes-the-budget-list). `scripts` are the
-/// files `sourced_inputs` names, by path with their bytes. A file kept so is in the tree as the
-/// plan leaves it, so its own lines are read in turn, until no script is left to read. Each line
-/// that sources a file the plan deleted is listed, kept by an earlier pass or not. A script the
-/// plan judges for an earlier reason carries that reason alone, its lines still keep a file, and
-/// that reason's message names each file they keep.
+/// judgment `sourced` at its `file:line` (API-upgrade-drops-unchanged-template-tables). `scripts`
+/// are the files `sourced_inputs` names, by path with their bytes. A file kept so is in the tree as
+/// the plan leaves it, so its own lines are read in turn, until no script is left to read. Each
+/// line that sources a file the plan deleted is listed, kept by an earlier pass or not. A script
+/// the plan judges for an earlier reason carries that reason alone, its lines still keep a file,
+/// and that reason's message names each file they keep.
 pub fn keep_sourced<T: AsRef<[u8]>>(
     plan: &mut Plan,
     scripts: &BTreeMap<String, T>,
@@ -732,7 +741,9 @@ pub fn base_identifiers(tree: &Tree) -> BTreeSet<String> {
         .collect()
 }
 
-/// Each line of the files, by path with their bytes, that names a `NUC-` identifier `known` lacks,
+/// Each line of the files, by path with their bytes, that names a `NUC-` identifier the old
+/// release holds, `held`, and the new one lacks, `known`
+/// (API-upgrade-drops-unchanged-template-tables),
 /// read as the rule `docs/adr-refs` reads a reference: a code span of a Markdown file is none. A
 /// file that holds a NUL byte or is no UTF-8 is read as no text. Nor is a file the files' blob list
 /// of the hooks pins, the record's template, or a superseded or rejected ADR: `docs/adr-refs` reads
@@ -740,6 +751,7 @@ pub fn base_identifiers(tree: &Tree) -> BTreeSet<String> {
 /// read, since `docs/adr-refs` reports an unmatched identifier there.
 pub fn citations<T: AsRef<[u8]>>(
     files: &BTreeMap<String, T>,
+    held: &BTreeSet<String>,
     known: &BTreeSet<String>,
     new: Version,
 ) -> Vec<Finding> {
@@ -772,7 +784,7 @@ pub fn citations<T: AsRef<[u8]>>(
             let named: BTreeSet<String> = adr::named_references(&line, &categories)
                 .into_iter()
                 .map(|reference| String::from_utf8_lossy(reference).into_owned())
-                .filter(|reference| !known.contains(reference))
+                .filter(|reference| held.contains(reference) && !known.contains(reference))
                 .collect();
             for reference in named {
                 found.push(Finding {
@@ -793,11 +805,12 @@ pub fn citations<T: AsRef<[u8]>>(
 }
 
 /// The hooks' blob list, `.githooks/nuc.blobs`, written where the plan writes a hook the new
-/// release's list names (API-upgrade-deletes-the-budget-list): by the writer of `nuc blobs`, from
-/// the new release's list, each hook line with the blob of that hook as the plan leaves it. It
-/// holds where each hook that list names takes or has the new release's entry, whatever the
-/// project's list holds, which is then no judgment; the bytes are given where they differ from the
-/// new release's list. Where a hook stays a judgment, or the list is a link, nothing changes.
+/// release's list names (API-upgrade-drops-unchanged-template-tables): by the writer of
+/// `nuc blobs`, from the new release's list, each hook line with the blob of that hook as the plan
+/// leaves it. It holds where each hook that list names takes or has the new release's entry,
+/// whatever the project's list holds, which is then no judgment; the bytes are given where they
+/// differ from the new release's list. Where a hook stays a judgment, or the list is a link,
+/// nothing changes.
 pub fn pinned_hooks_written(
     plan: &mut Plan,
     head: &Tree,
@@ -1243,7 +1256,7 @@ mod tests {
     /// the new release's, its judgment dropped and the bytes given where its blobs are stale; it is
     /// left where a hook stays a judgment, where the list is a link, and where the project's list
     /// is already the one to write.
-    /// Verifies: API-upgrade-deletes-the-budget-list
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]
     fn the_hooks_list_is_written_only_where_each_hook_it_names_is_the_releases() {
         let file = |object: &str| Entry {
@@ -1337,6 +1350,43 @@ mod tests {
 
     const README: &str = "# P\n\n- **Template release:** v0.16.0 — the release of NUC.\n";
 
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    #[test]
+    fn the_template_s_own_work_the_project_holds_as_the_release_does_is_no_judgment() {
+        let old = tree(&[
+            ("docs/backlog/gone.md", file("g")),
+            ("docs/plan/changed.md", file("c1")),
+        ]);
+        let new = tree(&[
+            ("docs/plan/new/spec.md", file("n")),
+            ("docs/plan/changed.md", file("c2")),
+        ]);
+        let head = tree(&[
+            ("docs/plan/new/spec.md", file("n")),
+            ("docs/plan/changed.md", file("c2")),
+        ]);
+        let plan = plan(&old, &new, &head, R, true);
+        assert!(plan.changes.is_empty(), "{:?}", plan.changes);
+        assert!(plan.judgments.is_empty(), "{:?}", plan.judgments);
+    }
+
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    #[test]
+    fn a_line_naming_a_nuc_adr_neither_release_holds_is_no_judgment() {
+        let (gone, never) = (cat_id("NUC", "gone-away"), cat_id("NUC", "never-held"));
+        let held: BTreeSet<String> = [gone.clone()].into();
+        let files: BTreeMap<String, Vec<u8>> = [(
+            "docs/own.md".to_owned(),
+            format!("As {never} says.\nAs {gone} says.\n").into_bytes(),
+        )]
+        .into();
+        let found: Vec<Option<usize>> = citations(&files, &held, &BTreeSet::new(), R.1)
+            .into_iter()
+            .map(|f| f.line)
+            .collect();
+        assert_eq!(found, [Some(2)]);
+    }
+
     #[test]
     fn the_releases_are_the_line_s_and_the_argument_s() {
         assert_eq!(
@@ -1356,7 +1406,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-deletes-the-budget-list
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]
     fn a_release_before_v0_16_0_is_refused() {
         let readme = "- **Template release:** v0.15.2\n";
@@ -1652,7 +1702,6 @@ mod tests {
         assert_eq!(
             judged,
             [
-                ("docs/backlog/ahead.md", TEMPLATE),
                 ("docs/backlog/changed.md", TEMPLATE),
                 ("docs/backlog/new.md", TEMPLATE),
                 ("docs/plan/link", TEMPLATE),
@@ -1662,13 +1711,13 @@ mod tests {
         );
         let diff = "git diff refs/template/v0.9.0 refs/template/v0.10.0 --";
         for (i, what, how) in [
-            (1, "changes", format!("{diff} docs/backlog/changed.md")),
+            (0, "changes", format!("{diff} docs/backlog/changed.md")),
             (
-                4,
+                3,
                 "adds",
                 "git show refs/template/v0.10.0:docs/plan/new/spec.md".to_owned(),
             ),
-            (5, "deletes", format!("{diff} docs/plan/old/spec.md")),
+            (4, "deletes", format!("{diff} docs/plan/old/spec.md")),
         ] {
             let message = &plan.judgments[i].message;
             assert!(
@@ -1816,6 +1865,7 @@ mod tests {
         let (gone, kept) = (cat_id("NUC", "gone-away"), cat_id("NUC", "kept-here"));
         let other = cat_id("NUC", "gone-too");
         let known: BTreeSet<String> = [kept.clone()].into();
+        let held: BTreeSet<String> = [gone.clone(), kept.clone(), other.clone()].into();
         let files: BTreeMap<String, Vec<u8>> = [
             (
                 "docs/adr/own.md",
@@ -1837,7 +1887,7 @@ mod tests {
         .into_iter()
         .map(|(path, text)| (path.to_owned(), text.into_bytes()))
         .collect();
-        let citations = citations(&files, &known, Version(0, 10, 0));
+        let citations = citations(&files, &held, &known, Version(0, 10, 0));
         let found: Vec<(&str, Option<usize>)> = citations
             .iter()
             .map(|f| (f.file.as_str(), f.line))
@@ -1884,7 +1934,8 @@ mod tests {
         .into_iter()
         .map(|(path, text)| (path.to_owned(), text.as_bytes().to_vec()))
         .collect();
-        let found: Vec<(String, Option<usize>)> = citations(&files, &BTreeSet::new(), R.1)
+        let held: BTreeSet<String> = [gone.clone()].into();
+        let found: Vec<(String, Option<usize>)> = citations(&files, &held, &BTreeSet::new(), R.1)
             .into_iter()
             .map(|f| (f.file, f.line))
             .collect();
@@ -1898,7 +1949,7 @@ mod tests {
         // Without the blob list, the hooks are text again.
         let mut unpinned = files.clone();
         unpinned.remove(".githooks/nuc.blobs");
-        let found: BTreeSet<String> = citations(&unpinned, &BTreeSet::new(), R.1)
+        let found: BTreeSet<String> = citations(&unpinned, &held, &BTreeSet::new(), R.1)
             .into_iter()
             .map(|f| f.file)
             .collect();
@@ -2475,7 +2526,7 @@ mod tests {
         (old, new)
     }
 
-    // Verifies: API-upgrade-deletes-the-budget-list
+    // Verifies: API-upgrade-drops-unchanged-template-tables
     // In a tree without TEMPLATE-SETUP.md, a take-up to a release without the budget ADR deletes a
     // regular list whatever the releases hold, writes none where the project has none, and judges
     // a link or a submodule alone; it decides before the guard that skips a path whose new entry
@@ -2556,7 +2607,7 @@ mod tests {
         }
     }
 
-    // Verifies: API-upgrade-deletes-the-budget-list
+    // Verifies: API-upgrade-drops-unchanged-template-tables
     // A take-up to a release with the budget ADR replaces a kept list as every other path, and so
     // does a tree with TEMPLATE-SETUP.md at a release without it.
     #[test]

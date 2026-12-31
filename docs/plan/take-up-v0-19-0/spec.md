@@ -67,8 +67,9 @@ the answers to 1 to 4 call for. The other tickets read the answers as decisions.
    - on a tree without `TEMPLATE-SETUP.md`, `nuc upgrade` deletes `docs/budget.txt` whatever it
      holds, writes no list there, and lists no judgment for it, where the new release holds no
      `docs/adr/NUC-rule-text-is-budgeted.md`
-     (API-upgrade-deletes-the-budget-list supersedes API-upgrade-merges-rules-and-setup). A take-up
-     to v0.17.0 or v0.18.0 still replaces the list;
+     (API-upgrade-deletes-the-budget-list, now API-upgrade-drops-unchanged-template-tables,
+     supersedes `API-upgrade-merges-rules-and-setup`). A take-up to v0.17.0 or v0.18.0 still
+     replaces the list;
    - OPS-template-rule-text-is-budgeted binds the template's tree alone, by its *Applies to* and
      its Out of scope, so it changes no word.
 
@@ -175,8 +176,9 @@ lists, and the citations its notes ask it to move by hand.
   pin it.
 - `nuc upgrade` decides the budget list as every other path. It writes the new release's entry
   where the project's equals the old release's, and lists a judgment otherwise
-  (API-upgrade-merges-rules-and-setup, now API-upgrade-deletes-the-budget-list). The contract tests
-  of `nuc upgrade` pin the three-way rule.
+  (`API-upgrade-merges-rules-and-setup`, now
+  API-upgrade-deletes-the-budget-list, now API-upgrade-drops-unchanged-template-tables). The
+  contract tests of `nuc upgrade` pin the three-way rule.
 - `nuc budget --lower` prints the leftover rises in the form of `budget/size` with its own constant
   citation. It does not pass them through `cited`. Its contract tests pin the bytes on trees that
   hold NUC-rule-text-is-budgeted, and those must stay.
@@ -300,7 +302,8 @@ Binding:
   OPS-release-tag-on-pinned-commit;
 - API-citations-name-the-clause-home, API-budget-silent-on-derived-trees,
   API-setup-close-names-side-effects (now API-setup-close-removes-budget-list),
-  API-upgrade-merges-rules-and-setup (now API-upgrade-deletes-the-budget-list),
+  `API-upgrade-merges-rules-and-setup` (now
+  API-upgrade-deletes-the-budget-list, now API-upgrade-drops-unchanged-template-tables),
   API-sensors-ported-settings-read-inside, and API-release-notes-sum-the-budget;
 - OPS-nuc-tools-governs-the-template and the `OPS-` homes of the moved clauses, among them
   OPS-template-rule-text-is-budgeted and OPS-template-corrects-in-place;
@@ -313,7 +316,8 @@ New ADRs are due before their tickets' code, drafted by ticket 01 through `propo
 
 - the budget list leaves a derived tree (question 3):
   API-setup-close-removes-budget-list supersedes API-setup-close-names-side-effects, and
-  API-upgrade-deletes-the-budget-list supersedes API-upgrade-merges-rules-and-setup;
+  API-upgrade-deletes-the-budget-list, now API-upgrade-drops-unchanged-template-tables,
+  supersedes `API-upgrade-merges-rules-and-setup`;
 - review-binding passes a correction that removes a `NUC-` ADR (question 4):
   API-review-binding-passes-adr-removal narrows API-sensors-ported-settings-read-inside for that
   sensor, as API-release-notes-sum-the-budget did;

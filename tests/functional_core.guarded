@@ -39,7 +39,7 @@ measure.rs entries read_dir
 measure.rs read fs::read
 # Lists the entries below a directory of the working tree at a path nuc upgrade writes, that
 # directory and each above it read as a directory and no link, without following a link below
-# (API-upgrade-deletes-the-budget-list).
+# (API-upgrade-drops-unchanged-template-tables).
 upgrade.rs list_below read_dir
 # Opens the lock of nuc gate, a file in its directory in the common git directory, or where
 # NUC_GATE_LOCK names, the user's own choice (SEC-checks-and-gh-spawned-directly §6); the lock
@@ -50,7 +50,7 @@ gate.rs <module> File
 gate.rs holder fs::read
 # Reads the map of nuc remap from the working directory, inside the repository or outside it, and
 # resolves its directory to know it among the files it rewrites; the one argument of nuc remap read
-# outside the repository (API-remap-names-its-differences §3).
+# outside the repository (API-remap-moves-base-citations §3).
 remap.rs read_map fs::read canonicalize
 # Makes the file beside a file nuc blobs, nuc budget --lower, or nuc setup --close writes whole,
 # only where nothing stands there, so that it neither reads nor writes through a link or a file

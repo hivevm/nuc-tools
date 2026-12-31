@@ -1,15 +1,15 @@
 //! The declared checks of `nuc.toml` that name a file the take-up deletes
-//! (API-upgrade-deletes-the-budget-list): a check whose program the release deletes is dropped
-//! whole; one an interpreter runs on a deleted file is left to the hand; any other loses each
-//! deleted argument; and a table this reading cannot edit so is left to the hand. The text is read
-//! by its lines, as `config` reads it: a `[[check]]` table runs to the next header, its strings are
-//! plain, without escapes, and a `#` outside a string opens a comment.
+//! (API-upgrade-drops-unchanged-template-tables): a check whose program the release deletes is
+//! dropped whole; one an interpreter runs on a deleted file is left to the hand; any other loses
+//! each deleted argument; and a table this reading cannot edit so is left to the hand. The text is
+//! read by its lines, as `config` reads it: a `[[check]]` table runs to the next header, its
+//! strings are plain, without escapes, and a `#` outside a string opens a comment.
 
 use std::collections::BTreeSet;
 
 use crate::finding::Finding;
 
-use super::{CHECK, Change, FILE, MODE, Plan};
+use super::{BOTH, CHECK, Change, FILE, Plan};
 
 /// The file the checks stand in.
 pub const TOML: &str = "nuc.toml";
@@ -20,12 +20,14 @@ pub const INTERPRETERS: [&str; 9] = [
 ];
 
 /// The checks as the take-up leaves them: the new text, the judgments on the tables it dropped or
-/// cannot edit, and the label of each table it would edit.
+/// cannot edit, the label of each table it would edit or drop, and the label of each table it
+/// would edit, drop, or list, in the file's order.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Checks {
     pub text: String,
     pub judgments: Vec<Finding>,
     pub edited: Vec<String>,
+    pub touched: Vec<String>,
 }
 
 /// A string of an array: the line it stands on, its byte range there, quotes included, and its
@@ -193,13 +195,17 @@ fn tables(lines: &[&str]) -> Vec<Table> {
 }
 
 /// The declared checks of `text` as the take-up leaves them, `deleted` the paths it deletes
-/// (API-upgrade-deletes-the-budget-list).
+/// (API-upgrade-drops-unchanged-template-tables).
 pub fn drop_deleted(text: &str, deleted: &BTreeSet<&str>) -> Checks {
     let lines: Vec<&str> = text.split('\n').collect();
     let mut out: Vec<Option<String>> = lines.iter().map(|line| Some((*line).to_owned())).collect();
     let mut checks = Checks::default();
     for table in tables(&lines) {
+        let before = (checks.edited.len(), checks.judgments.len());
         decide(&lines, &table, deleted, &mut out, &mut checks);
+        if before != (checks.edited.len(), checks.judgments.len()) {
+            checks.touched.push(table.label.clone());
+        }
     }
     checks.text = out.into_iter().flatten().collect::<Vec<_>>().join("\n");
     checks
@@ -332,9 +338,11 @@ fn decide(
 }
 
 /// The `nuc.toml` the plan leaves, `text`, with the checks that name a file the plan deletes edited
-/// (API-upgrade-deletes-the-budget-list): the bytes to write where they change, and the judgments
-/// of reason `check` added to the plan. Where `nuc.toml` carries a judgment of an earlier reason,
-/// nothing of it is edited, and that judgment's message names the checks this would edit.
+/// (API-upgrade-drops-unchanged-template-tables): the bytes to write where they change, and the
+/// judgments of reason `check` added to the plan. Where `nuc.toml` carries a judgment of reason
+/// `both` on its rest, without a line, nothing of it is edited, and that judgment's message names
+/// each check this would edit, drop, or list; a judgment of another reason on it does not stop the
+/// edit (API-upgrade-drops-unchanged-template-tables).
 ///
 /// Where `readable`, the reading of `config`, reads the text and not the edited one, nothing is
 /// edited, and one judgment on `nuc.toml` names the checks to edit by hand.
@@ -357,12 +365,12 @@ pub fn declared(
     let earlier = |judgment: &Finding| {
         judgment.rule == FILE.id
             && judgment.file == TOML
-            && judgment.reason != CHECK
-            && judgment.reason != MODE
+            && judgment.reason == BOTH
+            && judgment.line.is_none()
     };
     if plan.judgments.iter().any(earlier) {
-        if !checks.edited.is_empty() {
-            let named: Vec<String> = checks.edited.iter().map(|l| format!("'{l}'")).collect();
+        if !checks.touched.is_empty() {
+            let named: Vec<String> = checks.touched.iter().map(|l| format!("'{l}'")).collect();
             let sentence = format!(
                 "; the release deletes files its checks name, which nuc upgrade left as they \
                  are: {}",
@@ -458,7 +466,7 @@ mod tests {
 
     const HEAD: &str = "minimum = \"0.16.0\"\nrules = []\n";
 
-    /// Verifies: API-upgrade-deletes-the-budget-list
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]
     fn a_deleted_argument_is_dropped_with_its_comma() {
         let text = format!(
@@ -510,7 +518,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-upgrade-deletes-the-budget-list
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]
     fn an_interpreter_on_a_deleted_file_is_left_to_the_hand() {
         for run in [
@@ -528,7 +536,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-deletes-the-budget-list
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]
     fn a_deleted_program_drops_its_table_with_its_comments() {
         let text = format!(
@@ -546,7 +554,7 @@ mod tests {
         assert!(checks.judgments[0].message.contains("'Old'"));
     }
 
-    /// Verifies: API-upgrade-deletes-the-budget-list
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]
     fn a_table_it_cannot_edit_is_left_to_the_hand() {
         for (table, paths) in [
@@ -566,7 +574,7 @@ mod tests {
         assert_eq!(drop_deleted(&text, &deleted(&["y"])).text, text);
     }
 
-    /// Verifies: API-upgrade-deletes-the-budget-list
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]
     fn a_toml_judged_for_an_earlier_reason_is_left_and_names_the_checks() {
         let text =
@@ -595,7 +603,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-upgrade-deletes-the-budget-list
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]
     fn an_edit_nuc_would_not_read_is_left_to_the_hand() {
         let text = "minimum = \"0.16.0\"\nrules = []\n\n[[check]]\nlabel = \"Lint\"\n\
@@ -616,5 +624,48 @@ mod tests {
             "{}",
             plan.judgments[0].message
         );
+    }
+
+    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    #[test]
+    fn only_a_both_on_the_rest_leaves_the_checks_unedited_and_names_each_it_would_touch() {
+        let text = format!(
+            "{HEAD}\n[[check]]\nlabel = \"Lint\"\nrun = [\"shellcheck\", \"a.sh\"]\n\
+             \n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"a.sh\"]\n"
+        );
+        let edited = format!(
+            "{HEAD}\n[[check]]\nlabel = \"Lint\"\nrun = [\"shellcheck\"]\n\
+             \n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"a.sh\"]\n"
+        );
+        let judged = |reason: &'static str, line: Option<usize>| {
+            let mut plan = Plan::default();
+            plan.changes.insert("a.sh".to_owned(), Change::Delete);
+            plan.judgments.push(Finding {
+                rule: FILE.id,
+                reason,
+                file: TOML.to_owned(),
+                line,
+                message: "judged".to_owned(),
+            });
+            plan
+        };
+        for (reason, line) in [
+            (super::super::BOTH, Some(1)),
+            (super::super::KEPT, None),
+            (super::super::SETUP, None),
+        ] {
+            let mut plan = judged(reason, line);
+            assert_eq!(
+                declared(&mut plan, Some(text.as_bytes()), |_| true).as_deref(),
+                Some(edited.as_bytes()),
+                "{reason}"
+            );
+            assert_eq!(plan.judgments.len(), 2, "{reason}: {:?}", plan.judgments);
+        }
+        let mut plan = judged(super::super::BOTH, None);
+        assert_eq!(declared(&mut plan, Some(text.as_bytes()), |_| true), None);
+        assert_eq!(plan.judgments.len(), 1);
+        let message = &plan.judgments[0].message;
+        assert!(message.ends_with(": 'Lint', 'Bash'"), "{message}");
     }
 }

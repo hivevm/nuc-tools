@@ -17,6 +17,7 @@ pub mod devcontainer_mount_path;
 pub mod devcontainer_nuc;
 pub mod devcontainer_settings;
 pub mod devcontainer_socket;
+pub mod docs_adr_clauses;
 pub mod docs_adr_header;
 pub mod docs_adr_identifiers;
 pub mod docs_adr_index;
@@ -295,6 +296,7 @@ pub const ALL: &[Rule] = &[
     docs_adr_header::RULE,
     docs_adr_supersessions::RULE,
     docs_adr_refs::RULE,
+    docs_adr_clauses::RULE,
     docs_adr_link_targets::RULE,
     docs_links::RULE,
     docs_section_refs::RULE,
@@ -339,14 +341,16 @@ pub const ALL: &[Rule] = &[
 ];
 
 /// The rules of `nuc` that port no bash check of the template, which the table of releases
-/// does not hold: the four rules of the width (API-comment-width-rules-per-kind), and the
-/// rule of the fourth list (SEC-checks-and-gh-spawned-directly §8).
+/// does not hold: the four rules of the width (API-comment-width-rules-per-kind), the
+/// rule of the fourth list (SEC-checks-and-gh-spawned-directly §8), and the rule of the clauses a
+/// citation names (API-clause-citations-name-held-clauses).
 pub const OWN: &[&str] = &[
     comments_width::RULE_ID,
     comments_width::PYTHON_ID,
     comments_width::PROTO_ID,
     comments_width::WORKFLOWS_ID,
     checks_declared::RULE_ID,
+    docs_adr_clauses::RULE_ID,
 ];
 
 /// The rule with the ID, if this `nuc` knows it.

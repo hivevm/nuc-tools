@@ -1,6 +1,6 @@
 //! `nuc remap` on fixture repositories: each case of `test-remap.sh` of template release v0.17.0,
 //! run against the command in its own repository with its map, and the cases of the ADR besides.
-//! Verifies: API-remap-names-its-differences
+//! Verifies: API-remap-moves-base-citations
 //!
 //! The identifiers in the fixtures are assembled at run time, as the self-test assembles them: a
 //! literal one would be a reference that the rules docs/adr-refs and traceability/citations hold
@@ -113,7 +113,7 @@ fn has_line(text: &str, line: &str) -> bool {
 
 /// An ADR moved to a new identifier: a citation, a clause, a link and its file, and a marker; then
 /// a second run of the same map changes nothing, and `--check` finds nothing to move.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_move_rewrites_citations_links_and_markers_and_a_second_run_changes_nothing() {
     let d = repo("move");
@@ -169,7 +169,7 @@ fn a_move_rewrites_citations_links_and_markers_and_a_second_run_changes_nothing(
     assert!(
         has_line(&record, &format!("# {}: a", id("one")))
             && record.contains(&format!("[{}]({}.md)", id("two"), id("two"))),
-        "the record under docs/adr/ is left as it was"
+        "a line of another category than NUC- leaves the record under docs/adr/"
     );
 
     let before = bytes(&d, "README.md");
@@ -192,7 +192,7 @@ fn a_move_rewrites_citations_links_and_markers_and_a_second_run_changes_nothing(
 
 /// `--check` lists what the map would move, changes nothing, and exits 1, before or after the
 /// map; a second map is refused; a reference it would leave is listed beside a move.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn check_lists_the_moves_changes_nothing_and_exits_one() {
     let d = repo("check");
@@ -252,7 +252,7 @@ fn check_lists_the_moves_changes_nothing_and_exits_one() {
 
 /// A clause moved to another ADR: the citation and the file of its link move together, and the
 /// other clauses of the old ADR stay.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_clause_moves_with_the_file_of_its_link_and_another_clause_stays() {
     let d = repo("clause");
@@ -291,7 +291,7 @@ fn a_clause_moves_with_the_file_of_its_link_and_another_clause_stays() {
 
 /// A split: references are left for the hand and listed, but a marker that already names one of
 /// the successors drops the old identifier.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_split_is_left_and_listed_and_a_marker_naming_a_successor_drops_the_old() {
     let d = repo("split");
@@ -339,7 +339,7 @@ fn a_split_is_left_and_listed_and_a_marker_naming_a_successor_drops_the_old() {
 
 /// A marker that already names the successor of a move drops the old identifier too, and the old
 /// one dropped first takes the separator after it.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_marker_that_already_names_the_successor_keeps_it_once() {
     let d = repo("marker");
@@ -380,7 +380,7 @@ fn a_marker_that_already_names_the_successor_keeps_it_once() {
 /// A chain or a cycle among ADR identifiers is refused, with and without `--check`, and so is an
 /// option the command does not read, such as the `--record` the script once had; a refused map
 /// changes nothing.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_chain_a_cycle_and_an_unknown_option_are_refused() {
     let d = repo("chain");
@@ -463,7 +463,7 @@ fn a_chain_a_cycle_and_an_unknown_option_are_refused() {
 /// apart. A refusal prints nothing on stdout and only `remap: ` lines on stderr, and changes
 /// nothing. A move prints `file:line: OLD -> NEW` on stdout, and a reference left follows the line
 /// `remap: references left to rewrite by hand:` on stderr, though the exit says only the move.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn under_check_a_refusal_and_a_move_are_told_apart_by_what_is_printed() {
     let d = repo("apart");
@@ -533,7 +533,7 @@ fn under_check_a_refusal_and_a_move_are_told_apart_by_what_is_printed() {
 
 /// A swap of two criteria: in Markdown, on a marker line, and in an ADR; never in the
 /// specification and never on another line of a file that is not Markdown.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_criteria_swap_moves_them_in_markdown_markers_and_adrs_only() {
     let d = repo("criteria");
@@ -575,7 +575,7 @@ fn a_criteria_swap_moves_them_in_markdown_markers_and_adrs_only() {
 
 /// An ADR with no successor: its references stay and are listed, a link's among them, and the
 /// rest still moves.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_reference_to_an_adr_without_successor_is_listed_and_the_rest_moves() {
     let d = repo("noheir");
@@ -614,7 +614,7 @@ fn a_reference_to_an_adr_without_successor_is_listed_and_the_rest_moves() {
 }
 
 /// A file git ignores is left alone.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn an_ignored_file_is_left_alone() {
     let d = repo("ignored");
@@ -632,7 +632,7 @@ fn an_ignored_file_is_left_alone() {
 
 /// A hook the hooks' blob list pins is another repository's file and is left alone; a hook it
 /// does not pin moves like any other file.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_pinned_hook_is_left_alone_and_an_unpinned_one_moves() {
     let d = repo("pinned");
@@ -665,7 +665,7 @@ fn a_pinned_hook_is_left_alone_and_an_unpinned_one_moves() {
 
 /// A release's map, applied from where the tree ships it: a whole ADR moves, a split is left for
 /// the hand, and the map file itself, which names both, stays as it was.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_map_shipped_in_the_tree_applies_and_stays_as_it_was() {
     let d = repo("shipped");
@@ -709,7 +709,7 @@ fn a_map_shipped_in_the_tree_applies_and_stays_as_it_was() {
 
 /// A file the map does not change keeps its bytes, a binary one and one without a final newline
 /// among them, and a file it changes keeps a missing final newline.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn files_keep_their_bytes_and_a_missing_final_newline() {
     let d = repo("bytes");
@@ -747,7 +747,7 @@ fn files_keep_their_bytes_and_a_missing_final_newline() {
 }
 
 /// An invalid map changes nothing, each kind of bad line refused with exit 1.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn an_invalid_map_exits_one_and_changes_nothing() {
     let d = repo("invalid");
@@ -816,7 +816,7 @@ fn an_invalid_map_exits_one_and_changes_nothing() {
 }
 
 /// Outside a repository the command refuses, with exit 1 and its line.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn outside_a_repository_the_command_refuses() {
     let d = repo("bare");
@@ -838,9 +838,9 @@ fn outside_a_repository_the_command_refuses() {
     assert_eq!(stdout(&output), "");
 }
 
-/// Under `docs/adr/` no ADR identifier or clause moves, but a criterion does; in
-/// `docs/SPECIFICATION.md` no criterion moves, but an identifier does.
-/// Verifies: API-remap-names-its-differences
+/// Under `docs/adr/` a line of another category than `NUC-` moves no ADR identifier or clause, but
+/// a criterion moves; in `docs/SPECIFICATION.md` no criterion moves, but an identifier does.
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn the_record_keeps_its_identifiers_and_the_specification_its_criteria() {
     let d = repo("record");
@@ -880,7 +880,7 @@ fn the_record_keeps_its_identifiers_and_the_specification_its_criteria() {
 
 /// A symbolic link, a file with a NUL byte, and the map file in the tree stay as they were; the
 /// file a link names outside the repository is not written through it.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_link_a_file_with_a_nul_byte_and_the_map_stay() {
     let d = repo("skipped");
@@ -921,7 +921,7 @@ fn a_link_a_file_with_a_nul_byte_and_the_map_stay() {
 
 /// An empty map is refused with exit 1 and its `remap: ` line, and an invalid one prints one
 /// `remap: ` line per bad line.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn an_empty_map_and_each_bad_line_are_refused_by_their_lines() {
     let d = repo("lines");
@@ -953,7 +953,7 @@ fn an_empty_map_and_each_bad_line_are_refused_by_their_lines() {
 
 /// A tree whose `nuc.toml` cannot be read is remapped as any other: the command reads none; and
 /// `--repo` names the repository while the map's path is read from the working directory.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn an_unreadable_nuc_toml_is_remapped_and_repo_names_the_repository() {
     let d = repo("toml");
@@ -980,7 +980,7 @@ fn an_unreadable_nuc_toml_is_remapped_and_repo_names_the_repository() {
 }
 
 /// `--check` names an old identifier it would drop beside its successor.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn check_names_an_identifier_it_would_drop() {
     let d = repo("dropped");
@@ -1006,7 +1006,7 @@ fn check_names_an_identifier_it_would_drop() {
 }
 
 /// `nuc gate` does not run `nuc remap`: no line of the list it prints names it.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn gate_does_not_run_remap() {
     let fixture = gate_fixture("remap-gate", "");
@@ -1018,7 +1018,7 @@ fn gate_does_not_run_remap() {
 
 /// A refusal of the map prints the bytes of its line as the script prints them, a byte no
 /// character encodes among them.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_bad_line_of_the_map_is_printed_as_its_bytes() {
     let d = repo("raw");
@@ -1055,7 +1055,7 @@ fn mode(path: &Path, mode: u32) {
 
 /// A file it cannot write refuses with exit 1 and its line; the file written before it stays
 /// written, and nothing stands on stdout, as for every refusal.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[cfg(unix)]
 #[test]
 fn a_file_it_cannot_write_refuses_and_prints_nothing_on_stdout() {
@@ -1092,7 +1092,7 @@ fn a_file_it_cannot_write_refuses_and_prints_nothing_on_stdout() {
 /// A listed file, a blob list of the hooks, or a map it cannot read refuses with exit 1 and the
 /// line that names it, before any file is written; the script skips the first two and reads the
 /// map as empty.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[cfg(unix)]
 #[test]
 fn a_file_a_blob_list_or_a_map_it_cannot_read_refuses() {
@@ -1132,7 +1132,7 @@ fn a_file_a_blob_list_or_a_map_it_cannot_read_refuses() {
 
 /// A listed path below a directory that is now a symbolic link out of the repository refuses with
 /// exit 1, and the file it leads to stays; the script rewrites that file.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[cfg(unix)]
 #[test]
 fn a_path_out_through_a_linked_directory_refuses() {
@@ -1164,7 +1164,7 @@ fn a_path_out_through_a_linked_directory_refuses() {
 /// A file whose first NUL byte stands past grep's first buffer is skipped all the same, as every
 /// file with a NUL byte is. The NUL stands past 128 KiB, beyond the first buffer of the greps in
 /// use, so the script's `grep -Iq .` reads the file as text where a grep is at hand.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn a_nul_byte_past_the_first_buffer_skips_the_file() {
     let d = repo("late-nul");
@@ -1194,7 +1194,7 @@ fn a_nul_byte_past_the_first_buffer_skips_the_file() {
 
 /// The files changed are printed in the order of their bytes, as `LC_ALL=C` sorts them, whatever
 /// the locale.
-/// Verifies: API-remap-names-its-differences
+/// Verifies: API-remap-moves-base-citations
 #[test]
 fn the_output_is_in_the_order_of_bytes() {
     let d = repo("order");
@@ -1210,4 +1210,234 @@ fn the_output_is_in_the_order_of_bytes() {
         stdout(&output),
         "README.md\nYak.md\n_x.md\na-b.md\na_b.md\nzed.md\n"
     );
+}
+
+/// The identifier `NUC-rule-<word>` of the template's base, assembled as [`id`] assembles its own.
+fn base(word: &str) -> String {
+    format!("{}-rule-{word}", "NUC")
+}
+
+/// A derived tree whose base moved: the base ADR of the successor and the base's blob list, a
+/// project ADR that cites the old base ADR by a clause, its link, and a clause line of the map,
+/// and the index.
+fn moved_base(name: &str) -> Fixture {
+    let d = repo(name);
+    d.write(
+        &format!("docs/adr/{}.md", base("new")),
+        &format!("# {}: n\n\nOnce {} {S}4.\n", base("new"), base("old")),
+    )
+    .write(
+        "docs/adr/NUC.blobs",
+        &format!("{}.md 0123\n{}.md 4567\n", base("new"), base("old")),
+    )
+    .write(
+        &format!("docs/adr/{}.md", id("own")),
+        &format!(
+            "# {}: o\n\nRests on [{} {S}4]({}.md), and on {} {S}2.\n",
+            id("own"),
+            base("old"),
+            base("old"),
+            base("old")
+        ),
+    )
+    .write(
+        "docs/adr/README.md",
+        &format!("| [{}]({}.md) |\n", base("old"), base("old")),
+    );
+    d
+}
+
+/// A map line `NUC-<old> NUC-<new>` moves a citation in a project ADR under `docs/adr/`, the file
+/// of its link, and a clause line of the map, and `--check` prints the line it would move there;
+/// the base, each `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`, stays byte for byte.
+/// Verifies: API-remap-moves-base-citations
+#[test]
+fn a_base_line_moves_a_citation_under_docs_adr_but_not_in_the_base() {
+    let d = moved_base("base-moves");
+    let maps = Outside::new(&d);
+    let own = format!("docs/adr/{}.md", id("own"));
+    let new = format!("docs/adr/{}.md", base("new"));
+    let new_before = bytes(&d, &new);
+    let blobs_before = bytes(&d, "docs/adr/NUC.blobs");
+    let map = maps.map(
+        "map-base",
+        &[
+            &format!("{} {}", base("old"), base("new")),
+            &format!("{}{S}2 {}{S}3", base("old"), base("new")),
+        ],
+    );
+    let output = d.nuc(&["remap", "--check", &map]);
+    let out = stdout(&output);
+    assert_eq!(
+        code(&output),
+        Some(1),
+        "--check finds a move: {}",
+        both(&output)
+    );
+    assert!(
+        has_line(
+            &out,
+            &format!("{own}:3: {} {S}2 -> {} {S}3", base("old"), base("new"))
+        ),
+        "--check prints the move in the project ADR: {out}"
+    );
+    assert!(
+        !out.contains(&format!("{new}:")) && !out.contains("docs/adr/NUC.blobs:"),
+        "--check prints no move in the base: {out}"
+    );
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(
+        read(&d, &own),
+        format!(
+            "# {}: o\n\nRests on [{} {S}4]({}.md), and on {} {S}3.\n",
+            id("own"),
+            base("new"),
+            base("new"),
+            base("new")
+        ),
+        "the citation, the file of its link, and the clause line move"
+    );
+    assert_eq!(
+        read(&d, "docs/adr/README.md"),
+        format!("| [{}]({}.md) |\n", base("new"), base("new")),
+        "the index under docs/adr/ moves too"
+    );
+    assert_eq!(bytes(&d, &new), new_before, "a base ADR stays");
+    assert_eq!(
+        bytes(&d, "docs/adr/NUC.blobs"),
+        blobs_before,
+        "the base's blob list stays"
+    );
+    assert!(
+        read(&d, &format!("docs/adr/{}.md", id("one"))).contains(&format!(
+            "See [{}]({}.md).",
+            id("two"),
+            id("two")
+        )),
+        "the rest of the record stays"
+    );
+}
+
+/// A map line `NUC-<old> <new>` whose new file the tree lacks moves nothing under `docs/adr/`,
+/// but still moves outside it.
+/// Verifies: API-remap-moves-base-citations
+#[test]
+fn a_base_line_without_the_new_file_moves_nothing_under_docs_adr() {
+    let d = moved_base("base-lacks");
+    let maps = Outside::new(&d);
+    d.write("README.md", &format!("See {}.\n", base("old")));
+    let own = format!("docs/adr/{}.md", id("own"));
+    let own_before = bytes(&d, &own);
+    let index_before = bytes(&d, "docs/adr/README.md");
+    let map = maps.map("map-lacks", &[&format!("{} {}", base("old"), id("absent"))]);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(stdout(&output), "README.md\n");
+    assert_eq!(read(&d, "README.md"), format!("See {}.\n", id("absent")));
+    assert_eq!(bytes(&d, &own), own_before, "the project ADR stays");
+    assert_eq!(
+        bytes(&d, "docs/adr/README.md"),
+        index_before,
+        "the index stays"
+    );
+}
+
+/// A field that starts with `#` ends the map line: `OLD NEW # why` moves `OLD` to `NEW`, as
+/// `OLD NEW #why` does, and a third field without `#` is still a split.
+/// Verifies: API-remap-moves-base-citations
+#[test]
+fn a_comment_ends_a_map_line_and_a_third_field_is_still_a_split() {
+    let d = repo("comment");
+    let maps = Outside::new(&d);
+    d.write(
+        "README.md",
+        &format!("See {} and {}.\n", id("one"), id("two")),
+    );
+    let map = maps.map(
+        "map-comment",
+        &[
+            "# a whole line of comment",
+            &format!(
+                "{} {}      # why, with {} in it",
+                id("one"),
+                id("four"),
+                id("five")
+            ),
+            &format!("{} {} #why", id("two"), id("six")),
+        ],
+    );
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(
+        code(&output),
+        Some(0),
+        "the commented lines apply: {}",
+        both(&output)
+    );
+    assert_eq!(
+        read(&d, "README.md"),
+        format!("See {} and {}.\n", id("four"), id("six"))
+    );
+    let map = maps.map(
+        "map-split",
+        &[&format!("{} {} {}", id("four"), id("seven"), id("eight"))],
+    );
+    let output = d.nuc(&["remap", &map]);
+    let out = both(&output);
+    assert_eq!(code(&output), Some(2), "a third field is a split: {out}");
+    assert!(
+        out.contains(&format!(
+            "README.md:1: {} is split into {} {}",
+            id("four"),
+            id("seven"),
+            id("eight")
+        )),
+        "{out}"
+    );
+}
+
+/// A map line `NUC-<old> -`, which names no new identifier, and a split whose new files the tree
+/// holds, each list a citation in a project ADR under `docs/adr/` for the hand and exit 2; the
+/// base stays byte for byte and is not listed.
+/// Verifies: API-remap-moves-base-citations
+#[test]
+fn a_base_line_without_successor_or_split_lists_a_citation_under_docs_adr() {
+    let own = format!("docs/adr/{}.md", id("own"));
+    let new = format!("docs/adr/{}.md", base("new"));
+    for (name, line, listed) in [
+        (
+            "base-none",
+            format!("{} -", base("old")),
+            format!("{own}:3: {} has no successor", base("old")),
+        ),
+        (
+            "base-split",
+            format!("{} {} {}", base("old"), base("new"), id("one")),
+            format!(
+                "{own}:3: {} is split into {} {}",
+                base("old"),
+                base("new"),
+                id("one")
+            ),
+        ),
+    ] {
+        let d = moved_base(name);
+        let maps = Outside::new(&d);
+        let own_before = bytes(&d, &own);
+        let new_before = bytes(&d, &new);
+        let map = maps.map(&format!("map-{name}"), &[&line]);
+        let output = d.nuc(&["remap", &map]);
+        let out = both(&output);
+        assert_eq!(code(&output), Some(2), "{name}: references are left: {out}");
+        assert!(
+            out.contains(&listed),
+            "{name}: the citation is listed: {out}"
+        );
+        assert!(
+            !out.contains(&format!("{new}:")) && !out.contains("docs/adr/NUC.blobs:"),
+            "{name}: nothing of the base is listed: {out}"
+        );
+        assert_eq!(bytes(&d, &own), own_before, "{name}: the project ADR stays");
+        assert_eq!(bytes(&d, &new), new_before, "{name}: the base ADR stays");
+    }
 }
