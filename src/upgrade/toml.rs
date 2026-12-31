@@ -759,9 +759,8 @@ mod tests {
         let head = toml("1.0.0", &["a/x"], &check("", "Lint", "shellcheck-0.10"));
         let out = merged(&old, &new, &head);
         assert_eq!(out.text, head);
-        let [judgment] = out.judgments.as_slice() else {
-            panic!("{:?}", out.judgments)
-        };
+        assert_eq!(out.judgments.len(), 1, "{:?}", out.judgments);
+        let judgment = &out.judgments[0];
         assert_eq!((judgment.reason, judgment.line), (super::super::KEPT, None));
         assert!(judgment.message.contains("'Lint'"), "{}", judgment.message);
     }

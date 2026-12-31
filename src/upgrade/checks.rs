@@ -667,10 +667,7 @@ mod tests {
         let mut plan = judged(super::super::BOTH, None);
         assert_eq!(declared(&mut plan, Some(text.as_bytes()), |_| true), None);
         assert_eq!(plan.judgments.len(), 1);
-        assert!(
-            plan.judgments[0].message.ends_with(": 'Lint', 'Bash'"),
-            "{}",
-            plan.judgments[0].message
-        );
+        let message = &plan.judgments[0].message;
+        assert!(message.ends_with(": 'Lint', 'Bash'"), "{message}");
     }
 }
