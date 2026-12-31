@@ -326,7 +326,8 @@ fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, Strin
 /// moved to its successor where the tree holds the successor's file, by a test of existence
 /// (API-citations-follow-the-clause-home §7). A `NUC-` ADR of a moved clause is read through the
 /// tree, inside it (Q-12), only for a message that cites it, and once per run; a file that cannot
-/// be read counts as holding the clause.
+/// be read counts as holding the clause. A file outside the tree counts as held too; today the
+/// budget rules refuse such a file before a citation is moved.
 fn cited(
     tree: &Tree,
     run: Result<(Vec<Finding>, Vec<String>), String>,

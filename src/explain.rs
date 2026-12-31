@@ -476,6 +476,18 @@ mod tests {
         assert!(holds_clause(&bytes, row));
     }
 
+    /// The copy of the template's budget ADR that this repository carries, that of v0.18.0, holds
+    /// each moved clause by the title its row names. A take-up that drops the clause from that copy
+    /// fails this case, and so moves it to the release that still holds the clause.
+    /// Verifies: API-citations-follow-the-clause-home §5
+    #[test]
+    fn the_template_copy_holds_each_moved_clause_by_its_title() {
+        let copy = include_bytes!("../docs/adr/NUC-rule-text-is-budgeted.md");
+        for row in MOVED.iter().filter(|row| row.adr == crate::budget::ADR) {
+            assert!(holds_clause(copy, row), "{}", row.title);
+        }
+    }
+
     /// A citation of a moved clause, and the identifier of an ADR moved whole between parentheses,
     /// move to the home only where the base list is a file and the clause is not held; every other
     /// occurrence stays: an item path, a longer identifier, another clause, and a quote.
