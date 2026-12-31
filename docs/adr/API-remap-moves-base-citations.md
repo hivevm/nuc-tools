@@ -61,8 +61,9 @@ on hivevm/nuc#211 what that rule leaves:
   line `NUC-hooks-run-nuc NUC-hooks-and-index-run-nuc`. The notes said that `nuc remap` moves the
   citations.
 - With that map, `nuc remap` exited 0 and printed nothing. Two `OPS-` ADRs of the project still
-  cited `[NUC-hooks-run-nuc §4](NUC-hooks-run-nuc.md)`. So `docs/adr-refs:unmatched` and
-  `docs/links:broken` failed four times after the take-up deleted the old file.
+  cited `[NUC-hooks-and-index-run-nuc §4](NUC-hooks-and-index-run-nuc.md)`. So
+  `docs/adr-refs:unmatched` and `docs/links:broken` failed four times after the take-up deleted
+  the old file.
 - The same map moved the same citation in a file under `docs/` outside `docs/adr/`.
 - A map line of the notes that carries a comment after its two identifiers was refused as no
   `OLD NEW` (`src/remap.rs`). The notes write such comments.
