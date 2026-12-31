@@ -1,6 +1,6 @@
 # API-inactive-adr-fields-unread: `docs/adr-supersessions` does not read the `Extends:` and `Narrows:` fields of a superseded or rejected ADR
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `docs/adr-supersessions` in `src/rules/docs_adr_supersessions.rs`, where it reads the `Extends:` and `Narrows:` fields, the reading of an inactive status in `src/adr.rs`, its `decides` and its explain text, and its tests in `tests/check.rs`

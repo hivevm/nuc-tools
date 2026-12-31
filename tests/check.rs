@@ -4907,11 +4907,17 @@ fn adr_supersessions_does_not_read_the_fields_of_a_superseded_or_rejected_adr() 
             assert_eq!(code(&output), Some(1), "{status}");
         }
     }
-    // The explain text names the skip. The `decides` names this ADR from its acceptance on, since
-    // every entry of a `decides` names an accepted ADR.
+    // The rule decides by this ADR, and its explain text names the skip.
     let output = fields_of("inactive-fields-explain", "🟢 accepted", "")
         .nuc(&["explain", "docs/adr-supersessions"]);
     let out = stdout(&output);
+    let rule = nuc::explain::all()
+        .into_iter()
+        .find(|d| d.id == "docs/adr-supersessions");
+    assert!(
+        rule.is_some_and(|rule| rule.decides.contains(&"API-inactive-adr-fields-unread")),
+        "decides"
+    );
     assert!(
         out.contains(
             "The Extends and Narrows fields of an ADR whose status holds ⚪ or 🔴 are not read."

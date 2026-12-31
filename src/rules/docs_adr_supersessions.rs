@@ -36,6 +36,7 @@ pub const RULE: Rule = Rule {
         "NUC-base-is-fixed §1",
         "NUC-base-is-fixed §2",
         "NUC-base-is-fixed §3",
+        "API-inactive-adr-fields-unread",
     ],
     reads: &[Input::Adr],
     since: EARLIEST,
