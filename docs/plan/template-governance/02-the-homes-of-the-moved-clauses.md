@@ -14,8 +14,10 @@ repository under the governance ADR of ticket 01:
   NUC-decisions-are-proposed-then-accepted, the template's correction in place;
 - NUC-template-bash-moves-into-nuc, with the release past which it goes.
 
-Each ADR names the `NUC-` clauses it holds by identifier, number, and bold title. Ticket 04 builds
-its table of moved clauses from these names.
+Each ADR takes the identifier that OPS-nuc-tools-governs-the-template §1 gives it, word for word:
+that ADR is accepted, so its table keeps its code spans and no slug changes. Each ADR names the
+`NUC-` clauses it holds by identifier, number, and bold title. Ticket 04 builds its table of moved
+clauses from these names.
 
 ## Acceptance criteria
 
