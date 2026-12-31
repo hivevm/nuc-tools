@@ -506,3 +506,191 @@ fn a_correction_with_its_lines_of_the_moved_budget_is_not_listed() {
     fake.objects.insert(format!("{MID}:scripts/check-all.sh"));
     assert!(listed(&mut fake));
 }
+
+/// A branch whose first commit, MID, is the template's removal of its accepted `NUC-` ADR
+/// `docs/adr/NUC-r.md` with the ADR's line of `scripts/budget.txt`: the file is gone from the
+/// commit's tree, and its Status line at the parent holds 🟢.
+fn removal() -> Fake {
+    const GONE: &str = "docs/adr/NUC-r.md";
+    let mut fake = branch();
+    fake.patches.insert(
+        MID.to_owned(),
+        format!(
+            "diff --git a/{GONE} b/{GONE}\ndeleted file mode 100644\nindex 1234567..0000000\n\
+             --- a/{GONE}\n+++ /dev/null\n@@ -1,3 +0,0 @@\n-# T\n-\n-- **Status:** 🟢 accepted\n"
+        ),
+    );
+    fake.patches.insert(
+        format!("{MID} scripts/budget.txt"),
+        format!("diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -3 +2,0 @@\n-7 {GONE}\n"),
+    );
+    fake.outside
+        .insert(MID.to_owned(), vec!["scripts/budget.txt".to_owned()]);
+    fake.objects.insert(format!("{MID}:TEMPLATE-SETUP.md"));
+    fake.files.insert(
+        (format!("{MID}~1"), GONE.to_owned()),
+        "# T\n\n- **Status:** 🟢 accepted\n".to_owned(),
+    );
+    fake
+}
+
+/// The removal of `removal`, beside the correction of the accepted `NUC-` ADR
+/// `docs/adr/NUC-a.md` and its line of the budget.
+fn removal_beside_a_correction() -> Fake {
+    const KEPT: &str = "docs/adr/NUC-a.md";
+    let mut fake = removal();
+    fake.patches
+        .get_mut(MID)
+        .expect("the patch")
+        .push_str(&format!(
+            "diff --git a/{KEPT} b/{KEPT}\n--- a/{KEPT}\n+++ b/{KEPT}\n@@ -9 +9 @@\n-old\n+new\n"
+        ));
+    fake.patches
+        .get_mut(&format!("{MID} scripts/budget.txt"))
+        .expect("the patch")
+        .push_str(&format!("@@ -1 +1 @@\n-1 {KEPT}\n+22 {KEPT}\n"));
+    for rev in [format!("{MID}~1"), MID.to_owned()] {
+        fake.files.insert(
+            (rev, KEPT.to_owned()),
+            "# T\n\n- **Status:** 🟢 accepted\n".to_owned(),
+        );
+    }
+    fake
+}
+
+/// The patch of `scripts/budget.txt` that the removal's commit makes.
+fn budget(fake: &mut Fake) -> &mut String {
+    fake.patches
+        .get_mut(&format!("{MID} scripts/budget.txt"))
+        .expect("the patch")
+}
+
+fn mixed_listed(fake: &mut Fake) -> bool {
+    run(fake).contains("mixing ADR text")
+}
+
+/// The template's removal of an accepted `NUC-` ADR with its line of the budget is a correction,
+/// alone or beside the correction of a kept `NUC-` ADR, and mixes nothing: its report is the one of
+/// a branch without the commit.
+/// Verifies: API-review-binding-passes-adr-removal
+#[test]
+fn the_template_s_removal_of_an_accepted_nuc_adr_with_its_budget_line_is_not_listed() {
+    assert_eq!(
+        run(&mut removal()),
+        "Review binding sensor: 2 commits since aaaaaaa, bound only by a hand-off commit with the \
+         trailers Reviewed-tree and Reviewed-base (AGENTS.md, section 5).\n"
+    );
+    assert!(!mixed_listed(&mut removal_beside_a_correction()));
+    // From v0.16.0 on, the list moved to `docs/budget.txt`, on a tree held to it.
+    let mut fake = removal();
+    let patch = fake
+        .patches
+        .remove(&format!("{MID} scripts/budget.txt"))
+        .expect("the patch");
+    fake.patches.insert(format!("{MID} docs/budget.txt"), patch);
+    fake.outside
+        .insert(MID.to_owned(), vec!["docs/budget.txt".to_owned()]);
+    fake.files.insert(
+        (MID.to_owned(), "README.md".to_owned()),
+        "# T\n\n- **Template release:** unreleased\n".to_owned(),
+    );
+    assert!(!mixed_listed(&mut fake));
+}
+
+/// A removal that is no correction stays listed, as before: each condition that fails leaves the
+/// commit listed.
+/// Verifies: API-review-binding-passes-adr-removal
+#[test]
+fn a_removal_that_is_no_correction_is_listed() {
+    const GONE: &str = "docs/adr/NUC-r.md";
+    type Change = fn(&mut Fake);
+    let broken: [(&str, Change); 8] = [
+        (
+            "a budget patch that deletes no line of the removed ADR",
+            |f| {
+                let patch = budget(f);
+                *patch = patch.replace(&format!("-7 {GONE}\n"), "");
+            },
+        ),
+        ("a budget patch that deletes its line and adds one", |f| {
+            budget(f).push_str(&format!("@@ -9,0 +9 @@\n+8 {GONE}\n"));
+        }),
+        ("an ADR proposed at the parent", |f| {
+            f.files.insert(
+                (format!("{MID}~1"), GONE.to_owned()),
+                "# T\n\n- **Status:** 🟡 proposed\n".to_owned(),
+            );
+        }),
+        ("an ADR without a file at the parent", |f| {
+            f.files.remove(&(format!("{MID}~1"), GONE.to_owned()));
+        }),
+        ("a project's tree", |f| f.objects.clear()),
+        ("a path beside the budget", |f| {
+            f.outside
+                .get_mut(MID)
+                .expect("the commit")
+                .push("x.sh".to_owned());
+        }),
+        ("a NUC- file the commit empties but keeps", |f| {
+            f.files
+                .insert((MID.to_owned(), GONE.to_owned()), String::new());
+            f.objects.insert(format!("{MID}:{GONE}"));
+        }),
+        (
+            "a NUC- path the commit turns into another kind of entry",
+            |f| {
+                f.objects.insert(format!("{MID}:{GONE}"));
+            },
+        ),
+    ];
+    for (what, change) in broken {
+        let mut fake = removal();
+        change(&mut fake);
+        assert!(mixed_listed(&mut fake), "{what}");
+    }
+    // Beside a kept correction, the removal's own line is still asked for.
+    let mut fake = removal_beside_a_correction();
+    let patch = budget(&mut fake);
+    *patch = patch.replace(&format!("-7 {GONE}\n"), "");
+    assert!(
+        mixed_listed(&mut fake),
+        "beside a correction, without its line"
+    );
+    // An ADR of another category, such as `API-`, removed with its line.
+    let mut fake = removal();
+    for patch in fake.patches.values_mut() {
+        *patch = patch.replace("NUC-r", "API-r");
+    }
+    let text = fake
+        .files
+        .remove(&(format!("{MID}~1"), GONE.to_owned()))
+        .expect("the file");
+    fake.files
+        .insert((format!("{MID}~1"), "docs/adr/API-r.md".to_owned()), text);
+    assert!(mixed_listed(&mut fake), "an API- ADR");
+}
+
+/// Of two mixed commits, the one a removal that passes leaves the list: `<n>` falls by one, and
+/// the first headline's `<k>` keeps its value, since a mixed commit is still listed. Where the
+/// removal is the last, the headline of the mixed commits goes and `<k>` falls with it.
+/// Verifies: API-review-binding-passes-adr-removal
+#[test]
+fn a_passed_removal_lowers_the_count_of_mixed_commits_and_keeps_the_findings_below() {
+    let mut fake = removal();
+    fake.patches.insert(
+        HEAD.to_owned(),
+        "diff --git a/docs/adr/FIX-a.md b/docs/adr/FIX-a.md\n@@ -9 +9 @@\n-old\n+new\n".to_owned(),
+    );
+    fake.outside
+        .insert(HEAD.to_owned(), vec!["x.py".to_owned()]);
+    fake.subjects
+        .insert(HEAD.to_owned(), "ccccccc implement".to_owned());
+    assert_eq!(
+        run(&mut fake),
+        "Review binding sensor: 2 commits since aaaaaaa, bound only by a hand-off commit with the \
+         trailers Reviewed-tree and Reviewed-base (AGENTS.md, section 5); 1 finding below.\n\
+         Review binding sensor: 1 commit mixing ADR text with other paths, which \
+         NUC-decisions-are-proposed-then-accepted §4 keeps in commits apart:\n  - ccccccc \
+         implement: changes the text of docs/adr/FIX-a.md together with x.py\n"
+    );
+}
