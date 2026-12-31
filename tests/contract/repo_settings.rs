@@ -176,10 +176,10 @@ fn calls(fixture: &Fixture) -> Vec<Vec<String>> {
 }
 
 /// The script's expressions for `--jq`, in its order, read from the copy this repository carries
-/// of the template's `.github/scripts/sensor-repo-settings.sh` of v0.18.0.
+/// of the template's `.github/scripts/sensor-repo-settings.sh` of v0.18.0, which v0.19.0 deletes.
 fn script_expressions() -> Vec<String> {
     let script = std::fs::read_to_string(
-        support::sources::root().join(".github/scripts/sensor-repo-settings.sh"),
+        support::sources::root().join("tests/support/sensor-repo-settings.v0-18-0"),
     )
     .expect("the template's script is readable");
     assert!(
