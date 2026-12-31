@@ -139,7 +139,9 @@ golden path and the test pattern an agent copies from are named here.
   `docs/budget.txt` (`budget::LIST`) and of the words of the rule text in `src/budget.rs`. They
   hold the template's tree alone: where `TEMPLATE-SETUP.md` is gone, the shell reads neither the
   list nor an item for them, and both report nothing
-  ([API-budget-silent-on-derived-trees](adr/API-budget-silent-on-derived-trees.md)). The
+  ([API-budget-silent-on-derived-trees](adr/API-budget-silent-on-derived-trees.md)).
+  release-notes reads the list through git on every tree, by `budget::lines`, for its release sum
+  ([API-release-notes-sum-the-budget](adr/API-release-notes-sum-the-budget.md)). The
   rules of the GitHub adapter's check,
   `github/check-lists`, `github/template-identity`, and `github/opens-no-issue`, read the GitHub
   side of what the documentation rules `docs/check-lists`, `docs/template-identity`, and
@@ -285,8 +287,8 @@ golden path and the test pattern an agent copies from are named here.
   2.45.0 on, and an older git runs only on a repository that names no promisor remote; every call
   also turns off each hook the configuration defines by `hook.<name>.command`, which a git from
   2.54.0 on runs whatever `core.hooksPath` says (Q-7);
-  `git::blob_at` reads a blob at a revision, telling a path the commit lacks from an object a
-  partial clone lacks, which is not decided
+  `git::blob_at` reads a blob at a revision, and `git::file_at` one of a regular file alone,
+  telling a path the commit lacks from an object a partial clone lacks, which is not decided
   ([SEC-git-transport-on-users-route](adr/SEC-git-transport-on-users-route.md)); and
   `git::diff` starts every diff, `diff-tree`, and `log -G` with `--no-ext-diff` and
   `--no-textconv`
