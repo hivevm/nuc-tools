@@ -13540,6 +13540,53 @@ const NUC_DECIDES: &str = include_str!("contract.nuc-decides");
 /// Verifies: API-command-line-explains-clauses
 #[test]
 fn each_rule_a_nuc_adr_names_decides_that_adr() {
+    let dir = support::sources::root().join("docs/adr");
+    let mut adrs: Vec<(String, String)> = std::fs::read_dir(&dir)
+        .expect("docs/adr/ lists")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .into_string()
+                .expect("UTF-8")
+        })
+        .filter(|name| name.starts_with("NUC-") && name.ends_with(".md"))
+        .map(|name| {
+            let text = std::fs::read_to_string(dir.join(&name)).expect("the ADR reads");
+            (name.trim_end_matches(".md").to_owned(), text)
+        })
+        .collect();
+    adrs.sort();
+    let (missing, held) = undecided_namings(&adrs);
+    assert!(held > 0, "no rule named by a NUC- ADR in docs/adr/");
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
+/// The same on the `NUC-` ADRs of template release v0.19.0, the copy of its tag, which this
+/// repository takes up after nuc 0.16.11: its NUC-main-only-via-pr names `nuc sense
+/// repo-settings` in its Applies to, where v0.18.0 named the script of the template.
+/// Verifies: API-command-line-explains-clauses
+#[test]
+fn each_rule_a_nuc_adr_of_v0_19_0_names_decides_that_adr() {
+    let adrs: Vec<(String, String)> = support::template::entries()
+        .into_iter()
+        .filter_map(|entry| {
+            let name = entry.path.strip_prefix("docs/adr/")?;
+            let id = name
+                .strip_suffix(".md")
+                .filter(|id| id.starts_with("NUC-"))?;
+            Some((id.to_owned(), entry.text))
+        })
+        .collect();
+    let (missing, held) = undecided_namings(&adrs);
+    assert!(held > 0, "no rule named by a NUC- ADR of v0.19.0");
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
+}
+
+/// Each rule and sensor that a `NUC-` ADR of `adrs`, each its identifier and its text, names
+/// where its `decides` lacks the ADR, but the pairs `contract.nuc-decides` excepts, and how many
+/// namings were held.
+fn undecided_namings(adrs: &[(String, String)]) -> (Vec<String>, usize) {
     let span = regex::Regex::new(r"`([a-z0-9-]+/[a-z0-9-]+)`").expect("pattern");
     // `the rules docs/adr-` or `the rules devcontainer/` names each rule the span starts.
     let prefix = regex::Regex::new(r"rules `([a-z0-9-]+/(?:[a-z0-9-]*-)?)`").expect("pattern");
@@ -13556,23 +13603,9 @@ fn each_rule_a_nuc_adr_names_decides_that_adr() {
         })
         .collect();
     let deciders = nuc::explain::all();
-    let dir = support::sources::root().join("docs/adr");
-    let mut adrs: Vec<_> = std::fs::read_dir(&dir)
-        .expect("docs/adr/ lists")
-        .map(|entry| {
-            entry
-                .expect("an entry")
-                .file_name()
-                .into_string()
-                .expect("UTF-8")
-        })
-        .filter(|name| name.starts_with("NUC-") && name.ends_with(".md"))
-        .collect();
-    adrs.sort();
     let (mut missing, mut held) = (Vec::new(), 0);
-    for name in &adrs {
-        let text = std::fs::read_to_string(dir.join(name)).expect("the ADR reads");
-        let id = name.trim_end_matches(".md");
+    for (id, text) in adrs {
+        let id = id.as_str();
         let status = text.lines().find(|l| l.starts_with("- **Status:**"));
         if status.and_then(|l| l.split_whitespace().last()) != Some("accepted") {
             continue;
@@ -13624,8 +13657,7 @@ fn each_rule_a_nuc_adr_names_decides_that_adr() {
     }
     missing.sort();
     missing.dedup();
-    assert!(held > 0, "no rule named by a NUC- ADR in docs/adr/");
-    assert!(missing.is_empty(), "{}", missing.join("\n"));
+    (missing, held)
 }
 
 /// An ADR that only a sensor decides lists that sensor, and its clause does too, instead of exiting
