@@ -166,9 +166,13 @@ v0.17.0, move `NUC-` citations in accepted ADRs too, list what it leaves, and na
      `NEW` is `-` alone. Its `<section>` is one of the seven anchors of the headings of
      `docs/adr/template.md`: `context`, `decision`, `latitude`, `alternatives-considered`,
      `sources--prior-art`, `consequences`, and `enforcement`;
-   - a section line whose identifier no other line of the map moves whole is refused, with the line
-     `remap: map line <n>: '<CAT>-<slug>#<section>' marks a section of an ADR no line moves whole`.
-     So is a section line with another `NEW`, or another section;
+   - a section line is refused where no other line of the map moves its ADR whole to one
+     identifier. A line `-` and a split move no ADR whole. The refusal reads
+     `remap: map line <n>: '<CAT>-<slug>#<section>' marks a section of an ADR no line moves whole`;
+   - a section line with another `NEW` is refused with the line
+     `remap: map line <n>: '<CAT>-<slug>#<section>' maps a section, which only '-' follows`;
+   - a section line with another section is refused with the line
+     `remap: map line <n>: '<section>' is no section of an ADR`;
    - the map's path is read from the working directory, before the command moves to the top of
      the repository.
 4. **What it rewrites.** The command reads the repository `--repo` names, else the repository of
@@ -185,7 +189,8 @@ v0.17.0, move `NUC-` citations in accepted ADRs too, list what it leaves, and na
      file `docs/adr/<ID>.md` of its new identifier. This holds in every file, under `docs/adr/` and
      outside it.
      - A line whose new identifier has no such file is left, as a line `-` is left. It moves
-       nothing, and each of its citations is listed as left.
+       nothing. Its citations are listed as left only where the line would otherwise move. These
+       are the files outside `docs/adr/`, and an accepted project ADR and its row of the index.
      - A split is left already, and a line `-` names no new identifier.
      - A line whose old identifier is of another category moves as before. Its map is the
        project's own, whose new ADRs the project writes.
@@ -199,8 +204,11 @@ v0.17.0, move `NUC-` citations in accepted ADRs too, list what it leaves, and na
        `Consequences`, and `Enforcement`, in that case.
      - A name read on the line stands for its anchor of clause 3.
      - A citation with a clause after it, such as `<CAT>-<slug> §4`, is no citation of a section.
+     - A citation stands for each section named on its line. It stays where any of them is marked.
+       It is listed once per section.
    - Under `docs/adr/`, a map line moves an ADR identifier or clause only where two things hold.
-     Its old identifier is of the category `NUC-`. The tree holds the file of each new identifier.
+     Its old identifier is of the category `NUC-`. The bullet on the file of its new identifier
+     lets it move.
    - Such a line moves only in a project ADR whose status is accepted, and in the row of the
      index that names that ADR.
    - Every other file and row under `docs/adr/` keeps its identifiers and clauses. These are the
@@ -231,6 +239,8 @@ v0.17.0, move `NUC-` citations in accepted ADRs too, list what it leaves, and na
    - with `--check`, no closing line, since each move stands on stdout;
    - each refusal as one or more lines starting `remap: ` on stderr, an invalid map one per bad
      line, and nothing on stdout. A refusal prints no closing line;
+   - stderr holds its lists in this order: the references left, then the citations of a section to
+     read, then the closing line;
    - a run may meet no missing home, no section line, and no citation of a section. Its stdout and
      its references left then keep the bytes of `nuc` 0.16.13. Its stderr differs by the closing
      line alone.
@@ -492,6 +502,12 @@ this ADR by its identifier in a `Verifies:` marker.
   prints no closing line.
 - The cases of `test-remap.sh` of template release v0.17.0 keep stdout and their exit. Their
   stderr differs by the closing line alone.
+- Two existing tests change, each for its clause:
+  - `a_base_line_without_the_new_file_moves_nothing_under_docs_adr` asserts a move outside
+    `docs/adr/` to an identifier without a file, exit 0. By clause 4 the line is left there too,
+    listed, and the run exits 2;
+  - `a_move_rewrites_citations_links_and_markers_and_a_second_run_changes_nothing` asserts that a
+    second run prints nothing. By clause 5 it prints `remap: nothing to move` on stderr.
 - A contract test asserts that a map line `OLD NEW # why` moves `OLD` to `NEW`, and that a third
   field without `#` is still a split.
 - The cases of `test-remap.sh` of template release v0.17.0 map no `NUC-` identifier, so none of

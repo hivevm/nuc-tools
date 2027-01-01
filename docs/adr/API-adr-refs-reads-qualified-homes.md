@@ -92,14 +92,16 @@ home, and a reference qualified by hivevm/nuc-tools anywhere.
    passes where `docs/adr/<home>.md` is an ADR file of the tree.
    - It passes in every text file the rule reads, with or without a clause after it.
    - Where the tree lacks the home's file, the reference fails `unmatched` as before, byte for byte.
-   - A qualified reference is a reference followed on its line by the bytes ` of hivevm/nuc-tools`.
-     The clause of the reference, where it has one, stands between the two, as in
-     `OPS-template-corrects-in-place §2 of hivevm/nuc-tools`.
+   - A qualified reference is a reference, with its clause where it has one, directly followed by
+     the bytes ` of hivevm/nuc-tools`. One backtick may stand between the two, as a code span ends.
+     The forms are `OPS-template-corrects-in-place §2 of hivevm/nuc-tools` and
+     ``` `OPS-template-corrects-in-place §2` of hivevm/nuc-tools ```.
+   - The byte after the qualifier is none, or none of a letter, a digit, `_`, `-`, and `/`. So a
+     `.` or a `)` after it ends it.
    - A qualified reference that matches no ADR file passes, in every text file the rule reads, of
      any category. A qualified reference that matches an ADR file decides as before.
-   - The qualifier is these bytes alone: one space, `of`, one space, and `hivevm/nuc-tools`. A word
-     that follows it, such as `/` or `-x`, makes it no qualifier. Another repository does not
-     qualify a reference.
+   - The qualifier is these bytes alone: one space, `of`, one space, and `hivevm/nuc-tools`.
+     Another repository does not qualify a reference.
    - Every other reference, and every other reason of the rule, decides as before.
 4. **The trees.** A derived tree of any release holds no `OPS-` home, so each of its mentions
    decides as before (Q-6). No fixture of the copied tables or of the contract tests holds one
@@ -207,6 +209,8 @@ The cases of `docs/adr-refs` in `tests/check.rs` must cite this ADR with
 - that `nuc explain docs/adr-refs` names both passes;
 - that a derived tree without `OPS-` files passes a shell comment
   `# OPS-template-corrects-in-place §2 of hivevm/nuc-tools`, and the same without the clause;
+- that the same comment with the reference in backticks passes, and so does a qualifier followed
+  by `.` at the end of a sentence;
 - that the same citation without the qualifier fails `unmatched`, byte for byte as nuc 0.16.13;
 - that a qualified reference in a Markdown file passes, outside a code span;
 - that `of hivevm/other` and `of hivevm/nuc-tools-x` qualify no reference;

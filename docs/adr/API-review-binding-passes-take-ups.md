@@ -32,7 +32,7 @@ hand-off of the cut, bd21c2a and de10b75. On 2026-12-31 the template's maintaine
 corrections of the cut, the removals among them. They merged them through hivevm/nuc#208 and
 hivevm/nuc#209. The rebase before the merge made the two commits 57c8982 and 0718483 there.
 Each deletes one `NUC-` file, its line of `docs/adr/NUC.blobs`, and its line of
-`docs/budget.txt`. 0718483 also moves two citations in another `NUC-` ADR. `nuc` 0.16.10
+`docs/budget.txt`. 0718483 also moves two citations in another `NUC-` ADR. `nuc` 0.16.10 still
 lists both under the headline of mixed commits.
 
 This ADR reads clause 1 of OPS-template-corrects-in-place as covering a removal. The removal is
@@ -126,8 +126,10 @@ together with its line of the budget list, and pass a take-up.
 6. **A take-up.** The first bullet of NUC-decisions-are-proposed-then-accepted §4 does not bind a
    take-up of a template release. A commit that would be listed as mixed passes in two cases:
    - **The map.** The commit's message holds a line whose bytes are `ADR map:` alone, as
-     `git log -1 --format=%B` gives it. A normalization and an acceptance that carry the line pass
-     too.
+     `git log -1 --format=%B` gives it. A normalization and an acceptance that carry the line leave
+     the list too. For them, the pass only leaves the sensor's list. The exemption of this clause
+     holds for a take-up alone, and NUC-decisions-are-proposed-then-accepted §4 binds them as
+     before.
    - **The base.** The commit's tree holds no `TEMPLATE-SETUP.md`. Each ADR whose text it changes
      is a file of the base, `docs/adr/NUC-<name>.md`, with a name of letters, digits, `_`, and `-`
      alone. A file it adds, changes, or removes counts alike.

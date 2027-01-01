@@ -471,8 +471,9 @@ project's `HEAD`. Each change it cannot decide is a finding.
   - A file the hooks' blob list pins is not read, nor is a file with a NUL byte or of no UTF-8.
     Nor is a superseded or rejected project ADR, whose text is history.
   - A line names a path where the path stands in it from the root of the tree, whole. The byte
-    before it is none of a letter, a digit, `_`, `-`, `.`, and `/`, or the path follows `./` so
-    placed. The byte after it is none of a letter, a digit, `_`, `-`, and `/`. It is no `.` with a
+    before it is none of a letter, a digit, `_`, `-`, `.`, and `/`, or the line starts with it. A
+    leading `./` before the path counts as such a start, where the byte before the `./` holds the
+    same. The byte after it is none of a letter, a digit, `_`, `-`, and `/`. It is no `.` with a
     letter or a digit after it either.
   - A code span and a comment count. A path relative to the file's directory, a bare file name, and
     a directory are not read.
@@ -499,8 +500,9 @@ project's `HEAD`. Each change it cannot decide is a finding.
   - `nuc upgrade` writes no index, no ref, and no commit.
 - **Output:**
   - Each judgment is a finding line of
-    [API-command-line-explains-clauses](API-command-line-explains-clauses.md) under one of three
-    rules. `upgrade/citation` has the reason `removed`, and `upgrade/notes` the reason `skipped`.
+    [API-command-line-explains-clauses](API-command-line-explains-clauses.md) under one of five
+    rules: `upgrade/file`, `upgrade/citation`, `upgrade/notes`, `upgrade/pin`, and `upgrade/path`.
+    `upgrade/citation` has the reason `removed`, and `upgrade/notes` the reason `skipped`.
   - Two rules read lines the plan leaves. `upgrade/pin` has the reason `old`, and `upgrade/path`
     the reason `named`.
   - `upgrade/file` has eleven reasons:
@@ -532,6 +534,8 @@ project's `HEAD`. Each change it cannot decide is a finding.
     - A `both` on the `minimum` or on the rest of `nuc.toml` names no such command. The plan writes
       that file with the merged `rules` and `minimum`, which a merge from `HEAD` would undo.
     - `nuc upgrade` runs no merge. The path in the command stands as in the `git diff` before it.
+    - The message says that the command exits with the count of conflicts, and leaves markers in
+      the file for each. An exit of 1 or more is then no failure of git.
   - The rules are explained by `nuc explain`. Their keys join the list kept beside the contract
     test, `upgrade/file:unlinted`, `upgrade/pin:old`, and `upgrade/path:named` among them.
     `nuc.toml` turns none of them on or off.
@@ -701,7 +705,7 @@ None.
 - **Every reference to `hivevm/nuc-tools` read, the tag `@v0` among them** — no pin escapes. But a
   major tag follows each release, and it names no version to compare.
 - **The pin read in every YAML file under `.github/`** — a composite action is read too. But the
-  template pins the Action in its workflows alone, and `nuc sense action-refs` reads the same
+  template references the Action in its workflows alone, and `nuc sense action-refs` reads the same
   files.
 - **The pin compared with the new release's `minimum`** — one value per release. But the project
   may keep a higher `minimum`, which the plan leaves.
@@ -922,8 +926,12 @@ None.
 - Positive: a take-up names the merge of each `both` file, with the old release as its base
   (hivevm/nuc#217). The session runs it, and settles only the hunks that conflict.
 - Positive: a take-up lists an Action pin that CI would refuse (hivevm/nuc#213), a kept library
-  left without a lint (hivevm/nuc#214), and each mention of a deleted path (hivevm/nuc#222, #224).
-  G-4 then holds for them.
+  left without a lint (hivevm/nuc#214), and each mention of a deleted path in an own file
+  (hivevm/nuc#222, #224). G-4 then holds for them.
+- Negative: a mention in the project's copy of a file of the release is not listed, such as a
+  line of `docs/ARCHITECTURE.md` or `.github/CODEOWNERS`. Decision 8 reads only lines outside the
+  template's files. Such a copy is listed only where it is a judgment `both`. Part of the mentions
+  of hivevm/nuc#224 stood there, so the review still reads those files.
 - Negative: the merge command needs git 2.43.0 or later. An older git refuses `--object-id`, and
   the `git diff` stays.
 - Negative: the redirect `> <path>` of the command is the shell's. Windows PowerShell 5.1 writes
@@ -933,7 +941,8 @@ None.
 - Negative: a take-up reads every file of the project once more, for the named paths. The run
   reads them from the trees it already holds.
 - Negative: a pin whose comment lags the SHA, or a SHA without a comment, is not judged. The
-  comment is what the template's pins carry.
+  comment is what a SHA pin of the Action carries, as in hivevm/nuc#213. The template's own
+  reference `@v0` is no pin.
 - Follow-ups: the notes of template release v0.19.0 tell a project to delete the list, for a `nuc`
   older than 0.16.11. The notes of v0.20.0 name the Action pin in the step that updates `nuc`, and
   the stale comment as hand work. A machine-readable map of a re-cut in the template, which would
