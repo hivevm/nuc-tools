@@ -543,10 +543,15 @@ project's `HEAD`. Each change it cannot decide is a finding.
     the blob of `HEAD`, of the old release, and of the new release.
   - The file as the plan leaves it is `HEAD`'s file. For `README.md`, it is the project's README
     with its release line moved, as the item *The release line* moves it.
-  - The judgment is left out where git exits 0 and its output equals the file as the plan leaves
-    it, byte for byte. Only a clean merge that changes nothing in that file is left out.
+  - The judgment is left out where three conditions hold:
+    - git exits 0;
+    - its output equals the file as the plan leaves it, byte for byte;
+    - the new release changed no mode the project's file lacks.
+  - Only a clean merge that changes nothing in that file is left out. A mode the release changed
+    and the project's file lacks is a change the merge does not see, so such a path stays listed.
   - A merge with a conflict keeps the judgment. So does one whose output differs, and any other
     exit of git, as on a binary file or on a git before 2.43.0.
+  - A git ended by a signal refuses the run, as every git call of `nuc upgrade` does.
   - The merge writes no file, no object, no index, and no ref. `nuc` reads its output from git's
     standard output alone.
   - The judgments of `nuc.toml` are never left out. The plan writes that file with the merged
@@ -1178,6 +1183,10 @@ tags under `refs/template/` it must check the following:
   gets no judgment on the lock.
 - A file both sides changed on the same line in two ways gives `upgrade/file:both` with the merge
   command, as before. So does a file whose clean merge differs from the project's.
+- A file whose content the project holds as the new release does, where the release also set the
+  executable bit the project's file lacks, gives `upgrade/file:both`.
+- A row of `tests/isolation.rs` takes up a `both` file whose attributes name a merge driver, a
+  diff driver, and a filter of the bait. The merge runs none of them.
 
 The core's case is decided before the guard that skips a path whose new entry equals the project's
 or the old release's. Its unit tests on three trees as values hold each case above.
