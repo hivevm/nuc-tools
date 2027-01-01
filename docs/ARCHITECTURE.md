@@ -454,12 +454,14 @@ golden path and the test pattern an agent copies from are named here.
   the arguments, judges the map into one refusal line per bad line, and rewrites the bytes of one
   file as the script's awk program does under `LC_ALL=C`, match by match, with the moves `--check`
   lists and the references left for the hand. `Map::holding` marks the lines of a `NUC-` ADR that
-  also move under `docs/adr/`, by the files the shell lists, and `Map::accepting` the accepted
+  also move under `docs/adr/`, by the files the shell lists, and those whose new file the tree
+  lacks, which move nowhere and are listed as left. `Map::accepting` marks the accepted
   project ADRs they move in, in each file and in its row of the index. `shell::remap` reads the map
   from the working directory in `read_map`, and in `read_files` the tree's files as
   `git ls-files` lists them, each it does not skip through the tree. It reads every status before
   it rewrites a file, and writes those the core changed in `write_file`, after every file was read.
-  It reads no `nuc.toml`, prints on the streams the script prints on, and exits 0, 2, or 1 as the
+  It reads no `nuc.toml`, prints on the streams the script prints on, ends the standard error of a
+  run without `--check` with the closing line of `remap::closing`, and exits 0, 2, or 1 as the
   script does. `nuc gate` never runs it.
 - **Setup** — `src/setup.rs` is the core's part of `nuc setup`, which does the template setup's
   two acts as its two setup scripts of v0.18.0 did

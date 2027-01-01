@@ -538,13 +538,17 @@ risky = [".github/", "src/core/**"]
   ([API-remap-moves-accepted-citations](docs/adr/API-remap-moves-accepted-citations.md)). The
   map is a file of lines `OLD NEW`, read from the working directory, where a field that starts
   with `#` ends the line; the files are those `git ls-files` lists, but the map, a symbolic link, a
-  file with a NUL byte, and a file the hooks' blob list pins. Under `docs/adr/`, an ADR identifier
-  or clause moves only by a line whose old one is a `NUC-` one and whose every new one has its file
-  in the tree, and only in an accepted project ADR and the row of the index that names it. No
-  criterion moves in `docs/SPECIFICATION.md` or in the base, `docs/adr/NUC-*.md` and
-  `docs/adr/NUC.blobs`. It prints each file it changed, or with `--check` each move as
-  `file:line: OLD -> NEW` and changes nothing; a reference it leaves for the hand follows the line
-  `remap: references left to rewrite by hand:` on the standard error. It exits 0 where every
+  file with a NUL byte, and a file the hooks' blob list pins. A line whose old one is a `NUC-` one
+  and whose one new one has no file in the tree moves nothing, in any file, and leaves each
+  citation for the hand. Under `docs/adr/`, an ADR identifier or clause moves only by a line whose
+  old one is a `NUC-` one and whose every new one has its file in the tree, and only in an
+  accepted project ADR and the row of the index that names it. No criterion moves in
+  `docs/SPECIFICATION.md` or in the base, `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`. It prints
+  each file it changed, or with `--check` each move as `file:line: OLD -> NEW` and changes nothing;
+  a reference it leaves for the hand follows the line `remap: references left to rewrite by hand:`
+  on the standard error, one whose new home the tree lacks as
+  `file:line: OLD -> NEW, whose file the tree lacks`. Without `--check`, the standard error ends in
+  `remap: moved <n> citations in <m> files`, or `remap: nothing to move`. It exits 0 where every
   reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
   standard error, and with `--check` where a reference would move. It reads no `nuc.toml`, takes
   `--repo <path>`, which the script does not, and a panic exits 101; `nuc gate` never runs it.
