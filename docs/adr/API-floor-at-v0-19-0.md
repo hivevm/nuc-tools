@@ -33,40 +33,65 @@ supersede the ADR that holds it, restated whole. This ADR restates API-floor-at-
 clause keeps its number. What the new floor changes:
 
 - clause 1: the floor is v0.19.0, and each refusal names `nuc` 0.16.15 and v0.19.0;
-- clause 2: a tree of v0.19.0 is checked as `nuc` 0.16.15 checks it;
+- clause 2: a tree of v0.19.0 is checked as `nuc` 0.16.15 checks it. That is still as the copied
+  tables hold the last runner of v0.15.0: no row of `tests/releases.tsv` names a change after
+  v0.15.0;
 - clause 3: `nuc` 0.19.0 knows v0.19.0 and v0.20.0;
-- clauses 7, 10, 12, and 13: the release they name as the floor.
+- clause 9: the rules are held to the copies as a tree of v0.19.0;
+- clause 10: it drops the list of the successors of 0.16.0, which is history;
+- clauses 12 and 13: the first release a change decides is the floor. Clause 13 drops what the mark
+  did before v0.16.0, on trees no release of `nuc` since 0.16.0 decides;
+- clauses 7, 10, 12, and 13: the release they name as the floor;
+- the Out of scope: the take-up beyond the floor is API-upgrade-names-what-it-leaves's, the ADR in
+  force for it.
 
 The keys stay `:floor` and `:old`. A project's CI matches the key, not the wording around it
 (API-command-line-explains-clauses). A key of its own for each floor would break that match at every
 rise, and tell a project nothing the message does not.
 
 This ADR names the template's ADR that kept the checks in bash by topic, as *the bash ADR*, and not
-by its identifier, as API-floor-at-v0-16-0 did. Template release v0.17.0 deleted its file. From then
-on, `docs/adr-refs` fails each mention of its identifier as `unmatched`, and `docs/links` each link
-to its file.
+by its identifier. Template release v0.17.0 deleted its file. From then on, `docs/adr-refs` fails
+each mention of its identifier as `unmatched`, and `docs/links` each link to its file. Neither reads
+a superseded ADR. This ADR names the bash ADR as what `nuc` reads or writes, not as a rule it relies
+on. A move of those mentions to `NUC-checks-run-by-nuc` by the map of v0.17.0 would make its
+sentences false. The maintainer decided on 2026-12-28 to name it by topic.
 
-**The clauses this ADR voids.** The grep of the record for v0.16.0, v0.17.0, and v0.18.0 names these
-clauses of ADRs in force. Each decides only a tree before v0.19.0, so clause 10 voids it:
+An ADR in force that cites API-floor-at-v0-16-0 §n reads, from the acceptance on, the same clause
+of this ADR: each clause keeps its number.
 
-- API-gate-runs-lists-per-release §8, the bullets on a tree on v0.16.0 and on an older `nuc` that
-  runs a tree of v0.17.0 by the list of v0.16.0;
-- API-upgrade-names-what-it-leaves, the take-up of the budget list to a new release that holds its
-  budget ADR, and a take-up to v0.17.0 or v0.18.0;
-- API-setup-close-removes-budget-list §6, the tree before the cut of v0.19.0 that keeps its list;
-- API-citations-name-the-clause-home §1, §5, and §6, where the tree lacks the successor or holds a
-  moved clause. An unedited base of v0.19.0 or later holds every successor of its table and no
-  moved clause, and `docs/base-blobs` fails an edited base.
+**The clauses this ADR voids.** A clause that clause 10 voids decides no tree that `nuc` decides.
+So no verdict changes, and DEV-own-clauses-change-by-supersession §1 does not apply to it. The grep
+of the record for v0.16.0, v0.17.0, and v0.18.0 names one such clause of an ADR in force:
 
-Some clauses would need other words for v0.19.0. Clause 10 voids none of them. An ADR that
-supersedes its ADR changes it, as DEV-own-clauses-change-by-supersession §1 asks:
+- the bullet of API-setup-close-removes-budget-list §6 on a tree where the template's budget ADR
+  stands, which is before the cut of v0.19.0. No template release from v0.19.0 on holds that file.
+
+**The clauses that stand.** These clauses name the old floor or a release before v0.19.0, and still
+decide each tree from v0.19.0 on in their words:
+
+- API-boundary-core-reads-unicode-blanks §1 and SEC-checks-and-gh-spawned-directly §11: their duty
+  holds from v0.16.0 on, so it holds from v0.19.0 on;
+- API-clause-citations-name-held-clauses §5: a tree of v0.19.0 keeps its findings byte for byte;
+- API-index-driver-is-nuc §2 and §3, and API-ready-judges-base-and-main: they key on the files of
+  the tree and on its record, not on its release;
+- TEST-copied-tables-record-the-bash §3: it runs the copies as the earliest release `nuc` decides,
+  now v0.19.0, which clause 2 checks as the last runner of v0.15.0 checked a tree.
+
+**The clauses that need their own successor.** These clauses would need other words for v0.19.0.
+Clause 10 voids none of them, and no part of their ADR. An ADR that supersedes their ADR changes
+them, as DEV-own-clauses-change-by-supersession §1 asks:
 
 - API-gate-runs-lists-per-release §1 and §8: `nuc` knows each release it carries a list for, and
   it carries one for v0.17.0. The list of v0.17.0 is held against that of v0.16.0.
-- API-upgrade-names-what-it-leaves, the reasons `old` and `floor`: each names `nuc` 0.15.0 and
-  v0.16.0.
-- API-citations-name-the-clause-home §3, §4, §8, §11, and §12: the rows, the `NUC-` halves of
-  `decides`, and the copies of v0.18.0 that only trees before v0.19.0 read.
+- API-upgrade-names-what-it-leaves: its title takes up a release from v0.16.0 on. The reasons
+  `old` and `floor` of the item *Exit codes* name `nuc` 0.15.0 and v0.16.0. The last bullet of the
+  item *The budget list* decides a new release that holds its budget ADR.
+- API-citations-name-the-clause-home: clauses 1, 5, and 6 keep a citation where the tree lacks the
+  successor or holds a moved clause. Clauses 3, 4, 8, 11, and 12 hold the rows, the `NUC-` halves
+  of `decides`, and the copies of v0.18.0. Only trees before v0.19.0 read them: an unedited base of
+  v0.19.0 or later holds every successor of its table and no moved clause.
+- API-blob-lists-written-and-pinned §10: it names v0.11.0 as the release the hooks of the earliest
+  template release `nuc` decides come from, v0.16.0.
 
 ## Decision
 
@@ -82,7 +107,7 @@ of it in a tree, a table, or a text.
      hooks refuse too: they fail closed (Q-1).
    - They must refuse a tree that has `scripts/check-all.sh`, whatever its README names. A runner
      is a release before v0.15.0.
-   - Each refusal names `nuc` 0.16.15 as the release that takes the tree up to v0.19.0.
+   - Each refusal names `nuc` 0.16.15, which takes a tree of v0.16.0 to v0.18.0 up to v0.19.0.
      `nuc check`, `nuc sense`, `nuc branch`, and `nuc gate` exit 2. A hook refuses as its refusals
      do.
    - Each refusal ends in the key of its command, with the keys of the floor of `nuc` 0.15.0:
@@ -93,7 +118,8 @@ of it in a tree, a table, or a text.
 2. **The behaviour.** A rule knows the releases from v0.19.0 on at which its check changed, by an
    ADR of this repository (DEV-checks-change-here-against-copies). It checks a tree as the latest of
    them at or before the release the tree carries. It checks a tree of v0.19.0 as `nuc` 0.16.15
-   checks a tree of v0.19.0. An ADR of this repository may change the check.
+   checks it. That is as the last runner of v0.15.0 checked a tree, as the copied tables hold it.
+   An ADR of this repository may change the check.
 3. **A later release.** `nuc` checks a release newer than any it knows as the newest one it knows.
    `nuc` 0.19.0 knows v0.19.0 and v0.20.0, and no release before v0.19.0. The list of v0.19.0 is
    the list by which `nuc` 0.16.15 runs a tree of v0.19.0. The `nuc.toml` of a release that changes
@@ -115,9 +141,8 @@ of it in a tree, a table, or a text.
 8. **The parity harness.** `nuc` has none: no corpus, no pinned tree, no row of it, and no hook
    scenario, as TEST-copied-tables-record-the-bash decides.
 9. **The copies of the tables.** The copies are those of the last runner of v0.15.0. They stay as
-   the record of the bash. The rules are held to them, and each case an ADR of this repository
-   decides otherwise stands in `tests/tables.cases`. No copy of the cases of a bash self-test of an
-   earlier release stays.
+   the record of the bash, and the rules are held to them as a tree of v0.19.0. No copy of the
+   cases of a bash self-test of an earlier release stays.
 10. **The record.** A clause of another ADR in force holds no longer where it decides only one of
     these:
     - a tree before v0.19.0;
@@ -194,17 +219,37 @@ None.
   message. But `nuc` would have to tell v0.15.x from earlier trees again, and 0.16.15 names 0.15.0
   on such a tree itself.
 - **A successor of each ADR whose clauses decide only v0.16.0 to v0.18.0** — each carrying every
-  other clause word for word. The maintainer chose one ADR that voids such clauses, as
-  API-floor-at-v0-16-0 did, and a normalization that drops them.
+  other clause word for word. This ADR keeps clause 10 of API-floor-at-v0-16-0, which voids such
+  clauses and has a normalization drop them. A void clause decides no tree `nuc` decides, so no
+  verdict changes.
 - **Void the clauses whose words change too** — fewer successors. But such a clause still binds
   v0.19.0 in other words, and DEV-own-clauses-change-by-supersession §1 has a project change it only
   by superseding its ADR.
 - **Drop the keys no run can reach after the floor** — a shorter list of keys. But
-  API-command-line-explains-clauses §6 keeps a key as stable as a rule ID.
+  API-command-line-explains-clauses §6 keeps a key as stable as a rule ID, and the maintainer
+  decided on 2026-12-26 that they stay listed.
+- **Name the bash ADR by its identifier** — what an earlier ADR did. But v0.17.0 deletes its file,
+  and `docs/adr-refs` then fails each mention as `unmatched`.
+- **Move the mentions by the map of v0.17.0** — the take-up's way for a citation of a clause of the
+  bash ADR. But this ADR names the bash ADR as what `nuc` reads, and the moved text would say what
+  `nuc` does not do.
+- **Name the bash ADR in a code span** — the text keeps its identifier, and no check reads it. But a
+  code span is an example, not a citation (NUC-adrs-are-named-by-category §6), and a reader looks in
+  vain for the ADR it names.
+- **Keep the fallback to the bash ADR** — a tree whose base was edited back to the old ADR would
+  still pass `traceability/sensor-tests`. But `docs/base-blobs` fails that tree already, and the
+  fallback keeps a branch for a record no release ships.
+- **A text that cites `NUC-checks-run-by-nuc §6` for every script** — one form for every message.
+  But clause 6 binds the scripts of the skills and the adapter alone. A message on a project's own
+  script would cite a clause that does not bind it.
 
 ## Sources / Prior art
 
-- API-floor-at-v0-16-0, which this ADR restates, and its Context on the bash ADR.
+- API-floor-at-v0-16-0, which this ADR restates.
+- The release notes of template release v0.17.0, with the map of the bash ADR, read at its tag on
+  2026-12-28.
+- `NUC-checks-run-by-nuc` of template release v0.17.0, read at its tag, and its clause 6 on the
+  scripts it binds.
 - OPS-nuc-minor-names-its-floor §1 and §4, on the minor that names the floor and a rise past
   several minors.
 - DEV-own-clauses-change-by-supersession §1, on a change of a clause of this repository.
@@ -224,11 +269,13 @@ None.
   floor and this ADR.
 - Negative / trade-offs: a project on v0.15.x or with a runner reads 0.16.15 in the refusal. 0.16.15
   refuses its tree too and names 0.15.0, so such a project takes two steps.
+- Negative / trade-offs: a message on a project's own script names an ADR of nuc-tools, which the
+  project's record lacks. The project reads it in this repository.
 - Negative / trade-offs: the clauses that clause 10 voids stay in the record until a normalization
   drops them.
-- Follow-ups: successors for the lists of `nuc gate`, the refusals of `nuc upgrade`, and the
-  citations of moved clauses, whose words change for v0.19.0. The floor moves again when no project
-  carries v0.19.0.
+- Follow-ups: successors for the lists of `nuc gate`, the take-up of `nuc upgrade`, the citations
+  of moved clauses, and the table of the hooks' blobs, whose words change for v0.19.0. The floor
+  moves again when no project carries v0.19.0.
 
 ## Enforcement
 
@@ -236,7 +283,8 @@ The tests of the rules that read the release, and those of `tests/check.rs` and
 `tests/releases.rs`, must cite this ADR with a `Verifies:` marker. They check the following:
 
 - `nuc check`, `nuc sense`, `nuc branch`, `nuc gate`, `nuc hook`, and `nuc upgrade` refuse a tree
-  of v0.18.0 with the keys of clause 1, naming `nuc` 0.16.15, whichever rules are turned on;
+  of v0.18.0 and one of v0.15.2 with the keys of clause 1, naming `nuc` 0.16.15, whichever rules
+  are turned on;
 - each of them refuses a tree with `scripts/check-all.sh` whose README names v0.19.0 or
   `unreleased`;
 - `nuc check` decides a tree of v0.19.0 and one of v0.20.0;
