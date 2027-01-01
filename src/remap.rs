@@ -1215,6 +1215,12 @@ mod tests {
             out.sections,
             [format!("a.md:1: {one}#decision -> {two}").into_bytes()]
         );
+        // An anchor of two words, behind a directory.
+        let text = format!("[{one} §4](adr/{one}.md#alternatives-considered)\n");
+        let map = read_map(format!("{one} {two}\n{one}#alternatives-considered -\n").as_bytes())
+            .expect("valid");
+        let out = rewrite(&map, b"a.md", text.as_bytes());
+        assert_eq!(out.bytes, text.as_bytes());
         // A clause in prose beside a section's name is no citation of it.
         let prose = format!("The Decision of {one} §2.\n");
         let map = read_map(format!("{one} {two}\n{one}#decision -\n").as_bytes()).expect("valid");
