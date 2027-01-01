@@ -521,6 +521,39 @@ fn the_list_of_v0_19_0_is_the_runner_s_without_docs_check_lists() {
     assert_eq!(every_rule(nineteen), without);
 }
 
+/// The list of every release `nuc` knows, and of a tree that says `unreleased`, labels the two
+/// entries of the GitHub adapter by what they run, in the order the host loop ran them, and no
+/// label of it names a file ending in `.sh` (API-gate-runs-lists-at-floor §7).
+/// Verifies: API-gate-runs-lists-at-floor §7
+#[test]
+fn every_known_list_labels_the_adapter_by_what_it_runs() {
+    let placed = crate::placement::KNOWN
+        .iter()
+        .map(|release| Placed::At(*release))
+        .chain([Placed::Unreleased]);
+    for placed in placed {
+        let list = held_to(&placed).unwrap_or_else(|| panic!("{placed:?}: no list"));
+        let adapter: Vec<&str> = list
+            .entries
+            .iter()
+            .map(|entry| entry.label)
+            .filter(|label| label.starts_with("github: "))
+            .collect();
+        assert_eq!(
+            adapter,
+            ["github: adapter check", "github: action refs sensor"],
+            "{placed:?}"
+        );
+        for entry in list.entries {
+            assert!(
+                !entry.label.contains(".sh"),
+                "{placed:?}: {} names a script",
+                entry.label
+            );
+        }
+    }
+}
+
 /// Each entry of each list that names a script of [`PORTED`] runs that script's port, or a part of
 /// its rules and no other rule; an entry that names none runs no port of that table whole. So the
 /// scripts a list ports are those its entries name, which `github/check-lists` reads.

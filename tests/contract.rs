@@ -10183,11 +10183,11 @@ fn list_tree(name: &str, release: &str, rules: &[&str]) -> Fixture {
 const GATE_STEP: &str =
     "jobs:\n  build:\n    steps:\n      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
 
-/// One tree of a release newer than any `nuc` knows, through each lookup by release, against the
-/// same tree at the newest. `nuc check` reports alike and decides, `nuc hook pre-commit` answers
-/// its check on both, and `nuc gate` runs the list `nuc` carries for v0.16.0 on both alike. `nuc
-/// check` names no release in its findings, so the equality with the tree at the newest decides
-/// for it. The sensor rule-load has a test of its
+/// One tree of a release newer than any `nuc` knows, and one that says `unreleased`, through each
+/// lookup by release, against the same tree at the newest. `nuc check` reports alike and decides,
+/// `nuc hook pre-commit` answers its check on each, and `nuc gate` runs the newest list `nuc`
+/// carries, that of v0.19.0, on each alike. `nuc check` names no release in its findings, so the
+/// equality with the tree at the newest decides for it. The sensor rule-load has a test of its
 /// own, on a tree of its own.
 /// Verifies: API-floor-at-v0-19-0, API-gate-runs-lists-at-floor
 /// Verifies: API-pre-push-names-uncommitted-paths
@@ -10205,6 +10205,7 @@ fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
     };
     let at_newest = tree("lookups-newest", &newest);
     let newer = tree("lookups-newer", "v99.0.0");
+    let unreleased = tree("lookups-unreleased", "unreleased");
     let check = |fixture: &Fixture| {
         let output = fixture.nuc(&["check"]);
         (code(&output), stdout(&output))
@@ -10213,6 +10214,7 @@ fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
     assert_eq!(decided, Some(1), "{findings}");
     assert!(findings.contains("docs/broken.md"), "{findings}");
     assert_eq!((decided, findings), check(&at_newest));
+    assert_eq!(check(&unreleased), check(&at_newest));
     // Each tree has commits of its own, which the sensors name by their short hash.
     let unhashed = |text: &str| {
         let words = text.split_inclusive(|c: char| !c.is_ascii_alphanumeric());
@@ -10237,10 +10239,12 @@ fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
     let answer = |fixture: &Fixture| code(&fixture.nuc(&["hook", "pre-commit"]));
     assert_eq!(answer(&newer), Some(4));
     assert_eq!(answer(&at_newest), Some(4));
+    assert_eq!(answer(&unreleased), Some(4));
     let (listed, err) = gated(&newer);
     assert!(err.contains("==> Documentation consistency"), "{err}");
     assert!(err.contains("Script modes"), "{err}");
     assert_eq!((listed, err), gated(&at_newest));
+    assert_eq!(gated(&unreleased), gated(&at_newest));
 }
 
 /// A `nuc.toml` naming a rule no `nuc` knows fails each check and sensor of the list with the
