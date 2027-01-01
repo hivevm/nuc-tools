@@ -270,3 +270,55 @@ fn upgrade_refuses_a_toml_with_two_tables_of_one_label_or_one_without_as_before(
         );
     }
 }
+
+/// A library the release deletes, which an own script sources and only the dropped table
+/// 'ShellCheck' named, is kept and listed as `upgrade/file:unlinted` by that label, beside the
+/// line that sources it. Where a table the project keeps names it too, it keeps a lint, and only
+/// the line is listed.
+/// Verifies: API-upgrade-names-what-it-leaves
+#[test]
+fn upgrade_lists_a_kept_library_whose_only_lint_the_release_drops() {
+    for (case, tables, unlinted) in [
+        ("unlinted", format!("\n{SHELLCHECK}\n{BUILD}"), true),
+        ("linted", format!("\n{SHELLCHECK}\n{OWN_LINT}"), false),
+    ] {
+        let project = trial(
+            &format!("upgrade-tables-{case}"),
+            &own_toml("0.16.0", &lanes(""), &tables),
+        );
+        project
+            .write(
+                "scripts/own-lib.sh",
+                "#!/usr/bin/env bash\nsource .agents/lib/bash.sh\n",
+            )
+            .commit("An own script that sources the library");
+        let output = project.nuc(&["upgrade", "v0.19.0"]);
+        assert_eq!(code(&output), Some(1), "{case}: {}", stderr(&output));
+        let out = stdout(&output);
+        let lines: Vec<&str> = out.lines().collect();
+        let sourced = lines.last().expect("a judgment");
+        assert!(
+            sourced.starts_with("scripts/own-lib.sh:2: upgrade/file: sources .agents/lib/bash.sh")
+                && sourced.ends_with(" [upgrade/file:sourced]"),
+            "{case}: {out}"
+        );
+        if unlinted {
+            let [lint, _] = lines.as_slice() else {
+                panic!("{case}: two judgments: {out}")
+            };
+            assert!(
+                lint.starts_with(".agents/lib/bash.sh: upgrade/file: ")
+                    && lint.contains("'ShellCheck'")
+                    && lint.ends_with(" [upgrade/file:unlinted]"),
+                "{case}: {out}"
+            );
+        } else {
+            assert_eq!(lines.len(), 1, "{case}: {out}");
+        }
+        assert_eq!(
+            read(&project, ".agents/lib/bash.sh"),
+            "# a library\n",
+            "{case}"
+        );
+    }
+}

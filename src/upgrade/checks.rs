@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use crate::finding::Finding;
 
-use super::{BOTH, CHECK, Change, FILE, Plan};
+use super::{BOTH, CHECK, Change, FILE, Plan, UNLINTED};
 
 /// The file the checks stand in.
 pub const TOML: &str = "nuc.toml";
@@ -401,6 +401,55 @@ pub fn declared(
     Some(checks.text.into_bytes())
 }
 
+/// Each of the `kept` files that a table of `have`, the project's `nuc.toml`, names in its `run`,
+/// and no table of `left`, the one the plan leaves: a judgment `unlinted` that names the labels of
+/// those tables (API-upgrade-names-what-it-leaves). A file already judged under `upgrade/file`
+/// carries that reason alone, as `sourced` comes first. A table names a file where a string of its
+/// run equals the path, byte for byte or after a leading `./`.
+pub fn unlinted(plan: &mut Plan, kept: &BTreeSet<String>, have: &str, left: &str) {
+    let (have, left) = (
+        have.split('\n').collect::<Vec<_>>(),
+        left.split('\n').collect::<Vec<_>>(),
+    );
+    let (have, left) = (tables(&have), tables(&left));
+    let linted = |file: &str, tables: &[Table]| -> Vec<String> {
+        let one = BTreeSet::from([file]);
+        tables
+            .iter()
+            .filter(|table| match &table.run {
+                Some(Some((run, _))) => run.items.iter().any(|i| names(&i.value, &one)),
+                _ => false,
+            })
+            .map(|table| table.label.clone())
+            .collect()
+    };
+    for file in kept {
+        let judged = plan
+            .judgments
+            .iter()
+            .any(|j| j.rule == FILE.id && j.file == *file);
+        let labels: Vec<String> = linted(file, &have)
+            .into_iter()
+            .map(|label| format!("'{label}'"))
+            .collect();
+        if judged || labels.is_empty() || !linted(file, &left).is_empty() {
+            continue;
+        }
+        plan.judgments.push(Finding {
+            rule: FILE.id,
+            reason: UNLINTED,
+            file: file.clone(),
+            line: None,
+            message: format!(
+                "kept for an own script that sources it, and only the checks {} of nuc.toml \
+                 named it, which the take-up leaves out; lint it in a check of the project's own, \
+                 or leave it unlinted",
+                labels.join(", ")
+            ),
+        });
+    }
+}
+
 /// Each item of `gone` dropped from the lines of `out` with its comma: the comma before it where
 /// an item stands before it on its line, else the comma after it, else the comma after the item
 /// before it on an earlier line. Cuts that overlap are joined. A line left with nothing but blanks
@@ -465,6 +514,47 @@ mod tests {
     }
 
     const HEAD: &str = "minimum = \"0.16.0\"\nrules = []\n";
+
+    /// A kept file that only a table the plan leaves out named is `unlinted`, by each label; one a
+    /// table the plan leaves names is not, nor is one judged already, nor one no table named.
+    /// Verifies: API-upgrade-names-what-it-leaves
+    #[test]
+    fn a_kept_file_whose_only_tables_the_plan_leaves_out_is_unlinted() {
+        let table =
+            |label: &str, run: &str| format!("\n[[check]]\nlabel = \"{label}\"\nrun = [{run}]\n");
+        let have = format!(
+            "{HEAD}{}{}{}",
+            table("ShellCheck", "\"shellcheck\", \"lib/a.sh\", \"./lib/b.sh\""),
+            table("Lint", "\"shellcheck\", \"lib/a.sh\""),
+            table(
+                "Own",
+                "\"shellcheck\", \"lib/b.sh\", \"lib/c.sh\", \"lib/d.sh\""
+            ),
+        );
+        let left = format!("{HEAD}{}", table("Own", "\"shellcheck\", \"lib/b.sh\""));
+        let kept: BTreeSet<String> = ["lib/a.sh", "lib/b.sh", "lib/c.sh", "lib/e.sh", "lib/d.sh"]
+            .map(str::to_owned)
+            .into();
+        let mut plan = Plan::default();
+        plan.judgments.push(Finding {
+            rule: FILE.id,
+            reason: super::super::SOURCED,
+            file: "lib/d.sh".to_owned(),
+            line: Some(2),
+            message: String::new(),
+        });
+        unlinted(&mut plan, &kept, &have, &left);
+        let judged: Vec<(&str, &str, Option<usize>)> = plan.judgments[1..]
+            .iter()
+            .map(|j| (j.file.as_str(), j.reason, j.line))
+            .collect();
+        assert_eq!(
+            judged,
+            [("lib/a.sh", UNLINTED, None), ("lib/c.sh", UNLINTED, None)]
+        );
+        assert!(plan.judgments[1].message.contains("'ShellCheck', 'Lint'"));
+        assert!(plan.judgments[2].message.contains("'Own'"));
+    }
 
     /// Verifies: API-upgrade-drops-unchanged-template-tables
     #[test]

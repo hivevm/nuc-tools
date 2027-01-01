@@ -514,9 +514,12 @@ risky = [".github/", "src/core/**"]
   the old release had it, and is listed as `upgrade/file:kept` where the project changed it; the
   project's own tables follow at the end of a file written from the release's text. Each change it
   cannot decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a
-  file both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the old
-  release has and the new one lacks, but none in a hook the blob list of the release or of the
-  plan pins
+  file both sides changed, with the `git diff` to merge it by, and, but for `README.md` and
+  `nuc.toml`, the `git merge-file` command that merges it three ways, the old release's as its
+  base, which needs git 2.43.0 or later
+  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)), a citation
+  of a `NUC-` ADR the old release has and the new one lacks, but none in a hook the blob list of
+  the release or of the plan pins
   ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)),
   and the notes of the releases a take-up skips. A file the release deletes that an own script, a
   `.sh` file the release does not have, sources by `source` or `.` stays, and each line that
@@ -526,10 +529,13 @@ risky = [".github/", "src/core/**"]
   the file from the root, behind
   `"$(dirname "${BASH_SOURCE[0]}")/"`, or behind `"$ROOT/"` or `"${ROOT}/"`. A library kept this
   way is an own script too, so the files it sources stay as well. A script listed for another
-  reason keeps that reason alone, and its message names the files its lines keep. Where it writes
-  a hook the release's `.githooks/nuc.blobs` names, and each hook that list names is the release's,
-  it writes the list too, by the writer of `nuc blobs`. Where it deletes a file a check of
-  `nuc.toml` names, it drops each such argument from the check's `run`. A check whose program,
+  reason keeps that reason alone, and its message names the files its lines keep. A file kept this
+  way that only check tables the take-up leaves out of `nuc.toml` named is listed as
+  `upgrade/file:unlinted`, with their labels
+  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)). Where it
+  writes a hook the release's `.githooks/nuc.blobs` names, and each hook that list names is the
+  release's, it writes the list too, by the writer of `nuc blobs`. Where it deletes a file a check
+  of `nuc.toml` names, it drops each such argument from the check's `run`. A check whose program,
   past `env`, is the file goes whole, with the comment lines above it. One that an interpreter
   such as `bash` runs on the file, or that it cannot edit so, stays. Each check that goes or stays
   is listed as `upgrade/file:check`. Settle each,

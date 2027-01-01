@@ -58,6 +58,10 @@ pub const KEPT: &str = "kept";
 /// A line of an own script that sources a file the plan keeps for it.
 pub const SOURCED: &str = "sourced";
 
+/// A file the plan keeps for an own script, which only check tables the plan leaves out named
+/// (API-upgrade-names-what-it-leaves).
+pub const UNLINTED: &str = "unlinted";
+
 /// A declared check of `nuc.toml` dropped for its deleted program, or one on a deleted file that
 /// the plan cannot edit.
 pub const CHECK: &str = "check";
@@ -66,7 +70,7 @@ pub const CHECK: &str = "check";
 pub const FILE: Rule = Rule {
     id: "upgrade/file",
     reasons: &[
-        TEMPLATE, SETUP, ADDED, BOTH, DELETED, KEPT, SOURCED, CHECK, LINK, MODE,
+        TEMPLATE, SETUP, ADDED, BOTH, DELETED, KEPT, SOURCED, UNLINTED, CHECK, LINK, MODE,
     ],
     explain: "nuc upgrade takes up a path of a template release only where the project left it as \
               its release had it, and writes regular files only; it never writes or deletes a \
@@ -80,7 +84,8 @@ pub const FILE: Rule = Rule {
               old release had it, lists one the project changed, and keeps the project's own \
               tables, at the end of a file written from the release's text; it keeps a file the \
               release deletes that an own script sources, and lists \
-              each line that sources it; it \
+              each line that sources it, and the file where only check tables it leaves out of \
+              nuc.toml named it (API-upgrade-names-what-it-leaves); it \
               writes the hooks' blob list with the hooks it writes; it drops from nuc.toml a \
               check whose program the release deletes and each deleted argument of another, and \
               lists a check it drops or cannot edit so; in a project without \
@@ -88,7 +93,9 @@ pub const FILE: Rule = Rule {
               the budget ADR, writes none, and lists it only where it is a link or a submodule \
               there (API-upgrade-drops-unchanged-template-tables); it lists each other path for \
               the maintainer to take up by hand, and leaves its bytes as they are \
-              (API-upgrade-drops-unchanged-template-tables).",
+              (API-upgrade-drops-unchanged-template-tables), naming for a file both sides \
+              changed but README.md and nuc.toml the git merge-file command that merges it three \
+              ways, the old release's as its base (API-upgrade-names-what-it-leaves).",
     decides: &[],
 };
 
@@ -414,6 +421,22 @@ fn linked_judgment(path: &str) -> Finding {
     )
 }
 
+/// What the message of a judgment `both` on the path adds: the `git merge-file` command that
+/// merges it three ways, the old release's as its base, with the git it needs and what its exit
+/// means; nothing for `README.md` and `nuc.toml`, which the plan writes in part, and a merge from
+/// `HEAD` would undo (API-upgrade-names-what-it-leaves).
+fn merge_command(path: &str, (from, to): (&str, &str)) -> String {
+    if path == "README.md" || path == checks::TOML {
+        return String::new();
+    }
+    format!(
+        "; or merge it three ways, {from} as its base, with git 2.43.0 or later: git merge-file -p \
+         --object-id HEAD:{path} refs/template/{from}:{path} refs/template/{to}:{path} > {path}; \
+         it exits with the count of conflicts, at most 127, each marked in the file, and 255 where \
+         git fails"
+    )
+}
+
 /// A judgment of `upgrade/file` at the path.
 fn judgment(path: &str, reason: &'static str, message: String) -> Finding {
     Finding {
@@ -501,7 +524,8 @@ pub fn plan(
                 (Some(_), Some(_), Some(_)) => (
                     BOTH,
                     format!(
-                        "{to} changed it since {from}, and so did the project; merge it by hand: {diff}"
+                        "{to} changed it since {from}, and so did the project; merge it by hand: {diff}{}",
+                        merge_command(path, (&from, &to))
                     ),
                 ),
                 (Some(_), Some(_), None) => (
@@ -592,13 +616,13 @@ fn deleted_by(target: &str, release: Version) -> String {
 /// the plan leaves it, so its own lines are read in turn, until no script is left to read. Each
 /// line that sources a file the plan deleted is listed, kept by an earlier pass or not. A script
 /// the plan judges for an earlier reason carries that reason alone, its lines still keep a file,
-/// and that reason's message names each file they keep.
+/// and that reason's message names each file they keep. The files kept so are returned.
 pub fn keep_sourced<T: AsRef<[u8]>>(
     plan: &mut Plan,
     scripts: &BTreeMap<String, T>,
     new: &Tree,
     release: Version,
-) {
+) -> BTreeSet<String> {
     let judged: BTreeSet<String> = plan
         .judgments
         .iter()
@@ -617,6 +641,7 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
     let planned = deleted(plan);
     let mut read = BTreeSet::new();
     let mut keeps: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut all_kept = BTreeSet::new();
     loop {
         let deleted = deleted(plan);
         let mut kept = BTreeSet::new();
@@ -662,6 +687,7 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
         }
         for path in kept {
             plan.changes.remove(&path);
+            all_kept.insert(path);
         }
     }
     // The earlier reason's message names each file the script's lines keep.
@@ -688,6 +714,7 @@ pub fn keep_sourced<T: AsRef<[u8]>>(
             ),
         };
     }
+    all_kept
 }
 
 /// The judgment that the take-up skips releases: none where the new release is the one after the
@@ -1575,6 +1602,41 @@ mod tests {
                 ("docs/adr/NUC-link.md", ADDED)
             ]
         );
+    }
+
+    /// Verifies: API-upgrade-names-what-it-leaves
+    #[test]
+    fn a_file_both_changed_names_its_merge_but_the_readme_and_nuc_toml() {
+        let paths = ["docs/guide.md", "README.md", "nuc.toml"];
+        let trees: Vec<Tree> = ["1", "2", "3"]
+            .iter()
+            .map(|n| tree(&paths.map(|path| (path, file(&format!("{path}{n}"))))))
+            .collect();
+        let plan = plan(&trees[0], &trees[1], &trees[2], R, true);
+        let merges: Vec<(&str, &str, bool)> = plan
+            .judgments
+            .iter()
+            .map(|j| {
+                (
+                    j.file.as_str(),
+                    j.reason,
+                    j.message.contains("git merge-file"),
+                )
+            })
+            .collect();
+        assert_eq!(
+            merges,
+            [
+                ("README.md", BOTH, false),
+                ("docs/guide.md", BOTH, true),
+                ("nuc.toml", BOTH, false)
+            ]
+        );
+        assert!(plan.judgments[1].message.contains(
+            "git merge-file -p --object-id HEAD:docs/guide.md \
+             refs/template/v0.9.0:docs/guide.md refs/template/v0.10.0:docs/guide.md > \
+             docs/guide.md; it exits with the count of conflicts, at most 127"
+        ));
     }
 
     #[test]

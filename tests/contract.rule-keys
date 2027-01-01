@@ -9,7 +9,8 @@
 # `nuc gate`, and every `nuc hook` (API-floor-at-v0-16-0). Of `nuc branch`, the keys of the
 # refusals of the hand-off's sections and of its lane (API-ready-judges-base-and-main). The keys of
 # the refusals of `nuc blobs` (API-blob-lists-written-and-pinned). The keys of the refusals of
-# `nuc setup` (API-setup-close-removes-budget-list).
+# `nuc setup` (API-setup-close-removes-budget-list). The judgments `nuc upgrade` adds by
+# API-upgrade-names-what-it-leaves.
 
 blobs/run:hash
 blobs/run:missing
@@ -369,6 +370,7 @@ upgrade/file:mode
 upgrade/file:setup
 upgrade/file:sourced
 upgrade/file:template
+upgrade/file:unlinted
 upgrade/notes:skipped
 upgrade/run:changed
 upgrade/run:floor

@@ -409,7 +409,11 @@ golden path and the test pattern an agent copies from are named here.
   line is spliced into, the project's or the new release's where the plan writes it, or a refusal
   where the plan deletes it; the paths the summary counts, each once; the deletions dropped where a
   line of an own script sources the file, each line a judgment, its commands split by
-  `src/upgrade/sourced.rs`; the hooks' blob list written by the core of `nuc blobs` where the plan
+  `src/upgrade/sourced.rs`, and a file kept so that only check tables the plan leaves out of
+  `nuc.toml` named a judgment `unlinted`, by `src/upgrade/checks.rs`; the `git merge-file` command
+  a judgment `both` names
+  ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md)); the hooks' blob
+  list written by the core of `nuc blobs` where the plan
   writes the hooks it names; the checks of `nuc.toml` that name a file the plan deletes, edited or
   judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does;
   `nuc.toml` decided by its parts in `src/upgrade/toml.rs`, its `rules` merged three ways, its

@@ -18,6 +18,10 @@ mod setup;
 #[path = "contract/upgrade_tables.rs"]
 mod upgrade_tables;
 
+/// `nuc upgrade` on what a take-up leaves to the hand (API-upgrade-names-what-it-leaves).
+#[path = "contract/upgrade_leaves.rs"]
+mod upgrade_leaves;
+
 use support::gate::{docs_rules, gate_fixture, stub};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
 use support::{CONFIG, Fixture, README, cat_id, sensor_of, stderr, stdout};
@@ -5764,6 +5768,7 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 /// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
 /// pins is read for no citation, though the list as the plan leaves it does not pin it.
 /// Verifies: API-upgrade-drops-unchanged-template-tables
+/// Verifies: API-upgrade-names-what-it-leaves
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let (gone, _) = recut_ids();
@@ -5780,8 +5785,13 @@ fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
         [
             ".githooks/nuc.blobs: upgrade/file: v0.17.0 changed it since v0.16.0, and so did the \
              project; merge it by hand: git diff refs/template/v0.16.0 refs/template/v0.17.0 -- \
-             .githooks/nuc.blobs; the plan writes the hooks it pins (.githooks/pre-commit), so take \
-             up their lines too, or hooks/pin fails [upgrade/file:both]"
+             .githooks/nuc.blobs; or merge it three ways, v0.16.0 as its base, with git 2.43.0 or \
+             later: git merge-file -p --object-id HEAD:.githooks/nuc.blobs \
+             refs/template/v0.16.0:.githooks/nuc.blobs refs/template/v0.17.0:.githooks/nuc.blobs > \
+             .githooks/nuc.blobs; it exits with the count of conflicts, at most 127, each marked in \
+             the file, and 255 where git fails; the plan writes the hooks it pins \
+             (.githooks/pre-commit), so take up their lines too, or hooks/pin fails \
+             [upgrade/file:both]"
                 .to_owned(),
             format!(
                 "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.17.0 lacks; move the \
