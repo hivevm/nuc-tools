@@ -52,9 +52,10 @@
 #   Feature id inside a block comment '/* ... */', and a key of that id outside 'features', are
 #   read as the Feature. Both fail closed, never open.
 #
-# Three scripts are not read. scripts/check-build.sh is the test of the build and runs it; it
-# judges nothing but the build. This check and its self-test write the
-# patterns above into fixtures and run none of them. A command quoted after a shell's '-c' in a
+# Two scripts are not read: this check and its self-test, which write the patterns above into
+# fixtures and run none of them. No other script is skipped by its name; the tables of nuc.toml
+# that lint, build, and test run cargo itself and are read as every table is. A command quoted
+# after a shell's '-c' in a
 # script is not seen, and a '-c' of another tool before a word 'nuc', as 'grep -c nuc', is reported;
 # both are review. Full-line comments are dropped, so a gate may explain itself; a trailing comment
 # is read as content. The files are read line by line, so a command assembled from variables is not
@@ -79,7 +80,7 @@ usage=".github/scripts/check-gates.sh [--root <dir>]"
 enter_root "${BASH_SOURCE[0]}" "$usage" "$@"
 rest_args "${BASH_SOURCE[0]}" "$usage" 0 "${ARGS[@]}"
 
-NOT_READ=(scripts/check-build.sh .github/scripts/check-gates.sh .github/scripts/test-check-gates.sh)
+NOT_READ=(.github/scripts/check-gates.sh .github/scripts/test-check-gates.sh)
 
 INSTALL='release/install-nuc.sh release/gate/SHA256SUMS release/gate/VERSION'
 GATE_STEP='^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]*nuc[[:space:]]+gate([[:space:]]|$)'

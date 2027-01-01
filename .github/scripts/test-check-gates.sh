@@ -4,7 +4,7 @@
 # Verifies: SEC-gates-run-a-released-nuc
 #
 # Each case builds a fixture under a temporary directory — a script, a hook, and a checks.yml
-# that run the bash checks and scripts/check-build.sh — runs the check against it, and asserts the
+# that run the bash checks and the tests of the build — runs the check against it, and asserts the
 # exit code and, for a failing case, the message that names the violation. The baseline passes;
 # the cases that fail have one gate, a script under scripts/ or .github/scripts/, or a table of
 # nuc.toml run a build of the working tree; those that pass show what is no build or not read. The
@@ -48,7 +48,7 @@ gates() {
     echo '    steps:'
     echo '      - uses: hivevm/nuc-tools@0123456789abcdef0123456789abcdef01234567 # v1.0.0'
     echo '      - name: Run the nuc-tools build and the targets of the tests'
-    echo '        run: bash scripts/check-build.sh'
+    echo '        run: cargo test --locked'
     echo '      - run: cargo install --locked cargo-deny@0.20.2'
   } > "$dir/.github/workflows/checks.yml"
   echo "$dir"
@@ -171,11 +171,18 @@ d="$(gates other-target-dir)"
 echo '"$CARGO_TARGET_DIR/debug/nuc" check' >> "$d/scripts/check-x.sh"
 expect fail "a binary under another target directory" "$d" "a path under a target directory"
 
-d="$(gates build-tests-not-read)"
-# shellcheck disable=SC2016 # the variable is the gate's
-printf '#!/usr/bin/env bash\ncargo test --locked\ncargo run -- check\n"$ROOT/target/debug/nuc" check\n' \
-  > "$d/scripts/check-build.sh"
-expect pass "the test of the build runs the build" "$d"
+d="$(gates build-tables)"
+printf 'minimum = "0.13.0"\n\n[[check]]\nlabel = "x"\nrun = ["cargo", "clippy", "--all-targets", "--locked", "--", "-D", "warnings"]\n' \
+  > "$d/nuc.toml"
+printf '\n[[check]]\nlabel = "y"\nrun = ["cargo", "build", "--locked"]\n' >> "$d/nuc.toml"
+printf '\n[[check]]\nlabel = "z"\nrun = ["cargo", "test", "--locked"]\n' >> "$d/nuc.toml"
+mkdir -p "$d/release/gate"
+echo 0.13.0 > "$d/release/gate/VERSION"
+expect pass "the tables that lint, build, and test run cargo, no build of the working tree" "$d" \
+  "4 gates"
+d="$(gates build-script-read)"
+printf '#!/usr/bin/env bash\ncargo test --locked\ncargo run -- check\n' > "$d/scripts/build.sh"
+expect fail "a script that tests the build is read as every script" "$d" "scripts/build.sh:3: 'cargo run'"
 
 # The hooks on a released nuc (SEC-gates-run-a-released-nuc §2, §3).
 zero="$(printf '0%.0s' {1..40})"

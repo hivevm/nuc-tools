@@ -10,7 +10,7 @@
 # check is held to them. The table is read twice, the second time against a copy of the
 # check that rewords its messages.
 #
-# Inputs: .github/scripts/check-macos-floor.sh scripts/lib/ .agents/lib/ .github/scripts/fixtures/check-macos-floor.txt .github/workflows/ scripts/check-build.sh scripts/test-release.sh
+# Inputs: .github/scripts/check-macos-floor.sh scripts/lib/ .agents/lib/ .github/scripts/fixtures/check-macos-floor.txt .github/workflows/ scripts/test-release.sh
 #
 # Usage:
 #     .github/scripts/test-check-macos-floor.sh

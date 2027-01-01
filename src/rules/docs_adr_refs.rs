@@ -562,7 +562,7 @@ mod tests {
             format!("# x\n\n- **Status:** {status}\n- **Applies to:** {applies}\n").into_bytes()
         };
         let keyed = "the rules `docs/links` and `docs/no-such-key` of `scripts/check-docs.sh`, \
-                     the rule `build/x` of `scripts/check-build.sh`";
+                     the rule `build/x` of `scripts/check-other.sh`";
         let run = |keys: Option<&[&str]>| -> Vec<String> {
             let inputs = Inputs {
                 adr: [
