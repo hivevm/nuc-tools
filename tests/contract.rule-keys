@@ -3,14 +3,14 @@
 # every key a refusal of nuc.toml ends in (API-toml-minimum-rules-workflows). A key stays once listed: a
 # reader or a test branches on it in place of a message's wording, so no reason is renamed,
 # dropped, or given to another cause. Also every key `nuc sense` ends a refusal in
-# (API-sensors-join-by-own-adrs),
+# (API-sensors-revision-due-departs),
 # and every key of `nuc upgrade`, its judgments and its refusals
-# (API-upgrade-takes-up-from-floor), and the key of the floor of `nuc check`,
+# (API-upgrade-leaves-clean-merges), and the key of the floor of `nuc check`,
 # `nuc gate`, and every `nuc hook` (API-floor-at-v0-19-0). Of `nuc branch`, the keys of the
 # refusals of the hand-off's sections and of its lane (API-ready-judges-base-and-main). The keys of
 # the refusals of `nuc blobs` (API-blob-lists-pinned-at-floor). The keys of the refusals of
 # `nuc setup` (API-setup-close-removes-budget-list). The judgments `nuc upgrade` adds by
-# API-upgrade-takes-up-from-floor.
+# API-upgrade-leaves-clean-merges.
 
 blobs/run:hash
 blobs/run:missing

@@ -1,6 +1,6 @@
 # API-revision-due-reads-ticket-merges: `nuc sense revision-due` leaves out each change of a merge on `HEAD`'s first-parent line whose branch deletes a ticket file of the closed spec
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor `revision-due` of `nuc sense`, in `src/sense/revision_due.rs`, which changes a closed spec covers, and its tests in `tests/contract.rs`

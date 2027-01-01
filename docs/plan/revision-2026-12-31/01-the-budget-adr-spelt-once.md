@@ -3,7 +3,7 @@
 ## What to build
 
 The source named the template's budget ADR in three constants. nuc 0.19.0 (#337) removed
-`upgrade::BUDGET_ADR` with its condition (API-upgrade-takes-up-from-floor). Two are left:
+`upgrade::BUDGET_ADR` with its condition (API-upgrade-leaves-clean-merges). Two are left:
 
 - `budget::ADR` in `src/budget.rs`, spelt `concat!("NUC-", "rule-text-is-budgeted")`, which
   `explain::MOVED_WHOLE` reads;

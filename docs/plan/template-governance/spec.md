@@ -206,7 +206,7 @@ until the human lands them in the specification (NUC-documents-are-fixed §2).
 ## ADR impact
 
 Bound by API-citations-name-homes-in-force, API-budget-silent-on-derived-trees,
-API-command-line-explains-clauses, API-sensors-join-by-own-adrs, API-floor-at-v0-19-0,
+API-command-line-explains-clauses, API-sensors-revision-due-departs, API-floor-at-v0-19-0,
 OPS-nuc-minor-names-its-floor, OPS-release-tag-on-pinned-commit, and DEV-one-agent-one-ticket.
 Of the template's: the six ADRs whose clauses move, NUC-main-only-via-pr, NUC-base-is-fixed, and
 NUC-documents-are-fixed.
@@ -218,6 +218,6 @@ New ADRs are due before the work starts:
   table: `API-citations-follow-the-clause-home` (now `API-citations-name-the-clause-home`, now
   API-citations-name-homes-in-force) (ticket 04);
 - the budget on a derived tree, API-budget-silent-on-derived-trees (ticket 06);
-- the release sum in `nuc sense release-notes` (ticket 07). API-sensors-join-by-own-adrs
+- the release sum in `nuc sense release-notes` (ticket 07). API-sensors-revision-due-departs
   holds each sensor's standard output byte for byte to the bash's. The new ADR narrows that clause
   for `release-notes` in an ADR of its own, as the index's mechanics allow, and supersedes nothing.

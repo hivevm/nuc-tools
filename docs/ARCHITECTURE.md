@@ -331,7 +331,7 @@ golden path and the test pattern an agent copies from are named here.
   `nuc`'s own that `sense::OWN` names: no bash, no parity row, and from the floor on.
   `sense::citations::report` takes the markers, the record, and the base as values, and reads them
   as traceability/coverage does
-  ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)).
+  ([API-sensors-revision-due-departs](adr/API-sensors-revision-due-departs.md)).
   `sense::adr_text::report` asks git through `adr_text::Repo`, since the files it reads depend on
   the changes of each commit of the range
   ([API-adr-text-holds-accepted-text](adr/API-adr-text-holds-accepted-text.md)). Six
@@ -358,7 +358,7 @@ golden path and the test pattern an agent copies from are named here.
   the last release beside `main`, and reads `docs/budget.txt` at it and at `HEAD` through git, a
   regular file alone, for the release sum its core prints after the merges
   ([API-release-notes-sum-the-budget](adr/API-release-notes-sum-the-budget.md)). The *Core* of
-  [API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md) allows
+  [API-sensors-revision-due-departs](adr/API-sensors-revision-due-departs.md) allows
   that where gathering up front would read more than the bash and no value of the core can tell the
   shell what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
@@ -394,13 +394,13 @@ golden path and the test pattern an agent copies from are named here.
   reports alike from the floor on ([API-floor-at-v0-19-0](adr/API-floor-at-v0-19-0.md)). For
   rule-load, `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and
   the shell runs no script of the tree and compares no blob. It exits 2 where the port refuses
-  ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)). The
+  ([API-sensors-revision-due-departs](adr/API-sensors-revision-due-departs.md)). The
   one ported sensor that needs a process other than git, and the network with it, is
   repo-settings, through `shell::gh`; red-commits, which runs the checks of each commit, is not
   ported
-  ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)).
+  ([API-sensors-revision-due-departs](adr/API-sensors-revision-due-departs.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md)):
+  ([API-upgrade-leaves-clean-merges](adr/API-upgrade-leaves-clean-merges.md)):
   from the README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the
   trees of both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
   judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
@@ -418,7 +418,7 @@ golden path and the test pattern an agent copies from are named here.
   nuc Action below the minimum the plan leaves, read in the workflows by `src/upgrade/action.rs`;
   each line of a file neither release holds that names a path the release deletes, read by
   `src/upgrade/named.rs` from the tree as the plan leaves it
-  ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md)); the hooks' blob
+  ([API-upgrade-leaves-clean-merges](adr/API-upgrade-leaves-clean-merges.md)); the hooks' blob
   list written by the core of `nuc blobs` where the plan
   writes the hooks it names; the checks of `nuc.toml` that name a file the plan deletes, edited or
   judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does;
@@ -428,13 +428,13 @@ golden path and the test pattern an agent copies from are named here.
   the project kept it as the old release had it, and the project's own tables after the release's
   text; in such a project, the budget list `docs/budget.txt` deleted before the guard that skips a
   path the release left, and judged only where `HEAD` holds a link or a submodule there
-  ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md));
+  ([API-upgrade-leaves-clean-merges](adr/API-upgrade-leaves-clean-merges.md));
   each line of a file outside the base that names a `NUC-` ADR the old release has and the new
   release lacks, read as the rule `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.19.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.16.15, which takes it up to v0.19.0
-  ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md));
+  ([API-upgrade-leaves-clean-merges](adr/API-upgrade-leaves-clean-merges.md));
   the rule `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write

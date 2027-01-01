@@ -372,12 +372,12 @@ risky = [".github/", "src/core/**"]
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-join-by-own-adrs](docs/adr/API-sensors-join-by-own-adrs.md)):
+  ([API-sensors-revision-due-departs](docs/adr/API-sensors-revision-due-departs.md)):
   `action-refs`, `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`,
   `review-binding`, `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the
   words a session starts from through `nuc`'s port of `binding-adrs` where the tree's script and its
   libraries are the template's
-  ([API-sensors-join-by-own-adrs](docs/adr/API-sensors-join-by-own-adrs.md)).
+  ([API-sensors-revision-due-departs](docs/adr/API-sensors-revision-due-departs.md)).
   `binding-adrs` takes two options of `nuc`'s own, which no bash parity holds: `--compact`, in place
   of `--sections`, prints each ADR that names a path as its `We will` sentence and the headings of
   its clauses, and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the
@@ -536,7 +536,7 @@ risky = [".github/", "src/core/**"]
   read. It writes one empty commit, prints `handoff: <commit>`, runs no hook, and pushes nothing
   ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)).
+  ([API-upgrade-leaves-clean-merges](docs/adr/API-upgrade-leaves-clean-merges.md)).
   On a branch of its own, with a clean working tree, fetch the release the README's `Template
   release` line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -557,12 +557,12 @@ risky = [".github/", "src/core/**"]
   `upgrade/pin`, or `upgrade/path`: a file both sides changed, with the `git diff` to merge it by,
   and, but for `README.md` and `nuc.toml`, the `git merge-file` command that merges it three ways,
   the old release's as its base, which needs git 2.43.0 or later
-  ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)); a file whose
+  ([API-upgrade-leaves-clean-merges](docs/adr/API-upgrade-leaves-clean-merges.md)); a file whose
   merge by that command is clean and leaves it as the take-up leaves it is not listed
   ([API-upgrade-leaves-clean-merges](docs/adr/API-upgrade-leaves-clean-merges.md)); a citation
   of a `NUC-` ADR the old release has and the new one lacks, but none in a hook the blob list of
   the release or of the plan pins
-  ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)),
+  ([API-upgrade-leaves-clean-merges](docs/adr/API-upgrade-leaves-clean-merges.md)),
   and the notes of the releases a take-up skips. A file the release deletes that an own script, a
   `.sh` file the release does not have, sources by `source` or `.` stays, and each line that
   sources it is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`,
@@ -579,7 +579,7 @@ risky = [".github/", "src/core/**"]
   file neither release holds, but `nuc.toml`, that names from the root a path the release deletes
   or moves, is listed as `upgrade/path:named`, one judgment per line, with a message of its own in
   an accepted ADR; a file the hooks' blob list pins and a superseded or rejected ADR are not read
-  ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)). Where it
+  ([API-upgrade-leaves-clean-merges](docs/adr/API-upgrade-leaves-clean-merges.md)). Where it
   writes a hook the release's `.githooks/nuc.blobs` names, and each hook that list names is the
   release's, it writes the list too, by the writer of `nuc blobs`. Where it deletes a file a check
   of `nuc.toml` names, it drops each such argument from the check's `run`. A check whose program,

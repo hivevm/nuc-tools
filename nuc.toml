@@ -6,7 +6,7 @@
 # to take it up (API-floor-at-v0-19-0), runs one list of checks keyed at v0.19.0
 # (API-gate-runs-lists-at-floor), and cites the homes of NUC- clauses in force
 # (API-citations-name-homes-in-force). It keeps what 0.16.15 brought: sensors that join by an ADR
-# of their own (API-sensors-join-by-own-adrs), among them adr-text
+# of their own (API-sensors-revision-due-departs), among them adr-text
 # (API-adr-text-holds-accepted-text), and three rules, each off until a nuc.toml names it:
 # docs/adr-applies-paths (API-applies-paths-stand-in-backticks), docs/cited-commits
 # (API-cited-commits-reachable), and traceability/named-tests (API-named-tests-exist-and-cite).

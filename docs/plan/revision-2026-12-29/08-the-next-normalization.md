@@ -25,7 +25,7 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   **API-pre-push-names-uncommitted-paths** lines 48 and 57.
 
 - **`API-sensors-ported-settings-read-inside`** (now `API-sensors-ported-pass-take-ups`, now
-  API-sensors-join-by-own-adrs): its title repeats word for word the title of
+  API-sensors-revision-due-departs): its title repeats word for word the title of
   `API-sensors-ported-settings-through-gh`, the ADR it superseded. So its index row does not say
   what it adds: the two differences from the script its review named (hand-off 557817ce, #296,
   *Unsure*). The design revision of port-template-bash took this entry over.
@@ -46,13 +46,13 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   **API-adrs-moved-whole-stay-named** (now API-adr-refs-reads-qualified-homes) lines 49 and 110,
   **API-setup-close-removes-budget-list** lines 88 and 289, and
   **`API-upgrade-drops-unchanged-template-tables`** (now `API-upgrade-names-what-it-leaves`, now
-  API-upgrade-takes-up-from-floor) lines 128
+  API-upgrade-leaves-clean-merges) lines 128
   and 683 name
   `docs/plan/take-up-v0-19-0/spec.md`, which its design revision deleted on 2026-12-31. The fix
   reads "The plan was …, closed by its design revision".
 - **API-release-notes-sum-the-budget** sets aside the item *Standard output* of
   `API-sensors-ported-settings-read-inside` (now `API-sensors-ported-pass-take-ups`, now
-  API-sensors-join-by-own-adrs) for one sensor, a set-aside that
+  API-sensors-revision-due-departs) for one sensor, a set-aside that
   DEV-own-clauses-change-by-supersession says no later ADR makes. The successor
   superseded that ADR on 2027-01-01 and restated the item. The normalization folds the set-aside
   into the ADR in force that holds the item. The design revision of take-up-findings-v0-19-0 added
@@ -60,10 +60,10 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
 - **API-remap-lists-what-it-leaves** lines 128 and 430,
   **API-adr-refs-reads-qualified-homes** lines 70 and 170,
   **API-review-binding-passes-take-ups** lines 71 and 214,
-  **API-sensors-ported-pass-take-ups** lines 68 and 391 (now API-sensors-join-by-own-adrs 68 and
-  437), and
+  **`API-sensors-ported-pass-take-ups`** lines 68 and 391 (now `API-sensors-join-by-own-adrs`
+  68 and 437, now API-sensors-revision-due-departs), and
   **`API-upgrade-names-what-it-leaves`** lines 187 and 854 (at 76c96d7d), now
-  API-upgrade-takes-up-from-floor lines 187 and 885, name
+  API-upgrade-leaves-clean-merges lines 187 and 885, name
   `docs/plan/take-up-findings-v0-19-0/spec.md`, which its design revision deleted on 2027-01-01.
   The fix reads "The plan was …, closed by its design revision".
 - The lines the take-up of v0.19.0 left, listed under *Lines left for the next normalization* in

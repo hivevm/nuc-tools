@@ -1,4 +1,4 @@
-//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-takes-up-from-floor). It
+//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-leaves-clean-merges). It
 //! reads `nuc.toml` as `nuc check` does where the project has one, the release the README names,
 //! the two template tags under `refs/template/`, and the trees of both and of `HEAD`; the core
 //! decides the plan; the shell refuses before the first write what the plan or the working tree
@@ -29,7 +29,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let root = git::toplevel(&start)?;
     let repo = Repo::new(root)?;
     // A project without nuc.toml has no minimum to judge
-    // (API-upgrade-takes-up-from-floor).
+    // (API-upgrade-leaves-clean-merges).
     if let Some(text) = repo
         .read(&repo.root.join("nuc.toml"))
         .map_err(config::unreadable)?
@@ -126,7 +126,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
 }
 
 /// `nuc.toml` decided by its parts where the old release, the new one, and `HEAD` each hold it as
-/// a regular file in the form the merge reads (API-upgrade-takes-up-from-floor): the
+/// a regular file in the form the merge reads (API-upgrade-leaves-clean-merges): the
 /// path rule's change and judgments on it are dropped from the plan, and its judgments added. None,
 /// and the plan as it was, where one of them does not.
 fn merge_toml(
@@ -239,7 +239,7 @@ fn toml_written(
     })
 }
 
-/// What the tree as the plan leaves it gives the hand (API-upgrade-takes-up-from-floor), `left`
+/// What the tree as the plan leaves it gives the hand (API-upgrade-leaves-clean-merges), `left`
 /// the `nuc.toml` it writes and `blobs` the bytes of each file it leaves:
 /// - each of the `kept` files whose only lint was a check table the plan leaves out of `nuc.toml`,
 ///   a judgment `unlinted` added to the plan; `HEAD`'s `nuc.toml` is read only where a file is
@@ -536,7 +536,7 @@ fn found(root: &Path, path: &str) -> Found {
 
 /// The deletions dropped where an own script sources the file, read from the files
 /// `upgrade::sourced_inputs` names, in one batch before the first write; none is read where there
-/// is none (API-upgrade-takes-up-from-floor). The files kept so are returned.
+/// is none (API-upgrade-leaves-clean-merges). The files kept so are returned.
 fn keep_sourced(
     root: &Path,
     plan: &mut Plan,
@@ -587,7 +587,7 @@ fn read_and_cite(
     }));
     let blobs = read_blobs(root, &objects)?;
     // A hook the new release's list pins is read for no citation, as one the list the plan
-    // leaves pins is not (API-upgrade-takes-up-from-floor).
+    // leaves pins is not (API-upgrade-leaves-clean-merges).
     let pinned_now = pin_list(now)
         .map(|entry| crate::pin::pinned_files(&blobs[&entry.object]))
         .unwrap_or_default();

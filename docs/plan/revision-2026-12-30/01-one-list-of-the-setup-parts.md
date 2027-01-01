@@ -9,7 +9,7 @@ Two cores name what exists in a tree only for the template setup:
   finding as literals, to leave them out of a take-up into a tree without the setup file
   (`API-upgrade-merges-rules-and-setup`, now `API-upgrade-deletes-the-budget-list`,
   now `API-upgrade-drops-unchanged-template-tables`, now `API-upgrade-names-what-it-leaves`,
-  now API-upgrade-takes-up-from-floor);
+  now API-upgrade-leaves-clean-merges);
 - `src/setup.rs`, `src/setup/close.rs`, and `src/setup/github.rs` name the same file, skill,
   pointer, and scripts as `SETUP_FILE`, `SKILL`, and `SCRIPT`, to refuse a tree that ships a
   script and to remove the rest on `--close`
@@ -40,7 +40,7 @@ as its ADR decides: no output, refusal, or plan changes.
   `src/identity.rs`, `src/shell/budget.rs`, `src/shell/mod.rs`
 - ADRs: `API-upgrade-merges-rules-and-setup` (now `API-upgrade-deletes-the-budget-list`,
   now `API-upgrade-drops-unchanged-template-tables`, now `API-upgrade-names-what-it-leaves`,
-  now API-upgrade-takes-up-from-floor),
+  now API-upgrade-leaves-clean-merges),
   API-setup-close-names-side-effects (now API-setup-close-removes-budget-list),
   ARCH-rules-hooks-plans-with-findings.
 - Conventions: *Prose names the constant, not its value*.
