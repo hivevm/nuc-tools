@@ -399,14 +399,9 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
    them first. Then rebuild the branch on `main` as one commit per topic:
    `git fetch origin`, then `git rebase -i --autosquash origin/main`, or a form without an editor
    that step 4 points at. A topic that changes ADRs carries them in a commit of ADRs only, before
-   its code. The template's correction of a `NUC-` ADR carries its lines of the baseline
-   `budget.txt` and `docs/adr/NUC.blobs` there
-   ([OPS-template-corrects-in-place §1](docs/adr/OPS-template-corrects-in-place.md)); the line of
-   `AGENTS.md` in `NUC.blobs` goes with the commit that changes `AGENTS.md`, so that neither
-   commit is red alone. Each topic's message names the work it folds, such as the reviewed
-   branches and the tickets, as `ticket 03 of <spec>` or `tickets 01 and 02 of <spec>`: the
-   revision count reads that form
-   ([NUC-design-is-revised §4](docs/adr/NUC-design-is-revised.md)). A rebuild that writes its
+   its code. Each topic's message names the work it folds, such as the reviewed branches and the
+   tickets, as `ticket 03 of <spec>` or `tickets 01 and 02 of <spec>`: the revision count reads that
+   form ([NUC-design-is-revised §4](docs/adr/NUC-design-is-revised.md)). A rebuild that writes its
    topic commits anew rather than by the rebase gives the first of them the author date of the
    branch's earliest commit, by `git commit --date=<date>`, since the work measures sensor reads a
    branch's hours from the author date of its first commit to its merge.
@@ -468,6 +463,15 @@ These steps are this repository's own; the releases of `nuc` itself are not cut 
    ([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)).
 7. Build the GitHub release of hivevm/nuc from that tag, with the same notes
    ([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)).
+
+The template corrects its own `NUC-` ADRs in place
+([OPS-template-corrects-in-place §2](docs/adr/OPS-template-corrects-in-place.md)). Where step 7 of
+*Integration branches* in the template's CONTRIBUTING.md rebuilds a branch that holds such a
+correction, the commit of ADRs only carries it with the text that cites it and its lines of
+`docs/budget.txt` and `docs/adr/NUC.blobs`
+([OPS-template-corrects-in-place §1](docs/adr/OPS-template-corrects-in-place.md)). The line of
+`AGENTS.md` in `NUC.blobs` goes with the commit that changes `AGENTS.md`, so that neither commit is
+red alone.
 
 ## Repository settings
 
