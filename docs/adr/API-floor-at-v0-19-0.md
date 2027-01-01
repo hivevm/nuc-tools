@@ -192,7 +192,9 @@ of it in a tree, a table, or a text.
 - the keys no run can reach after the floor, which API-command-line-explains-clauses §6 keeps
   listed;
 - the version of the release that carries the floor, which OPS-nuc-minor-names-its-floor decides;
-- the clauses whose words would have to change for v0.19.0, which their own successors decide.
+- the clauses whose words would have to change for v0.19.0, which their own successors decide:
+  API-gate-runs-lists-at-floor, API-upgrade-takes-up-from-floor, API-citations-name-homes-in-force,
+  and API-blob-lists-pinned-at-floor.
 
 ## Latitude
 
@@ -273,9 +275,11 @@ None.
   project's record lacks. The project reads it in this repository.
 - Negative / trade-offs: the clauses that clause 10 voids stay in the record until a normalization
   drops them.
-- Follow-ups: successors for the lists of `nuc gate`, the take-up of `nuc upgrade`, the citations
-  of moved clauses, and the table of the hooks' blobs, whose words change for v0.19.0. The floor
-  moves again when no project carries v0.19.0.
+- Follow-ups: the successors whose words change for v0.19.0. API-gate-runs-lists-at-floor holds
+  the lists of `nuc gate`, and API-upgrade-takes-up-from-floor the take-up of `nuc upgrade`.
+  API-citations-name-homes-in-force holds the citations of moved clauses, and
+  API-blob-lists-pinned-at-floor the table of the hooks' blobs. The floor moves again when no
+  project carries v0.19.0.
 
 ## Enforcement
 
