@@ -248,8 +248,8 @@ fn refusal(parts: &[&[u8]]) -> Vec<u8> {
 }
 
 /// The map judged as the script judges it before it touches a file: every bad line one refusal
-/// `remap: map line <n>: <why>`, then each successor that is itself mapped, then a map without a
-/// line to apply. The lines are read as `while IFS= read -r line || [[ -n $line ]]` reads them.
+/// `remap: map line <n>: <why>`, then each section line whose ADR no line moves whole, then each
+/// successor that is itself mapped, then a map without a line to apply. The lines are read as `while IFS= read -r line || [[ -n $line ]]` reads them.
 pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<Vec<u8>>> {
     let mut errors = Vec::new();
     let mut seen: Vec<Vec<u8>> = Vec::new();
@@ -282,10 +282,12 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<Vec<u8>>> {
         }
         if let Some((id, anchor)) = section_of(&old) {
             match section_line(&old, anchor, &new) {
-                Ok(()) => sections.push((n, id.to_vec(), old.clone())),
+                Ok(()) => {
+                    sections.push((n, id.to_vec(), old.clone()));
+                    map.marked.insert(old.clone());
+                }
                 Err(why) => err(&why),
             }
-            map.marked.insert(old.clone());
         } else if is_criterion(&old) {
             let single = targets.len() == 1
                 && (new == b"-" || (is_criterion(&new) && new.first() == old.first()));
@@ -560,23 +562,35 @@ impl Line<'_> {
     /// The replacement of the identifier of `tok`, with its clause, by a line that maps the
     /// identifier: itself where its new file is lacking, and listed; a citation of a section by
     /// [`Self::whole`] where no clause follows it; else resolved.
-    fn by_id(&mut self, tok: &[u8], id: &[u8], clause: &[u8], to: &[u8], lacking: bool) -> Vec<u8> {
+    fn by_id(
+        &mut self,
+        tok: &[u8],
+        id: &[u8],
+        clause: &[u8],
+        to: &[u8],
+        lacking: bool,
+        rest: &[u8],
+    ) -> Vec<u8> {
         if lacking {
             self.lacks(tok, &with_clause(to, clause));
             id.to_vec()
         } else if clause.is_empty() {
-            self.whole(id, to)
+            let sections = self.sections_of(id);
+            self.whole(id, to, sections)
+        } else if let Some(anchor) = linked_section(rest, id) {
+            // The text of a link to a section moves or stays with the link's target.
+            self.whole(id, to, vec![anchor])
         } else {
             self.resolve(id, to)
         }
     }
 
-    /// The identifier, a citation of a section of it where the line names one, moved whole to
-    /// `to`: kept and listed as left where the map marks any section the line names, else moved,
-    /// each section listed to read, once per line (API-remap-lists-what-it-leaves §4, §5).
-    fn whole(&mut self, id: &[u8], to: &[u8]) -> Vec<u8> {
+    /// The identifier, a citation of the sections it stands for, moved whole to `to`: kept and
+    /// listed as left where the map marks any of them, else moved, each section listed to read,
+    /// once per line (API-remap-lists-what-it-leaves §4, §5).
+    fn whole(&mut self, id: &[u8], to: &[u8], sections: Vec<&'static str>) -> Vec<u8> {
         let sections = if moves_whole(to) {
-            self.sections_of(id)
+            sections
         } else {
             Vec::new()
         };
@@ -699,7 +713,7 @@ impl Line<'_> {
                         }
                     }
                 } else if let Some((to, lacking)) = get(&id) {
-                    let r = self.by_id(&tok, &id, &clause, to, lacking);
+                    let r = self.by_id(&tok, &id, &clause, to, lacking, &line[at + len..]);
                     if r != id {
                         rep = with_clause(&r, &clause);
                     }
@@ -769,6 +783,28 @@ fn with_clause(r: &[u8], clause: &[u8]) -> Vec<u8> {
 fn clause_moved(r: &[u8]) -> Vec<u8> {
     let start = find(r, SIGN).map_or(1, |at| at + SIGN.len());
     [word(r), b" ", SIGN, from(r, start)].concat()
+}
+
+/// The anchor of the section a link's target names, where the bytes after a citation of `id` are
+/// `](…<id>.md#<anchor>` and the anchor is one of [`SECTIONS`].
+fn linked_section(rest: &[u8], id: &[u8]) -> Option<&'static str> {
+    let target = rest.strip_prefix(b"](")?;
+    let path = run_of(target, |b| {
+        b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'/' | b'-')
+    });
+    let file = [id, b".md"].concat();
+    let (path, fragment) = (&target[..path], target[path..].strip_prefix(b"#")?);
+    let named = path.strip_suffix(file.as_slice())?;
+    if !(named.is_empty() || named.ends_with(b"/")) {
+        return None;
+    }
+    let anchor = run_of(fragment, |b| {
+        b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'
+    });
+    SECTIONS
+        .iter()
+        .map(|(_, a)| *a)
+        .find(|a| a.as_bytes() == &fragment[..anchor])
 }
 
 /// The line with the file of the link after `end` moved from `id` to `to`: where the bytes from
@@ -1150,6 +1186,44 @@ mod tests {
                 format!("a.md:1: {one}#enforcement has no successor").into_bytes(),
             ]
         );
+    }
+
+    /// Verifies: API-remap-lists-what-it-leaves
+    #[test]
+    fn a_link_citing_a_clause_keeps_its_text_and_its_target_together() {
+        let (one, two) = (id("one"), id("two"));
+        let text = format!("See [{one} §2]({one}.md#decision) here.\n");
+        let map = read_map(format!("{one} {two}\n{one}#decision -\n").as_bytes()).expect("valid");
+        let out = rewrite(&map, b"a.md", text.as_bytes());
+        assert_eq!(
+            out.bytes,
+            text.as_bytes(),
+            "the marked section keeps the link whole"
+        );
+        assert_eq!(
+            out.left,
+            [format!("a.md:1: {one}#decision has no successor").into_bytes()]
+        );
+        let map = read_map(format!("{one} {two}\n").as_bytes()).expect("valid");
+        let out = rewrite(&map, b"a.md", text.as_bytes());
+        assert_eq!(
+            out.bytes,
+            format!("See [{two} §2]({two}.md#decision) here.\n").into_bytes(),
+            "an unmarked section moves the link whole"
+        );
+        assert_eq!(
+            out.sections,
+            [format!("a.md:1: {one}#decision -> {two}").into_bytes()]
+        );
+        // A clause in prose beside a section's name is no citation of it.
+        let prose = format!("The Decision of {one} §2.\n");
+        let map = read_map(format!("{one} {two}\n{one}#decision -\n").as_bytes()).expect("valid");
+        let out = rewrite(&map, b"a.md", prose.as_bytes());
+        assert_eq!(
+            out.bytes,
+            format!("The Decision of {two} §2.\n").into_bytes()
+        );
+        assert!(out.left.is_empty() && out.sections.is_empty());
     }
 
     #[test]
