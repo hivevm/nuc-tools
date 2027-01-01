@@ -100,7 +100,8 @@ Since `nuc` 0.19.0, `nuc` refuses every tree before template release v0.19.0
 So no tree the close runs on holds that file from a release, and the condition of clause 6 of
 API-setup-close-removes-budget-list decides nothing. It keeps a constant, a read of the shell, and
 a value of the core for a tree that a project builds by hand. The hand-off of #337 named this under
-*Doubts*. The floor did not void the clause, since the clause reads the tree, not a release.
+*Doubts*. API-floor-at-v0-19-0 voids that bullet for every tree `nuc` decides. A tree built by hand
+still reaches it, so its words stay until a successor drops them.
 
 The maintainer decided on 2027-01-01, on ticket 01 of `docs/plan/revision-2026-12-31/`, that the
 close removes the list wherever it stands. This changes clauses 6, 9, and 12 of
