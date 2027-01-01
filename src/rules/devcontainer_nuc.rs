@@ -123,8 +123,7 @@ fn check(inputs: &Inputs) -> Outcome {
         return locked(inputs, &id);
     }
     let without = "without it they run no check and only guard main \
-         (NUC-hooks-and-index-run-nuc \u{a7}4, \u{a7}7)"
-        .to_owned();
+         (NUC-hooks-and-index-run-nuc \u{a7}4, \u{a7}7)";
     finding(
         "absent",
         CONFIG,

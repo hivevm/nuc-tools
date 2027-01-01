@@ -13370,7 +13370,7 @@ fn clauses_of(root: &std::path::Path, id: &str) -> Option<(Vec<u32>, bool)> {
 /// Every entry of a `decides` names an accepted ADR of `docs/adr/` and, where it names a clause,
 /// a numbered clause of its Decision; every `<ADR> §n` an explain text cites is an entry of its
 /// `decides`.
-/// Verifies: API-command-line-explains-clauses
+/// Verifies: API-command-line-explains-clauses, API-citations-name-homes-in-force §11
 #[test]
 fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
     let cite =

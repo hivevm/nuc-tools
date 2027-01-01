@@ -22,8 +22,8 @@ the list's from `budget::ADR` and `budget::LIST`. Correct the doc comment of `bu
 gives the two parts a reason that no longer holds. What each command prints, refuses, or plans
 stays as it is.
 
-`explain::HOOKS_RUN_NUC` and `hooks_run_nuc!` stay in two parts: their ADR is deleted here, not
-moved whole, and `docs/adr-refs` fails a mention of it.
+The source no longer names the old ADR of the hooks: `explain::HOOKS_RUN_NUC` and
+`hooks_run_nuc!` are gone (API-citations-name-homes-in-force).
 
 ## Acceptance criteria
 

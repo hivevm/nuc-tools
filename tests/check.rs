@@ -5285,8 +5285,6 @@ fn a_hook_checked_out_with_crlf_under_core_autocrlf_holds_its_blob_as_git_stores
                  .githooks/nuc.blobs pins — a hook is the release's file unchanged; take it again \
                  from shims/ of that release (NUC-hooks-and-index-run-nuc §1, §2) \
                  [hooks/pin:differs]"
-                .to_owned()
-                .as_str()
         )
     );
     fixture.git(&["config", "core.autocrlf", "true"]);
