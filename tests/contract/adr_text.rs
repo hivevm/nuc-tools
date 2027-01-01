@@ -1,7 +1,7 @@
 //! `nuc sense adr-text` on fixture repositories: each case of the self-test of
-//! `scripts/check-adr-text.sh` outside its fixture table, as the commit that proposed
-//! API-adr-text-holds-accepted-text held it, with the sensor's keys in place of the script's; and
-//! the arguments, the exits, and `--require` the ADR decides.
+//! `scripts/check-adr-text.sh` and each row of its fixture table, copied to `adr_text.txt`, as the
+//! commit that proposed API-adr-text-holds-accepted-text held them, with the sensor's keys in place
+//! of the script's; and the arguments, the exits, and `--require` the ADR decides.
 //! Verifies: API-adr-text-holds-accepted-text, NUC-decisions-are-proposed-then-accepted
 
 use std::process::Output;
@@ -390,4 +390,114 @@ fn nuc_explain_adr_text_names_the_adr() {
         "{}",
         stdout(&output)
     );
+}
+
+/// The rows of the fixture table of the self-test, as commit 41cc757b holds them.
+const TABLE: &str = include_str!("adr_text.txt");
+
+/// The notation of the table read: a colon after two to five capital letters, not preceded by a
+/// letter, a digit, or `_`, and before a letter or a digit is a hyphen.
+fn hyphens(line: &str) -> String {
+    let colon = regex::Regex::new(r"(^|[^A-Za-z0-9_])([A-Z]{2,5}):([A-Za-z0-9])").expect("pattern");
+    colon.replace_all(line, "${1}${2}-${3}").into_owned()
+}
+
+/// Line `n` of the file replaced by the text, as the self-test's awk replaces it.
+fn replace_line(fixture: &Fixture, path: &str, n: usize, text: &str) {
+    edit(fixture, path, |old| {
+        old.lines()
+            .enumerate()
+            .map(|(i, line)| if i + 1 == n { text } else { line })
+            .flat_map(|line| [line, "\n"])
+            .collect()
+    });
+}
+
+/// The case of a row built on a fixture of its own and run: none where its result equals the
+/// row's, else what differs.
+fn table_case(n: usize, line: &str) -> Option<String> {
+    let line = hyphens(line);
+    let fields: Vec<&str> = line.splitn(4, " | ").collect();
+    let [want, needle, name, tree] = fields[..] else {
+        return Some(format!("row {n}: not four fields: {line}"));
+    };
+    let fixture = repo(&format!("adr-text-table-{n}"));
+    let mut message = "A case of the table".to_owned();
+    for step in tree.split("; ") {
+        let mut words = step.splitn(4, ' ');
+        let (op, path) = (words.next().unwrap_or_default(), words.next());
+        match (op, path) {
+            ("edit", Some(path)) => {
+                let at = words.next().and_then(|at| at.parse().ok()).expect("a line");
+                let text = words.next().unwrap_or_default().replace("\\n", "\n");
+                replace_line(&fixture, path, at, &text);
+            }
+            ("merged", None) => {
+                fixture.commit("The record before the case");
+                fixture.git(&["branch", "-q", "-f", "main", "HEAD"]);
+            }
+            ("commit", None) => fixture.commit(&message),
+            ("adr", Some(path)) => {
+                fixture.write(path, &adr("🟡 proposed"));
+            }
+            ("rm", Some(path)) => std::fs::remove_file(fixture.root().join(path)).expect("removed"),
+            ("map", None) => {
+                let id = cat_id("API", "proposed");
+                message = format!("{message}\n\nADR map:\n\n{id} {id}");
+            }
+            _ => return Some(format!("{name}: an unknown step '{step}'")),
+        }
+    }
+    fixture.commit(&message);
+    let output = required(&fixture);
+    let report = stdout(&output);
+    let head = short(&fixture, "HEAD");
+    let mut parts = needle.split(" @ ");
+    let key = match parts.next() {
+        Some("adr-text/status:named") => "sense/adr-text:named",
+        Some("adr-text/check:passed") => "",
+        other => return Some(format!("{name}: a key the reader does not take: {other:?}")),
+    };
+    let subjects: Vec<String> = parts.map(|part| part.replace("<commit>", &head)).collect();
+    let subjects: Vec<&str> = subjects.iter().map(String::as_str).collect();
+    let agrees = match want {
+        "pass" => code(&output) == Some(0) && !report.contains("[sense/adr-text:"),
+        "fail" => code(&output) == Some(1) && holds(&report, key, &subjects),
+        _ => false,
+    };
+    (!agrees).then(|| {
+        format!(
+            "{name}: expected {want} with {key} {subjects:?}, exit {:?}:\n{report}{}",
+            code(&output),
+            stderr(&output)
+        )
+    })
+}
+
+/// Each row of the fixture table, each on a fixture of its own, gives the row's result.
+#[test]
+fn each_row_of_the_fixture_table_gives_its_result() {
+    let rows: Vec<(usize, &str)> = TABLE
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+        .enumerate()
+        .collect();
+    assert!(rows.len() > 40, "{} rows", rows.len());
+    let wrong: Vec<String> = std::thread::scope(|scope| {
+        let runs: Vec<_> = rows
+            .chunks(8)
+            .map(|chunk| {
+                scope.spawn(move || {
+                    chunk
+                        .iter()
+                        .filter_map(|(n, line)| table_case(*n, line))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        runs.into_iter()
+            .flat_map(|run| run.join().expect("the cases ran"))
+            .collect()
+    });
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

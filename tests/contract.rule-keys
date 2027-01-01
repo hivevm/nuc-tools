@@ -243,6 +243,7 @@ sense/adr-text:environment
 sense/adr-text:floor
 sense/adr-text:git
 sense/adr-text:name
+sense/adr-text:named
 sense/adr-text:ref
 sense/backlog:environment
 sense/backlog:floor

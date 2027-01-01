@@ -1608,6 +1608,10 @@ impl adr_text::Repo for SensorGit<'_> {
             ],
         )
     }
+
+    fn record(&mut self, rev: &str) -> Result<Vec<u8>, Refusal> {
+        self.output(&["ls-tree", "-z", "--name-only", rev, "docs/adr/"])
+    }
 }
 
 impl change::Log for SensorGit<'_> {
