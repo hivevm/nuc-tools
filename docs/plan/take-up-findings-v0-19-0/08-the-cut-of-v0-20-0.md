@@ -24,6 +24,8 @@ ticket 11. They carry:
     home the tree lacks.
   - A step names the rebuild of the Dev Container after a `minimum` rises, with a hand-off note
     for the next session before it (hivevm/nuc#225).
+- **Section 2 of `normalize`** (hivevm/nuc#226). Step 5 commits the map in the commit body, under
+  a line that reads `ADR map:` alone, as section 6 does.
 - **`CONTRIBUTING.md`** (hivevm/nuc#218). *Integration branches* loses the step of the template's
   own correction with its budget lines.
 
