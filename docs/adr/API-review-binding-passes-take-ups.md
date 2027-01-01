@@ -252,10 +252,12 @@ repository they check:
 - a removal whose budget patch deletes its line and adds one of its path is listed;
 - a removed ADR whose Status line at the parent is not 🟢 is listed;
 - a removed ADR whose ID does not start `NUC-`, such as `API-`, is listed;
-- a removal on a tree without `TEMPLATE-SETUP.md` is listed;
+- a removal on a tree without `TEMPLATE-SETUP.md` is not listed, since clause 6 passes it;
 - a `NUC-` file that the commit empties but keeps is listed;
 - of two mixed commits, one a removal that passes, `<n>` falls by one and `<k>` keeps its value;
-- each case of the existing test of a correction keeps its result;
+- each case of the existing test of a correction keeps its result, but the case of a tree
+  without `TEMPLATE-SETUP.md`. Clause 6 passes that commit, and the test checks that it is not
+  listed;
 - a commit of a derived tree that changes `docs/adr/NUC-*.md`, `docs/adr/NUC.blobs`, `AGENTS.md`,
   and a skill is not listed;
 - the same commit on a tree with `TEMPLATE-SETUP.md` is listed, where clauses 1 to 3 do not pass

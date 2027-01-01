@@ -473,7 +473,7 @@ The unit tests of `review-binding` in `src/sense/review_binding/tests.rs` and it
 `Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups`. They hold the
 item *Standard output* for that sensor. They check the cases of that ADR's *Enforcement* that
 count `<n>` and `<k>`. They check that each case of the existing test of a correction keeps its
-bytes.
+bytes, but the case that clause 6 of that ADR passes.
 
 The unit tests of the core of `repo-settings` cite this ADR. They hold each point of the report to
 the answers that give it, and the names between the markers to their order by bytes.
