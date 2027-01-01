@@ -14295,31 +14295,22 @@ fn upgrade_merges_the_rules_and_leaves_the_setup_parts_out() {
     );
 }
 
-/// A take-up from v0.21.0 to v0.22.0 of the budget list: the template's v0.21.0 holds its budget
-/// ADR and the list `lists[0]`; its v0.22.0 holds the list `lists[1]`, and the budget ADR where
-/// `adr` says so. The project, derived from v0.21.0, holds the budget ADR, the list `lists[2]`,
-/// and `TEMPLATE-SETUP.md` where `set_up` says so; `prepare` changes it before its commit. Each
-/// list is its text, none where the tree has none.
+/// A take-up from v0.21.0 to v0.22.0 of the budget list: the template's v0.21.0 holds the list
+/// `lists[0]`; its v0.22.0 holds the list `lists[1]`. The project, derived from v0.21.0, holds the
+/// list `lists[2]`, and `TEMPLATE-SETUP.md` where `set_up` says so; `prepare` changes it before its
+/// commit. Each list is its text, none where the tree has none.
 fn upgrade_budget_fixture(
     name: &str,
     lists: [Option<&str>; 3],
-    adr: bool,
     set_up: bool,
     prepare: impl FnOnce(&Fixture),
 ) -> Fixture {
     use support::upgrade::template;
-    let budget_adr = format!("docs/adr/{}.md", cat_id("NUC", "rule-text-is-budgeted"));
     let list = "docs/budget.txt";
     let readme = "# NUC\n\n- **Template release:** v0.21.0 — this release.\n";
-    let mut first = vec![
-        ("README.md", Some(readme)),
-        (budget_adr.as_str(), Some("# The budget\n")),
-    ];
+    let mut first = vec![("README.md", Some(readme))];
     first.extend(lists[0].map(|text| (list, Some(text))));
     let mut second = vec![("AGENTS.md", Some("# Agents v0.22.0\n"))];
-    if !adr {
-        second.push((budget_adr.as_str(), None));
-    }
     match (lists[0], lists[1]) {
         (_, Some(text)) => second.push((list, Some(text))),
         (Some(_), None) => second.push((list, None)),
@@ -14331,7 +14322,6 @@ fn upgrade_budget_fixture(
         UPGRADE_TOML,
         "# Project\n\n- **Template release:** v0.21.0\n",
     );
-    project.write(&budget_adr, "# The budget\n");
     if let Some(text) = lists[2] {
         project.write(list, text);
     }
@@ -14339,49 +14329,46 @@ fn upgrade_budget_fixture(
         project.write("TEMPLATE-SETUP.md", "# Set up\n");
     }
     prepare(&project);
-    project.commit("Take up v0.21.0");
+    // A project without a list may have nothing to commit.
+    project.git(&["add", "-A"]);
+    project.git(&["commit", "-q", "--allow-empty", "-m", "Take up v0.21.0"]);
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
     fetch_release(&project, &template, "v0.21.0");
     fetch_release(&project, &template, "v0.22.0");
     project
 }
 
-/// In a tree without `TEMPLATE-SETUP.md`, a take-up to a release without the budget ADR deletes
-/// the budget list whatever the releases hold, writes none where the project has none, and lists
-/// it only where an own script sources it or a link stands there; the summary counts the deletion.
+/// In a tree without `TEMPLATE-SETUP.md`, a take-up deletes the budget list whatever the
+/// releases hold, writes none where the project has none, and lists it only where an own script
+/// sources it or a link stands there; the summary counts the deletion.
 /// Verifies: API-upgrade-takes-up-from-floor, G-4
 #[test]
-fn upgrade_deletes_the_budget_list_at_a_release_without_the_budget_adr() {
+fn upgrade_deletes_the_budget_list_from_a_derived_tree() {
     let (one, two, own) = (
         Some("AGENTS.md 1\n"),
         Some("AGENTS.md 2\n"),
         Some("own 3\n"),
     );
-    // Each case: its lists, its exit, and the count of paths deleted, the base's ADR among them.
+    // Each case: its lists, its exit, and the count of paths deleted.
     let cases: [(&str, [Option<&str>; 3], i32, usize); 5] = [
-        ("kept", [one, one, one], 0, 2),
-        ("new", [one, two, two], 0, 2),
-        ("edited", [one, None, own], 0, 2),
-        ("exec", [one, one, one], 0, 2),
-        ("none", [one, two, None], 0, 1),
+        ("kept", [one, one, one], 0, 1),
+        ("new", [one, two, two], 0, 1),
+        ("edited", [one, None, own], 0, 1),
+        ("exec", [one, one, one], 0, 1),
+        ("none", [one, two, None], 0, 0),
     ];
     for (case, lists, exit, deleted) in cases {
         if case == "exec" && !cfg!(unix) {
             continue;
         }
-        let project = upgrade_budget_fixture(
-            &format!("upgrade-budget-{case}"),
-            lists,
-            false,
-            false,
-            |project| {
+        let project =
+            upgrade_budget_fixture(&format!("upgrade-budget-{case}"), lists, false, |project| {
                 #[cfg(unix)]
                 if case == "exec" {
                     support::write_script(&project.root().join("docs/budget.txt"), "AGENTS.md 1\n");
                 }
                 let _ = project;
-            },
-        );
+            });
         if case == "exec" {
             let mode = project.git(&["ls-files", "-s", "docs/budget.txt"]);
             assert!(stdout(&mode).starts_with("100755 "), "{}", stdout(&mode));
@@ -14413,7 +14400,6 @@ fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
         "upgrade-budget-sourced",
         [one, one, one],
         false,
-        false,
         |project| {
             project.write("scripts/own.sh", "set -e\nsource docs/budget.txt\n");
         },
@@ -14432,18 +14418,13 @@ fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
     if !cfg!(unix) {
         return;
     }
-    let project = upgrade_budget_fixture(
-        "upgrade-budget-link",
-        [one, one, None],
-        false,
-        false,
-        |project| {
+    let project =
+        upgrade_budget_fixture("upgrade-budget-link", [one, one, None], false, |project| {
             project.write("docs/counts.txt", "AGENTS.md 1\n");
             #[cfg(unix)]
             std::os::unix::fs::symlink("counts.txt", project.root().join("docs/budget.txt"))
                 .expect("the link");
-        },
-    );
+        });
     let output = project.nuc(&["upgrade", "v0.22.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
@@ -14459,25 +14440,15 @@ fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
     );
 }
 
-/// A take-up to a release that still holds the budget ADR replaces a kept list, as before; in a
-/// tree with `TEMPLATE-SETUP.md`, the list is decided as every other path, at a release without
-/// the budget ADR too.
+/// In a tree with `TEMPLATE-SETUP.md`, the list is decided as every other path.
 /// Verifies: API-upgrade-takes-up-from-floor
 #[test]
-fn upgrade_replaces_the_budget_list_before_the_cut_and_in_the_setup() {
+fn upgrade_replaces_the_budget_list_in_the_setup() {
     let (one, two) = (Some("AGENTS.md 1\n"), Some("AGENTS.md 2\n"));
-    for (case, adr, set_up) in [("adr", true, false), ("setup", false, true)] {
-        let project = upgrade_budget_fixture(
-            &format!("upgrade-budget-before-{case}"),
-            [one, two, one],
-            adr,
-            set_up,
-            |_| {},
-        );
-        let output = project.nuc(&["upgrade", "v0.22.0"]);
-        assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
-        assert_eq!(read(&project, "docs/budget.txt"), "AGENTS.md 2\n", "{case}");
-    }
+    let project = upgrade_budget_fixture("upgrade-budget-setup", [one, two, one], true, |_| {});
+    let output = project.nuc(&["upgrade", "v0.22.0"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(read(&project, "docs/budget.txt"), "AGENTS.md 2\n");
 }
 
 /// `minimum` merges as one value: where only one side changed it, that side's value stands; where

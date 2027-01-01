@@ -1697,29 +1697,24 @@ fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
     );
 }
 
-/// The deletion of the budget list from a project without `TEMPLATE-SETUP.md`, at a take-up of a
-/// release without the budget ADR, removes the entry in the working tree alone: a hard link there
+/// The deletion of the budget list from a project without `TEMPLATE-SETUP.md` at a take-up
+/// removes the entry in the working tree alone: a hard link there
 /// to a file outside the repository goes, and the file outside keeps its bytes.
 /// Verifies: API-upgrade-takes-up-from-floor, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_deletes_the_budget_list_and_nothing_outside() {
     use support::upgrade::{UPGRADE_TOML, fetch_release, template};
-    let adr = format!(
-        "docs/adr/{}.md",
-        support::cat_id("NUC", "rule-text-is-budgeted")
-    );
     let readme = "# NUC\n\n- **Template release:** v0.21.0 — this release.\n";
     let template = template(&[
         (
             "v0.21.0",
             &[
                 ("README.md", Some(readme)),
-                (adr.as_str(), Some("# The budget\n")),
                 ("docs/budget.txt", Some("AGENTS.md 1\n")),
             ],
         ),
-        ("v0.22.0", &[(adr.as_str(), None)]),
+        ("v0.22.0", &[("AGENTS.md", Some("# Agents v0.22.0\n"))]),
     ]);
     let outside = support::Fixture::new("upgrade-budget-outside");
     outside.write("budget.txt", "AGENTS.md 1\n");
@@ -1728,7 +1723,6 @@ fn upgrade_deletes_the_budget_list_and_nothing_outside() {
         UPGRADE_TOML,
         "# Project\n\n- **Template release:** v0.21.0\n",
     );
-    project.write(&adr, "# The budget\n");
     std::fs::create_dir_all(project.root().join("docs")).expect("the directory");
     std::fs::hard_link(
         outside.root().join("budget.txt"),

@@ -258,8 +258,8 @@ golden path and the test pattern an agent copies from are named here.
   Since template release v0.19.0 deleted the old ADR's file from this repository, the source spells
   it in two parts, `explain::HOOKS_RUN_NUC` for a message and the macro `hooks_run_nuc!` for a
   `decides` entry, and the rules that cite it import them from `src/explain.rs`. The source spells
-  the budget ADR in two parts as well, `budget::ADR`, and `src/upgrade.rs` and
-  `src/setup/close.rs` each spell the path of its file once more.
+  the budget ADR in two parts as well, `budget::ADR`, and `src/setup/close.rs` spells the path of
+  its file once more.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
   the lines of API-command-line-explains-clauses, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
@@ -432,9 +432,8 @@ golden path and the test pattern an agent copies from are named here.
   `minimum` as one value, its setup tables left out of a project without `TEMPLATE-SETUP.md`, as
   the setup parts `plan` leaves out and lists, each check table the release drops left out where
   the project kept it as the old release had it, and the project's own tables after the release's
-  text; in such a project, at a take-up of a release without the template's budget ADR, the budget
-  list `docs/budget.txt` deleted before the guard that skips a path the release left, and judged
-  only where `HEAD` holds a link or a submodule there
+  text; in such a project, the budget list `docs/budget.txt` deleted before the guard that skips a
+  path the release left, and judged only where `HEAD` holds a link or a submodule there
   ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md));
   each line of a file outside the base that names a `NUC-` ADR the old release has and the new
   release lacks, read as the rule `docs/adr-refs` reads a reference;
