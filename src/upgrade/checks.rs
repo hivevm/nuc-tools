@@ -441,9 +441,9 @@ pub fn unlinted(plan: &mut Plan, kept: &BTreeSet<String>, have: &str, left: &str
             file: file.clone(),
             line: None,
             message: format!(
-                "kept for an own script that sources it, and only the checks {} of nuc.toml \
-                 named it, which the take-up leaves out; lint it in a check of the project's own, \
-                 or leave it unlinted",
+                "kept for an own script that sources it, and no check of the nuc.toml the take-up \
+                 leaves names it, as {} did; lint it in a check of the project's own, or leave it \
+                 unlinted",
                 labels.join(", ")
             ),
         });

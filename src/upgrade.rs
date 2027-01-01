@@ -151,7 +151,7 @@ pub const PIN: Rule = Rule {
     id: "upgrade/pin",
     reasons: &[OLD],
     explain: "a workflow directly under .github/workflows/ pins the nuc Action, \
-              hivevm/nuc-tools@<ref> with a comment # v<X.Y.Z>, at a version below the minimum \
+              hivevm/nuc-tools@<ref> or hivevm/nuc-tools/<path>@<ref> with a comment # v<X.Y.Z>, at a version below the minimum \
               of the nuc.toml the take-up leaves; raise the pin to a release at or above it, its \
               commit and its comment (API-upgrade-names-what-it-leaves). A pin by a tag without \
               such a comment is not read, nor is a file outside that directory.",
@@ -171,7 +171,8 @@ pub const PATH: Rule = Rule {
               moved path among them; nuc upgrade rewrites no mention, the maintainer does, and a \
               line of an accepted ADR, which changes only by a successor, may stay as history \
               (API-upgrade-names-what-it-leaves). The base, a file the hooks' blob list pins, a \
-              superseded or rejected ADR, nuc.toml, and a file with a NUL byte are not read.",
+              superseded or rejected ADR, nuc.toml, and a file with a NUL byte or of no UTF-8 \
+              are not read.",
     decides: &[],
 };
 
