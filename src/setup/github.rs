@@ -15,6 +15,10 @@ use super::close::{Plan, Step};
 /// The adapter's setup script, which a tree `nuc setup` runs on no longer ships.
 pub const SCRIPT: &str = ".github/scripts/setup.sh";
 
+/// The self-test of the adapter's setup script, which a tree `nuc setup` runs on no longer ships
+/// either (API-setup-close-removes-budget-list §2).
+pub const SELF_TEST: &str = ".github/scripts/test-setup.sh";
+
 /// The workflow whose jobs step 6 reads.
 pub const WORKFLOW: &str = ".github/workflows/checks.yml";
 

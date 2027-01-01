@@ -1,6 +1,6 @@
 //! `nuc budget --lower`: the shell of the writer of the template's list of counts
 //! (API-budget-silent-on-derived-trees). It finds the root of the working tree and refuses it where
-//! `nuc check` refuses it, and a tree without `TEMPLATE-SETUP.md`; reads the list and its items as
+//! `nuc check` refuses it, and a tree without the setup file; reads the list and its items as
 //! the budget rules read them; and writes the one file the core gives, through no symbolic link.
 //! The standard output carries the rises, each as the rule that names it gives it; the standard
 //! error names the list and what changed.
@@ -13,6 +13,7 @@ use crate::budget::{LIST, RUN, lower};
 use crate::finding::Finding;
 use crate::placement;
 use crate::rules::{self, Inputs};
+use crate::setup::SETUP_FILE;
 
 use super::tree::Tree;
 use super::{FOUND, PASSED, blobs, config, git, running};
@@ -42,11 +43,11 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         .ok_or_else(|| config::Refusal::Missing.to_string())?;
     config::read(&text, running()).map_err(|refusal| refusal.to_string())?;
     git::refuse_environment(&tree.root)?;
-    if !tree.root.join("TEMPLATE-SETUP.md").is_file() {
+    if !tree.root.join(SETUP_FILE).is_file() {
         return Err(refused(
             "template",
             &format!(
-                "TEMPLATE-SETUP.md: not found — {LIST} is the template's, which a take-up of a \
+                "{SETUP_FILE}: not found — {LIST} is the template's, which a take-up of a \
                  release replaces in a project"
             ),
         ));

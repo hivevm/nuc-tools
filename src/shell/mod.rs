@@ -283,7 +283,7 @@ fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, Strin
     if needs(Input::Skills) {
         inputs.skills = tree.read_skills()?;
     }
-    let setup_file = tree.is_file(&tree.root.join("TEMPLATE-SETUP.md"));
+    let setup_file = tree.is_file(&tree.root.join(crate::setup::SETUP_FILE));
     // The budget rules hold the template's tree alone, so a derived tree's list and items are
     // read for no rule (API-budget-silent-on-derived-trees §4).
     if needs(Input::Budget) && setup_file {
