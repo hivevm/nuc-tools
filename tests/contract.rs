@@ -309,7 +309,6 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
 /// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-lists-per-release
-/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
     let fixture = Fixture::project("contract-usage-gate", CONFIG, README);
@@ -5477,7 +5476,6 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 /// release keeps is no judgment. The file without `.sh` that names the deleted library is a named
 /// path (API-upgrade-names-what-it-leaves).
 /// Verifies: API-upgrade-names-what-it-leaves, G-4
-/// Verifies: API-upgrade-names-what-it-leaves
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     let project = support::upgrade::sourced_project();
@@ -6185,7 +6183,6 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
 /// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
 /// pins is read for no citation, though the list as the plan leaves it does not pin it.
-/// Verifies: API-upgrade-names-what-it-leaves
 /// Verifies: API-upgrade-names-what-it-leaves
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {

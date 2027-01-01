@@ -4496,6 +4496,52 @@ fn a_marker_split_over_two_lines_fails() {
     }
 }
 
+/// Markers on lines next to each other that name one identifier fail at the second, as
+/// repeated; two tests that each cite it once pass, and so does one ADR with two clauses.
+/// Verifies: API-citations-refuse-repeats-per-block
+#[test]
+fn the_markers_of_one_block_name_an_identifier_once() {
+    let fixture = Fixture::project("repeated-block", CITATIONS, README);
+    fixture.write(
+        "docs/SPECIFICATION.md",
+        "## Goals / Success Criteria\n\n- **G-1** — it works.\n\n## Quality Goals\n\n\
+         - **Q-1** — fast enough.\n",
+    );
+    let one = cat_id("SEC", "one-rule");
+    fixture.write(
+        &format!("docs/adr/{one}.md"),
+        &format!("# {one}: x\n\n- **Status:** 🟢 accepted\n"),
+    );
+    let tests = format!(
+        "/// {}#[test]\nfn a() {{}}\n\n/// {}#[test]\nfn b() {{}}\n\n/// {}/// {}#[test]\n\
+         fn c() {{}}\n",
+        mark("G-1"),
+        mark("G-1"),
+        mark(&format!("{one} \u{a7}2")),
+        mark(&format!("{one} \u{a7}4")),
+    );
+    fixture.write("tests/t.rs", &tests);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(stdout(&output), "", "{}", stderr(&output));
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    fixture.write(
+        "tests/t.rs",
+        &format!(
+            "{tests}/// {}/// {}#[test]\nfn d() {{}}\n",
+            mark("G-1"),
+            mark("G-1, Q-1")
+        ),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "tests/t.rs:14: traceability/citations: names 'G-1' twice in one marker or in one block \
+         of markers — cite it once (API-citations-refuse-repeats-per-block) \
+         [traceability/citations:repeated]\n"
+    );
+}
+
 /// A character a UTF-8 locale reads as space, U+3000 here, is not decided where the bash's
 /// reading of it counts: on the line after a split marker, where the bash under C.UTF-8 reports
 /// `split`, and on a marker's line.

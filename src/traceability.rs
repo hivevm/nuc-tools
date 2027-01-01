@@ -162,12 +162,23 @@ pub fn citations(markers: &BTreeMap<String, Vec<u8>>) -> Vec<Citation> {
 /// after it, and `grep -oE ID` takes the identifiers out of it. A separator may also be
 /// `[[:space:]]+and[[:space:]]+`, as the bash's `IDS_RE` has it.
 pub fn cited(line: &[u8]) -> Vec<&[u8]> {
-    marked(line).into_iter().flatten().collect()
+    marked(line)
+        .into_iter()
+        .flat_map(|marker| marker.ids.into_iter().map(|(id, _)| id))
+        .collect()
 }
 
-/// The identifiers of each marker of one line, one list per marker, in their order, as [`cited`]
-/// reads them.
-fn marked(line: &[u8]) -> Vec<Vec<&[u8]>> {
+/// One marker of a line: where its `Verifies:` starts, and its identifiers in their order, each
+/// with the clauses it names.
+struct Marker<'a> {
+    at: usize,
+    ids: Vec<(&'a [u8], Vec<u32>)>,
+}
+
+/// The markers of one line, in their order, as [`cited`] reads them. A marker ends where it ends
+/// for [`cited`], so only its last identifier can name clauses: its ` §n` and each `, §m` after
+/// it, as API-clause-citations-name-held-clauses reads them.
+fn marked(line: &[u8]) -> Vec<Marker<'_>> {
     let mut markers = Vec::new();
     let mut from = 0;
     while let Some(at) = bash::find(&line[from..], MARKER) {
@@ -177,43 +188,101 @@ fn marked(line: &[u8]) -> Vec<Vec<&[u8]>> {
             from += at + 1;
             continue;
         };
-        let mut ids = vec![&line[i..i + length]];
+        let mut ids = vec![(&line[i..i + length], Vec::new())];
         i += length;
         while let Some((gap, length)) = next_word(&line[i..]) {
-            ids.push(&line[i + gap..i + gap + length]);
+            ids.push((&line[i + gap..i + gap + length], Vec::new()));
             i += gap + length;
         }
-        markers.push(ids);
+        if let (Some((clauses, _)), Some(last)) =
+            (crate::explain::clauses(&line[i..]), ids.last_mut())
+        {
+            last.1 = clauses;
+        }
+        markers.push(Marker { at: from + at, ids });
         from = i;
     }
     markers
 }
 
-/// Each identifier one marker names more than once, at the marker's file and line, once per
-/// identifier, in the order of the files, their lines, and the identifiers' first places
-/// (API-citations-refuse-a-repeated-identifier).
+/// Whether a marker at `at` opens its line: only blanks and a comment mark stand before it, the
+/// mark one to three characters, none of them a letter, a digit, or a blank
+/// (API-citations-refuse-repeats-per-block §4).
+fn opens(line: &[u8], at: usize) -> bool {
+    let before = &line[..at];
+    let lead = spaces(before);
+    let trail = before
+        .iter()
+        .rev()
+        .take_while(|&&b| bash::is_space(b))
+        .count();
+    let mark = &before[lead.min(before.len() - trail)..before.len() - trail];
+    std::str::from_utf8(mark).is_ok_and(|mark| {
+        mark.chars().count() <= 3
+            && mark
+                .chars()
+                .all(|c| !c.is_alphanumeric() && !c.is_whitespace())
+    })
+}
+
+/// Whether two namings of one identifier repeat it: both without a clause, or with a clause in
+/// common (API-citations-refuse-repeats-per-block §4).
+fn repeats(one: &[u32], other: &[u32]) -> bool {
+    (one.is_empty() && other.is_empty()) || one.iter().any(|clause| other.contains(clause))
+}
+
+/// What one marker, or one block of markers, has named so far, and which of its identifiers it
+/// has repeated.
+#[derive(Default)]
+struct Named<'a> {
+    ids: Vec<(&'a [u8], Vec<u32>)>,
+    told: Vec<&'a [u8]>,
+}
+
+impl<'a> Named<'a> {
+    /// Reads the identifiers of a marker, and returns each the marker repeats for the first time.
+    fn read(&mut self, ids: Vec<(&'a [u8], Vec<u32>)>) -> Vec<&'a [u8]> {
+        let mut repeated = Vec::new();
+        for (id, clauses) in ids {
+            let again = self
+                .ids
+                .iter()
+                .any(|(seen, before)| *seen == id && repeats(before, &clauses));
+            if again && !self.told.contains(&id) {
+                self.told.push(id);
+                repeated.push(id);
+            }
+            self.ids.push((id, clauses));
+        }
+        repeated
+    }
+}
+
+/// Each identifier a marker, or a block of markers on lines next to each other that a marker
+/// opens, repeats, at the file and the line of the first marker that repeats it, once per
+/// identifier and block, in the order of the files, their lines, and the places the repeats are
+/// seen (API-citations-refuse-repeats-per-block §3, §4). A block reads the marker that opens each
+/// of its lines; a further marker on such a line is read on its own.
 pub fn repeated(markers: &BTreeMap<String, Vec<u8>>) -> Vec<Citation> {
     let mut found = Vec::new();
     for (file, bytes) in markers {
+        let mut block = Named::default();
         for (i, line) in bash::awk_lines(bytes).into_iter().enumerate() {
-            for ids in marked(line) {
-                let mut seen: Vec<&[u8]> = Vec::new();
-                let mut twice: Vec<&[u8]> = Vec::new();
-                for id in ids {
-                    if seen.contains(&id) {
-                        if !twice.contains(&id) {
-                            twice.push(id);
-                        }
-                    } else {
-                        seen.push(id);
-                    }
-                }
-                found.extend(twice.into_iter().map(|id| Citation {
-                    file: file.clone(),
-                    line: i + 1,
-                    id: String::from_utf8_lossy(id).into_owned(),
-                }));
+            let mut marked = marked(line).into_iter().peekable();
+            let opened = marked.next_if(|marker| opens(line, marker.at));
+            let mut ids = Vec::new();
+            match opened {
+                Some(marker) => ids.extend(block.read(marker.ids)),
+                None => block = Named::default(),
             }
+            for marker in marked {
+                ids.extend(Named::default().read(marker.ids));
+            }
+            found.extend(ids.into_iter().map(|id| Citation {
+                file: file.clone(),
+                line: i + 1,
+                id: String::from_utf8_lossy(id).into_owned(),
+            }));
         }
     }
     found
