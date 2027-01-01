@@ -19,7 +19,7 @@ NUC-design-is-revised §7. The drafted change:
   identifiers.
 
 The human may instead keep it as the guard of every later release. Then the draft is to strike its
-last sentence, and ticket 22 adds a step for it to the procedure of a release.
+last sentence, and ticket 13 adds a step for it to the procedure of a release.
 
 The specification is the human's (NUC-documents-are-fixed §2). This ticket lands only the text the
 human gives.
