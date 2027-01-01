@@ -2108,6 +2108,16 @@ fn cited(at: &str, word: &str, reason: &str) -> String {
     )
 }
 
+/// The line of a finding of `docs/cited-commits` on a word that names no object in a shallow
+/// clone, at the file and line.
+fn no_object(at: &str, word: &str) -> String {
+    format!(
+        "{at}: docs/cited-commits: cites '{word}', which names no object in this shallow clone, \
+         where it may name an ancestor beyond its end — fetch the whole history \
+         (API-cited-commits-reachable) [docs/cited-commits:shallow]\n"
+    )
+}
+
 /// `docs/cited-commits`, where `nuc.toml` names it, fails each word of a tracked Markdown file
 /// under `docs/` that names a commit `HEAD` does not reach, as `unreachable` at its line: one a
 /// rebase rewrote, one another branch holds, after a hyphen, in backticks, whole in a
@@ -2140,18 +2150,21 @@ fn cited_commits_fails_a_commit_head_does_not_reach() {
     assert_eq!(code(&output), Some(1));
 }
 
-/// In a shallow clone, `docs/cited-commits` fails an ancestor beyond the clone's end and a commit
-/// `HEAD` does not hold alike, as `shallow`, since git cannot tell them apart; an ancestor within
-/// the clone passes. The repository still holds the objects beyond its end, as the project's
-/// table builds it; a clone by `--depth` lacks them, and a word of no object passes.
+/// In a clone by `git clone --depth 2`, `docs/cited-commits` fails as `shallow` an ancestor beyond
+/// the clone's end, which the clone lacks, a commit of another branch `HEAD` does not hold, and a
+/// word that names no object, since git cannot tell them from an ancestor; an ancestor within the
+/// clone passes. The same words pass or fail as `unreachable` in the full repository.
 /// Verifies: API-cited-commits-reachable
 #[test]
 fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/cited-commits\"]\n";
     let fixture = Fixture::project("cited-commits-shallow", config, README);
     let root = rev(&fixture, "HEAD");
-    fixture.git(&["commit", "-q", "--allow-empty", "-m", "old"]);
-    let old = rev(&fixture, "HEAD");
+    // Two commits on the other branch, so that its depth ends before the root too.
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "before side"]);
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "side"]);
+    let side = rev(&fixture, "HEAD");
+    fixture.git(&["branch", "keep"]);
     fixture.git(&["reset", "-q", "--soft", &root]);
     fixture.git(&["commit", "-q", "--allow-empty", "-m", "a"]);
     fixture.git(&["commit", "-q", "--allow-empty", "-m", "b"]);
@@ -2159,21 +2172,45 @@ fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
     fixture.write(
         "docs/x.md",
         &format!(
-            "Begun in {}.\nFixed in {}.\nAt {}.\n",
+            "Begun in {}.\nFixed in {}.\nAt {}.\nThe id deadbeefcafe names nothing.\n",
             &root[..7],
-            &old[..7],
+            &side[..7],
             &b[..7]
         ),
     );
     fixture.commit("the documents");
-    // The history ends at `b`, as a clone with `--depth` ends it.
-    fixture.write(".git/shallow", &format!("{b}\n"));
     let output = fixture.nuc(&["check"]);
     assert_eq!(
         stdout(&output),
+        cited("docs/x.md:2", &side[..7], "unreachable"),
+        "{}",
+        stderr(&output)
+    );
+    let source = format!("file://{}", fixture.root().display());
+    fixture.git(&[
+        "clone",
+        "-q",
+        "--depth",
+        "2",
+        "--no-single-branch",
+        &source,
+        "clone",
+    ]);
+    let clone = fixture.root().join("clone");
+    let lacks = support::cleared(&mut std::process::Command::new("git"))
+        .arg("-C")
+        .arg(&clone)
+        .args(["cat-file", "-e", &root])
+        .output()
+        .expect("git runs");
+    assert!(!lacks.status.success(), "the clone lacks the root commit");
+    let output = fixture.nuc_in("clone", &["check"]);
+    assert_eq!(
+        stdout(&output),
         [
-            cited("docs/x.md:1", &root[..7], "shallow"),
-            cited("docs/x.md:2", &old[..7], "shallow"),
+            no_object("docs/x.md:1", &root[..7]),
+            cited("docs/x.md:2", &side[..7], "shallow"),
+            no_object("docs/x.md:4", "deadbeefcafe"),
         ]
         .concat(),
         "{}",

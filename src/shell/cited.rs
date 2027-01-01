@@ -15,7 +15,8 @@ pub(super) fn read_tracked(tree: &Tree) -> Result<BTreeSet<Vec<u8>>, String> {
 
 /// The documents `docs/cited-commits` reads, as the working tree holds them, and what git answers
 /// for their words: the object each names, once for all words; whether `HEAD` reaches each commit,
-/// once per commit; and, where one is not reached, whether the repository is shallow. A path
+/// once per commit; and, where one is not reached or a word names no object, whether the
+/// repository is shallow. A path
 /// that is no UTF-8 is not decided where its file holds a word, since no finding could name it.
 pub(super) fn read_cited(tree: &Tree) -> Result<Cited, String> {
     let mut cited = Cited::default();
@@ -49,20 +50,24 @@ pub(super) fn read_cited(tree: &Tree) -> Result<Cited, String> {
     if asked.is_empty() {
         return Ok(cited);
     }
-    cited.commits = objects(tree, &asked)?;
+    (cited.commits, cited.missing) = objects(tree, &asked)?;
     for commit in cited.commits.values().collect::<BTreeSet<_>>() {
         let reached = ancestor(tree, commit)?;
         cited.reached.insert(commit.clone(), reached);
     }
-    if cited.reached.values().any(|reached| !reached) {
+    if !cited.missing.is_empty() || cited.reached.values().any(|reached| !reached) {
         cited.shallow = shallow(tree)?;
     }
     Ok(cited)
 }
 
 /// The commit each word names, as `git cat-file --batch-check` answers for all of them at once:
-/// a word that names no object, more than one, or one that is no commit is left out.
-fn objects(tree: &Tree, words: &[String]) -> Result<BTreeMap<String, String>, String> {
+/// a word that names more than one object, or one that is no commit, is left out. The words that
+/// name no object come second.
+fn objects(
+    tree: &Tree,
+    words: &[String],
+) -> Result<(BTreeMap<String, String>, BTreeSet<String>), String> {
     let args = ["cat-file", "--batch-check=%(objectname) %(objecttype)"];
     let input: String = words.iter().map(|word| format!("{word}\n")).collect();
     let out = git::run_bytes_with_input(&tree.root, &args, input.as_bytes())?;
@@ -76,12 +81,16 @@ fn objects(tree: &Tree, words: &[String]) -> Result<BTreeMap<String, String>, St
         ));
     }
     let mut commits = BTreeMap::new();
+    let mut missing = BTreeSet::new();
     for (word, answer) in words.iter().zip(answers) {
         match answer.split_once(' ') {
             Some((id, "commit")) => {
                 commits.insert(word.clone(), id.to_owned());
             }
-            Some((_, "blob" | "tree" | "tag" | "missing" | "ambiguous")) => {}
+            Some((_, "missing")) => {
+                missing.insert(word.clone());
+            }
+            Some((_, "blob" | "tree" | "tag" | "ambiguous")) => {}
             _ => {
                 return Err(format!(
                     "git cat-file --batch-check answered '{answer}' for '{word}' — not decided"
@@ -89,7 +98,7 @@ fn objects(tree: &Tree, words: &[String]) -> Result<BTreeMap<String, String>, St
             }
         }
     }
-    Ok(commits)
+    Ok((commits, missing))
 }
 
 /// Whether the commit is an ancestor of `HEAD`, as `git merge-base --is-ancestor` answers: yes
