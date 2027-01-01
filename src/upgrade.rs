@@ -98,8 +98,10 @@ pub const FILE: Rule = Rule {
               (API-upgrade-takes-up-from-floor), naming for a file both sides \
               changed but README.md and nuc.toml the git merge-file command that merges it three \
               ways, the old release's as its base (API-upgrade-takes-up-from-floor). It lists no \
-              such file but nuc.toml where that merge, run on the blobs, is clean and leaves the \
-              file as the take-up leaves it (API-upgrade-leaves-clean-merges).",
+              such file, README.md among them but not nuc.toml, where that merge, run on the \
+              blobs, is clean and leaves the file as the take-up leaves it, its release line \
+              moved, and the release changed no mode the file lacks \
+              (API-upgrade-leaves-clean-merges).",
     decides: &[],
 };
 
@@ -1238,13 +1240,13 @@ pub fn move_release_line(readme: &[u8], old: Version, new: Version) -> Option<Ve
 /// holds the object of every path the plan writes, as the shell reads them before.
 pub fn readme(
     plan: &Plan,
-    project: Vec<u8>,
+    project: &[u8],
     blobs: &BTreeMap<String, Vec<u8>>,
     (old, new): (Version, Version),
 ) -> Result<Option<Vec<u8>>, Refusal> {
     let readme = match plan.changes.get("README.md") {
         None => project,
-        Some(Change::Write(entry)) => blobs[&entry.object].clone(),
+        Some(Change::Write(entry)) => blobs[&entry.object].as_slice(),
         Some(Change::Delete) => {
             return Err(Refusal::new(
                 "release",
@@ -1255,7 +1257,7 @@ pub fn readme(
             ));
         }
     };
-    let moved = move_release_line(&readme, old, new).ok_or_else(|| {
+    let moved = move_release_line(readme, old, new).ok_or_else(|| {
         Refusal::new(
             "release",
             format!(
@@ -1279,12 +1281,17 @@ pub struct Merge {
 
 /// Each judgment `both` of the plan on a path, without a line, where `HEAD`, the old release, and
 /// the new release each hold a regular file; never one on `nuc.toml`, which the plan writes with
-/// the merged `rules` and `minimum` (API-upgrade-leaves-clean-merges).
+/// the merged `rules` and `minimum`, nor one where the new release changed a mode the project's
+/// file lacks, which the merge does not see (API-upgrade-leaves-clean-merges).
 pub fn merges(plan: &Plan, [was, now, head]: [&Tree; 3]) -> Vec<Merge> {
     plan.judgments
         .iter()
-        .filter(|j| j.rule == FILE.id && j.reason == BOTH && j.line.is_none())
+        .filter(|j| both_on_path(j))
         .filter(|j| j.file != checks::TOML)
+        .filter(|j| {
+            let kind = |tree: &Tree| tree.get(&j.file).map(|entry| entry.kind);
+            kind(now) == kind(was) || kind(now) == kind(head)
+        })
         .filter_map(|j| {
             let object = |tree: &Tree| {
                 tree.get(&j.file)
@@ -1305,8 +1312,13 @@ pub fn merges(plan: &Plan, [was, now, head]: [&Tree; 3]) -> Vec<Merge> {
 pub fn leave_clean(plan: &mut Plan, path: &str, (code, merged): (i32, &[u8]), left: &[u8]) {
     if code == 0 && merged == left {
         plan.judgments
-            .retain(|j| !(j.rule == FILE.id && j.reason == BOTH && j.file == path));
+            .retain(|j| !(both_on_path(j) && j.file == path));
     }
+}
+
+/// Whether the finding is a judgment `both` on a path, without a line.
+fn both_on_path(judgment: &Finding) -> bool {
+    judgment.rule == FILE.id && judgment.reason == BOTH && judgment.line.is_none()
 }
 
 /// What the summary of a take-up counts.
@@ -2307,30 +2319,32 @@ mod tests {
         };
         // The plan leaves README.md: the project's line moves.
         assert_eq!(
-            readme(&plan, project.clone(), &blobs, releases).unwrap(),
+            readme(&plan, &project, &blobs, releases).unwrap(),
             Some(b"# P\n\n- **Template release:** v0.12.1\n".to_vec())
         );
         // It names the new release already: nothing to write over the plan's README.
         let there = b"- **Template release:** v0.12.1\n".to_vec();
-        assert_eq!(readme(&plan, there, &blobs, releases).unwrap(), None);
+        assert_eq!(readme(&plan, &there, &blobs, releases).unwrap(), None);
         // The plan writes README.md: the line moves in the new release's bytes.
         plan.changes
             .insert("README.md".to_owned(), Change::Write(file("b1")));
         assert_eq!(
-            readme(&plan, project.clone(), &blobs, releases).unwrap(),
+            readme(&plan, &project, &blobs, releases).unwrap(),
             Some(b"# NUC\n\n- **Template release:** v0.12.1 \xe2\x80\x94 this release.\n".to_vec())
         );
         // The plan deletes README.md, and with it the line.
         plan.changes.insert("README.md".to_owned(), Change::Delete);
         assert_eq!(
-            readme(&plan, project, &blobs, releases).unwrap_err().reason,
+            readme(&plan, &project, &blobs, releases)
+                .unwrap_err()
+                .reason,
             "release"
         );
         // The line names neither release.
         plan.changes.clear();
         let other = b"- **Template release:** v0.11.0\n".to_vec();
         assert_eq!(
-            readme(&plan, other, &blobs, releases).unwrap_err().reason,
+            readme(&plan, &other, &blobs, releases).unwrap_err().reason,
             "release"
         );
     }

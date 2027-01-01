@@ -406,3 +406,72 @@ fn upgrade_lists_a_file_whose_merge_conflicts() {
     );
     assert_eq!(read(&project, "docs/a.md"), "X\nb\nc\n");
 }
+
+/// A file whose merge is clean but differs from the project's, as where the template and the
+/// project changed lines far apart, stays `upgrade/file:both`, and the file stays as it is.
+/// Verifies: API-upgrade-leaves-clean-merges
+#[test]
+fn upgrade_lists_a_file_whose_clean_merge_differs_from_the_project_s() {
+    let readme = template_readme("v0.19.0");
+    let template = template(&[
+        (
+            "v0.19.0",
+            &[
+                ("README.md", Some(&readme)),
+                ("docs/a.md", Some("a\nb\nc\nd\ne\n")),
+            ],
+        ),
+        ("v0.20.0", &[("docs/a.md", Some("A\nb\nc\nd\ne\n"))]),
+    ]);
+    let project = derive(
+        "upgrade-clean-differs",
+        &template,
+        UPGRADE_TOML,
+        &[("docs/a.md", "a\nb\nc\nd\nE\n")],
+    );
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let [line] = out.lines().collect::<Vec<_>>()[..] else {
+        panic!("one judgment: {out}")
+    };
+    assert!(
+        line.starts_with("docs/a.md: upgrade/file: ") && line.ends_with(" [upgrade/file:both]"),
+        "{line}"
+    );
+    assert_eq!(read(&project, "docs/a.md"), "a\nb\nc\nd\nE\n");
+}
+
+/// A file whose content the project holds as the new release does, where the release also set
+/// the executable bit the project's file lacks, stays `upgrade/file:both`: its merge is clean and
+/// equals the project's file, but it does not see the mode.
+/// Verifies: API-upgrade-leaves-clean-merges
+#[test]
+fn upgrade_lists_a_file_whose_mode_the_release_changed_beside_a_clean_merge() {
+    let readme = template_readme("v0.19.0");
+    let template = template(&[(
+        "v0.19.0",
+        &[("README.md", Some(&readme)), ("docs/tool.sh", Some("a\n"))],
+    )]);
+    template.write("docs/tool.sh", "b\n");
+    template.git(&["add", "docs/tool.sh"]);
+    template.git(&["update-index", "--chmod=+x", "docs/tool.sh"]);
+    template.git(&["commit", "-q", "-m", "v0.20.0"]);
+    template.git(&["tag", "-a", "-m", "NUC v0.20.0", "v0.20.0"]);
+    let project = derive(
+        "upgrade-mode-both",
+        &template,
+        UPGRADE_TOML,
+        &[("docs/tool.sh", "b\n")],
+    );
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let [line] = out.lines().collect::<Vec<_>>()[..] else {
+        panic!("one judgment: {out}")
+    };
+    assert!(
+        line.starts_with("docs/tool.sh: upgrade/file: ") && line.ends_with(" [upgrade/file:both]"),
+        "{line}"
+    );
+}

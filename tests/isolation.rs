@@ -269,6 +269,33 @@ fn upgradable(bait: &Bait) {
     fetch_release(&bait.checkout, &template, "v0.20.0");
 }
 
+/// A project of v0.19.0 taking up v0.20.0, where both changed `docs/both.md` on lines far apart:
+/// the state in which `nuc upgrade` runs `git merge-file` on the three blobs to decide whether it
+/// lists the file (API-upgrade-leaves-clean-merges). The tree's `.gitattributes` of the bait names
+/// the bait's filter and diff driver for the path, and its merge driver for every `*.md`.
+fn upgradable_merging(bait: &Bait) {
+    use support::upgrade::{fetch_release, template};
+    let (old, new) = ("a\nb\nc\nd\ne\n", "A\nb\nc\nd\ne\n");
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
+    let template = template(&[
+        (
+            "v0.19.0",
+            &[("README.md", Some(readme)), ("docs/both.md", Some(old))],
+        ),
+        ("v0.20.0", &[("docs/both.md", Some(new))]),
+    ]);
+    bait.checkout
+        .write(
+            "README.md",
+            "# Project\n\n- **Template release:** v0.19.0\n",
+        )
+        .write("docs/both.md", "a\nb\nc\nd\nE\n")
+        .commit("Take up v0.19.0");
+    bait.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&bait.checkout, &template, "v0.19.0");
+    fetch_release(&bait.checkout, &template, "v0.20.0");
+}
+
 /// [`on_branch`] on a tree of the release given, from which a sensor reports.
 fn on_release(bait: &Bait, release: &str) {
     on_branch(bait);
@@ -1042,6 +1069,14 @@ const ROWS: &[Row] = &[
         &["submodule", "attributes"],
         1,
         "5 written, 1 deleted, 1 listed",
+    ),
+    // A file both sides changed, merged on its blobs: no driver its attributes name runs.
+    row(
+        &["upgrade", "v0.20.0"],
+        upgradable_merging,
+        &["submodule", "attributes"],
+        1,
+        "docs/both.md: upgrade/file:",
     ),
     Row {
         environment: true,

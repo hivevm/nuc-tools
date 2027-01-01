@@ -282,7 +282,8 @@ fn handed(
 /// (API-upgrade-leaves-clean-merges). The merge is the command the judgment names, run on the
 /// three blobs by `--object-id`; it writes nothing, and its output is read from git's standard
 /// output alone. An exit other than 0, as a conflict, a binary file, or a git before 2.43.0, keeps
-/// the judgment.
+/// the judgment; a git ended by a signal refuses the run, as every git call does. A judgment where
+/// the new release changed a mode the project's file lacks is not merged.
 fn leave_clean(
     root: &Path,
     plan: &mut Plan,
@@ -290,8 +291,7 @@ fn leave_clean(
     blobs: &Blobs,
     (project, releases): (Vec<u8>, (config::Version, config::Version)),
 ) -> Result<Option<Vec<u8>>, String> {
-    let moved =
-        upgrade::readme(plan, project.clone(), blobs, releases).map_err(|r| r.to_string())?;
+    let moved = upgrade::readme(plan, &project, blobs, releases).map_err(|r| r.to_string())?;
     let readme = moved.as_deref().unwrap_or(&project);
     // A path the plan keeps is among the files `read_and_cite` read, a `both` path with them.
     for merge in upgrade::merges(plan, trees) {
