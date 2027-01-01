@@ -397,7 +397,13 @@ risky = [".github/", "src/core/**"]
   ([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)).
   `citations` is a sensor of `nuc`'s own: one line for each accepted ADR with the files whose
   `Verifies:` markers cite it, `(1 file)` where one file alone does, and the ADRs not mechanically
-  decidable or cited by `nuc`; it fails nothing and exits 0. `nuc sense` exits 2 where it cannot
+  decidable or cited by `nuc`; it fails nothing and exits 0.
+  `adr-text [--require] [base [head]]`, a sensor of `nuc`'s own, reads each commit of the range,
+  merges left out, and reports each that changes an accepted project ADR beyond its Status and
+  Date lines or deletes one; a commit whose message holds a line `ADR map:` alone passes, and
+  `--require` exits 1 on a finding
+  ([API-adr-text-holds-accepted-text](docs/adr/API-adr-text-holds-accepted-text.md)).
+  `nuc sense` exits 2 where it cannot
   decide, and on a tree below the floor, each refusal ending in a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding] [--split]` prints, as its last line without

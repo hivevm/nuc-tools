@@ -10,6 +10,10 @@ mod support;
 #[path = "contract/repo_settings.rs"]
 mod repo_settings;
 
+/// `nuc sense adr-text` on fixture repositories (API-adr-text-holds-accepted-text).
+#[path = "contract/adr_text.rs"]
+mod adr_text;
+
 /// `nuc setup` on fixture repositories (API-setup-close-removes-budget-list).
 #[path = "contract/setup.rs"]
 mod setup;
@@ -3799,6 +3803,7 @@ fn a_driver_of_the_caller_s_environment_is_not_decided() {
     let late = Fixture::project("sense-environment-late", CONFIG, RELEASE_LINE);
     for (fixture, key) in [
         (&fixture, "[sense/action-refs:environment]"),
+        (&fixture, "[sense/adr-text:environment]"),
         (&fixture, "[sense/backlog:environment]"),
         (&fixture, "[sense/binding-adrs:environment]"),
         (&fixture, "[sense/citations:environment]"),
@@ -4360,6 +4365,7 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
 fn every_sensor_the_adr_ports_is_known() {
     let ported = [
         "action-refs",
+        "adr-text",
         "backlog",
         "binding-adrs",
         "citations",
@@ -6500,6 +6506,7 @@ fn every_command_refuses_a_tree_below_the_floor() {
         }
         let keys = [
             "[sense/action-refs:floor]",
+            "[sense/adr-text:floor]",
             "[sense/backlog:floor]",
             "[sense/binding-adrs:floor]",
             "[sense/citations:floor]",

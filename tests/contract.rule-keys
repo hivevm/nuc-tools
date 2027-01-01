@@ -237,6 +237,13 @@ sense/action-refs:file
 sense/action-refs:floor
 sense/action-refs:release
 sense/action-refs:require
+sense/adr-text:changed
+sense/adr-text:deleted
+sense/adr-text:environment
+sense/adr-text:floor
+sense/adr-text:git
+sense/adr-text:name
+sense/adr-text:ref
 sense/backlog:environment
 sense/backlog:floor
 sense/backlog:git

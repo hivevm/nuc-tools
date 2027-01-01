@@ -5,6 +5,7 @@
 //! and runs no process; the shell reads, prints, and exits (API-command-line-explains-clauses).
 
 pub mod action_refs;
+pub mod adr_text;
 pub mod backlog;
 pub mod binding_adrs;
 pub mod change;
@@ -48,6 +49,7 @@ pub struct Sensor {
 /// (API-sensors-ported-pass-take-ups).
 pub const ALL: &[Sensor] = &[
     action_refs::SENSOR,
+    adr_text::SENSOR,
     backlog::SENSOR,
     binding_adrs::SENSOR,
     citations::SENSOR,
@@ -65,7 +67,7 @@ pub const ALL: &[Sensor] = &[
 /// The sensors of `nuc`'s own, which no template release ships: they run no bash, have no parity
 /// row, report from the floor on, and have no key `[sense/<name>:release]`
 /// (API-sensors-ported-pass-take-ups).
-pub const OWN: &[&str] = &[citations::SENSOR.name];
+pub const OWN: &[&str] = &[adr_text::SENSOR.name, citations::SENSOR.name];
 
 /// The key of a name `nuc sense` does not know.
 pub const UNKNOWN: &str = "sense/unknown:name";
@@ -142,9 +144,9 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
 
 /// Whether `nuc sense <name>` takes these arguments, which its shell reads alike: `--require` and
 /// `major-tag` or `sha` for `action-refs`, an optional `--require` and the positional arguments for
-/// `plain-rules`, the own options of `binding-adrs` and `review-binding`, the positional arguments
-/// for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none for the rest,
-/// `rule-load` among them.
+/// `adr-text` and `plain-rules`, the own options of `binding-adrs` and `review-binding`, the
+/// positional arguments for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none
+/// for the rest, `rule-load` among them.
 /// `nuc gate` runs a sensor in-process only where it does (API-gate-runs-lists-per-release §1);
 /// `--root`, which the bash takes, is no such argument.
 pub fn takes(name: &str, args: &[&str]) -> bool {
@@ -154,7 +156,7 @@ pub fn takes(name: &str, args: &[&str]) -> bool {
             ["--require", value] => action_refs::Form::parse(value).is_some(),
             _ => false,
         },
-        "plain-rules" => {
+        "adr-text" | "plain-rules" => {
             let rest = args.strip_prefix(&["--require"][..]).unwrap_or(args);
             positional(rest, 2).is_some()
         }
@@ -333,6 +335,10 @@ mod tests {
             ("action-refs", &["--require", "-x"], false),
             ("action-refs", &["--require", "tag"], false),
             ("action-refs", &["--require"], false),
+            ("adr-text", &["--require", "main", "HEAD"], true),
+            ("adr-text", &["main", "--require"], false),
+            ("adr-text", &["a", "b", "c"], false),
+            ("adr-text", &["--root", "."], false),
             ("plain-rules", &["--require"], true),
             ("plain-rules", &["--require", "main", "HEAD"], true),
             ("plain-rules", &["main", "--require"], false),

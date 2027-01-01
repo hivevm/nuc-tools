@@ -462,6 +462,11 @@ mod stand_in {
         let name_and_hunks: &[(&str, &str)] = &[("diff", "--name-status"), ("diff", "-U0")];
         let runs: &[Run] = &[
             ("action-refs", &[], &[]),
+            (
+                "adr-text",
+                &["main", "feature"],
+                &[("diff-tree", "--name-status"), ("diff-tree", "-U0")],
+            ),
             ("backlog", &[], &[("diff", "--diff-filter=A")]),
             (
                 "binding-adrs",
@@ -1311,6 +1316,12 @@ mod stand_in {
             (
                 &plain,
                 "[sense/plain-rules:git]",
+                &["HEAD~1", "HEAD"][..],
+                "*' rev-list '*",
+            ),
+            (
+                &plain,
+                "[sense/adr-text:git]",
                 &["HEAD~1", "HEAD"][..],
                 "*' rev-list '*",
             ),

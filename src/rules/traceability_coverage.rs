@@ -49,6 +49,7 @@ pub const RULE: Rule = Rule {
 pub const CITED_BY_NUC: &[&str] = &[
     "NUC-checks-run-by-nuc",
     "NUC-container-hides-host-daemon",
+    "NUC-decisions-are-proposed-then-accepted",
     "NUC-decisions-cite-tests",
     "NUC-documents-are-fixed",
     "NUC-hooks-and-index-run-nuc",
