@@ -1863,6 +1863,384 @@ fn adr_clauses_reports_nothing_where_nuc_toml_does_not_name_it() {
     );
 }
 
+/// The fixture of `docs/adr-applies-paths`: proposed project ADRs whose *Applies to* names a path
+/// bare, in backticks, in brackets, in emphasis, beside a path in backticks, and over a
+/// continuation line, or names none; an untracked one; and an accepted ADR, a `NUC-` ADR, the
+/// template, and a file below `docs/adr/` that name a path bare. `Makefile` is tracked, and
+/// `Justfile` is not.
+fn adr_applies_paths_fixture(name: &str, config: &str) -> Fixture {
+    let adr = |slug: &str, status: &str, applies: &str| {
+        let id = cat_id("API", slug);
+        (
+            format!("docs/adr/{id}.md"),
+            format!("# {id}: t\n\n- **Status:** {status}\n- **Applies to:** {applies}\n"),
+        )
+    };
+    let proposed = "🟡 proposed";
+    let fixture = Fixture::project(name, config, README);
+    fixture.write("Makefile", "all:\n");
+    for (path, text) in [
+        adr("bare-file", proposed, "deny.toml and the build script"),
+        adr("quoted-file", proposed, "`deny.toml` and the build script"),
+        adr("slash-dir", proposed, "all crates under crates/"),
+        adr("host-path", proposed, "the local socket /run/x/node.sock"),
+        adr("tracked-name", proposed, "the targets of Makefile"),
+        adr("untracked-name", proposed, "the targets of Justfile"),
+        adr(
+            "beside",
+            proposed,
+            "`deny.toml`, the bans of Cargo.lock, and `vendor/`",
+        ),
+        adr(
+            "brackets",
+            proposed,
+            "the pinned toolchain (rust-toolchain.toml).",
+        ),
+        adr("emphasis", proposed, "the bans of *deny.toml*"),
+        adr("strong", proposed, "the entries of **Cargo.lock**"),
+        adr("span-and", proposed, "the `a and b/c` span"),
+        adr(
+            "rule-keys",
+            proposed,
+            "the rules `docs/a`, `docs/b`, and `docs/c` of `scripts/check-docs.sh`",
+        ),
+        adr(
+            "prose",
+            proposed,
+            "every check, e.g. the lint, on bash 4.4 or later",
+        ),
+        adr("twice", proposed, "deny.toml, then deny.toml"),
+        adr(
+            "continued",
+            proposed,
+            "the file `a.txt` and\n  the file b.txt",
+        ),
+        adr("accepted", "🟢 accepted", "deny.toml"),
+    ] {
+        fixture.write(&path, &text);
+    }
+    let nuc = cat_id("NUC", "template-one");
+    fixture
+        .write(
+            &format!("docs/adr/{nuc}.md"),
+            &format!("# {nuc}: t\n\n- **Status:** 🟡 proposed\n- **Applies to:** deny.toml\n"),
+        )
+        .write(
+            "docs/adr/template.md",
+            "# <CAT>-<slug>: t\n\n- **Status:** 🟡 proposed\n- **Applies to:** deny.toml\n",
+        )
+        .write(
+            &format!("docs/adr/old/{}.md", cat_id("API", "old-one")),
+            "# t\n\n- **Status:** 🟡 proposed\n- **Applies to:** deny.toml\n",
+        );
+    fixture.commit("the ADRs");
+    let (path, text) = adr("untracked", proposed, "notes.md");
+    fixture.write(&path, &text);
+    fixture
+}
+
+/// `docs/adr-applies-paths`, where `nuc.toml` names it, fails each path the *Applies to* of a
+/// proposed project ADR names outside backticks, at the line of the field that holds it: a file
+/// with an extension, a directory, a path of the host, a tracked file without extension, in
+/// brackets and in emphasis, once for each time it stands, on a continuation line, and in an ADR
+/// git does not track yet. A path in backticks, a code span that holds `and`, an abbreviation, a
+/// version, and a word that names no tracked file pass; so do an accepted ADR, a `NUC-` ADR, the
+/// template, and a file below `docs/adr/`.
+/// Verifies: API-applies-paths-stand-in-backticks
+#[test]
+fn adr_applies_paths_fails_a_bare_path_of_a_proposed_adr() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-applies-paths\"]\n";
+    let fixture = adr_applies_paths_fixture("adr-applies-paths", config);
+    let output = fixture.nuc(&["check"]);
+    let bare = |slug: &str, line: usize, word: &str, item: &str| {
+        format!(
+            "docs/adr/{}.md:{line}: docs/adr-applies-paths: the Applies to names the path \
+             '{word}' outside backticks, in the item '{item}' — write it as `{word}`, since nuc \
+             sense binding-adrs reads only a path in backticks \
+             (API-applies-paths-stand-in-backticks) [docs/adr-applies-paths:bare]\n",
+            cat_id("API", slug)
+        )
+    };
+    assert_eq!(
+        stdout(&output),
+        [
+            bare("bare-file", 4, "deny.toml", "deny.toml"),
+            bare("beside", 4, "Cargo.lock", "the bans of Cargo.lock"),
+            bare(
+                "brackets",
+                4,
+                "rust-toolchain.toml",
+                "the pinned toolchain (rust-toolchain.toml)."
+            ),
+            bare("continued", 5, "b.txt", "the file b.txt"),
+            bare("emphasis", 4, "deny.toml", "the bans of *deny.toml*"),
+            bare(
+                "host-path",
+                4,
+                "/run/x/node.sock",
+                "the local socket /run/x/node.sock"
+            ),
+            bare("slash-dir", 4, "crates/", "all crates under crates/"),
+            bare("strong", 4, "Cargo.lock", "the entries of **Cargo.lock**"),
+            bare("tracked-name", 4, "Makefile", "the targets of Makefile"),
+            bare("twice", 4, "deny.toml", "deny.toml"),
+            bare("twice", 4, "deny.toml", "then deny.toml"),
+            bare("untracked", 4, "notes.md", "notes.md"),
+        ]
+        .concat(),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+}
+
+/// `docs/adr-applies-paths` ships off: on the same tree, a `nuc.toml` that does not name it gives
+/// no finding of it, and `nuc explain` prints its text, which says so and names its ADR. Its
+/// `decides` names the ADR once it is accepted.
+/// Verifies: API-applies-paths-stand-in-backticks
+#[test]
+fn adr_applies_paths_reports_nothing_where_nuc_toml_does_not_name_it() {
+    let fixture = adr_applies_paths_fixture("adr-applies-paths-off", support::CONFIG);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(stdout(&output), "", "{}", stderr(&output));
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let output = fixture.nuc(&["explain", "docs/adr-applies-paths"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let text = stdout(&output);
+    assert!(text.starts_with("docs/adr-applies-paths: "), "{text}");
+    assert!(
+        text.contains("API-applies-paths-stand-in-backticks"),
+        "{text}"
+    );
+    assert!(text.contains("ships off"), "{text}");
+}
+
+/// The full id of the revision in the fixture.
+fn rev(fixture: &Fixture, revision: &str) -> String {
+    stdout(&fixture.git(&["rev-parse", revision]))
+        .trim()
+        .to_owned()
+}
+
+/// The fixture of `docs/cited-commits`, as the cases of the project's table build it: the root
+/// commit `HEAD` holds; a commit a rebase rewrote, with an annotated tag on it; a commit of a
+/// branch `HEAD` does not hold; a blob, a tree, and two blobs whose ids share 7 digits. The
+/// documents cite each, and the rewritten commit in the forms read and not read, in a project ADR,
+/// a `NUC-` ADR, a file outside `docs/`, one that is no Markdown, and one git does not track.
+/// Returns the ids of the root, the rewritten commit, and the branch's commit.
+fn cited_commits_fixture(name: &str, config: &str) -> (Fixture, [String; 3]) {
+    let fixture = Fixture::project(name, config, README);
+    let root = rev(&fixture, "HEAD");
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "old"]);
+    let old = rev(&fixture, "HEAD");
+    fixture.git(&["tag", "-a", "t", "-m", "t"]);
+    let tag = rev(&fixture, "t");
+    fixture.git(&["reset", "-q", "--soft", &root]);
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "side"]);
+    let side = rev(&fixture, "HEAD");
+    fixture.git(&["branch", "keep"]);
+    fixture.git(&["reset", "-q", "--soft", &root]);
+    let blob = |text: &str| {
+        let out = fixture.git_with_input(&["hash-object", "-w", "--stdin"], text.as_bytes());
+        stdout(&out).trim().to_owned()
+    };
+    let b = blob("some text\n");
+    let (one, two) = (blob("text 25289\n"), blob("text 38457\n"));
+    assert_eq!(one[..7], two[..7], "the two blobs share 7 digits");
+    let tree = rev(&fixture, "HEAD^{tree}");
+    let upper = old.to_uppercase();
+    let lines = [
+        format!("Begun in {}.", &root[..7]),
+        format!("See {root} and {}.", &root[..9]),
+        format!("Fixed in {}.", &old[..7]),
+        format!("Fixed in {}.", &side[..7]),
+        format!("ran imedge-hub-{} there", &old[..7]),
+        format!("At `{}`.", &old[..12]),
+        format!("From {} to {}.", &root[..7], &old[..7]),
+        "The ids deadbeefcafe and 0123456 name nothing.".to_owned(),
+        "The node 550e8400-e29b-41d4-a716-446655440000 is known.".to_owned(),
+        format!("The blob {} holds it.", &b[..7]),
+        format!("The tree {} holds it.", &tree[..7]),
+        format!("The tag {} holds it.", &tag[..7]),
+        format!("The prefix {} names both.", &one[..7]),
+        format!("Fixed in {upper}."),
+        format!("g{} and {}z are no SHAs.", &old[..7], &old[..7]),
+        format!("At {}.", &old[..6]),
+    ];
+    let cut = format!("Cut from {}.\n", &old[..7]);
+    fixture
+        .write("docs/x.md", &(lines.join("\n") + "\n"))
+        .write("docs/a/b.md", &format!("At {old}.\n"))
+        .write(&format!("docs/adr/{}.md", cat_id("OPS", "x")), &cut)
+        .write(&format!("docs/adr/{}.md", cat_id("NUC", "x")), &cut)
+        .write("README.md", &format!("{README}\nFixed in {}.\n", &old[..7]))
+        .write("docs/x.txt", &cut);
+    fixture.commit("the documents");
+    fixture.write("docs/u.md", &cut);
+    (fixture, [root, old, side])
+}
+
+/// The line of a finding of `docs/cited-commits` with the reason, at the file and line.
+fn cited(at: &str, word: &str, reason: &str) -> String {
+    let (why, key) = if reason == "shallow" {
+        (
+            "which HEAD does not reach in this shallow clone, where git cannot tell an ancestor \
+             beyond its end from a commit no branch holds — fetch the whole history",
+            "docs/cited-commits:shallow",
+        )
+    } else {
+        (
+            "which HEAD does not reach, as after a rebase rewrote it or where another branch \
+             holds it — cite the commit this branch holds",
+            "docs/cited-commits:unreachable",
+        )
+    };
+    format!(
+        "{at}: docs/cited-commits: cites the commit '{word}', {why} \
+         (API-cited-commits-reachable) [{key}]\n"
+    )
+}
+
+/// `docs/cited-commits`, where `nuc.toml` names it, fails each word of a tracked Markdown file
+/// under `docs/` that names a commit `HEAD` does not reach, as `unreachable` at its line: one a
+/// rebase rewrote, one another branch holds, after a hyphen, in backticks, whole in a
+/// subdirectory, and in a project ADR. An ancestor of `HEAD` by 7 digits and by 40, a word of no
+/// object, the parts of a UUID, a blob, a tree, a tag, and a prefix two objects share pass. Upper
+/// case, a hash inside a longer word, and six digits are not read; nor are a `NUC-` ADR, a file
+/// outside `docs/`, one that is no Markdown, and one git does not track.
+/// Verifies: API-cited-commits-reachable
+#[test]
+fn cited_commits_fails_a_commit_head_does_not_reach() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/cited-commits\"]\n";
+    let (fixture, [_, old, side]) = cited_commits_fixture("cited-commits", config);
+    let output = fixture.nuc(&["check"]);
+    let unreachable = |at: &str, word: &str| cited(at, word, "unreachable");
+    assert_eq!(
+        stdout(&output),
+        [
+            unreachable("docs/a/b.md:1", &old),
+            unreachable(&format!("docs/adr/{}.md:1", cat_id("OPS", "x")), &old[..7]),
+            unreachable("docs/x.md:3", &old[..7]),
+            unreachable("docs/x.md:4", &side[..7]),
+            unreachable("docs/x.md:5", &old[..7]),
+            unreachable("docs/x.md:6", &old[..12]),
+            unreachable("docs/x.md:7", &old[..7]),
+        ]
+        .concat(),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+}
+
+/// In a shallow clone, `docs/cited-commits` fails an ancestor beyond the clone's end and a commit
+/// `HEAD` does not hold alike, as `shallow`, since git cannot tell them apart; an ancestor within
+/// the clone passes.
+/// Verifies: API-cited-commits-reachable
+#[test]
+fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/cited-commits\"]\n";
+    let fixture = Fixture::project("cited-commits-shallow", config, README);
+    let root = rev(&fixture, "HEAD");
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "old"]);
+    let old = rev(&fixture, "HEAD");
+    fixture.git(&["reset", "-q", "--soft", &root]);
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "a"]);
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "b"]);
+    let b = rev(&fixture, "HEAD");
+    fixture.write(
+        "docs/x.md",
+        &format!(
+            "Begun in {}.\nFixed in {}.\nAt {}.\n",
+            &root[..7],
+            &old[..7],
+            &b[..7]
+        ),
+    );
+    fixture.commit("the documents");
+    // The history ends at `b`, as a clone with `--depth` ends it.
+    fixture.write(".git/shallow", &format!("{b}\n"));
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output),
+        [
+            cited("docs/x.md:1", &root[..7], "shallow"),
+            cited("docs/x.md:2", &old[..7], "shallow"),
+        ]
+        .concat(),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+}
+
+/// The arguments of each git call of `nuc check` on the fixture, a line each, as a git before the
+/// one on the `PATH` logs them.
+#[cfg(unix)]
+fn git_calls_of_check(fixture: &Fixture) -> String {
+    let dir = fixture.beside("logging-git");
+    std::fs::create_dir_all(&dir).expect("the directory of git");
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let git = std::env::split_paths(&path)
+        .map(|dir| dir.join("git"))
+        .find(|git| git.is_file())
+        .expect("git is on the PATH");
+    let log = dir.join("calls");
+    support::write_script(
+        &dir.join("git"),
+        &format!(
+            "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\nexec '{}' \"$@\"\n",
+            log.display(),
+            git.display()
+        ),
+    );
+    let mut paths = vec![dir.clone()];
+    paths.extend(std::env::split_paths(&path));
+    let joined = std::env::join_paths(paths).expect("a PATH");
+    let output = fixture.nuc_with(&[("PATH", joined.to_str().expect("UTF-8"))], &["check"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let calls = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    calls
+}
+
+/// `docs/cited-commits` ships off: on the same tree, a `nuc.toml` that does not name it gives no
+/// finding of it and asks git nothing for it, and `nuc explain` prints its text, which says so and
+/// names its ADR. Its `decides` names the ADR once it is accepted. A repository without documents
+/// passes where it is on.
+/// Verifies: API-cited-commits-reachable
+#[test]
+fn cited_commits_reports_nothing_where_nuc_toml_does_not_name_it() {
+    let (fixture, _) = cited_commits_fixture("cited-commits-off", support::CONFIG);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(stdout(&output), "", "{}", stderr(&output));
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    #[cfg(unix)]
+    {
+        let asked = git_calls_of_check(&fixture);
+        assert!(!asked.is_empty(), "the git of the run logs its calls");
+        for call in [
+            "cat-file --batch-check",
+            "--is-ancestor",
+            "--is-shallow-repository",
+        ] {
+            assert!(!asked.contains(call), "{call}: {asked}");
+        }
+    }
+    let output = fixture.nuc(&["explain", "docs/cited-commits"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let text = stdout(&output);
+    assert!(text.starts_with("docs/cited-commits: "), "{text}");
+    assert!(text.contains("API-cited-commits-reachable"), "{text}");
+    assert!(text.contains("ships off"), "{text}");
+    assert!(text.contains("shallow"), "{text}");
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/cited-commits\"]\n";
+    let empty = Fixture::project("cited-commits-empty", config, README);
+    let output = empty.nuc(&["check"]);
+    assert_eq!(stdout(&output), "", "{}", stderr(&output));
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+}
+
 /// `docs/adr-refs` passes a mention of a `NUC-` ADR moved whole, with or without a clause, in a
 /// Markdown file and in a source file, where the tree holds the file of its own `OPS-` home; a twin
 /// without that file fails each mention `unmatched` as before, also where the tree holds the home

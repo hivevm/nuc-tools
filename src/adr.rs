@@ -382,7 +382,7 @@ pub fn names_inactive(status: &[u8]) -> bool {
 }
 
 /// Whether the line continues a field: POSIX space, then something else.
-fn continues(line: &[u8]) -> bool {
+pub fn continues(line: &[u8]) -> bool {
     let spaces = line.iter().take_while(|&&b| is_space(b)).count();
     spaces > 0 && spaces < line.len()
 }

@@ -17,6 +17,7 @@ pub mod devcontainer_mount_path;
 pub mod devcontainer_nuc;
 pub mod devcontainer_settings;
 pub mod devcontainer_socket;
+pub mod docs_adr_applies_paths;
 pub mod docs_adr_clauses;
 pub mod docs_adr_header;
 pub mod docs_adr_identifiers;
@@ -28,6 +29,7 @@ pub mod docs_adr_supersessions;
 pub mod docs_base_blobs;
 pub mod docs_check_lists;
 pub mod docs_check_tables;
+pub mod docs_cited_commits;
 pub mod docs_inherited_adrs;
 pub mod docs_links;
 pub mod docs_no_draft_on_main;
@@ -127,6 +129,11 @@ pub struct Inputs {
     /// The core scripts by their paths, each with its bytes, as `scripts/check-boundary.sh` lists
     /// and reads them.
     pub core_scripts: Vec<(String, Vec<u8>)>,
+    /// Every path git tracks, as `git ls-files --cached -z` lists it.
+    pub tracked: std::collections::BTreeSet<Vec<u8>>,
+    /// The documents under `docs/` and what git answers for the commits they cite, as
+    /// `docs/cited-commits` reads them.
+    pub cited: docs_cited_commits::Cited,
 }
 
 pub use crate::bash::read_lines;
@@ -218,6 +225,10 @@ pub enum Input {
     CoreScripts,
     /// Whether `.vscode/` is a directory, and `.vscode/settings.json`.
     VscodeSettings,
+    /// Every path git tracks.
+    Tracked,
+    /// The tracked Markdown files under `docs/` and git's answers for the commits they cite.
+    CitedCommits,
 }
 
 /// One rule: its ID, the reason `nuc explain` gives, what it reads, and the check.
@@ -297,6 +308,7 @@ pub const ALL: &[Rule] = &[
     docs_adr_supersessions::RULE,
     docs_adr_refs::RULE,
     docs_adr_clauses::RULE,
+    docs_adr_applies_paths::RULE,
     docs_adr_link_targets::RULE,
     docs_links::RULE,
     docs_section_refs::RULE,
@@ -311,6 +323,7 @@ pub const ALL: &[Rule] = &[
     docs_no_draft_on_main::RULE,
     docs_opens_no_issue::RULE,
     docs_template_release::RULE,
+    docs_cited_commits::RULE,
     github_check_lists::RULE,
     github_template_identity::RULE,
     github_opens_no_issue::RULE,
@@ -342,8 +355,10 @@ pub const ALL: &[Rule] = &[
 
 /// The rules of `nuc` that port no bash check of the template, which the table of releases
 /// does not hold: the four rules of the width (API-comment-width-rules-per-kind), the
-/// rule of the fourth list (SEC-checks-and-gh-spawned-directly §8), and the rule of the clauses a
-/// citation names (API-clause-citations-name-held-clauses).
+/// rule of the fourth list (SEC-checks-and-gh-spawned-directly §8), the rule of the clauses a
+/// citation names (API-clause-citations-name-held-clauses), the rule of the paths of *Applies to*
+/// (API-applies-paths-stand-in-backticks), and the rule of the cited commits
+/// (API-cited-commits-reachable).
 pub const OWN: &[&str] = &[
     comments_width::RULE_ID,
     comments_width::PYTHON_ID,
@@ -351,6 +366,8 @@ pub const OWN: &[&str] = &[
     comments_width::WORKFLOWS_ID,
     checks_declared::RULE_ID,
     docs_adr_clauses::RULE_ID,
+    docs_adr_applies_paths::RULE_ID,
+    docs_cited_commits::RULE_ID,
 ];
 
 /// The rule with the ID, if this `nuc` knows it.

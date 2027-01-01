@@ -64,6 +64,7 @@ devcontainer/settings:unpinned
 devcontainer/settings:unreadable
 devcontainer/socket:feature
 devcontainer/socket:mount
+docs/adr-applies-paths:bare
 docs/adr-clauses:absent
 docs/adr-header:emojis
 docs/adr-header:field
@@ -124,6 +125,8 @@ docs/check-lists:unrun
 docs/check-tables:absent
 docs/check-tables:unread
 docs/check-tables:untested
+docs/cited-commits:shallow
+docs/cited-commits:unreachable
 docs/inherited-adrs:proposed
 docs/inherited-adrs:undecided
 docs/links:anchor

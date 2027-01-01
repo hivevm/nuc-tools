@@ -706,6 +706,14 @@ From 0.16.12, `docs/adr-clauses` is `nuc`'s own as well, and off until `nuc.toml
 `docs/adr/`, it fails a citation such as `NUC-<slug> §2` of a clause the Decision of the tree's
 file of that ADR does not hold, which a template release may empty while it keeps the file
 ([API-clause-citations-name-held-clauses](docs/adr/API-clause-citations-name-held-clauses.md)).
+From 0.16.15, two more rules of `nuc`'s own are off until `nuc.toml` names them, and each asks
+`minimum = "0.16.15"`. `docs/adr-applies-paths` fails a path that the *Applies to* of a proposed
+project ADR names outside backticks, since `nuc sense binding-adrs` reads a path only in a code
+span
+([API-applies-paths-stand-in-backticks](docs/adr/API-applies-paths-stand-in-backticks.md)).
+`docs/cited-commits` fails a commit that a tracked Markdown file under `docs/` cites where `HEAD`
+does not reach it, such as one a rebase rewrote, and fails it as `shallow` in a shallow clone
+([API-cited-commits-reachable](docs/adr/API-cited-commits-reachable.md)).
 `comments/width` is `nuc`'s own too: it holds a comment line of code to the 100 columns of
 `docs/prose-width`, in the `//` family of `.rs`, `.ts`, and `.js` and their kin, and the `#`
 family of `.sh`, `.yml`, `.toml`, and their kin. From 0.16.0 it leaves out a file `.gitattributes`
