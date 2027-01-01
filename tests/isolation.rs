@@ -269,6 +269,33 @@ fn upgradable(bait: &Bait) {
     fetch_release(&bait.checkout, &template, "v0.20.0");
 }
 
+/// A project of v0.19.0 taking up v0.20.0, where both changed `docs/both.md` on lines far apart:
+/// the state in which `nuc upgrade` runs `git merge-file` on the three blobs to decide whether it
+/// lists the file (API-upgrade-leaves-clean-merges). The tree's `.gitattributes` of the bait names
+/// the bait's filter and diff driver for the path, and its merge driver for every `*.md`.
+fn upgradable_merging(bait: &Bait) {
+    use support::upgrade::{fetch_release, template};
+    let (old, new) = ("a\nb\nc\nd\ne\n", "A\nb\nc\nd\ne\n");
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
+    let template = template(&[
+        (
+            "v0.19.0",
+            &[("README.md", Some(readme)), ("docs/both.md", Some(old))],
+        ),
+        ("v0.20.0", &[("docs/both.md", Some(new))]),
+    ]);
+    bait.checkout
+        .write(
+            "README.md",
+            "# Project\n\n- **Template release:** v0.19.0\n",
+        )
+        .write("docs/both.md", "a\nb\nc\nd\nE\n")
+        .commit("Take up v0.19.0");
+    bait.git(&["switch", "-q", "-c", "feat/take-up"]);
+    fetch_release(&bait.checkout, &template, "v0.19.0");
+    fetch_release(&bait.checkout, &template, "v0.20.0");
+}
+
 /// [`on_branch`] on a tree of the release given, from which a sensor reports.
 fn on_release(bait: &Bait, release: &str) {
     on_branch(bait);
@@ -1043,6 +1070,14 @@ const ROWS: &[Row] = &[
         1,
         "5 written, 1 deleted, 1 listed",
     ),
+    // A file both sides changed, merged on its blobs: no driver its attributes name runs.
+    row(
+        &["upgrade", "v0.20.0"],
+        upgradable_merging,
+        &["submodule", "attributes"],
+        1,
+        "docs/both.md: upgrade/file:",
+    ),
     Row {
         environment: true,
         ..row(
@@ -1599,7 +1634,7 @@ fn the_network_blocked_changes_nothing() {
     assert_eq!(bait.ran(), Vec::<String>::new(), "nuc check ran a bait");
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, Q-8
+/// Verifies: API-upgrade-leaves-clean-merges, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
@@ -1626,7 +1661,7 @@ fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
     assert!(!project.root().join("AGENTS.md").exists());
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, Q-8
+/// Verifies: API-upgrade-leaves-clean-merges, Q-8
 #[test]
 fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree() {
     use support::upgrade::{derived, fetch_release, two_releases};
@@ -1673,7 +1708,7 @@ fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree()
     }
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, Q-8
+/// Verifies: API-upgrade-leaves-clean-merges, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
@@ -1700,7 +1735,7 @@ fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
 /// The deletion of the budget list from a project without `TEMPLATE-SETUP.md` at a take-up
 /// removes the entry in the working tree alone: a hard link there
 /// to a file outside the repository goes, and the file outside keeps its bytes.
-/// Verifies: API-upgrade-takes-up-from-floor, Q-8
+/// Verifies: API-upgrade-leaves-clean-merges, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_deletes_the_budget_list_and_nothing_outside() {
@@ -1744,7 +1779,7 @@ fn upgrade_deletes_the_budget_list_and_nothing_outside() {
     );
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, Q-9
+/// Verifies: API-upgrade-leaves-clean-merges, Q-9
 #[test]
 fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     use support::upgrade::{derived, two_releases};
@@ -1790,7 +1825,7 @@ fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     );
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, Q-10
+/// Verifies: API-upgrade-leaves-clean-merges, Q-10
 #[test]
 fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     use support::upgrade::{derived, two_releases};
@@ -1839,7 +1874,7 @@ fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     }
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, Q-12
+/// Verifies: API-upgrade-leaves-clean-merges, Q-12
 #[cfg(unix)]
 #[test]
 fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
@@ -1879,7 +1914,7 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
     }
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, Q-11
+/// Verifies: API-upgrade-leaves-clean-merges, Q-11
 #[cfg(target_os = "linux")]
 #[test]
 fn upgrade_without_the_network_writes_and_lists_what_it_does_with_it() {

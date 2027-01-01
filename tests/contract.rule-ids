@@ -65,13 +65,13 @@ traceability/sensor-tests
 workflows/width
 
 # The judgments of nuc upgrade, which no nuc.toml names, and which a reader branches on alike
-# (API-upgrade-takes-up-from-floor).
+# (API-upgrade-leaves-clean-merges).
 upgrade/file
 upgrade/citation
 upgrade/notes
 upgrade/runner
 # The pins of the nuc Action and the lines that name a deleted path
-# (API-upgrade-takes-up-from-floor).
+# (API-upgrade-leaves-clean-merges).
 upgrade/pin
 upgrade/path
 

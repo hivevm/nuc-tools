@@ -3,7 +3,7 @@
 //! beside a setup table, under a comment; v0.22.0 declares none, rewrites the comment, raises the
 //! minimum, adds a rule, and deletes the scripts the tables ran and five files under
 //! `docs/backlog/`. The project, derived from v0.21.0 and set up already, has no `docs/backlog/`.
-//! Verifies: API-upgrade-takes-up-from-floor, G-4
+//! Verifies: API-upgrade-leaves-clean-merges, G-4
 
 use super::support::upgrade::{fetch_release, template};
 use super::support::{Fixture, cat_id, stderr, stdout};
@@ -275,7 +275,7 @@ fn upgrade_refuses_a_toml_with_two_tables_of_one_label_or_one_without_as_before(
 /// 'ShellCheck' named, is kept and listed as `upgrade/file:unlinted` by that label, beside the
 /// line that sources it. Where a table the project keeps names it too, it keeps a lint, and only
 /// the line is listed.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_lists_a_kept_library_whose_only_lint_the_release_drops() {
     for (case, tables, unlinted) in [

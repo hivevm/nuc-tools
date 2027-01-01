@@ -887,7 +887,7 @@ fn explain_names_both_kinds_of_tree_for_the_budget_rules() {
 
 /// `nuc explain upgrade/file` names the deletion of the budget list from a project without
 /// `TEMPLATE-SETUP.md` at a take-up.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn explain_names_the_deletion_of_the_budget_list_by_upgrade() {
     let fixture = Fixture::new("explain-upgrade-budget");

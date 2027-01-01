@@ -117,8 +117,9 @@ Only a normalization renumbers them
     and its take-up, so that a derived project takes it up by one update of `nuc` and one
     `nuc upgrade`.
 15. **G-15** — When `nuc upgrade` runs on a twin of a derived project, the tree passes `nuc gate`
-    once the project has done the judgments `nuc upgrade` lists, and the release notes name no step
-    beyond them.
+    once the project has done the judgments `nuc upgrade` lists. The release notes name no step
+    beyond them, but the update of `nuc` of G-14 and the hand work an accepted ADR of this
+    repository names.
 16. **G-16** — When the template cuts a release, no file of its tree and no clause of a `NUC-` ADR
     binds only the template's own repository; the release line, the take-up, and the channel for
     findings aside. *(Guards the cut; may be dropped once it decides nothing.)*

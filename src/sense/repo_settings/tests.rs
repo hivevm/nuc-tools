@@ -1,4 +1,4 @@
-//! Verifies: API-sensors-join-by-own-adrs
+//! Verifies: API-sensors-revision-due-departs
 
 use super::*;
 

@@ -1,7 +1,7 @@
 //! `nuc upgrade` on what a take-up leaves to the hand: the command that merges a file both sides
 //! changed, a pin of the nuc Action below the minimum, and a line that names a path the release
-//! deletes (API-upgrade-takes-up-from-floor).
-//! Verifies: API-upgrade-takes-up-from-floor, G-4
+//! deletes (API-upgrade-leaves-clean-merges).
+//! Verifies: API-upgrade-leaves-clean-merges, G-4
 
 use super::support::upgrade::{UPGRADE_TOML, fetch_release, template};
 use super::support::{Fixture, stderr, stdout};
@@ -287,4 +287,191 @@ fn upgrade_lists_no_named_path_where_the_release_deletes_none() {
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
     assert_eq!(read(&project, "docs/a.md"), "b\n");
+}
+
+/// The README of a template release at `tag`, its release line apart from the lines above it, so
+/// that a project's own title merges beside the moved line.
+fn template_readme_apart(tag: &str) -> String {
+    format!("# NUC\n\nA line.\n\nAnother.\n\n- **Template release:** {tag} — this release.\n")
+}
+
+/// A project whose README differs from the template's takes up a release that changed only the
+/// release line: the line moves, `README.md` gives no judgment, and with nothing else listed the
+/// run exits 0.
+/// Verifies: API-upgrade-leaves-clean-merges
+#[test]
+fn upgrade_lists_no_readme_whose_release_line_alone_moved() {
+    let template = template(&[
+        (
+            "v0.19.0",
+            &[("README.md", Some(&template_readme_apart("v0.19.0")))],
+        ),
+        (
+            "v0.20.0",
+            &[("README.md", Some(&template_readme_apart("v0.20.0")))],
+        ),
+    ]);
+    let own = |tag: &str| template_readme_apart(tag).replace("# NUC", "# Project");
+    let project = derive(
+        "upgrade-readme-taken",
+        &template,
+        UPGRADE_TOML,
+        &[("README.md", &own("v0.19.0"))],
+    );
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(read(&project, "README.md"), own("v0.20.0"));
+}
+
+/// The Dev Container lock of a template release that locks `nuc` at `version`, and the Features
+/// given after it.
+fn lock(version: &str, own: &str) -> String {
+    format!(
+        "{{\n  \"features\": {{\n    \"ghcr.io/hivevm/features/nuc:0\": {{\n      \"version\": \
+         \"{version}\"\n    }},\n    \"ghcr.io/devcontainers/features/rust:1\": {{\n      \
+         \"version\": \"1.0.0\"\n    }}{own}\n  }}\n}}\n"
+    )
+}
+
+/// A project whose Dev Container lock holds the new release's entry and one Feature of its own
+/// gets no judgment on the lock, which stays as it is.
+/// Verifies: API-upgrade-leaves-clean-merges
+#[test]
+fn upgrade_lists_no_lock_that_holds_the_release_s_entry_already() {
+    let path = ".devcontainer/devcontainer-lock.json";
+    let readme = template_readme("v0.19.0");
+    let template = template(&[
+        (
+            "v0.19.0",
+            &[
+                ("README.md", Some(&readme)),
+                (path, Some(&lock("0.16.15", ""))),
+            ],
+        ),
+        ("v0.20.0", &[(path, Some(&lock("0.19.0", "")))]),
+    ]);
+    let own = lock(
+        "0.19.0",
+        ",\n    \"ghcr.io/own/features/tool:1\": {\n      \"version\": \"2.0.0\"\n    }",
+    );
+    let project = derive(
+        "upgrade-lock-taken",
+        &template,
+        UPGRADE_TOML,
+        &[(path, &own)],
+    );
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(read(&project, path), own);
+}
+
+/// A file both sides changed on the same line in two ways gives `upgrade/file:both` with the
+/// merge command, as before the merge decided the listing, and the file stays as it is.
+/// Verifies: API-upgrade-leaves-clean-merges
+#[test]
+fn upgrade_lists_a_file_whose_merge_conflicts() {
+    let readme = template_readme("v0.19.0");
+    let template = template(&[
+        (
+            "v0.19.0",
+            &[
+                ("README.md", Some(&readme)),
+                ("docs/a.md", Some("a\nb\nc\n")),
+            ],
+        ),
+        ("v0.20.0", &[("docs/a.md", Some("A\nb\nc\n"))]),
+    ]);
+    let project = derive(
+        "upgrade-conflict",
+        &template,
+        UPGRADE_TOML,
+        &[("docs/a.md", "X\nb\nc\n")],
+    );
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let [line] = out.lines().collect::<Vec<_>>()[..] else {
+        panic!("one judgment: {out}")
+    };
+    assert!(
+        line.starts_with("docs/a.md: upgrade/file: ")
+            && line.contains(
+                "git merge-file -p --object-id HEAD:docs/a.md refs/template/v0.19.0:docs/a.md \
+                 refs/template/v0.20.0:docs/a.md > docs/a.md"
+            )
+            && line.ends_with(" [upgrade/file:both]"),
+        "{line}"
+    );
+    assert_eq!(read(&project, "docs/a.md"), "X\nb\nc\n");
+}
+
+/// A file whose merge is clean but differs from the project's, as where the template and the
+/// project changed lines far apart, stays `upgrade/file:both`, and the file stays as it is.
+/// Verifies: API-upgrade-leaves-clean-merges
+#[test]
+fn upgrade_lists_a_file_whose_clean_merge_differs_from_the_project_s() {
+    let readme = template_readme("v0.19.0");
+    let template = template(&[
+        (
+            "v0.19.0",
+            &[
+                ("README.md", Some(&readme)),
+                ("docs/a.md", Some("a\nb\nc\nd\ne\n")),
+            ],
+        ),
+        ("v0.20.0", &[("docs/a.md", Some("A\nb\nc\nd\ne\n"))]),
+    ]);
+    let project = derive(
+        "upgrade-clean-differs",
+        &template,
+        UPGRADE_TOML,
+        &[("docs/a.md", "a\nb\nc\nd\nE\n")],
+    );
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let [line] = out.lines().collect::<Vec<_>>()[..] else {
+        panic!("one judgment: {out}")
+    };
+    assert!(
+        line.starts_with("docs/a.md: upgrade/file: ") && line.ends_with(" [upgrade/file:both]"),
+        "{line}"
+    );
+    assert_eq!(read(&project, "docs/a.md"), "a\nb\nc\nd\nE\n");
+}
+
+/// A file whose content the project holds as the new release does, where the release also set
+/// the executable bit the project's file lacks, stays `upgrade/file:both`: its merge is clean and
+/// equals the project's file, but it does not see the mode.
+/// Verifies: API-upgrade-leaves-clean-merges
+#[test]
+fn upgrade_lists_a_file_whose_mode_the_release_changed_beside_a_clean_merge() {
+    let readme = template_readme("v0.19.0");
+    let template = template(&[(
+        "v0.19.0",
+        &[("README.md", Some(&readme)), ("docs/tool.sh", Some("a\n"))],
+    )]);
+    template.write("docs/tool.sh", "b\n");
+    template.git(&["add", "docs/tool.sh"]);
+    template.git(&["update-index", "--chmod=+x", "docs/tool.sh"]);
+    template.git(&["commit", "-q", "-m", "v0.20.0"]);
+    template.git(&["tag", "-a", "-m", "NUC v0.20.0", "v0.20.0"]);
+    let project = derive(
+        "upgrade-mode-both",
+        &template,
+        UPGRADE_TOML,
+        &[("docs/tool.sh", "b\n")],
+    );
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let [line] = out.lines().collect::<Vec<_>>()[..] else {
+        panic!("one judgment: {out}")
+    };
+    assert!(
+        line.starts_with("docs/tool.sh: upgrade/file: ") && line.ends_with(" [upgrade/file:both]"),
+        "{line}"
+    );
 }

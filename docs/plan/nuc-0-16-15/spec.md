@@ -73,7 +73,8 @@ is its gate, the new sensor replaces its ADR-text check.
   a marker that names one identifier twice on its own line, as `repeated`. It passes two markers of
   one test that each name an identifier once. Its tests in the check suite and the copied
   traceability table pin this.
-- **The ported sensors** (API-sensors-ported-pass-take-ups, now API-sensors-join-by-own-adrs).
+- **The ported sensors** (`API-sensors-ported-pass-take-ups`, now
+  `API-sensors-join-by-own-adrs`, now API-sensors-revision-due-departs).
   `action-refs` takes `--require sha` or `--require major-tag` and reads every workflow.
   `review-binding` takes no `--require`. `repo-settings` asks `gh` the script's four calls and
   reports its three points. A further sensor of `nuc`'s own joins only by an ADR that supersedes
@@ -267,7 +268,8 @@ New ADRs, drafted in ticket 01 (working titles):
 
 Successors, each restating its old ADR whole with `Supersedes:`:
 
-- of API-sensors-ported-pass-take-ups (now API-sensors-join-by-own-adrs), drafted in ticket 01. It
+- of `API-sensors-ported-pass-take-ups` (now `API-sensors-join-by-own-adrs`, now
+  API-sensors-revision-due-departs), drafted in ticket 01. It
   lets a sensor of `nuc`'s own and an option of `nuc`'s own join by an ADR that extends it. It drops
   the Dependabot settings from its *Out of scope*, and names the two points in the report of
   `repo-settings`.

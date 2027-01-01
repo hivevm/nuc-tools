@@ -1,4 +1,4 @@
-//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-takes-up-from-floor). It
+//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-leaves-clean-merges). It
 //! reads `nuc.toml` as `nuc check` does where the project has one, the release the README names,
 //! the two template tags under `refs/template/`, and the trees of both and of `HEAD`; the core
 //! decides the plan; the shell refuses before the first write what the plan or the working tree
@@ -29,7 +29,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let root = git::toplevel(&start)?;
     let repo = Repo::new(root)?;
     // A project without nuc.toml has no minimum to judge
-    // (API-upgrade-takes-up-from-floor).
+    // (API-upgrade-leaves-clean-merges).
     if let Some(text) = repo
         .read(&repo.root.join("nuc.toml"))
         .map_err(config::unreadable)?
@@ -88,7 +88,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let left = toml_after(toml.as_deref(), merged.as_ref(), &plan, &head, &blobs);
     let trees = [&was, &now, &head];
     judgments.extend(handed(&root, &mut plan, &kept, trees, &blobs, (left, new))?);
-    let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
+    let readme = leave_clean(&root, &mut plan, trees, &blobs, (readme, (old, new)))?;
     let mut spliced: Vec<(&str, &[u8])> = Vec::new();
     if let Some(readme) = readme.as_deref() {
         spliced.push(("README.md", readme));
@@ -126,7 +126,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
 }
 
 /// `nuc.toml` decided by its parts where the old release, the new one, and `HEAD` each hold it as
-/// a regular file in the form the merge reads (API-upgrade-takes-up-from-floor): the
+/// a regular file in the form the merge reads (API-upgrade-leaves-clean-merges): the
 /// path rule's change and judgments on it are dropped from the plan, and its judgments added. None,
 /// and the plan as it was, where one of them does not.
 fn merge_toml(
@@ -239,7 +239,7 @@ fn toml_written(
     })
 }
 
-/// What the tree as the plan leaves it gives the hand (API-upgrade-takes-up-from-floor), `left`
+/// What the tree as the plan leaves it gives the hand (API-upgrade-leaves-clean-merges), `left`
 /// the `nuc.toml` it writes and `blobs` the bytes of each file it leaves:
 /// - each of the `kept` files whose only lint was a check table the plan leaves out of `nuc.toml`,
 ///   a judgment `unlinted` added to the plan; `HEAD`'s `nuc.toml` is read only where a file is
@@ -274,6 +274,40 @@ fn handed(
     let deleted = upgrade::named::deleted(was, now, plan, head);
     found.extend(upgrade::named::named(&files, &deleted, [was, now], new));
     Ok(found)
+}
+
+/// The README to write, its release line moved from the project's `readme`, as `upgrade::readme`
+/// returns it; and each judgment `both` left out whose three-way merge is clean and leaves the file
+/// as the plan leaves it: the README with its line moved for `README.md`, `HEAD`'s blob otherwise
+/// (API-upgrade-leaves-clean-merges). The merge is the command the judgment names, run on the
+/// three blobs by `--object-id`; it writes nothing, and its output is read from git's standard
+/// output alone. An exit other than 0, as a conflict, a binary file, or a git before 2.43.0, keeps
+/// the judgment; a git ended by a signal refuses the run, as every git call does. A judgment where
+/// the new release changed a mode the project's file lacks is not merged.
+fn leave_clean(
+    root: &Path,
+    plan: &mut Plan,
+    trees: [&Tree; 3],
+    blobs: &Blobs,
+    (project, releases): (Vec<u8>, (config::Version, config::Version)),
+) -> Result<Option<Vec<u8>>, String> {
+    let moved = upgrade::readme(plan, &project, blobs, releases).map_err(|r| r.to_string())?;
+    let readme = moved.as_deref().unwrap_or(&project);
+    // A path the plan keeps is among the files `read_and_cite` read, a `both` path with them.
+    for merge in upgrade::merges(plan, trees) {
+        let [ours, base, theirs] = &merge.objects;
+        let left = match merge.path.as_str() {
+            "README.md" => Some(readme),
+            _ => blobs.get(ours).map(Vec::as_slice),
+        };
+        let Some(left) = left else { continue };
+        let (code, merged) = git::status_and_output(
+            root,
+            &["merge-file", "-q", "-p", "--object-id", ours, base, theirs],
+        )?;
+        upgrade::leave_clean(plan, &merge.path, (code, &merged), left);
+    }
+    Ok(moved)
 }
 
 /// The bytes of `nuc.toml` the take-up leaves: `written`, where it writes them, else the merged
@@ -502,7 +536,7 @@ fn found(root: &Path, path: &str) -> Found {
 
 /// The deletions dropped where an own script sources the file, read from the files
 /// `upgrade::sourced_inputs` names, in one batch before the first write; none is read where there
-/// is none (API-upgrade-takes-up-from-floor). The files kept so are returned.
+/// is none (API-upgrade-leaves-clean-merges). The files kept so are returned.
 fn keep_sourced(
     root: &Path,
     plan: &mut Plan,
@@ -553,7 +587,7 @@ fn read_and_cite(
     }));
     let blobs = read_blobs(root, &objects)?;
     // A hook the new release's list pins is read for no citation, as one the list the plan
-    // leaves pins is not (API-upgrade-takes-up-from-floor).
+    // leaves pins is not (API-upgrade-leaves-clean-merges).
     let pinned_now = pin_list(now)
         .map(|entry| crate::pin::pinned_files(&blobs[&entry.object]))
         .unwrap_or_default();

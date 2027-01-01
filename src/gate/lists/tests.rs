@@ -655,7 +655,7 @@ fn with_nuc_toml_each_hook_answers_its_check() {
 /// Each list `nuc` carries names the first `nuc` that carries it, and a release past a list is
 /// held to that list's. The list of v0.19.0 comes with 0.16.2, as the list of v0.17.0 did; a
 /// release before the floor is held to none.
-/// Verifies: API-gate-runs-lists-at-floor, API-upgrade-takes-up-from-floor
+/// Verifies: API-gate-runs-lists-at-floor, API-upgrade-leaves-clean-merges
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {

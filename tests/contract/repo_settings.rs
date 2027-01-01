@@ -4,7 +4,7 @@
 //! `gh_stand_in`, which `cargo test` builds on every platform, or the test compiles where the run
 //! built no examples.
 //! The fixture answers the two calls of Dependabot with both settings on.
-//! Verifies: API-sensors-join-by-own-adrs, SEC-checks-and-gh-spawned-directly, G-12
+//! Verifies: API-sensors-revision-due-departs, SEC-checks-and-gh-spawned-directly, G-12
 
 use std::path::{Path, PathBuf};
 use std::process::Output;

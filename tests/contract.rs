@@ -2,11 +2,11 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are those the bash sensors printed on twins of the fixtures.
-//! Verifies: API-command-line-explains-clauses, API-sensors-join-by-own-adrs, G-9
+//! Verifies: API-command-line-explains-clauses, API-sensors-revision-due-departs, G-9
 
 mod support;
 
-/// `nuc sense repo-settings` against a stand-in of `gh` (API-sensors-join-by-own-adrs).
+/// `nuc sense repo-settings` against a stand-in of `gh` (API-sensors-revision-due-departs).
 #[path = "contract/repo_settings.rs"]
 mod repo_settings;
 
@@ -18,11 +18,11 @@ mod adr_text;
 #[path = "contract/setup.rs"]
 mod setup;
 
-/// `nuc upgrade` on the check tables a release drops (API-upgrade-takes-up-from-floor).
+/// `nuc upgrade` on the check tables a release drops (API-upgrade-leaves-clean-merges).
 #[path = "contract/upgrade_tables.rs"]
 mod upgrade_tables;
 
-/// `nuc upgrade` on what a take-up leaves to the hand (API-upgrade-takes-up-from-floor).
+/// `nuc upgrade` on what a take-up leaves to the hand (API-upgrade-leaves-clean-merges).
 #[path = "contract/upgrade_leaves.rs"]
 mod upgrade_leaves;
 
@@ -575,8 +575,8 @@ fn branch_keys() -> Vec<(String, String)> {
 }
 
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
-/// Verifies: API-toml-minimum-rules-workflows, API-sensors-join-by-own-adrs
-/// Verifies: API-upgrade-takes-up-from-floor, API-floor-at-v0-19-0
+/// Verifies: API-toml-minimum-rules-workflows, API-sensors-revision-due-departs
+/// Verifies: API-upgrade-leaves-clean-merges, API-floor-at-v0-19-0
 /// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
@@ -1047,7 +1047,7 @@ fn rule_load_refused(result: Result<String, String>, key: &str) -> String {
 /// drops of a proposed successor and the prose of an ADR in force among it; the skills follow,
 /// largest first, a hidden one, one without `SKILL.md`, and one whose `SKILL.md` is a directory
 /// left out.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[test]
 fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s() {
     let fixture = rule_load_fixture("rule-load-report");
@@ -1090,7 +1090,7 @@ fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s
     );
 }
 
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[test]
 fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     let fixture = rule_load_fixture("rule-load-bare");
@@ -1106,7 +1106,7 @@ fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
 /// On a tree of v0.19.0 or later, or of `unreleased`, the sensor compares no blob and runs no
 /// script of the tree: it reports with `nuc`'s port, whether the binding ADRs sensor is another
 /// file or none. A tree with the runner is refused at the floor, and runs nothing either.
-/// Verifies: API-sensors-join-by-own-adrs, API-floor-at-v0-19-0, Q-7
+/// Verifies: API-sensors-revision-due-departs, API-floor-at-v0-19-0, Q-7
 #[test]
 fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
     let fixture = rule_load_fixture("rule-load-list");
@@ -1145,7 +1145,7 @@ fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
 
 /// The bash reports 56 words on both trees, its binding ADRs sensor 53; `nuc`'s port refuses each,
 /// and the sensor exits 2 with its own key, the port's in its message.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[test]
 fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
     for (name, file, text, key) in [
@@ -1176,7 +1176,7 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
 }
 
 /// The bash's awk prints `a` of a skill named `a b`.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[test]
 fn rule_load_refuses_a_skill_whose_name_awk_splits() {
     let fixture = rule_load_fixture("rule-load-skill-name");
@@ -1186,7 +1186,7 @@ fn rule_load_refuses_a_skill_whose_name_awk_splits() {
 
 /// What the bash reads through a link outside the repository, or as 0 words since it cannot read
 /// it, is not decided.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[cfg(unix)]
 #[test]
 fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
@@ -1231,7 +1231,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
 
 /// A skill's name that is no UTF-8 is not decided. On Linux alone, whose file systems take such a
 /// name, where APFS refuses it.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[cfg(target_os = "linux")]
 #[test]
 fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
@@ -1260,7 +1260,7 @@ fn sensor_refused(fixture: &Fixture, key: &str, args: &[&str]) -> String {
 
 /// A base that resolves to no commit is not decided by a sensor that reads a change, where the
 /// bash exits 2.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[test]
 fn a_base_that_resolves_to_no_commit_is_not_decided() {
     let fixture = project("sense-ref", RELEASE_LINE, LINE);
@@ -1281,7 +1281,7 @@ fn a_base_that_resolves_to_no_commit_is_not_decided() {
 /// A file a sensor reads that holds a NUL byte, which the bash's awk and grep do not read as they
 /// read the other bytes, is not decided: the overview of `revision-due`, a ticket of
 /// `plan-frontier`, and a file of rules of `plain-rules` that the working tree adds.
-/// Verifies: API-sensors-join-by-own-adrs, Q-1
+/// Verifies: API-sensors-revision-due-departs, Q-1
 #[test]
 fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
     let fixture = project("sense-nul-overview", RELEASE_LINE, "\0");
@@ -1297,7 +1297,7 @@ fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
 
 /// The directory of the workflows that resolves outside the repository is not listed, and
 /// `action-refs` is not decided.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[cfg(unix)]
 #[test]
 fn action_refs_refuses_workflows_outside_the_repository() {
@@ -1313,7 +1313,7 @@ fn action_refs_refuses_workflows_outside_the_repository() {
 /// A name git gives that is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// the sensor would read by it: a branch `backlog` reads the entries of, and a file of rules. On
 /// Linux alone, whose file systems take such a name.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[cfg(target_os = "linux")]
 #[test]
 fn a_path_git_names_that_is_no_utf_8_is_not_decided() {
@@ -1540,7 +1540,7 @@ tokens 120 + 3400 cached
 /// as the bash of v0.15.0, the repeats and the tokens of each merge, and alike where the README
 /// says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the same
 /// under two time zones, since git gives the times in seconds since the epoch.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[test]
 fn work_measures_reports_the_merges_as_the_bash() {
     for release in ["v0.19.0", "unreleased"] {
@@ -1563,7 +1563,7 @@ fn work_measures_reports_the_merges_as_the_bash() {
 /// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
 /// `--since` a name that is no tag exits 2. With every tag on `main`, the last release is the tag
 /// 0.16.9 named.
-/// Verifies: API-sensors-join-by-own-adrs, API-release-notes-sum-the-budget
+/// Verifies: API-sensors-revision-due-departs, API-release-notes-sum-the-budget
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
     let fixture = merges_fixture("sense-notes", "v0.19.0");
@@ -1612,7 +1612,7 @@ fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
 /// A tag whose name is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// release-notes would read the merges since it: exit 2 with `[sense/release-notes:name]`, where
 /// the bash reports.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[cfg(unix)]
 #[test]
 fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
@@ -1655,7 +1655,7 @@ fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
 /// The hand-off commit of review-binding is no merge: a merge with a
 /// `Reviewed-tree:` trailer between the base and the head binds nothing, as the bash's
 /// `git rev-list --no-merges` leaves it out.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[test]
 fn review_binding_reads_no_merge_as_the_hand_off_commit() {
     let fixture = Fixture::project("sense-rb-merge", CONFIG, RELEASE_LINE);
@@ -1688,7 +1688,7 @@ fn review_binding_reads_no_merge_as_the_hand_off_commit() {
 
 /// Without main, `nuc sense work-measures` reads no merge, and without a tag `v*` that `HEAD`
 /// holds, `nuc sense release-notes` reads none, as their bash says.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[test]
 fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
     let fixture = merges_fixture("sense-nothing", "v0.19.0");
@@ -2281,6 +2281,73 @@ fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
     }
 }
 
+/// A `feat/` branch merged into main that deletes the ticket files of s1 in commits of `docs/plan/`
+/// alone, whose messages name no ticket: once a later commit closes s1, none of its changes counts
+/// but the one whose message names a ticket of the open spec s2. A `feat/` branch that deletes no
+/// ticket file of s1 counts its changes, and so does one that deletes only its `spec.md`, since
+/// that is no ticket file. A merge of main into a topic branch, off HEAD's first-parent line, is
+/// not read, though it brings in the deletion of a ticket file.
+/// Verifies: API-revision-due-reads-ticket-merges, API-sensors-revision-due-departs
+#[test]
+fn revision_due_leaves_out_a_merge_that_deletes_a_ticket_file() {
+    let fixture = planned("sense-revision-ticket-merge", 9, &["s1", "s2"]);
+    fixture.git(&["switch", "-q", "-c", "feat/x"]);
+    change(&fixture, "work", &["src/a.rs"]);
+    change(
+        &fixture,
+        "drop the tickets",
+        &["-docs/plan/s1/01-a.md", "-docs/plan/s1/02-b.md"],
+    );
+    change(&fixture, "more work", &["lib/b.rs"]);
+    change(&fixture, "ticket 01 of s2", &["src/s2.rs"]);
+    merge(&fixture, "feat/x", "Merge pull request #3 from o/feat/x");
+    fixture.git(&["switch", "-q", "-c", "feat/y"]);
+    change(&fixture, "release", &["Cargo.toml"]);
+    merge(&fixture, "feat/y", "Merge pull request #4 from o/feat/y");
+    change(&fixture, "close", &["-docs/plan/s1/spec.md"]);
+    change(&fixture, "other", &["tools/t"]);
+    for release in ["v0.19.0", "unreleased"] {
+        assert_eq!(
+            revision_due_at(&fixture, release),
+            (Some(0), format!("{}{}", not_due(3, 9), left_line(2, "s1"))),
+            "{release}"
+        );
+    }
+    let closing = planned("sense-revision-spec-only", 9, &["s1"]);
+    closing.git(&["switch", "-q", "-c", "feat/x"]);
+    change(&closing, "survey", &["src/a.rs"]);
+    change(&closing, "close", &["-docs/plan/s1/spec.md"]);
+    merge(&closing, "feat/x", "Merge pull request #3 from o/feat/x");
+    change(&closing, "other", &["tools/t"]);
+    assert_eq!(
+        revision_due_at(&closing, "v0.19.0"),
+        (Some(0), not_due(2, 9))
+    );
+    let synced = planned("sense-revision-synced", 9, &["s1"]);
+    synced.git(&["switch", "-q", "-c", "topic"]);
+    change(&synced, "topic work", &["src/t.rs"]);
+    synced.git(&["switch", "-q", "main"]);
+    change(&synced, "main work", &["src/m.rs"]);
+    change(&synced, "drop a ticket", &["-docs/plan/s1/01-a.md"]);
+    synced.git(&["switch", "-q", "topic"]);
+    let output = synced.git(&[
+        "merge",
+        "-q",
+        "--no-ff",
+        "-m",
+        "Merge branch 'main' into topic",
+        "main",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    merge(&synced, "topic", "Merge pull request #5 from o/topic");
+    change(&synced, "close", &["-docs/plan/s1/spec.md"]);
+    change(&synced, "other", &["tools/t"]);
+    assert_eq!(
+        revision_due_at(&synced, "v0.19.0"),
+        (Some(0), not_due(3, 9))
+    );
+}
+
 /// A spec covers changes up to the oldest commit of HEAD's first-parent line that holds its closing
 /// commit, so a later change that names it counts; and a change two closed specs cover stays with
 /// the spec that took it first, the one closed last, which alone is named.
@@ -2569,7 +2636,7 @@ fn action_refs(fixture: &Fixture, args: &[&str]) -> (Option<i32>, String, String
 /// `--files` reads only the workflows its pathspecs list, so a form per workflow is two declared
 /// checks, one with the pathspec of the workflow and one with its exclusion `:!`; without it, one
 /// form for every workflow fails.
-/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-revision-due-departs
 #[test]
 fn a_form_per_workflow_is_two_runs_split_by_files() {
     let fixture = two_forms("sense-action-refs-files");
@@ -2624,7 +2691,7 @@ fn a_form_per_workflow_is_two_runs_split_by_files() {
 
 /// `--owners` fails a reference of an owner it does not name, under either form, naming the
 /// reference; a local action and an image name no owner.
-/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-revision-due-departs
 #[test]
 fn an_owner_outside_the_list_fails() {
     let fixture = Fixture::project("sense-action-refs-owners", CONFIG, README);
@@ -2669,7 +2736,7 @@ fn an_owner_outside_the_list_fails() {
 
 /// `--first-party` holds its owners' actions on a major tag under `--require sha`, and every other
 /// owner on a SHA.
-/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-revision-due-departs
 #[test]
 fn a_first_party_stands_on_a_major_tag_and_the_rest_on_a_sha() {
     let fixture = Fixture::project("sense-action-refs-first-party", CONFIG, README);
@@ -2711,7 +2778,7 @@ fn a_first_party_stands_on_a_major_tag_and_the_rest_on_a_sha() {
 }
 
 /// `--version-comment` fails a SHA without a comment that names a version.
-/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-revision-due-departs
 #[test]
 fn a_sha_without_a_version_comment_fails() {
     let fixture = Fixture::project("sense-action-refs-comment", CONFIG, README);
@@ -2739,7 +2806,7 @@ fn a_sha_without_a_version_comment_fails() {
 }
 
 /// `--dependabot` fails a tree without a `github-actions` entry under `--require sha`.
-/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-revision-due-departs
 #[test]
 fn a_sha_without_the_dependabot_entry_fails_under_the_option() {
     let fixture = Fixture::project("sense-action-refs-dependabot", CONFIG, README);
@@ -4668,7 +4735,7 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     );
 }
 
-/// The twelve sensors API-sensors-join-by-own-adrs ports, and `citations`, its sensor of
+/// The twelve sensors API-sensors-revision-due-departs ports, and `citations`, its sensor of
 /// `nuc`'s own, are known to `nuc sense`: none is refused as unknown, and the one it leaves to the
 /// bash is refused as unknown by
 /// `the_sensor_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
@@ -4701,7 +4768,7 @@ fn every_sensor_the_adr_ports_is_known() {
             stderr(&output)
         );
         // The repository settings sensor reports nothing on a tree without `.github/`, as this
-        // one is, and says so (API-sensors-join-by-own-adrs).
+        // one is, and says so (API-sensors-revision-due-departs).
         if name == "repo-settings" {
             assert!(
                 stderr(&output).contains("the tree has no .github/"),
@@ -5345,7 +5412,7 @@ fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given() {
 
 /// `--hand-off <file>` is an argument the sensor does not read, and `nuc sense` exits 2 before it
 /// tests the file, as the bash does.
-/// Verifies: API-sensors-join-by-own-adrs, Q-12
+/// Verifies: API-sensors-revision-due-departs, Q-12
 #[test]
 fn review_binding_refuses_a_hand_off_file() {
     let fixture = review_project("sense-review-commit-file");
@@ -5378,7 +5445,7 @@ fn read(fixture: &Fixture, path: &str) -> String {
     std::fs::read_to_string(fixture.root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, G-4
+/// Verifies: API-upgrade-leaves-clean-merges, G-4
 #[test]
 fn upgrade_replaces_the_base_and_moves_the_release_line() {
     let template = two_releases();
@@ -5428,7 +5495,7 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, G-4
+/// Verifies: API-upgrade-leaves-clean-merges, G-4
 #[test]
 fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5489,8 +5556,8 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 /// read in turn, and a file only it sources stays too. A word of another form sources
 /// nothing, nor does a file without `.sh` or a script the new release has, and a file the new
 /// release keeps is no judgment. The file without `.sh` that names the deleted library is a named
-/// path (API-upgrade-takes-up-from-floor).
-/// Verifies: API-upgrade-takes-up-from-floor, G-4
+/// path (API-upgrade-leaves-clean-merges).
+/// Verifies: API-upgrade-leaves-clean-merges, G-4
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     let project = support::upgrade::sourced_project();
@@ -5553,7 +5620,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     );
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5586,7 +5653,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
     }
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     use support::upgrade::{three_way_project, three_way_releases};
@@ -5616,7 +5683,7 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_the_mode_of_the_new_release() {
@@ -5644,7 +5711,7 @@ fn upgrade_writes_the_mode_of_the_new_release() {
     );
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     let template = two_releases();
@@ -5670,7 +5737,7 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.20.0\n");
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
     use support::upgrade::template;
@@ -5829,7 +5896,7 @@ fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
 /// A write of the plan that fails once the run has written refuses it, `write`, and names what
 /// it wrote before: here a directory the user may not write to, which `scripts/check-docs.sh`
 /// of the new release stands in.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
@@ -5860,7 +5927,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
     );
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, G-5
+/// Verifies: API-upgrade-leaves-clean-merges, G-5
 /// Verifies: ARCH-rules-hooks-plans-with-findings
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
@@ -5913,7 +5980,7 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
 /// refused with the reason `old`, exit 2, and `nuc` 0.16.15 named as the release that takes it up
 /// to v0.19.0, whatever release it asks for; so is a project of v0.19.0 or of `unreleased` with
 /// the runner, with the reason `floor`. Nothing is written.
-/// Verifies: API-upgrade-takes-up-from-floor, API-floor-at-v0-19-0
+/// Verifies: API-upgrade-leaves-clean-merges, API-floor-at-v0-19-0
 #[test]
 fn upgrade_refuses_a_project_below_the_floor() {
     let template = two_releases();
@@ -5975,7 +6042,7 @@ fn upgrade_refuses_a_project_below_the_floor() {
     }
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, G-5
+/// Verifies: API-upgrade-leaves-clean-merges, G-5
 #[test]
 fn upgrade_judges_nuc_toml_before_anything_else() {
     let template = two_releases();
@@ -6059,7 +6126,7 @@ fn recut() -> (Fixture, Fixture) {
     (template, project)
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     let (gone, kept) = recut_ids();
@@ -6155,7 +6222,7 @@ fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
 /// A hook the new release's blob list pins is another repository's, which `docs/adr-refs` does
 /// not read, so its citation of a removed ADR is none; a script of the project's with the same
 /// line is one.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
     let (gone, _) = recut_ids();
@@ -6179,7 +6246,7 @@ fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
 
 /// A file marked `linguist-generated` is still read for `upgrade/citation`, since `docs/adr-refs`
 /// reads it for an identifier that matches no ADR, which a removed ADR becomes.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_lists_a_citation_in_a_file_marked_generated() {
     let (gone, _) = recut_ids();
@@ -6203,7 +6270,7 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
 /// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
 /// pins is read for no citation, though the list as the plan leaves it does not pin it.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let (gone, _) = recut_ids();
@@ -6315,7 +6382,7 @@ fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fi
 /// hooks' blob list is written by the writer of `nuc blobs` from the new release's list, each hook
 /// line with the blob of the hook written, though that list's blobs are stale, so that it names the
 /// release of the hooks and `hooks/pin` passes; it is no judgment.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
     let release = support::SHIMS_RELEASE;
@@ -6340,7 +6407,7 @@ fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
 
 /// Where the working tree settles a hook the list names into a judgment, the list is not written by
 /// its hooks; where it settles the list itself into one, its own file stays as it was.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_writes_no_hooks_list_over_a_hook_or_a_list_the_working_tree_keeps() {
     let hook = ".githooks/reference-transaction";
@@ -6423,8 +6490,8 @@ fn checks_project(name: &str, checks: &str) -> Fixture {
 /// A check an interpreter runs on a deleted file is left as it was and listed at its `[[check]]`
 /// line, past `env` too; one whose program the release deletes is dropped whole with its comment
 /// and listed on `nuc.toml`; one that names a deleted file otherwise loses it from its run; and one
-/// `nuc upgrade` cannot edit is listed (API-upgrade-takes-up-from-floor).
-/// Verifies: API-upgrade-takes-up-from-floor
+/// `nuc upgrade` cannot edit is listed (API-upgrade-leaves-clean-merges).
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
     let checks = "\n[[check]]\nlabel = \"Bash\"\nrun = [\"bash\", \"x.sh\", \"docs/a.md\"]\n\
@@ -6481,7 +6548,7 @@ fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
 /// Each form of `source` the ADR reads keeps the library the release deletes and lists the line
 /// that holds the word, past a separator, a keyword, a continuation, in a heredoc, in a string,
 /// and after a separator in a comment; each form it leaves sources nothing, and the library goes.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
     use support::upgrade::template;
@@ -6555,7 +6622,7 @@ fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
         "# source @\n",
     ];
     // A form left keeps no file, and the line that names the deleted library from the root is
-    // listed as a named path alone (API-upgrade-takes-up-from-floor).
+    // listed as a named path alone (API-upgrade-leaves-clean-merges).
     for (n, form) in left_forms.iter().enumerate() {
         let (project, output) = take_up(100 + n, &form.replace('@', lib));
         let named = form.contains('@');
@@ -6585,7 +6652,7 @@ fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
     }
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
     let (_template, project) = recut();
@@ -6606,7 +6673,7 @@ fn upgrade_lists_a_take_up_that_skips_a_release() {
     );
 }
 
-/// Verifies: API-upgrade-takes-up-from-floor, G-6
+/// Verifies: API-upgrade-leaves-clean-merges, G-6
 #[test]
 fn every_rule_of_upgrade_is_explained_and_turned_on_by_no_nuc_toml() {
     let fixture = Fixture::project("upgrade-explain", UPGRADE_TOML, README);
@@ -10278,7 +10345,7 @@ fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
 /// exactly the arguments `nuc sense` takes: for each sensor and each shape of arguments,
 /// `nuc sense` exits 2 where `takes` refuses them, and otherwise decides. `--repo`, which
 /// `nuc sense` takes for every command and no runner's line passes, is left out.
-/// Verifies: API-gate-runs-lists-at-floor, API-sensors-join-by-own-adrs
+/// Verifies: API-gate-runs-lists-at-floor, API-sensors-revision-due-departs
 #[test]
 fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
     let fixture = project("sense-takes", README, LINE);
@@ -13214,7 +13281,7 @@ fn accepted_adr(fixture: &Fixture, id: &str, enforcement: &str) {
 /// one file marked `(1 file)`, and no file that mentions the ADR without a marker. An exempt ADR is
 /// shown as not mechanically decidable, and one no file cites still has its line; it exits 0 and
 /// writes nothing but the report on the standard output.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[test]
 fn nuc_sense_citations_names_the_files_that_cite_each_accepted_adr() {
     let fixture = Fixture::project("sense-citations", CONFIG, RELEASE_LINE);
@@ -13264,7 +13331,7 @@ fn nuc_sense_citations_names_the_files_that_cite_each_accepted_adr() {
 /// On a derived tree, a `NUC-` ADR that traceability/coverage counts as cited by the tests of nuc,
 /// whose file is the blob `docs/adr/NUC.blobs` lists, is shown as cited by nuc, though no file of
 /// the tree cites it; markers nuc cannot read refuse the run with their key.
-/// Verifies: API-sensors-join-by-own-adrs
+/// Verifies: API-sensors-revision-due-departs
 #[test]
 fn nuc_sense_citations_shows_an_adr_cited_by_nuc_and_refuses_unread_markers() {
     let fixture = Fixture::project("sense-citations-nuc", CONFIG, RELEASE_LINE);
@@ -14181,7 +14248,7 @@ fn upgrade_setup_fixture(name: &str, minimum_new: &str, minimum_own: &str) -> su
 /// the rule it adds, the project's own rule, and without the rule the project turned off. In a
 /// project without `TEMPLATE-SETUP.md` it writes and deletes no setup part, and lists each the
 /// release adds or changes as `upgrade/file:setup`; one the release deletes stays unlisted.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_merges_the_rules_and_leaves_the_setup_parts_out() {
     let project = upgrade_setup_fixture("upgrade-rules-setup", "0.15.0", "0.0.0");
@@ -14265,7 +14332,7 @@ fn upgrade_budget_fixture(
 /// In a tree without `TEMPLATE-SETUP.md`, a take-up deletes the budget list whatever the
 /// releases hold, writes none where the project has none, and lists it only where an own script
 /// sources it or a link stands there; the summary counts the deletion.
-/// Verifies: API-upgrade-takes-up-from-floor, G-4
+/// Verifies: API-upgrade-leaves-clean-merges, G-4
 #[test]
 fn upgrade_deletes_the_budget_list_from_a_derived_tree() {
     let (one, two, own) = (
@@ -14316,7 +14383,7 @@ fn upgrade_deletes_the_budget_list_from_a_derived_tree() {
 
 /// An own script that sources the budget list keeps it, and its line is listed as
 /// `upgrade/file:sourced`; a link at the list is listed as `upgrade/file:link` and stays.
-/// Verifies: API-upgrade-takes-up-from-floor, G-4
+/// Verifies: API-upgrade-leaves-clean-merges, G-4
 #[test]
 fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
     let one = Some("AGENTS.md 1\n");
@@ -14365,7 +14432,7 @@ fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
 }
 
 /// In a tree with `TEMPLATE-SETUP.md`, the list is decided as every other path.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_replaces_the_budget_list_in_the_setup() {
     let (one, two) = (Some("AGENTS.md 1\n"), Some("AGENTS.md 2\n"));
@@ -14377,7 +14444,7 @@ fn upgrade_replaces_the_budget_list_in_the_setup() {
 
 /// `minimum` merges as one value: where only one side changed it, that side's value stands; where
 /// both changed it to different values, the project's stays and its line is judged `both`.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_merges_the_minimum_as_one_value() {
     let merged = ["docs/links", "docs/adr-refs", "shell/mode"];
@@ -14421,7 +14488,7 @@ fn upgrade_merges_the_minimum_as_one_value() {
 /// still written, and a comment on a kept rule's line stays. A setup table the release adds is
 /// listed as `upgrade/file:setup` in a tree without `TEMPLATE-SETUP.md`, and written with the setup
 /// parts in a tree with it.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_template_setup() {
     use support::upgrade::template;
@@ -14493,7 +14560,7 @@ fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_te
 /// In a tree with `TEMPLATE-SETUP.md` whose `nuc.toml` rest is the old release's, the merged file
 /// is the new release's text: a setup table the release adds is written, and a citation of a
 /// `NUC-` ADR the release drops, which only the project's old text named, is no finding.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
     use support::upgrade::template;
@@ -14550,7 +14617,7 @@ fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
 
 /// A project whose `rules` array holds two rules on one line is out of the merge's form: its
 /// `nuc.toml` is decided as every other path, and the judgment says why its rules were not merged.
-/// Verifies: API-upgrade-takes-up-from-floor
+/// Verifies: API-upgrade-leaves-clean-merges
 #[test]
 fn upgrade_says_why_a_nuc_toml_out_of_the_form_is_not_merged() {
     use support::upgrade::template;
