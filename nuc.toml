@@ -1,23 +1,21 @@
 # The nuc the git hooks hand their work to (NUC-hooks-and-index-run-nuc §3): the minimum release,
 # at least the one the shims under .githooks/ come from, and the rules it runs: every hook/ rule of
 # it, none of which a project removes, and each rule of the list nuc carries for the template
-# release. The minimum is 0.16.15, the release the shims come from (OPS-nuc-minor-names-its-floor),
-# which runs sensors of its own that join by an ADR of their own (API-sensors-join-by-own-adrs):
-# adr-text, which holds the text of an accepted project ADR to its commits
-# (API-adr-text-holds-accepted-text); action-refs with five opt-in options
-# (API-action-refs-forms-and-owners); repo-settings with the two Dependabot points
-# (API-repo-settings-reads-dependabot); and review-binding, whose --require fails a head no hand-off
-# binds (API-review-binding-fails-unbound). traceability/citations fails a marker repeated on
-# adjacent lines (API-citations-refuse-repeats-per-block). It brings three rules, each off until a
-# nuc.toml names it: docs/adr-applies-paths (API-applies-paths-stand-in-backticks),
-# docs/cited-commits (API-cited-commits-reachable), and traceability/named-tests
-# (API-named-tests-exist-and-cite).
+# release. The minimum is 0.19.0, the release the shims come from (OPS-nuc-minor-names-its-floor),
+# which decides template releases from v0.19.0 on and refuses every other tree, naming nuc 0.16.15
+# to take it up (API-floor-at-v0-19-0), runs one list of checks keyed at v0.19.0
+# (API-gate-runs-lists-at-floor), and cites the homes of NUC- clauses in force
+# (API-citations-name-homes-in-force). It keeps what 0.16.15 brought: sensors that join by an ADR
+# of their own (API-sensors-join-by-own-adrs), among them adr-text
+# (API-adr-text-holds-accepted-text), and three rules, each off until a nuc.toml names it:
+# docs/adr-applies-paths (API-applies-paths-stand-in-backticks), docs/cited-commits
+# (API-cited-commits-reachable), and traceability/named-tests (API-named-tests-exist-and-cite).
 # Of those three, the list turns on docs/adr-applies-paths alone. traceability/named-tests and
 # docs/cited-commits stay off, since accepted ADRs hold what they find, until a normalization
 # restates those ADRs, as the maintainer decided on 2027-01-01.
 # checks/declared, the project's own, holds each declared check to the step nuc gate --ci of
 # .github/workflows/checks.yml (SEC-checks-and-gh-spawned-directly §8).
-minimum = "0.16.15"
+minimum = "0.19.0"
 rules = [
   "boundary/core",
   "budget/list",
