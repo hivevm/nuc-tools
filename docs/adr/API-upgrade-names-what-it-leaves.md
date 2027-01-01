@@ -279,6 +279,8 @@ project's `HEAD`. Each change it cannot decide is a finding.
     the plan may leave that table out of the `nuc.toml` it writes. The item *The tables the release
     drops* and the item *Declared checks* leave a table out. The kept file is then a judgment of
     reason `unlinted`, without a line. It names the label of each such table.
+    - A table of the `nuc.toml` the plan leaves that names the file still lints it. The file is
+      then no judgment `unlinted`.
     - A table names the file where a string of its `run` equals the file's path. It may equal it
       byte for byte or after a leading `./`, as the item *Declared checks* reads a string.
     - The judgment stands beside the judgments `sourced` of the lines that source the file.
@@ -516,8 +518,7 @@ project's `HEAD`. Each change it cannot decide is a finding.
       above it;
     - `kept`: the template removes a path or a check table the project changed;
     - `sourced`: a line of an own script that sources a file the plan keeps for it;
-    - `unlinted`: a file the plan keeps for an own script, where a check table the plan leaves out
-      named it;
+    - `unlinted`: a file kept for an own script, which only tables the plan leaves out named;
     - `check`: a declared check dropped for its deleted script, or one on a deleted file that the
       plan cannot edit;
     - `link`: a symlink or a submodule;
@@ -533,6 +534,8 @@ project's `HEAD`. Each change it cannot decide is a finding.
       blobs by `--object-id`.
     - A `both` on the `minimum` or on the rest of `nuc.toml` names no such command. The plan writes
       that file with the merged `rules` and `minimum`, which a merge from `HEAD` would undo.
+    - A `both` on `README.md` names no such command either. The plan moves its release line in
+      the project's bytes, which a merge from `HEAD` would undo.
     - `nuc upgrade` runs no merge. The path in the command stands as in the `git diff` before it.
     - The message says that the command exits with the count of conflicts, at most 127, and
       leaves markers in the file for each. An exit from 1 to 127 is no failure of git, and 255 is
@@ -696,8 +699,9 @@ None.
 - **The merge command with files in the working tree, such as by process substitution** — no git
   minimum. But process substitution is bash's, and the template ports its bash out. Blobs by
   `--object-id` need no file of their own.
-- **The merge command for `nuc.toml` too** — one message for every `both`. But the plan writes the
-  merged `rules` and `minimum` into it, and the command reads `HEAD`'s text.
+- **The merge command for `nuc.toml` and `README.md` too** — one message for every `both`. But the
+  plan writes the merged `rules` and `minimum` into the one and the release line into the other,
+  and the command reads `HEAD`'s text.
 - **The merge command with its path quoted** — a path with a blank works. But the `git diff`
   beside it quotes none, and the template's paths hold no blank.
 - **A check of the gate on the Action pin** — the other proposal of hivevm/nuc#213. It fails every
@@ -1033,13 +1037,15 @@ tags under `refs/template/` it must check the following:
   In a tree with `TEMPLATE-SETUP.md`, the list is decided as every other path.
 - The summary counts the deletion among the paths deleted.
 - A `both` file's judgment names the `git merge-file` command and git 2.43.0. Run in the fixture,
-  the command merges the file with the old release as its base. A `both` on `nuc.toml` names no
-  such command.
-- A workflow pin `hivevm/nuc-tools@<sha> # v0.16.10`, with a new minimum 0.16.14, is a judgment
+  the command merges the file with the old release as its base. A `both` on `nuc.toml` or on
+  `README.md` names no such command.
+- A workflow pin `hivevm/nuc-tools@<sha> # v0.16.10`, with a new minimum above it that the running
+  `nuc` reads, such as 0.16.13, is a judgment
   `upgrade/pin:old` at its line. A pin at the minimum, a pin `@v0`, and a tree without `.github/`
   give none.
 - A kept file of `.agents/lib/` that the dropped table "ShellCheck" named gives
-  `upgrade/file:unlinted`, which names the label. A kept file that a kept table names gives none.
+  `upgrade/file:unlinted`, which names the label. A kept file that a kept table names gives none,
+  whether a dropped table named it too or not.
 - An own script whose header names a path the release deletes gives `upgrade/path:named` at that
   line. A line of an accepted project ADR that names it gives the same key with its own message. A
   file of the release, such as `CONTRIBUTING.md`, gives none, and so does a superseded ADR.
