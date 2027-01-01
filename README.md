@@ -7,10 +7,11 @@
 **nuc-tools** builds `nuc`, a Rust CLI that takes over the mechanical logic of the
 [NUC](https://github.com/hivevm/nuc) template's bash scripts — checks, sensors, git hooks, the
 ADR index merge driver, and the scripts run by hand — and ships it as one pinned binary for every
-project derived from the template. The template keeps the rules; `nuc` decides only what is
-mechanical. The work is driven by a written **specification**
-([`docs/SPECIFICATION.md`](docs/SPECIFICATION.md)) and **Architecture Decision Records**
-([`docs/adr/`](docs/adr/)).
+project derived from the template. The template keeps the rules a derived project follows; `nuc`
+decides only what is mechanical. nuc-tools also governs the template: the rules for its releases,
+its plans, and the answers to projects' findings live here. The work is driven by a written
+**specification** ([`docs/SPECIFICATION.md`](docs/SPECIFICATION.md)) and **Architecture Decision
+Records** ([`docs/adr/`](docs/adr/)).
 
 > For agent instructions, see [`AGENTS.md`](AGENTS.md), the single source of truth for all coding
 > agents.
@@ -25,6 +26,23 @@ as the bash checks of the template release a project carries, gates that fail cl
 pinned binary on Linux, macOS, and Windows without bash. The full problem statement and goals
 live in [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md), the vocabulary in
 [`docs/GLOSSARY.md`](docs/GLOSSARY.md).
+
+### Governing the template
+
+This repository also governs the template
+([OPS-nuc-tools-governs-the-template](docs/adr/OPS-nuc-tools-governs-the-template.md)). The
+clauses that bind only the template's own repository live here as `OPS-` ADRs. They decide how the
+template cuts its releases and how often: the pace is suspended until the maintainer resumes it
+([OPS-template-pace-suspended-until-asked](docs/adr/OPS-template-pace-suspended-until-asked.md)).
+They also decide how it budgets its rule text, how it answers findings, how it corrects its own
+ADRs, and how its bash moves into `nuc`.
+
+The template's backlog entries, plans, and design revisions lie beside this repository's own, under
+[`docs/backlog/`](docs/backlog/) and [`docs/plan/`](docs/plan/); its goals stand in the
+specification. hivevm/nuc keeps only what a derived project carries. Its changes arrive as pull
+requests that a plan of this repository names. A session here opens one only on the maintainer's
+instruction, and a maintainer of hivevm/nuc merges it. A derived project still reports its
+findings to hivevm/nuc, through its [issue form](https://github.com/hivevm/nuc/issues/new/choose).
 
 ## Prerequisites
 
