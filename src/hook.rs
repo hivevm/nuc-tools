@@ -1435,6 +1435,11 @@ mod tests {
         // A header is no row of an ADR, though each table repeats it.
         let tables = "| ADR |\n|---|\nX\n| ADR |\n|---|\n";
         assert_eq!(fold("", "", "", tables).as_deref(), Some(tables));
+        // The union holds the implied row twice: it stays once, where the union holds it first.
+        assert_eq!(
+            fold("", a, a, &format!("{a}X\n{a}")),
+            Some(format!("{a}X\n"))
+        );
     }
 
     /// Verifies: API-index-driver-folds-rows §3
