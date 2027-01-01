@@ -45,7 +45,8 @@ supersede the ADR that holds it, restated whole. This ADR restates API-gate-runs
 whole. Each clause keeps its number. What the floor changes:
 
 - clause 1: the release of the one list is v0.19.0, and `docs/check-lists` stands in no entry of
-  it;
+  it. The list's release is named as the latest release with a list, since `nuc` knows v0.20.0
+  without one;
 - clause 8: the list of v0.19.0 replaces the lists of v0.16.0 and v0.17.0. It holds the entries the
   list of v0.17.0 held;
 - the Enforcement: the test of the list holds the list of v0.19.0 to the last runner of v0.15.0,
@@ -58,9 +59,9 @@ with the checks `nuc.toml` declares.
 
 1. **The list.** `nuc` must carry a list of checks for each template release it knows. No release
    from v0.19.0 on ships `scripts/check-all.sh`.
-   - The list's release is the latest release `nuc` knows at or before the release the tree
-     carries. `nuc` knows each release it carries a list for. For a release newer than any `nuc`
-     knows, it is the newest one `nuc` knows.
+   - The list's release is the latest release `nuc` carries a list for at or before the release
+     the tree carries. `nuc` knows each release it carries a list for. For a release newer than
+     any `nuc` knows, it is the newest one `nuc` knows.
    - A tree whose line says `unreleased` is run by the newest list.
    - A tree with a runner is refused, as API-floor-at-v0-19-0 §1 decides.
    - A tree without a README, with one that cannot be read, or without a release line has no list's
@@ -322,5 +323,6 @@ None.
   - a fixup in a pull request into `main` failed, and one into another branch passed;
   - a base that names no commit failed by the fixups check;
   - exit 2 on fewer than three values, and beside `--changed`.
+- A test of the lists holds that the list of v0.19.0 is carried from `nuc` 0.16.2 on (clause 8).
 - Contract tests hold clause 8 on a tree on v0.19.0. `nuc check` and `nuc gate` pass where
   `nuc.toml` names `docs/check-lists`, and where it does not. They cite this ADR.

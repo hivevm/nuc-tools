@@ -3,7 +3,7 @@
 - **Status:** 🟡 proposed
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
-- **Applies to:** the list of ADRs moved whole in `src/explain.rs`, the citations in the findings and refusals of the rules `nuc check` and `nuc gate` run and of `nuc budget`, the citation `src/budget.rs` holds, the `decides` of each rule and sensor of a moved clause among them `src/rules/budget_list.rs`, `src/rules/budget_size.rs`, `src/rules/docs_template_release.rs`, and `src/sense/review_binding.rs`, each `decides` and message that cited the old ADR of the hooks, what `src/rules/traceability_coverage.rs` counts for another ADR, `nuc explain <ADR> [§n]` for a successor or a home, the contract test of `decides` in `tests/contract.rs`, and their tests
+- **Applies to:** the list of ADRs moved whole in `src/explain.rs`, the citations in the findings and refusals of the rules `nuc check` and `nuc gate` run and of `nuc budget`, the citation `src/budget.rs` holds, the `decides` of each rule and sensor of a moved clause among them `src/rules/budget_list.rs`, `src/rules/budget_size.rs`, `src/rules/docs_template_release.rs`, and `src/sense/review_binding.rs`, each `decides` and message that cited the old ADR of the hooks, what `src/rules/traceability_coverage.rs` counts for another ADR, `nuc explain <ADR> [§n]` for a successor or a home, the contract test of `decides` in `tests/contract.rs`, the move of the citations in `cited` of `src/shell/mod.rs` and the tables of successors and of moved clauses in `src/explain.rs` that it removes, the copies of template release v0.18.0 under `tests/support/` that it removes and the copy of v0.19.0 there, and their tests
 - **Supersedes:** [API-citations-name-the-clause-home](API-citations-name-the-clause-home.md)
 
 ## Context
@@ -59,7 +59,7 @@ API-citations-name-the-clause-home whole. Each clause keeps its number. What the
 - clause 2: `nuc explain` reads the successor as any ADR;
 - clause 3: no table of successors;
 - clause 4: no table of moved clauses. The list of ADRs moved whole stays, since
-  API-adrs-moved-whole-stay-named reads it;
+  API-adr-refs-reads-qualified-homes §2 reads it;
 - clauses 5 and 6: `nuc` cites the `OPS-` home of a moved clause itself, on every tree;
 - clause 7: `cited` moves nothing, so it goes;
 - clause 8: `decides` names the `OPS-` home alone. The `NUC-` half served trees before v0.19.0;
@@ -70,7 +70,7 @@ API-citations-name-the-clause-home whole. Each clause keeps its number. What the
 Clause 9 stays as it reads: the moved bullet leaves its clause in every release `nuc` decides.
 
 The pass of a mention of an ADR moved whole in `docs/adr-refs` is a narrowing of a `NUC-` clause.
-API-adrs-moved-whole-stay-named decides it and reads the list of clause 4 of this ADR.
+API-adr-refs-reads-qualified-homes decides it and reads the list of clause 4 of this ADR.
 
 ## Decision
 
@@ -139,7 +139,7 @@ else its `OPS-` home.
 - the reports of the sensors, which `cited` does not read;
 - what the budget rules count on a derived tree, which API-budget-silent-on-derived-trees decides;
 - what `docs/adr-refs` reads of a mention of an ADR moved whole, which
-  API-adrs-moved-whole-stay-named decides;
+  API-adr-refs-reads-qualified-homes decides;
 - the citations of a later template release that moves or supersedes a clause `nuc` cites, which
   an ADR of this repository decides with that take-up.
 
@@ -171,8 +171,9 @@ None.
   `OPS-` home. But each message grows, and no tree `nuc` decides holds the old ADR.
 - **A second list for `docs/adr-refs`, beside `MOVED_WHOLE`** — no change here. But two lists of
   the same pairs would drift apart.
-- **Drop `MOVED_WHOLE` with the tables** — one list fewer. But API-adrs-moved-whole-stay-named
-  reads it to pass a mention of an ADR moved whole, on every tree from v0.19.0 on.
+- **Drop `MOVED_WHOLE` with the tables** — one list fewer. But
+  API-adr-refs-reads-qualified-homes §2 reads it to pass a mention of an ADR moved whole, on every
+  tree from v0.19.0 on.
 - **Narrow the old ADR instead of superseding it** — a short record. But its clauses would be
   contradicted, and the maintainer holds such a change to be a supersession.
 

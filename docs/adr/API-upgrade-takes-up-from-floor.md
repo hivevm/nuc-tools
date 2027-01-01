@@ -109,9 +109,9 @@ maintainer:
 
 Template release v0.19.0 moves the ratchet to OPS-template-rule-text-is-budgeted and deletes the
 template's budget ADR, `docs/adr/NUC-rule-text-is-budgeted.md`. Up to v0.18.0, clause 2 of that
-file binds a project: the list belongs to the template, and a take-up replaces it. So a take-up to
-a release that still holds that file replaces the list, and one to a release without it deletes
-the list.
+file bound a project: the list belongs to the template, and a take-up replaces it. So
+API-upgrade-names-what-it-leaves had a take-up to a release that still held that file replace the
+list, and one to a release without it delete the list.
 
 API-budget-silent-on-derived-trees bears on the list twice, and both stay true:
 
@@ -224,7 +224,9 @@ DEV-own-clauses-change-by-supersession §1 asks. What the floor changes:
 - the item *Output*: the text of `upgrade/file` no longer names a release without the budget ADR;
 - the reasons `old` and `floor` of the item *Exit codes*: the earliest old release is v0.19.0, and
   each names `nuc` 0.16.15;
-- the *Out of scope*: a take-up from before v0.19.0 is the work of `nuc` 0.16.15.
+- the *Out of scope*: a take-up from before v0.19.0 is the work of `nuc` 0.16.15;
+- the Enforcement: the refusal `old` on a tree of v0.18.0, and the budget list without a release
+  that holds its budget ADR.
 
 ## Decision
 
@@ -683,9 +685,9 @@ None.
   decides no tree before v0.19.0 (API-floor-at-v0-19-0 §1), so it would read an old tree it refuses
   everywhere else. `nuc` 0.16.15 does that take-up.
 - **Keep the earliest old release at v0.15.0** — what an earlier ADR decided (successor:
-  this ADR). A project on v0.15.x could take up the newest release with the newest `nuc`. But `nuc`
-  decides no tree before v0.16.0, so it would read an old tree it refuses everywhere else; `nuc`
-  0.15.0 does that take-up.
+  API-upgrade-names-what-it-leaves). A project on v0.15.x could take up the newest release with the
+  newest `nuc`. But `nuc` decides no tree before v0.19.0, so it would read an old tree it refuses
+  everywhere else; `nuc` 0.15.0 and then 0.16.15 do that take-up.
 - **Keep the earliest old release at v0.14.2, and move a runner's own lines into `nuc.toml` across
   the cut** — what two earlier ADRs decided. But `nuc` 0.15.0 decides no tree before v0.15.0, so it
   would write a tree it then refuses;

@@ -42,8 +42,8 @@ clause keeps its number. What the new floor changes:
 - clauses 12 and 13: the first release a change decides is the floor. Clause 13 drops what the mark
   did before v0.16.0, on trees no release of `nuc` since 0.16.0 decides;
 - clauses 7, 10, 12, and 13: the release they name as the floor;
-- the Out of scope: the take-up beyond the floor is API-upgrade-names-what-it-leaves's, the ADR in
-  force for it.
+- the Out of scope: the take-up beyond the floor is API-upgrade-takes-up-from-floor's, the
+  successor of the ADR in force for it.
 
 The keys stay `:floor` and `:old`. A project's CI matches the key, not the wording around it
 (API-command-line-explains-clauses). A key of its own for each floor would break that match at every
@@ -187,7 +187,7 @@ of it in a tree, a table, or a text.
 - what `nuc.toml` holds and the default state of a rule, which API-toml-minimum-rules-workflows
   decides;
 - what `nuc upgrade` takes up beyond its earliest release, which
-  API-upgrade-names-what-it-leaves decides;
+  API-upgrade-takes-up-from-floor decides;
 - how the copies of the tables are taken and run, which TEST-copied-tables-record-the-bash decides;
 - the keys no run can reach after the floor, which API-command-line-explains-clauses §6 keeps
   listed;

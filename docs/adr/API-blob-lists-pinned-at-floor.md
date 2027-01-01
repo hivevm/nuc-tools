@@ -42,19 +42,21 @@ repository. So in a repository of SHA-256 objects, each hook pinned right would 
 The review of ticket 08 of nuc 0.16.0 found it. The maintainer decided on 2026-12-27 that the table
 decides SHA-1 blobs alone, and that a hook listed by a SHA-256 name is not held to it.
 
-**The floor.** API-blob-lists-written-and-pinned decided all this with a table from v0.11.0 on.
+**The floor.** API-blob-lists-written-and-pinned gave the reason for the first row of the table:
 v0.11.0 is the release the hooks of template release v0.16.0 come from, then the earliest template
-release `nuc` decided. API-floor-at-v0-19-0 raises that floor to v0.19.0. The `.githooks/nuc.blobs`
-of template releases v0.19.0 and v0.20.0 both pin `release v0.16.2`, with four hooks. So the rows of
-v0.11.0 to v0.16.1 serve only trees that `nuc` 0.19.0 refuses.
+release `nuc` decided. API-floor-at-v0-19-0 raises that floor to v0.19.0, so the reason no longer
+reads true. The `.githooks/nuc.blobs` of template releases v0.19.0 and v0.20.0 both pin
+`release v0.16.2`, with four hooks.
+
+The rows stay. A tree of v0.19.0 whose pin names an earlier release, such as one whose hooks the
+project kept at a take-up, passes `hooks/pin` under `nuc` 0.16.15. Dropping the rows would turn it
+red on an update of `nuc` alone (Q-6). It would also change a check, and move the base of the copy
+`check-hooks`, which pins v0.15.0.
 
 DEV-own-clauses-change-by-supersession §1 has an ADR that changes a clause of this repository
 supersede the ADR that holds it, restated whole. This ADR restates API-blob-lists-written-and-pinned
-whole. Each clause keeps its number. What the floor changes:
-
-- clause 10: the table starts at v0.16.2, the release the hooks of template release v0.19.0 come
-  from;
-- clause 13: a release before v0.16.2 is one the table lacks.
+whole. Each clause keeps its number. What the floor changes is the reason of clause 10 alone. No
+verdict changes, and no case of the copied tables moves.
 
 ## Decision
 
@@ -91,14 +93,14 @@ hooks' list to the release it names.
    clause 5, as API-upgrade-merges-rules-and-setup decides when.
 9. **The rule.** The rule is `hooks/pin`. It holds the blobs and the rule lines of a pin to the
    release the pin names, on every tree `nuc` decides.
-10. **The table.** `nuc` carries, for each release of nuc-tools from v0.16.2 on, two things:
+10. **The table.** `nuc` carries, for each release of nuc-tools from v0.11.0 on, two things:
     - the blob of each hook in that release's `shims/`, the five hooks or the four without
       `merge-adr-index`;
     - the `hook/` rules of that release.
 
-    v0.16.2 is the release the hooks of template release v0.19.0 come from. v0.19.0 is the earliest
-    template release `nuc` decides. A release adds its own row in the change that releases it. A
-    row once released never changes.
+    v0.11.0 is the earliest release whose hooks a template release pins. The hooks of template
+    release v0.19.0, the earliest `nuc` decides, come from v0.16.2. A release adds its own row in
+    the change that releases it. A row once released never changes.
 11. **The blobs of a pin.** The rule fails a pin where a hook it lists has a blob other than that
     hook's in the release the `release` line names. The reason is `blob`, and the finding names the
     hook. A pin of the four hooks without `merge-adr-index`, as API-index-driver-is-nuc §2 allows,
@@ -108,7 +110,7 @@ hooks' list to the release it names.
 12. **The rule lines.** The rule fails a pin whose `rule hook/…` lines are not the `hook/` rules of
     that release, each once. The reason is `rule`, and the finding names each rule missing or extra.
 13. **An unknown release.** The rule fails a pin whose `release` line names a release the table
-    lacks, with the reason `unknown`. A release before v0.16.2 is one such. A release newer than the
+    lacks, with the reason `unknown`. A release before v0.11.0 is one such. A release newer than the
     running `nuc` is another: its `minimum`, which `hooks/toml` holds, refuses the run first.
 14. **What stays.** The rule still holds the form of the list and each hook to its listed blob.
     Each finding it reported before clauses 11 to 13 stays. A pin without a `release` line still
@@ -165,12 +167,11 @@ None.
 - **Leave the SHA-256 names for a later release** — no change then. But the rule as first accepted
   failed every pin of a SHA-256 repository, a false finding that `nuc` 0.16.0 would release.
 - **A row for each release that ships `shims/`, from v0.1.0 on** — every pin of a hook passes the
-  table. But no template release `nuc` decides pins a release before v0.16.2, and most rows would
-  serve no tree of the floor.
-- **Keep the rows from v0.11.0 on** — what API-blob-lists-written-and-pinned decided. A pin a
-  project moved back by hand to an earlier release would still pass. But the seven rows of v0.11.0
-  to v0.16.1 serve trees of v0.16.0 to v0.18.0, which `nuc` refuses from the floor v0.19.0 on. The
-  take-up to v0.19.0 writes the pin of v0.16.2.
+  table. But no template release pins a release before v0.11.0, and the eighteen rows would hold
+  thirteen that no tree needs.
+- **Start the table at v0.16.2, the release the hooks of v0.19.0 come from** — seven rows fewer.
+  But a tree of v0.19.0 whose pin names an earlier release would turn red on an update of `nuc`
+  alone (Q-6). The base of the copy `check-hooks` pins v0.15.0 and would move too.
 - **Hold the blobs alone** — a smaller table. But a pin with a rule line deleted still passes, and
   `hooks/toml` then lets `nuc.toml` leave that rule off.
 - **Read the shims of the release from the network** — no table in `nuc`. But Q-11 keeps the checks
@@ -218,9 +219,6 @@ None.
   (DEV-checks-change-here-against-copies §4). The fix is the pin of the release the hooks come
   from.
 - Negative: `nuc` carries one more table, which each release of nuc-tools extends.
-- Negative: a tree of v0.19.0 or later whose pin names a release before v0.16.2 fails with
-  `unknown`. The take-up of v0.19.0 writes the pin of v0.16.2, so only a pin moved back by hand or
-  kept as a judgment meets it. The fix is the pin of the release the hooks come from.
 - Negative: in a repository of SHA-256 objects, a hook pinned by the blob of another release
   passes. Its `release` line and its rule lines are still held.
 - Follow-ups: the contract of the command line taking up `nuc blobs`.
@@ -247,7 +245,7 @@ The unit tests of `hooks/pin` cite this ADR with a `Verifies:` marker:
 - a pin with a rule line deleted, and one with a `hook/` rule of a later release added: the rule
   fails with `rule`;
 - a pin that lists a hook by a SHA-256 name: the rule reports no `blob` for it;
-- a pin that names a release the table lacks, v0.16.1 among them: the rule fails with `unknown`;
+- a pin that names a release the table lacks: the rule fails with `unknown`;
 - a pin of the newest release with its own shims and rules: the rule passes.
 
 `tests/tables.rs` cites this ADR and runs the cases of `check-hooks` on a base whose pin passes
