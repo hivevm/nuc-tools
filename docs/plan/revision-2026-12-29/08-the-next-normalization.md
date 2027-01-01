@@ -71,9 +71,51 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   API-upgrade-leaves-clean-merges lines 187 and 885, name
   `docs/plan/take-up-findings-v0-19-0/spec.md`, which its design revision deleted on 2027-01-01.
   The fix reads "The plan was …, closed by its design revision".
+- **OPS-nuc-tools-governs-the-template**, line 47: the row of the former
+  NUC-template-work-is-paced §1 in its clause 1 names as its home
+  `OPS-template-releases-keep-a-pace`, which OPS-template-pace-suspended-until-asked superseded on
+  2026-12-31; its *Follow-ups* say the home moves there by the supersession.
+  **OPS-template-cuts-its-releases**, line 68, says the superseded ADR "decides" the pace. The
+  design revision of template-governance found both (lines of `main` at ed0b9f5b).
+- **API-budget-silent-on-derived-trees**, clause 3, lines 85 to 87: the budget rules "decide
+  NUC-rule-text-is-budgeted §1 and its home" and cite "as `API-citations-follow-the-clause-home §6`
+  decides". Since API-citations-name-homes-in-force, accepted on 2027-01-01, they decide the
+  `OPS-` home alone and cite it on every tree. The design revision of template-governance found it.
+- The accepted ADRs that say "The plan is `docs/plan/template-governance/`", or name a ticket of it
+  as work still to come, a plan its design revision closed on 2027-01-01 (lines at ed0b9f5b):
+  OPS-nuc-tools-governs-the-template line 31, OPS-template-bash-moves-into-nuc line 31,
+  OPS-template-corrects-in-place lines 26 and 76, OPS-template-cuts-its-releases lines 35, 96, and
+  104, OPS-template-rule-text-is-budgeted lines 25, 33, and 101,
+  OPS-template-pace-suspended-until-asked lines 47, 112, and 114,
+  OPS-template-findings-get-answered line 37, API-budget-silent-on-derived-trees line 73,
+  API-check-lists-hold-all-gates line 70, and API-release-notes-sum-the-budget line 138. The fix
+  reads "The plan was …, closed by its design revision".
 - The lines the take-up of v0.19.0 left, listed under *Lines left for the next normalization* in
   the hand-off of #318 (16bde94a): restatements of the `OPS-` homes, the table of moved clauses,
   and history naming the three `NUC-` ADRs that v0.19.0 deleted.
+- What the rules that nuc 0.16.15 brought find in accepted text, which kept them off at its pin
+  (the comment of the `rules` array in `nuc.toml`). The design revision of nuc-0-16-15 ran both
+  on ed0b9f5b and added this entry:
+  - **API-budget-silent-on-derived-trees** line 288 names
+    `a_project_held_to_the_list_counts_only_the_base` as the test to rename or split, and no file
+    defines it now. `traceability/named-tests` fails it as `undefined`.
+  - **DEV-mutants-sensor-runs-on-instruction** lines 43 and 45 cite 1ff88b0 and 68deb76, which a
+    rebase rewrote; the first is f66cf40a on `main`. `docs/cited-commits` fails them as
+    `unreachable`. Its other 60 findings at ed0b9f5b name commits of the template, which ticket 07
+    of revision-2027-01-01 takes up; the normalization leaves those citations as they read.
+- **API-action-refs-forms-and-owners** lines 36 and 136,
+  **API-adr-text-holds-accepted-text** lines 34 and 173,
+  **API-applies-paths-stand-in-backticks** lines 35 and 113,
+  **API-citations-refuse-repeats-per-block** line 148,
+  **API-cited-commits-reachable** lines 38 and 123,
+  **API-named-tests-exist-and-cite** lines 41 and 147,
+  **API-repo-settings-reads-dependabot** lines 36 and 108,
+  **API-review-binding-fails-unbound** lines 26 and 103,
+  **`API-sensors-join-by-own-adrs`** lines 96 and 441 (now API-sensors-revision-due-departs, lines
+  96 and 465), **OPS-toolchain-checks-held-as-tables** line 262, and
+  **SEC-gates-never-run-their-build** line 151 (at ed0b9f5b) name `docs/plan/nuc-0-16-15/spec.md`,
+  which its design revision deleted on 2027-01-01. The fix reads "The plan was …, closed by its
+  design revision".
 
 A normalization runs only on the human's instruction, through the skill `normalize`. This ticket
 holds the list until then; the normalization deletes it.
@@ -84,18 +126,20 @@ holds the list until then; the normalization deletes it.
       above names a deleted file as read, names the successor where history meant the old ADR,
       leaves a line short in the middle of a paragraph, or carries a title that says nothing of
       what it adds to its predecessor.
+- [ ] Given the new series, when `nuc check` runs with `traceability/named-tests` named, then it
+      reports nothing, and the `rules` array of `nuc.toml` turns the rule on.
 
 ## Read first
 
-- Touches: `docs/adr/`
+- Touches: `docs/adr/`, `nuc.toml`
 - Skill: `normalize`.
 
 ## Blocked by
 
-- None (can start immediately)
+- `docs/plan/revision-2027-01-01/09-the-tests-of-the-index-driver-cite-its-adr.md`
 
 ## Mode
 
 with the human: only the human orders a normalization. NUC-template-work-is-paced §3 allows one
 normalization per minor of the template, after its take-up: the last ran on 2026-12-29 on v0.17.0,
-and this repository has taken up v0.18.0 since.
+and this repository has taken up v0.18.0, v0.19.0, and v0.20.0 since.
