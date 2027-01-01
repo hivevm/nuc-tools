@@ -2153,7 +2153,8 @@ fn cited_commits_fails_a_commit_head_does_not_reach() {
 /// In a clone by `git clone --depth 2`, `docs/cited-commits` fails as `shallow` an ancestor beyond
 /// the clone's end, which the clone lacks, a commit of another branch `HEAD` does not hold, and a
 /// word that names no object, since git cannot tell them from an ancestor; an ancestor within the
-/// clone passes. The same words pass or fail as `unreachable` in the full repository.
+/// clone passes. The same words pass or fail as `unreachable` in the full repository. A clone of
+/// `HEAD` alone, which holds no cited object, fails each word as `shallow`.
 /// Verifies: API-cited-commits-reachable
 #[test]
 fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
@@ -2186,7 +2187,14 @@ fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
         "{}",
         stderr(&output)
     );
-    let source = format!("file://{}", fixture.root().display());
+    assert_eq!(code(&output), Some(1));
+    // A URL git takes on every host: `file:///C:/…` on Windows.
+    let root_path = fixture.root().display().to_string().replace('\\', "/");
+    let source = if root_path.starts_with('/') {
+        format!("file://{root_path}")
+    } else {
+        format!("file:///{root_path}")
+    };
     fixture.git(&[
         "clone",
         "-q",
@@ -2210,6 +2218,31 @@ fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
         [
             no_object("docs/x.md:1", &root[..7]),
             cited("docs/x.md:2", &side[..7], "shallow"),
+            no_object("docs/x.md:4", "deadbeefcafe"),
+        ]
+        .concat(),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+    // A clone of `HEAD` alone holds no cited object: each word fails as `shallow`, though no
+    // commit is left unreached.
+    fixture.git(&[
+        "clone",
+        "-q",
+        "--depth",
+        "1",
+        "--single-branch",
+        &source,
+        "alone",
+    ]);
+    let output = fixture.nuc_in("alone", &["check"]);
+    assert_eq!(
+        stdout(&output),
+        [
+            no_object("docs/x.md:1", &root[..7]),
+            no_object("docs/x.md:2", &side[..7]),
+            no_object("docs/x.md:3", &b[..7]),
             no_object("docs/x.md:4", "deadbeefcafe"),
         ]
         .concat(),
