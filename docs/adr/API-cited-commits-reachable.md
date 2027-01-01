@@ -61,17 +61,21 @@ We will have a rule `docs/cited-commits`, off by default, fail each word of a do
    - A word in a code span is read as any other.
 4. **The objects.** The shell asks git which object each word names, once for all words, as
    `git cat-file --batch-check` answers.
-   - A word that names no object, or more than one, passes. So does a word that names a blob, a
-     tree, or a tag.
+   - In a repository that is not shallow, a word that names no object passes. A word that names
+     more than one object passes. So does a word that names a blob, a tree, or a tag.
    - For each word that names a commit, the shell asks git whether that commit is an ancestor of
      `HEAD`, as `git merge-base --is-ancestor <commit> HEAD` answers. It asks once per commit.
    - The shell asks too whether the repository is shallow, as
-     `git rev-parse --is-shallow-repository` answers.
+     `git rev-parse --is-shallow-repository` answers. It asks where a commit is not reached or a
+     word names no object.
 5. **The findings.** The core takes the words, the objects, the answers of ancestry, and whether
    the repository is shallow, as values.
    - A commit that is not an ancestor fails as `unreachable`, in a repository that is not shallow.
    - In a shallow repository, such a commit fails as `shallow`. There git cannot tell an ancestor
      beyond the shallow commits from a commit no branch holds (Q-1).
+   - In a shallow repository, a word that names no object fails as `shallow` too. A clone by
+     `--depth` lacks the objects beyond its end, so a word of no object may name an ancestor
+     there (Q-1).
    - Each finding stands at the line of the word, and its message names the word.
    - A commit that another branch holds and `HEAD` does not reach fails too. The branch cites it
      only once it holds it.
@@ -125,12 +129,18 @@ None.
   branch is merged.
 - Positive: a tree of any release is decided as before, since no release names the rule (Q-6).
 - Negative: a CI job that names the rule needs a clone that is not shallow, such as a checkout
-  with a fetch depth of 0. A shallow clone fails every cited commit it does not reach.
+  with a fetch depth of 0. A shallow clone fails every cited commit it does not reach, and every
+  word the rule reads that names no object there, such as `deadbeefcafe`.
 - Negative: a number of 7 digits or more that is the prefix of a commit `HEAD` does not hold
   fails. The chance is about once in 10^5 numbers of 7 digits among 3,000 commits.
 - Negative: the rule asks git on each run where it is on, which costs one call for the objects and
   one per cited commit.
 - Negative: a `nuc.toml` that names the rule needs `minimum` 0.16.15.
+- Negative: a commit of another repository, such as the template's, passes or fails by the refs
+  the clone holds. It passes where no ref holds its object, and fails where a fetched ref or tag
+  holds it.
+- Negative: a commit a rebase rewrote is in no fresh clone, so a CI job passes it. The rule finds
+  it in the author's repository, before git drops the object.
 - Follow-ups: the rule named in a template release.
 
 ## Enforcement
@@ -147,8 +157,8 @@ the rule. The cases of a shallow clone fail as `shallow`:
 - A word that names no object passes, and so do the parts of a UUID. A blob, a tree, a tag, and
   a prefix that two objects share each pass.
 - Upper-case hex, a hash inside a longer word, and six digits are not read.
-- In a shallow clone, an ancestor beyond its end and a commit `HEAD` does not hold each fail as
-  `shallow`.
+- In a shallow clone, an ancestor beyond its end, a commit `HEAD` does not hold, and a word that
+  names no object each fail as `shallow`.
 - A `NUC-` ADR, a file outside `docs/`, a file that is no Markdown, and an untracked file are not
   read. A project ADR is read.
 - A repository without documents passes.
