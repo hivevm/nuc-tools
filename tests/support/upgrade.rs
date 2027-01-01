@@ -236,10 +236,15 @@ pub fn sourced_project() -> Fixture {
     project
 }
 
+/// The top-level file the made-up release that follows v0.19.0 adds, with its text; a row of the
+/// Project Layout of `CONTRIBUTING.md` in [`FOLLOWING`] names it.
+pub const FOLLOWING_ADDS: (&str, &str) = ("CHANGELOG.md", "# Changelog\n");
+
 /// The edits of the made-up release that follows v0.19.0, each a path and the text it replaces
-/// with its new text: the README's release line, a sentence of `AGENTS.md`, of the setup file,
-/// and of `CONTRIBUTING.md` away from what the setup edits, and a line of an issue template.
-const FOLLOWING: &[(&str, &str, &str)] = &[
+/// with its new text: the README's release line; a sentence of `AGENTS.md`, of a `NUC-` ADR, of a
+/// skill, and of the setup file; a line of an issue template; and in `CONTRIBUTING.md`, away from
+/// what the setup edits, a sentence and the row of the file the release adds.
+pub const FOLLOWING: &[(&str, &str, &str)] = &[
     (
         "README.md",
         "- **Template release:** v0.19.0 —",
@@ -249,6 +254,16 @@ const FOLLOWING: &[(&str, &str, &str)] = &[
         "AGENTS.md",
         "Five principles win over speed and cleverness:",
         "Five principles win over speed and over cleverness:",
+    ),
+    (
+        "docs/adr/NUC-base-is-fixed.md",
+        "Several forces bound the answer.",
+        "Several forces bound the answer here.",
+    ),
+    (
+        ".agents/skills/work-tickets/SKILL.md",
+        "The rules stand in three places:",
+        "The rules of this skill stand in three places:",
     ),
     (
         "TEMPLATE-SETUP.md",
@@ -261,6 +276,14 @@ const FOLLOWING: &[(&str, &str, &str)] = &[
         "Thank you for your interest in contributing.",
     ),
     (
+        "CONTRIBUTING.md",
+        "# what git leaves out, .scratch/ for session artifacts among it\n",
+        concat!(
+            "# what git leaves out, .scratch/ for session artifacts among it\n",
+            "CHANGELOG.md          # what each release changed\n",
+        ),
+    ),
+    (
         ".github/ISSUE_TEMPLATE/bug_report.md",
         "<!-- What you expected to happen. -->",
         "<!-- What you expected to happen instead. -->",
@@ -268,11 +291,13 @@ const FOLLOWING: &[(&str, &str, &str)] = &[
 ];
 
 /// A template repository whose tag v0.19.0 holds the copy of v0.19.0 and whose tag v0.20.0 a
-/// made-up release that follows it: the edits of [`FOLLOWING`], and the blob list of the base
-/// written anew by `nuc blobs`, as the template cuts a release that changes `AGENTS.md`.
+/// made-up release that follows it, named as the next minor, not the real v0.20.0: the file it
+/// adds, the edits of [`FOLLOWING`], and the blob list of the base written anew by `nuc blobs`, as
+/// the template cuts a release that changes its base.
 pub fn following_v0_19_0() -> Fixture {
     let template = super::template::v0_19_0("upgrade-following");
     template.git(&["tag", "-a", "-m", "NUC v0.19.0", "v0.19.0"]);
+    template.write(FOLLOWING_ADDS.0, FOLLOWING_ADDS.1);
     for (path, old, new) in FOLLOWING {
         let text = std::fs::read_to_string(template.root().join(path)).expect("the file is read");
         assert!(text.contains(old), "v0.19.0 holds '{old}' in {path}");

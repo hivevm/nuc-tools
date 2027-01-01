@@ -2082,6 +2082,7 @@ fn judge(project: &Fixture, line: &str) -> Option<String> {
     if line.ends_with("[upgrade/file:setup]") {
         return None;
     }
+    // The wording `merge_command` of src/upgrade.rs gives the line.
     let merge = line
         .strip_suffix("[upgrade/file:both]")
         .and_then(|rest| rest.split_once("git merge-file "))
@@ -2106,9 +2107,13 @@ fn judge(project: &Fixture, line: &str) -> Option<String> {
 }
 
 /// G-15 on the set-up copy of core case 5, whose gate passes: taken up by `nuc upgrade` to a
-/// made-up release that follows v0.19.0, the judgments it lists done as the project does them, and
-/// `nuc gate` passes. The release changes a file the project changed too, CONTRIBUTING.md, whose
-/// merge keeps the project's row of the Project Layout, and the setup file the close removed.
+/// made-up release that follows v0.19.0 (`support::upgrade::following_v0_19_0`), the judgments it
+/// lists done as the project does them, and `nuc gate` passes. The release changes the base, a
+/// `NUC-` ADR and `AGENTS.md` with their blob list, a skill, an issue template, and the setup file
+/// the close removed, and adds a top-level file with its row in the Project Layout of
+/// CONTRIBUTING.md, which the project changed too. Until that file is merged the gate fails on the
+/// unnamed file, so the judgments are what turns it green. The test knows the judgments `both` and
+/// `setup` only; the made-up release asks for no other.
 /// Verifies: G-15
 #[cfg(unix)]
 #[test]
@@ -2116,15 +2121,40 @@ fn the_set_up_copy_taken_up_passes_the_gate_once_the_judgments_are_done() {
     let case = "the take-up of the set-up copy";
     let template = support::upgrade::following_v0_19_0();
     let project = support::template::v0_19_0("take-up-of-core-5");
-    let mut failures = setup_steps(&project, case);
-    failures.extend(gate_fails(&project, case));
-    holds(&failures);
+    holds(&core_case_5(&project));
     project.commit("Set up");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
     support::upgrade::fetch_release(&project, &template, "v0.19.0");
     support::upgrade::fetch_release(&project, &template, "v0.20.0");
     let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    // The take-up is written: the release line moved, and the base, the skill, and the file the
+    // release adds are the release's.
+    assert!(
+        read(&project, "README.md").contains("- **Template release:** v0.20.0 —"),
+        "the release line moves"
+    );
+    let taken = [
+        "AGENTS.md",
+        "docs/adr/NUC.blobs",
+        "docs/adr/NUC-base-is-fixed.md",
+        ".agents/skills/work-tickets/SKILL.md",
+        support::upgrade::FOLLOWING_ADDS.0,
+    ];
+    for path in taken {
+        let release = project.git(&["show", &format!("refs/template/v0.20.0:{path}")]);
+        assert!(
+            read(&project, path) == stdout(&release),
+            "{path} is not the release's"
+        );
+    }
+    project.git(&["add", "-A"]);
+    assert!(
+        gate_fails(&project, case)
+            .concat()
+            .contains("[docs/project-layout:unnamed]"),
+        "before the judgments, the gate fails on the file the release adds"
+    );
     let listed = stdout(&output);
     assert_eq!(listed.lines().count(), 2, "{listed}");
     let mut failures: Vec<String> = listed
@@ -2137,6 +2167,7 @@ fn the_set_up_copy_taken_up_passes_the_gate_once_the_judgments_are_done() {
     let contributing = read(&project, "CONTRIBUTING.md");
     assert!(
         contributing.contains("Thank you for your interest")
+            && contributing.contains("\nCHANGELOG.md          # ")
             && contributing.contains("src/                  # the fixture's code"),
         "the merge keeps both sides:\n{contributing}"
     );
