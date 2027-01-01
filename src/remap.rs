@@ -1078,6 +1078,14 @@ mod tests {
             refused(format!("{one} {two}\n{one}#motivation -\n")),
             [b"remap: map line 2: 'motivation' is no section of an ADR".to_vec()]
         );
+        // A clause has no sections: its line is no section line.
+        assert_eq!(
+            refused(format!("{one} {two}\n{one}§3#latitude -\n")),
+            [format!(
+                "remap: map line 2: '{one}§3#latitude' is no identifier, clause, or criterion"
+            )
+            .into_bytes()]
+        );
     }
 
     /// Verifies: API-remap-lists-what-it-leaves
