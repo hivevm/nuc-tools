@@ -71,6 +71,25 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   API-upgrade-leaves-clean-merges lines 187 and 885, name
   `docs/plan/take-up-findings-v0-19-0/spec.md`, which its design revision deleted on 2027-01-01.
   The fix reads "The plan was …, closed by its design revision".
+- **OPS-nuc-tools-governs-the-template**, line 47: the row of the former
+  NUC-template-work-is-paced §1 in its clause 1 names as its home
+  `OPS-template-releases-keep-a-pace`, which OPS-template-pace-suspended-until-asked superseded on
+  2026-12-31; its *Follow-ups* say the home moves there by the supersession.
+  **OPS-template-cuts-its-releases**, line 68, says the superseded ADR "decides" the pace. The
+  design revision of template-governance found both (lines of `main` at ed0b9f5b).
+- **API-budget-silent-on-derived-trees**, clause 3, lines 85 to 87: the budget rules "decide
+  NUC-rule-text-is-budgeted §1 and its home" and cite "as `API-citations-follow-the-clause-home §6`
+  decides". Since API-citations-name-homes-in-force, accepted on 2027-01-01, they decide the
+  `OPS-` home alone and cite it on every tree. The design revision of template-governance found it.
+- The accepted ADRs that say "The plan is `docs/plan/template-governance/`", or name a ticket of it
+  as work still to come, a plan its design revision closed on 2027-01-01 (lines at ed0b9f5b):
+  OPS-nuc-tools-governs-the-template line 31, OPS-template-bash-moves-into-nuc line 31,
+  OPS-template-corrects-in-place lines 26 and 76, OPS-template-cuts-its-releases lines 35, 96, and
+  104, OPS-template-rule-text-is-budgeted lines 25, 33, and 101,
+  OPS-template-pace-suspended-until-asked lines 47, 112, and 114,
+  OPS-template-findings-get-answered line 37, API-budget-silent-on-derived-trees line 73,
+  API-check-lists-hold-all-gates line 70, and API-release-notes-sum-the-budget line 138. The fix
+  reads "The plan was …, closed by its design revision".
 - The lines the take-up of v0.19.0 left, listed under *Lines left for the next normalization* in
   the hand-off of #318 (16bde94a): restatements of the `OPS-` homes, the table of moved clauses,
   and history naming the three `NUC-` ADRs that v0.19.0 deleted.
