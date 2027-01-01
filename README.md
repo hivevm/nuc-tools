@@ -537,8 +537,10 @@ risky = [".github/", "src/core/**"]
   release v0.17.0 does, with its contract
   ([API-remap-moves-accepted-citations](docs/adr/API-remap-moves-accepted-citations.md)). The
   map is a file of lines `OLD NEW`, read from the working directory, where a field that starts
-  with `#` ends the line; the files are those `git ls-files` lists, but the map, a symbolic link, a
-  file with a NUL byte, and a file the hooks' blob list pins. A line whose old one is a `NUC-` one
+  with `#` ends the line, and a line `<ID>#<section> -`, such as `<ID>#latitude -`, marks a
+  section without a number of an ADR another line moves whole; the files are those
+  `git ls-files` lists, but the map, a symbolic link, a file with a NUL byte, and a file the
+  hooks' blob list pins. A line whose old one is a `NUC-` one
   and whose one new one has no file in the tree moves nothing, in any file, and leaves each
   citation for the hand. Under `docs/adr/`, an ADR identifier or clause moves only by a line whose
   old one is a `NUC-` one and whose every new one has its file in the tree, and only in an
@@ -547,7 +549,11 @@ risky = [".github/", "src/core/**"]
   each file it changed, or with `--check` each move as `file:line: OLD -> NEW` and changes nothing;
   a reference it leaves for the hand follows the line `remap: references left to rewrite by hand:`
   on the standard error, one whose new home the tree lacks as
-  `file:line: OLD -> NEW, whose file the tree lacks`. Without `--check`, the standard error ends in
+  `file:line: OLD -> NEW, whose file the tree lacks`, and a citation of a marked section as
+  `file:line: OLD#<section> has no successor`. A citation of a section of an ADR a line moves
+  whole, on a line that names the section as a word or links `<ID>.md#<section>`, moves and
+  follows the line `remap: citations of a section to read:` as `file:line: OLD#<section> -> NEW`.
+  Without `--check`, the standard error ends in
   `remap: moved <n> citation<s> in <m> file<s>`, `<s>` dropped where a count is 1, or
   `remap: nothing to move`. It exits 0 where every
   reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
