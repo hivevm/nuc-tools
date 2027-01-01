@@ -520,7 +520,8 @@ project's `HEAD`. Each change it cannot decide is a finding.
       above it;
     - `kept`: the template removes a path or a check table the project changed;
     - `sourced`: a line of an own script that sources a file the plan keeps for it;
-    - `unlinted`: a file kept for an own script, which only tables the plan leaves out named;
+    - `unlinted`: a file kept for an own script, which a table of `HEAD` named and no table the
+      plan leaves names;
     - `check`: a declared check dropped for its deleted script, or one on a deleted file that the
       plan cannot edit;
     - `link`: a symlink or a submodule;
