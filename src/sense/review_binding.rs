@@ -38,7 +38,7 @@ pub const SENSOR: Sensor = Sensor {
     decides: &[
         "NUC-decisions-are-proposed-then-accepted §4",
         "OPS-template-corrects-in-place §1",
-        "API-review-binding-passes-take-ups",
+        "API-review-binding-passes-adr-removal",
         "NUC-main-only-via-pr §5",
         "NUC-main-only-via-pr §8",
     ],
