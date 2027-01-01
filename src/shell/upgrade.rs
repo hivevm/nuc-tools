@@ -86,7 +86,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     judgments.extend(upgrade::skipped(old, new));
     let toml = toml_written(&mut plan, merged.as_ref(), &head, &blobs);
     let left = toml_after(toml.as_deref(), merged.as_ref(), &plan, &head, &blobs);
-    unlinted(&root, &mut plan, &kept, &head, left)?;
+    judgments.extend(handed(&root, &mut plan, &kept, &head, &blobs, left)?);
     let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
     let mut spliced: Vec<(&str, &[u8])> = Vec::new();
     if let Some(readme) = readme.as_deref() {
@@ -238,16 +238,20 @@ fn toml_written(
     })
 }
 
-/// Each of the `kept` files whose only lint was a check table the plan leaves out of `nuc.toml`,
-/// `left` as it writes it, a judgment `unlinted` (API-upgrade-names-what-it-leaves). `HEAD`'s
-/// `nuc.toml` is read only where a file is kept, before the first write.
-fn unlinted(
+/// What the tree as the plan leaves it gives the hand (API-upgrade-names-what-it-leaves), `left`
+/// the `nuc.toml` it writes and `blobs` the bytes of each file it leaves:
+/// - each of the `kept` files whose only lint was a check table the plan leaves out of `nuc.toml`,
+///   a judgment `unlinted` added to the plan; `HEAD`'s `nuc.toml` is read only where a file is
+///   kept, before the first write;
+/// - the pins of the nuc Action below the minimum of `left` in the workflows, returned.
+fn handed(
     root: &Path,
     plan: &mut Plan,
     kept: &BTreeSet<String>,
     head: &Tree,
+    blobs: &Blobs,
     left: Option<&[u8]>,
-) -> Result<(), String> {
+) -> Result<Vec<Finding>, String> {
     if let Some(entry) = head.get(checks::TOML).filter(|e| e.kind.regular())
         && !kept.is_empty()
     {
@@ -256,7 +260,15 @@ fn unlinted(
         let left = left.map(text).unwrap_or_default();
         checks::unlinted(plan, kept, &text(&have[&entry.object]), &left);
     }
-    Ok(())
+    let minimum = left
+        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+        .and_then(config::minimum_first);
+    let workflows: BTreeMap<String, &[u8]> = upgrade::kept_files(plan, head)
+        .into_iter()
+        .filter(|(path, _)| path.starts_with(".github/workflows/"))
+        .filter_map(|(path, object)| Some((path, blobs.get(&object)?.as_slice())))
+        .collect();
+    Ok(upgrade::action::old_pins(&workflows, minimum))
 }
 
 /// The bytes of `nuc.toml` the take-up leaves: `written`, where it writes them, else the merged

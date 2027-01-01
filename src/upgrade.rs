@@ -12,6 +12,7 @@ use crate::config::Version;
 use crate::finding::Finding;
 use crate::rules::{Carried, docs_base_blobs, docs_template_release};
 
+pub mod action;
 pub mod checks;
 pub mod sourced;
 pub mod toml;
@@ -141,8 +142,23 @@ pub const RUNNER_RULE: Rule = Rule {
     decides: &[],
 };
 
+/// A pin of the nuc Action below the minimum the take-up leaves.
+pub const OLD: &str = "old";
+
+/// The pins of the nuc Action in the workflows the plan leaves (API-upgrade-names-what-it-leaves).
+pub const PIN: Rule = Rule {
+    id: "upgrade/pin",
+    reasons: &[OLD],
+    explain: "a workflow directly under .github/workflows/ pins the nuc Action, \
+              hivevm/nuc-tools@<ref> with a comment # v<X.Y.Z>, at a version below the minimum \
+              of the nuc.toml the take-up leaves; raise the pin to a release at or above it, its \
+              commit and its comment (API-upgrade-names-what-it-leaves). A pin by a tag without \
+              such a comment is not read, nor is a file outside that directory.",
+    decides: &[],
+};
+
 /// Every rule of `nuc upgrade`.
-pub const ALL: &[&Rule] = &[&FILE, &CITATION, &NOTES, &RUNNER_RULE];
+pub const ALL: &[&Rule] = &[&FILE, &CITATION, &NOTES, &RUNNER_RULE, &PIN];
 
 /// The rule a refusal of `nuc upgrade` is keyed under, `[upgrade/run:<reason>]`.
 pub const RUN: &str = "upgrade/run";

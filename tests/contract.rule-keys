@@ -372,6 +372,7 @@ upgrade/file:sourced
 upgrade/file:template
 upgrade/file:unlinted
 upgrade/notes:skipped
+upgrade/pin:old
 upgrade/run:changed
 upgrade/run:floor
 upgrade/run:main

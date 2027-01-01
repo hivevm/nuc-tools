@@ -1,5 +1,5 @@
 //! `nuc upgrade` on what a take-up leaves to the hand: the command that merges a file both sides
-//! changed (API-upgrade-names-what-it-leaves).
+//! changed, and a pin of the nuc Action below the minimum (API-upgrade-names-what-it-leaves).
 //! Verifies: API-upgrade-names-what-it-leaves, G-4
 
 use super::support::upgrade::{UPGRADE_TOML, fetch_release, template};
@@ -90,4 +90,70 @@ fn upgrade_names_the_command_that_merges_a_file_both_changed() {
     let merged = project.git(&args);
     assert_eq!(merged.status.code(), Some(0), "{}", stderr(&merged));
     assert_eq!(stdout(&merged), "A\nb\nC\n");
+}
+
+/// A pin of the nuc Action in a workflow, whose version comment is below the `minimum` of the
+/// `nuc.toml` the take-up leaves, is a judgment `upgrade/pin:old` at its line, quoted or not, in a
+/// `.yml` or a `.yaml` file. A pin at the minimum, one by a tag without a version comment, one
+/// with more after its comment, another Action, and a pin in a file that is no workflow give
+/// none.
+#[test]
+fn upgrade_lists_a_workflow_pin_of_the_nuc_action_below_the_new_minimum() {
+    let sha = "0123456789abcdef0123456789abcdef01234567";
+    // The README stays, so that the project's gives no judgment.
+    let old = template_readme("v0.16.0");
+    let (old_toml, new_toml) = (
+        "minimum = \"0.16.0\"\nrules = [\n]\n",
+        "minimum = \"0.16.13\"\nrules = [\n]\n",
+    );
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[("README.md", Some(&old)), ("nuc.toml", Some(old_toml))],
+        ),
+        (
+            "v0.17.0",
+            &[("README.md", Some(&old)), ("nuc.toml", Some(new_toml))],
+        ),
+    ]);
+    let ci = format!(
+        "on: push\njobs:\n  gate:\n    steps:\n      - uses: hivevm/nuc-tools@{sha} # v0.16.10\n      \
+         - uses: \"hivevm/nuc-tools/setup@{sha}\" # v0.16.13\n      - uses: hivevm/nuc-tools@v0\n      \
+         - uses: hivevm/nuc-tools@{sha} # v0.16.10 pinned\n      - uses: actions/checkout@{sha} # \
+         v0.1.0\n"
+    );
+    let release = format!("steps:\n  - uses: 'hivevm/nuc-tools@{sha}' # v0.15.0  \n");
+    let elsewhere = format!("- uses: hivevm/nuc-tools@{sha} # v0.16.10\n");
+    let project = derive(
+        "upgrade-pin",
+        &template,
+        old_toml,
+        &[
+            (".github/workflows/ci.yml", &ci),
+            (".github/workflows/release.yaml", &release),
+            (".github/workflows/nested/ci.yml", &elsewhere),
+            (".github/actions/nuc/action.yml", &elsewhere),
+            ("docs/ci.yml", &elsewhere),
+        ],
+    );
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let lines: Vec<&str> = out.lines().collect();
+    let [ci, release] = lines.as_slice() else {
+        panic!("two pins: {out}")
+    };
+    for (line, at, version) in [
+        (ci, ".github/workflows/ci.yml:5", "v0.16.10"),
+        (release, ".github/workflows/release.yaml:2", "v0.15.0"),
+    ] {
+        assert!(
+            line.starts_with(&format!("{at}: upgrade/pin: "))
+                && line.contains(version)
+                && line.contains("0.16.13")
+                && line.ends_with(" [upgrade/pin:old]"),
+            "{line}"
+        );
+    }
+    assert_eq!(read(&project, "nuc.toml"), new_toml);
 }
