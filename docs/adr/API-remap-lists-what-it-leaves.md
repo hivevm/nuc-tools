@@ -199,7 +199,9 @@ v0.17.0, move `NUC-` citations in accepted ADRs too, list what it leaves, and na
      The other citations of the ADR move by the line that moves it whole.
    - A citation of a section is an occurrence of an ADR identifier without a clause after it. Its
      line must hold the name of a section as a word. A link whose target ends in
-     `<CAT>-<slug>.md#<section>` is one too, with the identifier in its text.
+     `<CAT>-<slug>.md#<section>` is one too. Its identifier in the text and the one in the target
+     each stand for that section. So a link keeps its text and its target together, or moves
+     both.
      - The names are `Context`, `Decision`, `Latitude`, `Alternatives considered`, `Sources`,
        `Consequences`, and `Enforcement`, in that case.
      - A name read on the line stands for its anchor of clause 3.
@@ -498,6 +500,8 @@ this ADR by its identifier in a `Verifies:` marker.
   left, and exits 2. A citation of a clause of the same ADR on another line moves.
 - Unit tests of the map reader assert three refusals of a section line. One names an ADR no line
   moves whole, one has another `NEW`, and one names another section.
+- A unit test asserts that a link whose target ends in `<old>.md#<section>` keeps its bytes where
+  the map marks that section. Its text need not hold the identifier.
 - A contract test asserts the closing line after a run that moves citations in two files, and
   `remap: nothing to move` after a run that moves none. Stdout keeps its paths, and `--check`
   prints no closing line.
