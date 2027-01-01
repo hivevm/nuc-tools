@@ -66,8 +66,7 @@ We will have a rule `docs/cited-commits`, off by default, fail each word of a do
    - For each word that names a commit, the shell asks git whether that commit is an ancestor of
      `HEAD`, as `git merge-base --is-ancestor <commit> HEAD` answers. It asks once per commit.
    - The shell asks too whether the repository is shallow, as
-     `git rev-parse --is-shallow-repository` answers. It asks where a commit is not reached or a
-     word names no object.
+     `git rev-parse --is-shallow-repository` answers.
 5. **The findings.** The core takes the words, the objects, the answers of ancestry, and whether
    the repository is shallow, as values.
    - A commit that is not an ancestor fails as `unreachable`, in a repository that is not shallow.
@@ -137,8 +136,8 @@ None.
   one per cited commit.
 - Negative: a `nuc.toml` that names the rule needs `minimum` 0.16.15.
 - Negative: a commit of another repository, such as the template's, passes or fails by the refs
-  the clone holds. It passes where no ref holds its object, and fails where a fetched ref or tag
-  holds it.
+  the clone holds. In a clone that is not shallow, it passes where no ref holds its object, and
+  fails where a fetched ref or tag holds it.
 - Negative: a commit a rebase rewrote is in no fresh clone, so a CI job passes it. The rule finds
   it in the author's repository, before git drops the object.
 - Follow-ups: the rule named in a template release.
@@ -154,8 +153,8 @@ the rule. The cases of a shallow clone fail as `shallow`:
   branch `HEAD` does not hold.
 - A hash after a hyphen, in backticks, and in a file in a subdirectory of `docs/` each fail. Of a
   line that cites an ancestor and another commit, only the other is named.
-- A word that names no object passes, and so do the parts of a UUID. A blob, a tree, a tag, and
-  a prefix that two objects share each pass.
+- Outside a shallow clone, a word that names no object passes, and so do the parts of a UUID. A
+  blob, a tree, a tag, and a prefix that two objects share each pass.
 - Upper-case hex, a hash inside a longer word, and six digits are not read.
 - In a shallow clone, an ancestor beyond its end, a commit `HEAD` does not hold, and a word that
   names no object each fail as `shallow`.
