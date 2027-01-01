@@ -513,10 +513,10 @@ risky = [".github/", "src/core/**"]
   it, and judged where both did. A check table the release drops goes where the project kept it as
   the old release had it, and is listed as `upgrade/file:kept` where the project changed it; the
   project's own tables follow at the end of a file written from the release's text. Each change it
-  cannot decide is a finding line under `upgrade/file`, `upgrade/citation`, `upgrade/notes`, or
-  `upgrade/pin`: a file both sides changed, with the `git diff` to merge it by, and, but for
-  `README.md` and `nuc.toml`, the `git merge-file` command that merges it three ways, the old
-  release's as its base, which needs git 2.43.0 or later
+  cannot decide is a finding line under `upgrade/file`, `upgrade/citation`, `upgrade/notes`,
+  `upgrade/pin`, or `upgrade/path`: a file both sides changed, with the `git diff` to merge it by,
+  and, but for `README.md` and `nuc.toml`, the `git merge-file` command that merges it three ways,
+  the old release's as its base, which needs git 2.43.0 or later
   ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)), a citation
   of a `NUC-` ADR the old release has and the new one lacks, but none in a hook the blob list of
   the release or of the plan pins
@@ -533,7 +533,10 @@ risky = [".github/", "src/core/**"]
   way that only check tables the take-up leaves out of `nuc.toml` named is listed as
   `upgrade/file:unlinted`, with their labels. A line of a workflow directly under
   `.github/workflows/` that pins the nuc Action, `hivevm/nuc-tools@<ref> # v<X.Y.Z>`, below the
-  `minimum` of the `nuc.toml` the take-up leaves is listed as `upgrade/pin:old`
+  `minimum` of the `nuc.toml` the take-up leaves is listed as `upgrade/pin:old`. Each line of a
+  file neither release holds, but `nuc.toml`, that names from the root a path the release deletes
+  or moves, is listed as `upgrade/path:named`, one judgment per line, with a message of its own in
+  an accepted ADR; a file the hooks' blob list pins and a superseded or rejected ADR are not read
   ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)). Where it
   writes a hook the release's `.githooks/nuc.blobs` names, and each hook that list names is the
   release's, it writes the list too, by the writer of `nuc blobs`. Where it deletes a file a check

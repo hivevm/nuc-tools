@@ -1,5 +1,6 @@
 //! `nuc upgrade` on what a take-up leaves to the hand: the command that merges a file both sides
-//! changed, and a pin of the nuc Action below the minimum (API-upgrade-names-what-it-leaves).
+//! changed, a pin of the nuc Action below the minimum, and a line that names a path the release
+//! deletes (API-upgrade-names-what-it-leaves).
 //! Verifies: API-upgrade-names-what-it-leaves, G-4
 
 use super::support::upgrade::{UPGRADE_TOML, fetch_release, template};
@@ -156,4 +157,134 @@ fn upgrade_lists_a_workflow_pin_of_the_nuc_action_below_the_new_minimum() {
         );
     }
     assert_eq!(read(&project, "nuc.toml"), new_toml);
+}
+
+/// Each line of a file that neither release holds, which names a path the release deletes or
+/// moves, from the root and whole, is a judgment `upgrade/path:named` at its line, naming each
+/// such path in the order of the line. A line of an accepted project ADR is listed with a message
+/// of its own. A file of the release, a superseded ADR, a file with a NUL byte, a path with more
+/// after it, a relative path, and a bare file name give none.
+#[test]
+fn upgrade_lists_each_line_that_names_a_path_the_release_deletes() {
+    let sensor = ".github/scripts/sensor-repo-settings.sh";
+    let contributing = format!("Run {sensor} to read the settings.\n");
+    let old_readme = template_readme("v0.16.0");
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[
+                ("README.md", Some(&old_readme)),
+                (sensor, Some("# the sensor\n")),
+                ("docs/old.md", Some("# Moved\n")),
+                ("CONTRIBUTING.md", Some(&contributing)),
+            ],
+        ),
+        (
+            "v0.17.0",
+            &[
+                (sensor, None),
+                ("docs/old.md", None),
+                ("docs/new.md", Some("# Moved\n")),
+            ],
+        ),
+    ]);
+    let adr = |status: &str, line: &str| {
+        format!("# ADR\n\n- **Status:** {status}\n\n## Enforcement\n\n{line}\n")
+    };
+    let (accepted, superseded) = (
+        format!(
+            "docs/adr/{}.md",
+            super::support::cat_id("OPS", "keeps-the-sensor")
+        ),
+        format!(
+            "docs/adr/{}.md",
+            super::support::cat_id("OPS", "kept-the-sensor")
+        ),
+    );
+    let notes = format!(
+        "{sensor}.bak and {sensor}x and x{sensor} and a/{sensor}\nSee {sensor}.\nMoved: `docs/old.md`\n\
+         Relative: scripts/sensor-repo-settings.sh, sensor-repo-settings.sh, and docs/\n"
+    );
+    let project = derive(
+        "upgrade-named",
+        &template,
+        UPGRADE_TOML,
+        &[
+            (sensor, "# the sensor\n"),
+            ("docs/old.md", "# Moved\n"),
+            ("CONTRIBUTING.md", &contributing),
+            (
+                "scripts/own-check.sh",
+                &format!(
+                    "#!/usr/bin/env bash\n# A port of ./{sensor}; see docs/old.md and {sensor}.\n"
+                ),
+            ),
+            (
+                &accepted,
+                &adr("🟢 accepted", &format!("`{sensor}` runs it.")),
+            ),
+            (
+                &superseded,
+                &adr("⚪ superseded", &format!("`{sensor}` runs it.")),
+            ),
+            ("docs/notes.md", &notes),
+            ("docs/binary.txt", &format!("\0{sensor}\n")),
+        ],
+    );
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let out = stdout(&output);
+    let lines: Vec<&str> = out.lines().collect();
+    let [adr_line, notes_sensor, notes_moved, script] = lines.as_slice() else {
+        panic!("four lines: {out}")
+    };
+    assert_eq!(
+        *adr_line,
+        format!(
+            "{accepted}:7: upgrade/path: names {sensor}, which v0.17.0 deletes, in an accepted \
+             ADR, which changes only by a successor; the line may stay as history \
+             [upgrade/path:named]"
+        )
+    );
+    assert_eq!(
+        *notes_sensor,
+        format!(
+            "docs/notes.md:2: upgrade/path: names {sensor}, which v0.17.0 deletes; rewrite the \
+             mention by hand [upgrade/path:named]"
+        )
+    );
+    assert!(
+        notes_moved.starts_with("docs/notes.md:3: upgrade/path: names docs/old.md, "),
+        "{out}"
+    );
+    assert!(
+        script.starts_with(&format!(
+            "scripts/own-check.sh:2: upgrade/path: names {sensor}, docs/old.md, which "
+        )),
+        "{out}"
+    );
+    assert!(!project.root().join(sensor).exists());
+}
+
+/// A release that deletes no path gives no judgment `upgrade/path`, whatever a line names.
+#[test]
+fn upgrade_lists_no_named_path_where_the_release_deletes_none() {
+    let readme = template_readme("v0.16.0");
+    let template = template(&[
+        (
+            "v0.16.0",
+            &[("README.md", Some(&readme)), ("docs/a.md", Some("a\n"))],
+        ),
+        ("v0.17.0", &[("docs/a.md", Some("b\n"))]),
+    ]);
+    let project = derive(
+        "upgrade-named-none",
+        &template,
+        UPGRADE_TOML,
+        &[("docs/a.md", "a\n"), ("docs/own.md", "See docs/a.md.\n")],
+    );
+    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(read(&project, "docs/a.md"), "b\n");
 }

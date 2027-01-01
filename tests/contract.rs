@@ -5069,16 +5069,28 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 /// word resolves in, and each line that sources it is a judgment. A deleted library kept so is
 /// read in turn, and a file only it sources stays too. A word of another form sources
 /// nothing, nor does a file without `.sh` or a script the new release has, and a file the new
-/// release keeps is no judgment.
+/// release keeps is no judgment. The file without `.sh` that names the deleted library is a named
+/// path (API-upgrade-names-what-it-leaves).
 /// Verifies: API-upgrade-drops-unchanged-template-tables, G-4
+/// Verifies: API-upgrade-names-what-it-leaves
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     let project = support::upgrade::sourced_project();
     let output = project.nuc(&["upgrade", "v0.17.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let listed = stdout(&output);
-    let keys: Vec<&str> = listed
+    let (named, listed): (Vec<&str>, Vec<&str>) = listed
         .lines()
+        .partition(|line| line.ends_with(" [upgrade/path:named]"));
+    assert_eq!(
+        named,
+        [
+            "notes.txt:1: upgrade/path: names .agents/lib/gone.sh, which v0.17.0 deletes; rewrite \
+          the mention by hand [upgrade/path:named]"
+        ]
+    );
+    let keys: Vec<&str> = listed
+        .into_iter()
         .map(|line| {
             let (at, rest) = line.split_once(": upgrade/file: ").expect("upgrade/file");
             assert!(rest.ends_with(" [upgrade/file:sourced]"), "{line}");
@@ -5117,7 +5129,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     }
     assert!(!project.root().join(".agents/lib/gone.sh").exists());
     assert!(
-        stderr(&output).contains("1 written, 1 deleted, 4 listed"),
+        stderr(&output).contains("1 written, 1 deleted, 5 listed"),
         "{}",
         stderr(&output)
     );
@@ -6119,14 +6131,29 @@ fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
         "source \"$LIB/root.sh\"\n",
         "# source @\n",
     ];
+    // A form left keeps no file, and the line that names the deleted library from the root is
+    // listed as a named path alone (API-upgrade-names-what-it-leaves).
     for (n, form) in left_forms.iter().enumerate() {
         let (project, output) = take_up(100 + n, &form.replace('@', lib));
+        let named = form.contains('@');
         assert_eq!(
             code(&output),
-            Some(0),
+            Some(u8::from(named).into()),
             "{form:?}: {}{}",
             stdout(&output),
             stderr(&output)
+        );
+        assert_eq!(
+            stdout(&output),
+            if named {
+                format!(
+                    "own.sh:1: upgrade/path: names {lib}, which v0.17.0 deletes; rewrite the \
+                     mention by hand [upgrade/path:named]\n"
+                )
+            } else {
+                String::new()
+            },
+            "{form:?}"
         );
         assert!(
             !project.root().join(lib).exists(),

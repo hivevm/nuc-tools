@@ -14,6 +14,7 @@ use crate::rules::{Carried, docs_base_blobs, docs_template_release};
 
 pub mod action;
 pub mod checks;
+pub mod named;
 pub mod sourced;
 pub mod toml;
 
@@ -157,8 +158,25 @@ pub const PIN: Rule = Rule {
     decides: &[],
 };
 
+/// A line that names a path the release deletes.
+pub const NAMED: &str = "named";
+
+/// The lines of the project that name a path the release deletes
+/// (API-upgrade-names-what-it-leaves).
+pub const PATH: Rule = Rule {
+    id: "upgrade/path",
+    reasons: &[NAMED],
+    explain: "a line of a file that neither release holds names, from the root of the tree and \
+              whole, a path the old release holds and the new one and the take-up's tree lack, a \
+              moved path among them; nuc upgrade rewrites no mention, the maintainer does, and a \
+              line of an accepted ADR, which changes only by a successor, may stay as history \
+              (API-upgrade-names-what-it-leaves). The base, a file the hooks' blob list pins, a \
+              superseded or rejected ADR, nuc.toml, and a file with a NUL byte are not read.",
+    decides: &[],
+};
+
 /// Every rule of `nuc upgrade`.
-pub const ALL: &[&Rule] = &[&FILE, &CITATION, &NOTES, &RUNNER_RULE, &PIN];
+pub const ALL: &[&Rule] = &[&FILE, &CITATION, &NOTES, &RUNNER_RULE, &PIN, &PATH];
 
 /// The rule a refusal of `nuc upgrade` is keyed under, `[upgrade/run:<reason>]`.
 pub const RUN: &str = "upgrade/run";
