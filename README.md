@@ -72,7 +72,7 @@ findings to hivevm/nuc, through its [issue form](https://github.com/hivevm/nuc/i
 - **Lint:** `cargo fmt --all --check` and `cargo clippy --all-targets --locked -- -D warnings`
 - **Run:** `cargo run --locked -- <command>`, such as `cargo run --locked -- check`; for
   development only, since the gates never run the build
-  ([SEC-gates-run-a-released-nuc](docs/adr/SEC-gates-run-a-released-nuc.md))
+  ([SEC-gates-never-run-their-build](docs/adr/SEC-gates-never-run-their-build.md))
 
 [`nuc.toml`](nuc.toml) declares the format, the lint, the build, and the tests as four tables
 `[[check]]`, which `nuc gate` runs;
@@ -372,12 +372,12 @@ risky = [".github/", "src/core/**"]
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-ported-pass-take-ups](docs/adr/API-sensors-ported-pass-take-ups.md)):
+  ([API-sensors-join-by-own-adrs](docs/adr/API-sensors-join-by-own-adrs.md)):
   `action-refs`, `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`,
   `review-binding`, `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the
   words a session starts from through `nuc`'s port of `binding-adrs` where the tree's script and its
   libraries are the template's
-  ([API-sensors-ported-pass-take-ups](docs/adr/API-sensors-ported-pass-take-ups.md)).
+  ([API-sensors-join-by-own-adrs](docs/adr/API-sensors-join-by-own-adrs.md)).
   `binding-adrs` takes two options of `nuc`'s own, which no bash parity holds: `--compact`, in place
   of `--sections`, prints each ADR that names a path as its `We will` sentence and the headings of
   its clauses, and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the

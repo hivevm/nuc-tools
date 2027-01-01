@@ -6,22 +6,22 @@ Through `propose-adr`, with the human, this ticket drafts the four successors of
 restates its old ADR whole, with `Supersedes:`, and changes only the clauses named here
 (DEV-own-clauses-change-by-supersession).
 
-- **Of API-citations-refuse-a-repeated-identifier.** Clause 4 changes: two markers in one comment
-  block that name one identifier fail, as `repeated` or a reason of their own. The successor
-  decides whether two markers of one ADR with two different clauses pass. Two such blocks stand in
-  `src/rules/docs_adr_clauses.rs` and `tests/contract.rs`. It lists the cases of the copied tables
-  it moves (Q-2).
-- **Of OPS-short-lines-sensor-in-toml.** The sensor goes. Its *Context* carries the evidence. #324
-  named 500 lines and rewrapped none. #329 named 11 lines of copied skills. The review found the
-  uneven lines of a0db2194. The human may narrow it instead, to a line of one or two words inside
-  a paragraph. The successor records that choice.
-- **Of OPS-toolchain-checks-held-without-parity.** Clauses 2, 5, 6, and 7 name three tables
-  `[[check]]` beside the format table, for lint, build, and tests. The portability job and the two
-  macOS steps run the same commands as steps. The *Enforcement* names the test that holds each
-  step to the tables.
-- **Of SEC-gates-run-a-released-nuc.** Clause 5 and the *Enforcement* name the build tables in
-  place of the build script as the test of the build. The check of the gates no longer skips a
-  script by name.
+- **Of API-citations-refuse-a-repeated-identifier** (now API-citations-refuse-repeats-per-block).
+  Clause 4 changes: two markers in one comment block that name one identifier fail, as `repeated` or
+  a reason of their own. The successor decides whether two markers of one ADR with two different
+  clauses pass. Two such blocks stand in `src/rules/docs_adr_clauses.rs` and `tests/contract.rs`. It
+  lists the cases of the copied tables it moves (Q-2).
+- **Of OPS-short-lines-sensor-in-toml** (now OPS-short-lines-sensor-dropped). The sensor goes. Its
+  *Context* carries the evidence. #324 named 500 lines and rewrapped none. #329 named 11 lines of
+  copied skills. The review found the uneven lines of a0db2194. The human may narrow it instead, to
+  a line of one or two words inside a paragraph. The successor records that choice.
+- **Of OPS-toolchain-checks-held-without-parity** (now OPS-toolchain-checks-held-as-tables). Clauses
+  2, 5, 6, and 7 name three tables `[[check]]` beside the format table, for lint, build, and tests.
+  The portability job and the two macOS steps run the same commands as steps. The *Enforcement*
+  names the test that holds each step to the tables.
+- **Of SEC-gates-run-a-released-nuc** (now SEC-gates-never-run-their-build). Clause 5 and the
+  *Enforcement* name the build tables in place of the build script as the test of the build. The
+  check of the gates no longer skips a script by name.
 
 Where the human keeps the build script, the last two successors are not drafted. Ticket 11 then
 keeps it.

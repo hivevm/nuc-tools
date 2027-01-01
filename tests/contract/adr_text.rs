@@ -390,6 +390,13 @@ fn nuc_explain_adr_text_names_the_adr() {
         "{}",
         stdout(&output)
     );
+    let output = fixture.nuc(&["explain", "API-adr-text-holds-accepted-text"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).lines().any(|line| line == "adr-text"),
+        "{}",
+        stdout(&output)
+    );
 }
 
 /// The rows of the fixture table of the self-test, as commit 41cc757b holds them.

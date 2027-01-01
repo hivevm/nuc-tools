@@ -340,7 +340,7 @@ golden path and the test pattern an agent copies from are named here.
   `nuc`'s own that `sense::OWN` names: no bash, no parity row, and from the floor on.
   `sense::citations::report` takes the markers, the record, and the base as values, and reads them
   as traceability/coverage does
-  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)).
+  ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)).
   `sense::adr_text::report` asks git through `adr_text::Repo`, since the files it reads depend on
   the changes of each commit of the range
   ([API-adr-text-holds-accepted-text](adr/API-adr-text-holds-accepted-text.md)). Six
@@ -367,7 +367,7 @@ golden path and the test pattern an agent copies from are named here.
   the last release beside `main`, and reads `docs/budget.txt` at it and at `HEAD` through git, a
   regular file alone, for the release sum its core prints after the merges
   ([API-release-notes-sum-the-budget](adr/API-release-notes-sum-the-budget.md)). The *Core* of
-  [API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md) allows
+  [API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md) allows
   that where gathering up front would read more than the bash and no value of the core can tell the
   shell what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
@@ -403,11 +403,11 @@ golden path and the test pattern an agent copies from are named here.
   reports alike from the floor on ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)). For
   rule-load, `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and
   the shell runs no script of the tree and compares no blob. It exits 2 where the port refuses
-  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)). The
+  ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)). The
   one ported sensor that needs a process other than git, and the network with it, is
   repo-settings, through `shell::gh`; red-commits, which runs the checks of each commit, is not
   ported
-  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)).
+  ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
   ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md)):
   from the README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the
@@ -635,13 +635,13 @@ golden path and the test pattern an agent copies from are named here.
 - **Gates** — this repository's own gates are `nuc gate` and the hooks under `.githooks/`. The
   hooks are the reference shims of the release that `.githooks/nuc.blobs` pins, and the rule
   `hooks/pin` fails on a hook that differs from its blob. The hooks run a released `nuc`, never the
-  one being built ([SEC-gates-run-a-released-nuc](adr/SEC-gates-run-a-released-nuc.md)), and
+  one being built ([SEC-gates-never-run-their-build](adr/SEC-gates-never-run-their-build.md)), and
   without one they only guard `main`. They run `nuc gate`, which runs the list `nuc` carries for
   the template release the README names: the rules `nuc.toml` turns on, in-process, and the checks
   its `[[check]]` tables declare, each a program with its arguments and no shell. The tables hold
   this project's own checks, the list carrying the template's, each under the label its line of
   the runner had
-  ([OPS-toolchain-checks-held-without-parity](adr/OPS-toolchain-checks-held-without-parity.md)). CI
+  ([OPS-toolchain-checks-held-as-tables](adr/OPS-toolchain-checks-held-as-tables.md)). CI
   runs `nuc gate --verbose --ci` in the one job `checks` of `checks.yml`, where a declared check
   counts by that step. That job installs `nuc` by `release/install-nuc.sh` from the `SHA256SUMS`
   and `VERSION` of one release committed under `release/gate/`. The Dev Container installs it by
@@ -754,7 +754,7 @@ golden path and the test pattern an agent copies from are named here.
   `tests/declared_steps.rs` holds that each declared check that runs cargo names no toolchain and
   that the step `nuc gate` of the job `checks` of `checks.yml`, which runs it, stays at the root on
   the pinned toolchain
-  ([OPS-toolchain-checks-held-without-parity](adr/OPS-toolchain-checks-held-without-parity.md));
+  ([OPS-toolchain-checks-held-as-tables](adr/OPS-toolchain-checks-held-as-tables.md));
   it reads the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.

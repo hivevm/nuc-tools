@@ -12,7 +12,7 @@ name: Checks
 # which ADR it holds.
 #
 # The gate is a released nuc, so the job installs it first, by the checksums under release/gate/
-# and not by this repository's Action (SEC-gates-run-a-released-nuc §3). It installs the pinned
+# and not by this repository's Action (SEC-gates-never-run-their-build §3). It installs the pinned
 # ShellCheck and cargo-llvm-cov by the scripts the Dev Container uses, and cargo-deny and
 # cargo-audit. The runner image ships rustup, which installs the toolchain rust-toolchain.toml
 # pins on the first cargo call.

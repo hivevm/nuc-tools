@@ -58,7 +58,7 @@ jobs:
         run: bash scripts/test-release.sh
       # The commands of the tables of nuc.toml whose program is cargo, each a step of its own in
       # their order, on macOS before its binary is built
-      # (OPS-toolchain-checks-held-without-parity §7):
+      # (OPS-toolchain-checks-held-as-tables §7):
       # no pull request waits for a macOS runner, so a release does. tests/macos_at_release.rs
       # holds the steps to the tables.
       - name: Format on macOS

@@ -44,7 +44,7 @@ first.
 
 - Touches: `src/sense/revision_due.rs`, `src/shell/sense.rs`, `tests/contract.rs`; or
   `src/branch/ready.rs` and `src/shell/branch.rs` for the second choice
-- ADRs: NUC-design-is-revised §4, API-sensors-ported-pass-take-ups, NUC-main-only-via-pr §5.
+- ADRs: NUC-design-is-revised §4, API-sensors-join-by-own-adrs, NUC-main-only-via-pr §5.
 - `CONTRIBUTING.md`, *Integration branches*, step 7.
 - Skill: `propose-adr` for the ADR.
 

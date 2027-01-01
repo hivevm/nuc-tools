@@ -1,6 +1,6 @@
 # API-citations-refuse-repeats-per-block: `traceability/citations` fails `Verifies:` markers on lines next to each other that name one identifier with one clause twice
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `traceability/citations` on a tree held to the list `nuc` carries, its reasons, and the cases of `tests/tables.cases` it moves

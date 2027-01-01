@@ -1,6 +1,6 @@
 # OPS-short-lines-sensor-dropped: No check names the lines a change adds that end before a word that would fit, since the sensor that named them prevented nothing
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor of the lines left short under `scripts/` and its self-test with its fixture table, and their tables `[[check]]` in `nuc.toml`

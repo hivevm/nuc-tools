@@ -1,6 +1,6 @@
 # API-applies-paths-stand-in-backticks: A rule `docs/adr-applies-paths`, off until a `nuc.toml` names it, fails a path that the *Applies to* of a proposed project ADR names outside backticks
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `docs/adr-applies-paths` in `src/rules/`, its reason, its `decides`, and its explain text, its entry in the rules `nuc` carries and in the list of rule keys beside the contract test, and its tests in `tests/check.rs`

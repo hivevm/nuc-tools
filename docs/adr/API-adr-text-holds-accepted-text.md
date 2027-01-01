@@ -1,6 +1,6 @@
 # API-adr-text-holds-accepted-text: A sensor of `nuc`'s own, `nuc sense adr-text`, reports each commit of a range that changes an accepted project ADR beyond its Status and Date lines, or adds a line that names another ADR by a status that moves, and fails under `--require`
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor `adr-text` of `nuc sense` in `src/sense/` and its part in `src/shell/sense.rs`, its arguments, its report, its `--require`, its `decides`, and its explain text, and its tests

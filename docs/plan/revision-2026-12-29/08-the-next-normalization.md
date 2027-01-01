@@ -7,25 +7,26 @@ Accepted ADRs change only by a successor or a normalization
 template's bash (port-template-bash) left these texts for the next normalization, each named in
 its hand-off or found by a design revision. Line numbers are those of `main` at 2095467c.
 
-- **SEC-gates-run-a-released-nuc**, *Enforcement*, line 176: `check-gates.sh` skips the pinned
-  hooks "through `.agents/lib/pin.sh`". Template release v0.18.0 deleted that library, and the
-  script reads `.githooks/nuc.blobs` itself (ad65cd21, *Could not confirm*).
+- **SEC-gates-run-a-released-nuc**, *Enforcement*, line 176 (now SEC-gates-never-run-their-build,
+  line 186): `check-gates.sh` skips the pinned hooks "through `.agents/lib/pin.sh`". Template
+  release v0.18.0 deleted that library, and the script reads `.githooks/nuc.blobs` itself
+  (ad65cd21, *Could not confirm*).
 - **API-pre-push-names-uncommitted-paths**, lines 47 and 50, and
   **API-blob-lists-written-and-pinned**, line 176: sentences of history that the ADR map of the
   take-up moved to `NUC-hooks-and-index-run-nuc` where the old ADR was meant, such as "carries
   NUC-hooks-and-index-run-nuc as of v0.13.3"; v0.13.3 carried the old ADR. The maintainer left
   them for the normalization on 2026-12-29.
-- Lines left short in the middle of a paragraph where the take-up split a line the longer
-  identifier pushed past the width (ticket 03): **SEC-gates-run-a-released-nuc** lines 32, 40,
-  64, 128, and 137; **API-blob-lists-written-and-pinned** line 14;
-  **API-hook-fixups-v0-14-2** line 38; **API-pre-push-names-uncommitted-paths** lines 48 and 57.
+- Lines left short in the middle of a paragraph where the take-up split a line the longer identifier
+  pushed past the width (ticket 03): **`SEC-gates-run-a-released-nuc`** lines 32, 40, 64, 128, and
+  137, now SEC-gates-never-run-their-build lines 33, 41, 74, 138, and 147;
+  **API-blob-lists-written-and-pinned** line 14; **API-hook-fixups-v0-14-2** line 38;
+  **API-pre-push-names-uncommitted-paths** lines 48 and 57.
 
-- **API-sensors-ported-settings-read-inside** (now API-sensors-ported-pass-take-ups): its title
-  repeats word for word the title of `API-sensors-ported-settings-through-gh`, the ADR it
-  superseded.
-  So its index row does not say what it adds: the two differences from the script its review named
-  (hand-off 557817ce, #296, *Unsure*). The design revision of port-template-bash took this entry
-  over.
+- **`API-sensors-ported-settings-read-inside`** (now `API-sensors-ported-pass-take-ups`, now
+  API-sensors-join-by-own-adrs): its title repeats word for word the title of
+  `API-sensors-ported-settings-through-gh`, the ADR it superseded. So its index row does not say
+  what it adds: the two differences from the script its review named (hand-off 557817ce, #296,
+  *Unsure*). The design revision of port-template-bash took this entry over.
 - **API-setup-close-names-side-effects** (now API-setup-close-removes-budget-list), line 21: its
   *Context* says "The plan is `docs/plan/port-template-bash/`.", a plan its design revision closed
   on 2026-12-30. The fix reads "The plan was …, closed by its design revision".
@@ -46,15 +47,17 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   `docs/plan/take-up-v0-19-0/spec.md`, which its design revision deleted on 2026-12-31. The fix
   reads "The plan was …, closed by its design revision".
 - **API-release-notes-sum-the-budget** sets aside the item *Standard output* of
-  API-sensors-ported-settings-read-inside (now API-sensors-ported-pass-take-ups) for one sensor, a
-  set-aside that DEV-own-clauses-change-by-supersession (proposed) says no later ADR makes. The
-  successor superseded that ADR on 2027-01-01 and restated the item. The normalization folds the
-  set-aside into the ADR in force that holds the item. The design revision of
-  take-up-findings-v0-19-0 added this entry.
+  `API-sensors-ported-settings-read-inside` (now `API-sensors-ported-pass-take-ups`, now
+  API-sensors-join-by-own-adrs) for one sensor, a set-aside that
+  DEV-own-clauses-change-by-supersession (proposed) says no later ADR makes. The successor
+  superseded that ADR on 2027-01-01 and restated the item. The normalization folds the set-aside
+  into the ADR in force that holds the item. The design revision of take-up-findings-v0-19-0 added
+  this entry.
 - **API-remap-lists-what-it-leaves** lines 128 and 430,
   **API-adr-refs-reads-qualified-homes** lines 70 and 170,
   **API-review-binding-passes-take-ups** lines 71 and 214,
-  **API-sensors-ported-pass-take-ups** lines 68 and 391, and
+  **API-sensors-ported-pass-take-ups** lines 68 and 391 (now API-sensors-join-by-own-adrs 68 and
+  437), and
   **API-upgrade-names-what-it-leaves** lines 187 and 854 (at 76c96d7d) name
   `docs/plan/take-up-findings-v0-19-0/spec.md`, which its design revision deleted on 2027-01-01.
   The fix reads "The plan was …, closed by its design revision".

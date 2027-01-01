@@ -432,7 +432,7 @@ mod tests {
         )
     }
 
-    // Verifies: API-citations-refuse-a-repeated-identifier
+    // Verifies: API-citations-refuse-repeats-per-block
     #[test]
     fn a_marker_that_names_one_identifier_twice_fails_once_per_identifier() {
         let text = format!(
@@ -555,8 +555,8 @@ mod tests {
 
     /// A marker reads one line: an identifier repeated on the comment line after a split marker
     /// fails as `split`, at the marker's line, and not as `repeated`
-    /// (API-citations-refuse-a-repeated-identifier §2).
-    // Verifies: API-citations-refuse-a-repeated-identifier
+    /// (API-citations-refuse-repeats-per-block §2).
+    // Verifies: API-citations-refuse-repeats-per-block
     #[test]
     fn a_repeat_on_the_line_after_a_split_marker_fails_as_split_alone() {
         let text = format!("# {}# G-1\n", mark("G-1,"));

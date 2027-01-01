@@ -4,7 +4,7 @@
 //! `gh_stand_in`, which `cargo test` builds on every platform, or the test compiles where the run
 //! built no examples.
 //! The fixture answers the two calls of Dependabot with both settings on.
-//! Verifies: API-sensors-ported-pass-take-ups, SEC-checks-and-gh-spawned-directly, G-12
+//! Verifies: API-sensors-join-by-own-adrs, SEC-checks-and-gh-spawned-directly, G-12
 
 use std::path::{Path, PathBuf};
 use std::process::Output;
@@ -743,4 +743,18 @@ fn a_contributing_guide_outside_the_repository_is_refused() {
         "{err}"
     );
     assert_eq!(calls(&fixture).len(), 1, "only the repository is asked");
+}
+
+/// `nuc explain` with the ADR of the Dependabot points lists the sensor.
+/// Verifies: API-repo-settings-reads-dependabot
+#[test]
+fn nuc_explain_lists_repo_settings_under_its_dependabot_adr() {
+    let fixture = repo("repo-settings-explain");
+    let output = fixture.nuc(&["explain", "API-repo-settings-reads-dependabot"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).lines().any(|line| line == "repo-settings"),
+        "{}",
+        stdout(&output)
+    );
 }

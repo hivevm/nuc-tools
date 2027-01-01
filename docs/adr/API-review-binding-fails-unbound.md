@@ -1,6 +1,6 @@
 # API-review-binding-fails-unbound: `nuc sense review-binding --require` exits 1 where no hand-off commit binds the review at the head, and its report keeps its bytes
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the option `--require` of `nuc sense review-binding`, in `src/sense/review_binding.rs` and in its part of `src/shell/sense.rs`, its exit, the sensor's explain text, and its tests

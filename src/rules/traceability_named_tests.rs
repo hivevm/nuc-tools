@@ -30,9 +30,10 @@ pub const RULE: Rule = Rule {
               ADR in that block. NUC- ADRs and ADRs of another status are not read. The rule \
               ships off: it runs only where the rules of nuc.toml name it, and no template \
               release names it (API-named-tests-exist-and-cite).",
-    // API-named-tests-exist-and-cite joins at its acceptance: every entry of a `decides` names an
-    // accepted ADR.
-    decides: &["NUC-decisions-cite-tests §3"],
+    decides: &[
+        "NUC-decisions-cite-tests §3",
+        "API-named-tests-exist-and-cite",
+    ],
     reads: &[Input::Adr, Input::TextFiles],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

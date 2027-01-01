@@ -29,8 +29,7 @@ pub const RULE: Rule = Rule {
               time it stands. An accepted ADR is not read. The rule ships off: it runs only where \
               the rules of nuc.toml name it, and no template release names it \
               (API-applies-paths-stand-in-backticks).",
-    // The ADR joins once it is accepted: an entry of `decides` names an accepted ADR.
-    decides: &[],
+    decides: &["API-applies-paths-stand-in-backticks"],
     reads: &[Input::Adr, Input::Tracked],
     since: EARLIEST,
     check: |inputs| check(inputs).into(),

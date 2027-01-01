@@ -31,7 +31,10 @@ pub const SENSOR: Sensor = Sensor {
                   SHA, `--version-comment` fails a SHA without a comment `# v<version>` on its \
                   line, and `--dependabot` fails a `.github/dependabot.yml` without a \
                   `github-actions` entry.",
-    decides: &["SEC-action-shas-declared-in-toml"],
+    decides: &[
+        "SEC-action-shas-declared-in-toml",
+        "API-action-refs-forms-and-owners",
+    ],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

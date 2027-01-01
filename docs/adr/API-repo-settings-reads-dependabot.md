@@ -1,6 +1,6 @@
 # API-repo-settings-reads-dependabot: `nuc sense repo-settings` reports Dependabot alerts and Dependabot security updates as two points, each expected on, after the three points of the script
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the two points of the Dependabot settings in the report of `nuc sense repo-settings`, the two calls of `gh` that read them, in `src/sense/repo_settings.rs` and in its part of `src/shell/sense.rs`, the sensor's explain text, its tests and the stand-in `gh` of its contract tests, and the list under *Repository settings* of `CONTRIBUTING.md`

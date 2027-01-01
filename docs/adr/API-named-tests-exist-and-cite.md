@@ -1,6 +1,6 @@
 # API-named-tests-exist-and-cite: A rule `traceability/named-tests`, off until a `nuc.toml` names it, fails a test that an accepted project ADR's *Enforcement* names where no file defines it, the file the text names does not, or a Rust test of that name lacks the ADR's marker
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `traceability/named-tests` in `src/rules/`, its three reasons, its `decides`, and its explain text, its entry in the rules `nuc` carries and in the list of rule keys beside the contract test, the reading of the markers in `src/traceability.rs` that it shares, and its tests in `tests/check.rs`

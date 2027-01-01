@@ -1,6 +1,6 @@
 # API-action-refs-forms-and-owners: `nuc sense action-refs` takes five options of `nuc`'s own, each opt-in: the workflows a form holds for, an allowlist of owners, a first party on a major tag, the version comment of a SHA, and the Dependabot entry under `--require sha`
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the options `--files`, `--owners`, `--first-party`, `--version-comment`, and `--dependabot` of `nuc sense action-refs`, in `src/sense/action_refs.rs` and in its part of `src/shell/sense.rs`, what each adds to the failed list, the usage errors of their combinations, the sensor's explain text, and their tests

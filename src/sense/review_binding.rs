@@ -45,6 +45,7 @@ pub const SENSOR: Sensor = Sensor {
         "NUC-decisions-are-proposed-then-accepted §4",
         "OPS-template-corrects-in-place §1",
         "API-review-binding-passes-take-ups",
+        "API-review-binding-fails-unbound",
         "NUC-main-only-via-pr §5",
         "NUC-main-only-via-pr §8",
     ],
@@ -73,7 +74,7 @@ pub struct Args<'a> {
 
 /// The arguments as the bash reads them, the base and the head, after an optional `--require` of
 /// `nuc`'s own, which stands first (API-review-binding-fails-unbound §1); none where `nuc sense`
-/// refuses them: `--root` wherever it stands (API-sensors-ported-pass-take-ups), and what
+/// refuses them: `--root` wherever it stands (API-sensors-join-by-own-adrs), and what
 /// [`super::positional`] refuses, one rule for every sensor that takes a base and a head, among
 /// them `--hand-off`, which the bash refuses as an argument it does not read, and `--require`
 /// after the base.

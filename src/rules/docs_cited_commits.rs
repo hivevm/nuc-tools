@@ -31,8 +31,7 @@ pub const RULE: Rule = Rule {
               outside docs/, and a file that is no Markdown are not read. The rule ships off: it \
               runs only where the rules of nuc.toml name it, and no template release names it \
               (API-cited-commits-reachable).",
-    // The ADR joins once it is accepted: an entry of `decides` names an accepted ADR.
-    decides: &[],
+    decides: &["API-cited-commits-reachable"],
     reads: &[Input::CitedCommits],
     since: EARLIEST,
     check,

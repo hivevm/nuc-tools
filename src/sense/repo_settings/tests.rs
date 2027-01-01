@@ -1,4 +1,4 @@
-//! Verifies: API-sensors-ported-pass-take-ups
+//! Verifies: API-sensors-join-by-own-adrs
 
 use super::*;
 

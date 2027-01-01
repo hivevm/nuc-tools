@@ -1,6 +1,6 @@
 //! `nuc check` and `nuc explain` end to end, on fixture repositories, the golden path.
 //! Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
-//! Verifies: OPS-toolchain-checks-held-without-parity
+//! Verifies: OPS-toolchain-checks-held-as-tables
 //!
 //! The golden path of the project: a fixture built through git, `nuc` run as a process on it, its
 //! exit code and output asserted. A run that could not decide exits 2 and names its cause on the
@@ -2009,7 +2009,7 @@ fn adr_applies_paths_fails_a_bare_path_of_a_proposed_adr() {
 
 /// `docs/adr-applies-paths` ships off: on the same tree, a `nuc.toml` that does not name it gives
 /// no finding of it, and `nuc explain` prints its text, which says so and names its ADR. Its
-/// `decides` names the ADR once it is accepted.
+/// `decides` names the ADR, so `nuc explain` with the ADR lists the rule and its key.
 /// Verifies: API-applies-paths-stand-in-backticks
 #[test]
 fn adr_applies_paths_reports_nothing_where_nuc_toml_does_not_name_it() {
@@ -2026,6 +2026,13 @@ fn adr_applies_paths_reports_nothing_where_nuc_toml_does_not_name_it() {
         "{text}"
     );
     assert!(text.contains("ships off"), "{text}");
+    let output = fixture.nuc(&["explain", "API-applies-paths-stand-in-backticks"]);
+    assert_eq!(
+        stdout(&output),
+        "docs/adr-applies-paths [docs/adr-applies-paths:bare]\n",
+        "{}",
+        stderr(&output)
+    );
 }
 
 /// The full id of the revision in the fixture.
@@ -2290,8 +2297,8 @@ fn git_calls_of_check(fixture: &Fixture) -> String {
 
 /// `docs/cited-commits` ships off: on the same tree, a `nuc.toml` that does not name it gives no
 /// finding of it and asks git nothing for it, and `nuc explain` prints its text, which says so and
-/// names its ADR. Its `decides` names the ADR once it is accepted. A repository without documents
-/// passes where it is on.
+/// names its ADR. Its `decides` names the ADR, so `nuc explain` with the ADR lists the rule and its
+/// keys. A repository without documents passes where it is on.
 /// Verifies: API-cited-commits-reachable
 #[test]
 fn cited_commits_reports_nothing_where_nuc_toml_does_not_name_it() {
@@ -2318,6 +2325,13 @@ fn cited_commits_reports_nothing_where_nuc_toml_does_not_name_it() {
     assert!(text.contains("API-cited-commits-reachable"), "{text}");
     assert!(text.contains("ships off"), "{text}");
     assert!(text.contains("shallow"), "{text}");
+    let output = fixture.nuc(&["explain", "API-cited-commits-reachable"]);
+    assert_eq!(
+        stdout(&output),
+        "docs/cited-commits [docs/cited-commits:unreachable] [docs/cited-commits:shallow]\n",
+        "{}",
+        stderr(&output)
+    );
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/cited-commits\"]\n";
     let empty = Fixture::project("cited-commits-empty", config, README);
     let output = empty.nuc(&["check"]);
@@ -2562,6 +2576,7 @@ fn named_tests_fails_a_test_undefined_elsewhere_or_unmarked() {
 
 /// `traceability/named-tests` ships off: on the same tree, a `nuc.toml` that does not name it
 /// gives no finding of it, and `nuc explain` prints its text, which says so and names its ADR.
+/// `nuc explain` with the ADR lists the rule and its keys.
 /// Verifies: API-named-tests-exist-and-cite
 #[test]
 fn named_tests_reports_nothing_where_nuc_toml_does_not_name_it() {
@@ -2575,6 +2590,14 @@ fn named_tests_reports_nothing_where_nuc_toml_does_not_name_it() {
     assert!(text.starts_with("traceability/named-tests: "), "{text}");
     assert!(text.contains("API-named-tests-exist-and-cite"), "{text}");
     assert!(text.contains("ships off"), "{text}");
+    let output = fixture.nuc(&["explain", "API-named-tests-exist-and-cite"]);
+    assert_eq!(
+        stdout(&output),
+        "traceability/named-tests [traceability/named-tests:undefined] \
+         [traceability/named-tests:elsewhere] [traceability/named-tests:unmarked]\n",
+        "{}",
+        stderr(&output)
+    );
 }
 
 /// `docs/adr-refs` passes a mention of a `NUC-` ADR moved whole, with or without a clause, in a

@@ -158,7 +158,7 @@ fn the_arguments_read_as_the_bash_reads_them() {
     // `--hand-off` is an argument the bash does not read.
     assert_eq!(parse(&["--hand-off", "h.md", "main", "work"]), None);
     assert_eq!(parse(&["--hand-off"]), None);
-    // `--root` anywhere, as API-sensors-ported-pass-take-ups refuses it.
+    // `--root` anywhere, as API-sensors-join-by-own-adrs refuses it.
     assert_eq!(parse(&["--root"]), None);
     assert_eq!(parse(&["main", "work", "--root"]), None);
     // A third positional argument is refused.
@@ -319,7 +319,7 @@ fn a_commit_mixing_adr_text_with_other_paths_is_listed_under_its_own_headline() 
 /// The template's correction of its own accepted ADRs with their lines of the budget mixes
 /// nothing; each condition that fails leaves the commit listed. On a project's tree, the same
 /// commit changes the base alone, a take-up, and mixes nothing either.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_correction_of_the_template_s_adrs_with_their_budget_lines_is_not_listed() {
     const ADR: &str = "docs/adr/NUC-a.md";
@@ -610,7 +610,7 @@ fn mixed_listed(fake: &mut Fake) -> bool {
 /// The template's removal of an accepted `NUC-` ADR with its line of the budget is a correction,
 /// alone or beside the correction of a kept `NUC-` ADR, and mixes nothing: its report is the one of
 /// a branch without the commit.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn the_template_s_removal_of_an_accepted_nuc_adr_with_its_budget_line_is_not_listed() {
     assert_eq!(
@@ -638,7 +638,7 @@ fn the_template_s_removal_of_an_accepted_nuc_adr_with_its_budget_line_is_not_lis
 /// A removal that is no correction stays listed, as before: each condition that fails leaves the
 /// commit listed. On a project's tree, the removal changes the base alone, a take-up, and is not
 /// listed.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_removal_that_is_no_correction_is_listed() {
     const GONE: &str = "docs/adr/NUC-r.md";
@@ -715,7 +715,7 @@ fn a_removal_that_is_no_correction_is_listed() {
 /// Of two mixed commits, the one a removal that passes leaves the list: `<n>` falls by one, and
 /// the first headline's `<k>` keeps its value, since a mixed commit is still listed. Where the
 /// removal is the last, the headline of the mixed commits goes and `<k>` falls with it.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_passed_removal_lowers_the_count_of_mixed_commits_and_keeps_the_findings_below() {
     let mut fake = removal();
@@ -787,7 +787,7 @@ fn own_adr_with_code(message: &str) -> Fake {
 /// nothing: its report is the one of a branch without the commit. On the template's tree, the
 /// same commit is listed, since clauses 1 to 3 do not pass it; so is one that changes an own ADR
 /// beside the base.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_take_up_that_changes_only_the_base_is_not_listed() {
     assert_eq!(
@@ -812,7 +812,7 @@ fn a_take_up_that_changes_only_the_base_is_not_listed() {
 
 /// A commit that carries the line `ADR map:` alone in its message mixes nothing, whatever ADRs it
 /// changes; without that line, or with the line in another form, it is listed as before.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_commit_whose_message_holds_the_line_adr_map_is_not_listed() {
     let listed = format!(
@@ -851,7 +851,7 @@ fn a_commit_whose_message_holds_the_line_adr_map_is_not_listed() {
 }
 
 /// The message is read only of a commit that would be listed as mixed.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn the_message_is_read_only_of_a_commit_that_would_be_listed() {
     let mut fake = removal();
@@ -872,7 +872,7 @@ fn the_message_is_read_only_of_a_commit_that_would_be_listed() {
 
 /// Of two mixed commits, the one a take-up leaves the list: `<n>` falls by one, and the first
 /// headline's `<k>` keeps its value, since a mixed commit is still listed.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_passed_take_up_lowers_the_count_of_mixed_commits() {
     let mut fake = take_up();

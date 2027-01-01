@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Self-test of .github/scripts/check-gates.sh.
-# Verifies: SEC-gates-run-a-released-nuc
+# Verifies: SEC-gates-never-run-their-build
 #
 # Each case builds a fixture under a temporary directory — a script, a hook, and a checks.yml
 # that run the bash checks and the tests of the build — runs the check against it, and asserts the
@@ -184,7 +184,7 @@ d="$(gates build-script-read)"
 printf '#!/usr/bin/env bash\ncargo test --locked\ncargo run -- check\n' > "$d/scripts/build.sh"
 expect fail "a script that tests the build is read as every script" "$d" "scripts/build.sh:3: 'cargo run'"
 
-# The hooks on a released nuc (SEC-gates-run-a-released-nuc §2, §3).
+# The hooks on a released nuc (SEC-gates-never-run-their-build §2, §3).
 zero="$(printf '0%.0s' {1..40})"
 d="$(gates pinned-hook)"
 echo 'nuc hook pre-push "$@"' >> "$d/.githooks/pre-push"

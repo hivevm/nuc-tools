@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Gates check for this repository (SEC-gates-run-a-released-nuc).
+# Gates check for this repository (SEC-gates-never-run-their-build).
 #
 # This repository builds the tool that derived projects run as their gates; its own gates never
 # run the 'nuc' built from the change they judge. The hooks and CI run 'nuc gate' of a released

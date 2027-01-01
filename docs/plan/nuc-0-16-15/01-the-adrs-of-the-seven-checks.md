@@ -9,8 +9,9 @@ there. Each is
 reviewed, so that its ticket can implement it before the acceptance
 (NUC-decisions-are-proposed-then-accepted §4).
 
-- **The successor of API-sensors-ported-pass-take-ups** restates it whole, with `Supersedes:`
-  (DEV-own-clauses-change-by-supersession). It changes only these parts:
+- **The successor of API-sensors-ported-pass-take-ups** (now API-sensors-join-by-own-adrs)
+  restates it whole, with `Supersedes:` (DEV-own-clauses-change-by-supersession). It changes only
+  these parts:
   - a sensor of `nuc`'s own, and an option of `nuc`'s own on a ported sensor, join by an ADR that
     names it in `Extends:`;
   - the report of `repo-settings` carries the points its new ADR adds, after the script's;
@@ -39,15 +40,16 @@ one decision, and the human reviews them as one set. The review reads them claus
 - [ ] Given the eight drafts, when `nuc gate` runs from the repository root, then it passes.
 - [ ] Given each draft, when the human reads it, then it names its check of #332, its
       alternatives, and the test its *Enforcement* asks.
-- [ ] Given the successor, when it is compared with API-sensors-ported-pass-take-ups, then it
-      differs only in the three parts above.
+- [ ] Given the successor, API-sensors-join-by-own-adrs, when it is compared with
+      `API-sensors-ported-pass-take-ups`, then it differs only in the three parts above.
 - [ ] Given `nuc sense plain-rules --require` on the drafts, when it runs, then it passes.
 
 ## Read first
 
 - Touches: `docs/adr/`, `docs/adr/README.md`
 - `.agents/skills/propose-adr/SKILL.md`; API-clause-citations-name-held-clauses as the prior art of
-  a rule off by default; API-sensors-ported-pass-take-ups whole.
+  a rule off by default; API-sensors-ported-pass-take-ups (now API-sensors-join-by-own-adrs)
+  whole.
 - The scripts each check ports, read by `env -u GH_TOKEN -u GITHUB_TOKEN /usr/bin/gh api`, as #332
   names them.
 - The spec's *Implementation decisions*.

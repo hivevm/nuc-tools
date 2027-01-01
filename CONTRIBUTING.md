@@ -300,7 +300,7 @@ tables of this project declare its own checks, ShellCheck on the library under `
 by `Own ShellCheck` among them. The Dev Container installs `nuc` by its Feature. CI installs it
 by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` committed under `release/gate/`,
 not by this repository's Action, whose SHA pin would move to a source commit
-([SEC-gates-run-a-released-nuc](docs/adr/SEC-gates-run-a-released-nuc.md)).
+([SEC-gates-never-run-their-build](docs/adr/SEC-gates-never-run-their-build.md)).
 Outside the Dev Container, install a release from the
 [releases](https://github.com/hivevm/nuc-tools/releases), never a build of this tree. A hook runs
 the `nuc` that comes first on the `PATH`.
@@ -495,7 +495,7 @@ for the settings of its own host:
   check runs of the **Parity and platforms** workflow: `portability (ubuntu-24.04-arm)` and
   `portability (windows-latest)`, which no check compares with its matrices. macOS is no
   required check: it runs in the build of a release and of its test
-  ([OPS-toolchain-checks-held-without-parity](docs/adr/OPS-toolchain-checks-held-without-parity.md));
+  ([OPS-toolchain-checks-held-as-tables](docs/adr/OPS-toolchain-checks-held-as-tables.md));
   requires
   a branch up to date
   with `main` before it merges, so that the checks see what the merge produces, such as two ADRs

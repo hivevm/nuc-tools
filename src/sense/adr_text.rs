@@ -35,11 +35,10 @@ pub const SENSOR: Sensor = Sensor {
               past tense, an ADR in general, and the ADR's own status aside. A commit whose \
               message holds a line `ADR map:` alone, a normalization or a take-up, passes. With \
               `--require`, it fails on any finding.",
-    // API-adr-text-holds-accepted-text joins these once it is accepted: an entry names an
-    // accepted ADR alone.
     decides: &[
         "NUC-decisions-are-proposed-then-accepted §5",
         "NUC-decisions-are-proposed-then-accepted §6",
+        "API-adr-text-holds-accepted-text",
     ],
     since: crate::rules::EARLIEST,
     changes: &[],
