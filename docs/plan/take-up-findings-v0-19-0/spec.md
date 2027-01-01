@@ -11,15 +11,23 @@ The maintainer decided these on 2027-01-01. Ticket 01 drafts the ADRs that decis
 2. **The commits of a take-up (hivevm/nuc#215).** The rule that a commit of ADR text changes
    nothing outside `docs/adr/` does not bind a take-up. That rule is the first bullet of
    NUC-decisions-are-proposed-then-accepted §4.
-   - Section 7 of the `normalize` skill says so in one sentence, in template release v0.20.0.
+   - The exemption lives in this repository's successor of the review-binding ADR, and `nuc`
+     enforces it. No `NUC-` ADR changes for it.
    - `nuc sense review-binding` passes a commit that carries an `ADR map:` line. It also passes a
      commit whose changed ADR texts are all files of the base. This is nuc 0.16.14.
+   - Section 7 of the `normalize` skill, in v0.20.0, only describes what `nuc` does and points to
+     that successor. A skill states no rule (NUC-procedures-are-skills §3).
 3. **A new `nuc` in the running container (hivevm/nuc#225).** Section 7 of the `normalize` skill
    and the notes name one way, a rebuild of the Dev Container. A hand-off note for the next
    session comes before it. No new command of `nuc` is due.
-4. **The versions.** The template's next release is v0.20.0, a minor, cut after nuc 0.16.14. Its
-   notes point to 0.16.14. nuc keeps its floor at v0.16.0, so it stays 0.16.x
-   (OPS-nuc-minor-names-its-floor).
+4. **The versions and the order.** The template's next release is v0.20.0, a minor. nuc keeps its
+   floor at v0.16.0, so it stays 0.16.x (OPS-nuc-minor-names-its-floor). The order is:
+   - the cut of v0.20.0 lands on the template's `main` first;
+   - nuc 0.16.14 then carries the knowledge of v0.20.0, and is released;
+   - the template's `minimum` rises to 0.16.14, and the maintainer tags v0.20.0. Its notes point
+     to 0.16.14.
+
+   No nuc 0.16.15 is due. The take-up here and the template pin name 0.16.14.
 5. **A map line without a home (hivevm/nuc#219).** `nuc remap` treats a map line whose new
    identifier has no file in the tree like `-`, in every file. It moves nothing, lists the
    citation as left, and exits 2. The notes of v0.20.0 name the form a project writes by hand.
@@ -33,6 +41,8 @@ The maintainer decided these on 2027-01-01. Ticket 01 drafts the ADRs that decis
      files that names a path the release deletes. A move is a deletion here. The accepted ADRs
      are listed apart.
    - hivevm/nuc#214 gets a key of its own, such as `upgrade/file:unlinted`.
+   - The stale comment above the dropped tables, the second part of hivevm/nuc#214, is hand work.
+     The answer on the issue and the notes of v0.20.0 name it. No code changes for it.
 9. **The rest.**
    - The note on hivevm/nuc#211 becomes a closing line of `nuc remap`, such as `moved N citations
      in M files` or `nothing to move`.
@@ -109,7 +119,7 @@ rebuild of the container. The template no longer ships the findings of #204, #21
 
 - G-4: `nuc upgrade` lists each judgment a take-up of v0.20.0 needs, the paths and the pin among
   them.
-- G-14: when the template cuts v0.20.0, a release of `nuc` follows that knows it, as for v0.19.0.
+- G-14: when the template cuts v0.20.0, nuc 0.16.14 already knows it.
 - G-15: a twin of a derived project on v0.19.0 passes `nuc gate` after the listed judgments, and
   the notes name no step beyond them but the rebuild.
 - G-17: each finding of this spec gets its plan on its issue before v0.20.0 is cut.
@@ -185,8 +195,9 @@ rebuild of the container. The template no longer ships the findings of #204, #21
     listed apart and says that the ADR changes only by a successor. The base, the hooks the blob
     list pins, and the files the plan deletes are not read.
   - The new keys join the key list beside the contract test, and `nuc explain` explains them.
-- **The known releases.** v0.20.0 joins them in a patch after its tag, 0.16.15, as 0.16.11 did for
-  v0.19.0. Its list stays v0.17.0's unless the cut changed a check, which ticket 11 verifies.
+- **The known releases.** v0.20.0 joins them in 0.16.14, read from the template's `main` after the
+  cut and before the tag. Its list stays v0.17.0's unless the cut changed a check, which ticket 09
+  verifies.
 - **Template release v0.20.0**, cut by pull requests against hivevm/nuc that the maintainer merges
   and tags (OPS-nuc-tools-governs-the-template, OPS-template-cuts-its-releases).
   - The skill `propose-adr` says when an ADR whose list its review completes is accepted (#204). It
@@ -195,21 +206,23 @@ rebuild of the container. The template no longer ships the findings of #204, #21
   - NUC-template-learns-from-projects names OPS-template-findings-get-answered as the home of its
     removed clause. That is the template's correction in place (OPS-template-corrects-in-place), in
     a commit of ADRs only, with its lines of the budget list (#220).
-  - Section 7 of the `normalize` skill carries the sentence of decision 2, the rebuild of decision
-    3, and `nuc remap` for the move of step 5.
+  - Section 7 of the `normalize` skill describes the pass of decision 2 and points to its ADR. It
+    names the rebuild of decision 3, and `nuc remap` for the move of step 5.
   - `CONTRIBUTING.md` loses the step of the template's own correction (#218). This repository's
     `CONTRIBUTING.md` takes it at the take-up.
-  - `nuc.toml` names `minimum = "0.16.14"`, and the Dev Container locks the Feature at 0.16.14.
+  - After the release of 0.16.14, a template pin pull request sets `minimum = "0.16.14"` in
+    `nuc.toml` and locks the Feature at 0.16.14.
   - The notes name the Action pin in the step that updates `nuc`, and the form
-    `OPS-<slug> §n of hivevm/nuc-tools` for a citation by hand. They carry the corrected map of
+    `OPS-<slug> §n of hivevm/nuc-tools` for a citation by hand. They name the stale comment of
+    hivevm/nuc#214 as hand work. They carry the corrected map of
     v0.19.0 for a project that takes up both: the home of #220 and the marked *Latitude* of #216.
   - The maintainer is asked before the cut whether the pace resumes
     (OPS-template-pace-suspended-until-asked §3).
-- **The take-up here.** After 0.16.15 is pinned, this repository takes up v0.20.0 by section 7 of
-  the `normalize` skill. A template pin pull request then raises the template's `minimum` to
-  0.16.15.
-- **Branch and merges.** The plan lands through its own pull request first. Tickets 02 to 07
-  gather one at a time on `feat/nuc-0-16-14`, one pull request, which the maintainer merges.
+- **The take-up here.** After the tag, this repository takes up v0.20.0 by section 7 of the
+  `normalize` skill, on nuc 0.16.14, which it pins since the release chain.
+- **Branch and merges.** The plan lands through its own pull request first. Tickets 02 to 07 and
+  09 gather one at a time on `feat/nuc-0-16-14`, one pull request, which the maintainer merges.
+  Ticket 08 opens the cut against hivevm/nuc in between. Tickets 10 to 12 follow in their order.
 
 ## Testing decisions
 
@@ -235,8 +248,7 @@ rebuild of the container. The template no longer ships the findings of #204, #21
   candidate (decision 1).
 - A command of `nuc` that installs itself into the running container (decision 3).
 - A gate check on the Action pin (decision 7).
-- The stale comment above the dropped tables of hivevm/nuc#214. See the open question of ticket
-  01.
+- Code for the stale comment above the dropped tables of hivevm/nuc#214, hand work by decision 8.
 - Writing a qualified citation by `nuc remap`, where the map names a home outside the tree. The
   hand writes it (decision 5).
 - The row of OPS-nuc-tools-governs-the-template that names the superseded home of the reading

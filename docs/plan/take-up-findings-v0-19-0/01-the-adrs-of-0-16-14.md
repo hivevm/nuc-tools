@@ -22,8 +22,9 @@ alternatives, the options the spec's decisions weighed among them:
   another repository than hivevm/nuc-tools qualifies too. It names which cases of the copied
   tables move, if any.
 - **`nuc sense review-binding`** (working title `API-review-binding-passes-take-ups`). It decides
-  the two passes of the spec's decision 2. It names what a commit of a normalization or of an
-  acceptance that carries `ADR map:` then passes too.
+  the two passes of the spec's decision 2. It holds the exemption itself: the rule on commits of
+  ADR text apart does not bind a take-up, and `nuc` enforces that. It names what a commit of a
+  normalization or of an acceptance that carries `ADR map:` then passes too.
 - **`nuc upgrade`** (working title `API-upgrade-names-what-it-leaves`). It decides:
   - the command the `both` judgment names. One candidate is
     `git merge-file -p --object-id HEAD:<path> refs/template/<old>:<path>
@@ -33,10 +34,6 @@ alternatives, the options the spec's decisions weighed among them:
   - the reason for a kept library that a dropped table linted;
   - the rule for a line that names a deleted path. It names how a path is matched and which files
     are read. It words the judgment on an accepted ADR.
-
-Open question for the human: hivevm/nuc#214 also asks that `nuc upgrade` replace or list the
-template's comment above the dropped tables. The spec leaves it out. The recommendation is to
-answer it on the issue as handwork the notes name.
 
 ## Acceptance criteria
 

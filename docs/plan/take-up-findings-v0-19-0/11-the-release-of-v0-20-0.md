@@ -6,8 +6,11 @@ The release pull request against hivevm/nuc and the notes of v0.20.0, by the ste
 template release* in this repository's `CONTRIBUTING.md`. The maintainer merges the pull request
 and tags its merge commit (OPS-template-cuts-its-releases §1).
 
-- **The release pull request.** It moves the `Template release` line to v0.20.0. It raises
-  `minimum` in `nuc.toml` and the nuc Feature in the Dev Container lock to 0.16.14.
+- **The template pin.** Once nuc 0.16.14 is out, a pull request raises `minimum` in `nuc.toml`
+  and the nuc Feature in the Dev Container lock to 0.16.14, as #212 and #223 of hivevm/nuc did.
+- **The release pull request.** It moves the `Template release` line to v0.20.0. Where the
+  template changed a check after the cut of ticket 08, 0.16.14 places v0.20.0 wrongly, and the
+  session stops and asks the human.
 - **The pace.** Before the cut, the session asks the maintainer whether the pace of releases
   resumes, and the notes record the answer (OPS-template-pace-suspended-until-asked §3).
 - **The notes.** From `nuc sense release-notes` and what changed. They carry:
@@ -46,7 +49,7 @@ and tags its merge commit (OPS-template-cuts-its-releases §1).
 
 ## Blocked by
 
-- docs/plan/take-up-findings-v0-19-0/09-the-cut-of-v0-20-0.md
+- docs/plan/take-up-findings-v0-19-0/10-release-0-16-14.md
 
 ## Mode
 
