@@ -531,6 +531,8 @@ mod tests {
                 "\"shellcheck\", \"lib/b.sh\", \"lib/c.sh\", \"lib/d.sh\""
             ),
         );
+        // A run of no form this reading takes names no file.
+        let have = format!("{have}\n[[check]]\nlabel = \"Odd\"\nrun = \"shellcheck lib/e.sh\"\n");
         let left = format!("{HEAD}{}", table("Own", "\"shellcheck\", \"lib/b.sh\""));
         let kept: BTreeSet<String> = ["lib/a.sh", "lib/b.sh", "lib/c.sh", "lib/e.sh", "lib/d.sh"]
             .map(str::to_owned)
