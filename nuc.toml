@@ -1,24 +1,25 @@
 # The nuc the git hooks hand their work to (NUC-hooks-and-index-run-nuc §3): the minimum release,
 # at least the one the shims under .githooks/ come from, and the rules it runs: every hook/ rule of
 # it, none of which a project removes, and each rule of the list nuc carries for the template
-# release. The minimum is 0.16.13, the release the shims come from (OPS-nuc-minor-names-its-floor),
+# release. The minimum is 0.16.14, the release the shims come from (OPS-nuc-minor-names-its-floor),
 # which takes the identity from the caller's configuration (SEC-branch-driver-and-identity), moves
 # only nuc's own citations, each with a clause, to the successor the tree holds
-# (API-citations-name-the-clause-home), and in the accepted ADRs under docs/adr/ too
-# (API-remap-lists-what-it-leaves), places a tree of
-# template release v0.19.0 at v0.19.0 (API-floor-at-v0-16-0), reads no path of the plan or the
-# backlog as a test's (API-tests-kept-skips-the-plan), reports the repository settings
-# through gh (API-sensors-ported-pass-take-ups), does the template setup's two scripted acts
-# and removes the budget list after the cut (API-setup-close-removes-budget-list), deletes that list
-# and drops the unchanged template tables at a take-up
-# (API-upgrade-names-what-it-leaves), passes a mention of an ADR moved whole
-# (API-adr-refs-reads-qualified-homes), passes the template's removal of a NUC- ADR in
-# review-binding (API-review-binding-passes-take-ups), reads no field of a superseded or
-# rejected ADR (API-inactive-adr-fields-unread), writes no list through a link that stands beside
-# it, and reports no budget finding on a derived tree (API-budget-silent-on-derived-trees).
+# (API-citations-name-the-clause-home), moves a citation in the accepted ADRs under docs/adr/ and
+# leaves and lists one whose home the tree lacks (API-remap-lists-what-it-leaves), places a tree
+# of template release v0.20.0 at v0.20.0 (API-floor-at-v0-16-0), reads no path of the plan or the
+# backlog as a test's (API-tests-kept-skips-the-plan), reports the repository settings through gh
+# and passes a take-up in review-binding (API-sensors-ported-pass-take-ups,
+# API-review-binding-passes-take-ups), does the template setup's two scripted acts and removes the
+# budget list after the cut (API-setup-close-removes-budget-list), deletes that list, drops the
+# unchanged template tables, and names what it leaves at a take-up
+# (API-upgrade-names-what-it-leaves), passes a mention of an ADR moved whole and a reference
+# qualified of hivevm/nuc-tools (API-adr-refs-reads-qualified-homes), reads no field of a
+# superseded or rejected ADR (API-inactive-adr-fields-unread), writes no list through a link that
+# stands beside it, and reports no budget finding on a derived tree
+# (API-budget-silent-on-derived-trees).
 # checks/declared, the project's own, holds each declared check to the step nuc gate --ci of
 # .github/workflows/checks.yml (SEC-checks-and-gh-spawned-directly §8).
-minimum = "0.16.13"
+minimum = "0.16.14"
 rules = [
   "boundary/core",
   "budget/list",
