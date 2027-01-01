@@ -51,8 +51,8 @@ ADR's *Enforcement* names that is undefined, defined elsewhere, or unmarked.
    - The rule runs only where the `rules` array of `nuc.toml` names it.
    - No template release names it, so it ships off (Q-6).
    - The rule decides from `nuc` 0.16.15 on. Its `since` is the earliest release `nuc` decides.
-2. **The ADRs read.** The rule reads the section `## Enforcement` of each project ADR whose status
-   line holds 🟢, up to the next heading of its level.
+2. **The ADRs read.** The rule reads each project ADR whose status line holds 🟢. It reads the
+   text from its heading `## Enforcement` to the end of the file, as both scripts read it.
    - It reads no `NUC-` ADR, whose tests are `nuc`'s.
    - It reads no ADR of another status, since a proposed ADR may name a test still to come.
 3. **A named test.** A named test is the text of a code span that is lower-case words joined by
@@ -72,7 +72,7 @@ ADR's *Enforcement* names that is undefined, defined elsewhere, or unmarked.
    - A file is named by a path where its path equals the path or ends in `/` and the path. A path
      that ends in `/` names each file below it.
 5. **A definition.** A file defines a name where a line of it starts, after blanks, with the name
-   and then `(`, `:`, or `<`.
+   and then, after optional blanks, `(`, `:`, or `<`.
    - Before the name, the line may hold `pub` or `pub(<word>)`, each followed by blanks.
    - After that, it may hold `async`, `const`, or `unsafe`, and then `fn`, each followed by
      blanks.
@@ -99,7 +99,8 @@ ADR's *Enforcement* names that is undefined, defined elsewhere, or unmarked.
    names the test. A finding of `unmarked` stands at the line of the function, and its message
    names the ADR.
 9. **The cases.** The rule takes every case of the two fixture tables of mbrigl/opamp-fleet, as
-   they stood on 2027-01-01. Each case reads one tree, so each carries over.
+   they stood on 2027-01-01. Each case reads one tree, so each carries over. The finding of a case
+   of `unmarked` stands at the test's line, as item 8 decides, not at the ADR's.
 10. **The copies.** A tree of no release names the rule, so no case of the copied tables or of the
     contract fixtures moves. `tests/tables.cases` gains no line. A tree of v0.16.0 or later whose
     `nuc.toml` does not name the rule gets the output of `nuc check` byte for byte as before.

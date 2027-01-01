@@ -75,8 +75,8 @@ unless it is given.
 6. **The outcome.** Each reference or file outside the form adds one line to the failed list. The
    list stands on the standard error, as today.
    - Each line names the file, the line, and the reference, and says which option it breaks.
-   - The headline of the report and its counts keep their bytes. The wording of a new line is
-     `nuc`'s.
+   - The headlines keep their wording. Their counts count the workflows `--files` leaves and the
+     lines the options add. The wording of a new line is `nuc`'s.
 7. **Usage errors.** `nuc sense action-refs` exits 2 as a usage error, where:
    - an option that needs a `--require` is given without it, or with the other form;
    - `--owners`, `--first-party`, `--version-comment`, or `--dependabot` is given twice;

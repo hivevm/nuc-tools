@@ -18,9 +18,9 @@ bare again. The issue names the case a blind spot of `nuc` for every project.
 
 The project's script reads each ADR that a range of commits adds or changes. A rule of `nuc check`
 reads the tree and takes no range (ARCH-rules-hooks-plans-with-findings). An accepted ADR changes
-only by a successor, and a successor is proposed first. So decide
-NUC-decisions-are-proposed-then-accepted §3, §6. So each text of *Applies to* that a change
-writes stands in a proposed ADR while it can still change.
+only by a successor, and a successor is proposed first.
+NUC-decisions-are-proposed-then-accepted §3 and §6 decide both. So each text of *Applies to* that
+a change writes stands in a proposed ADR while it can still change.
 
 Forces:
 
@@ -47,6 +47,8 @@ ADR's *Applies to* that is a path outside a code span.
 2. **The ADRs read.** The rule reads each file directly under `docs/adr/` that `docs/adr-header`
    reads as a project ADR.
    - It reads only an ADR whose status line holds 🟡.
+   - It reads an ADR that git does not track yet, since a draft is written before its first
+     commit.
    - It reads no `NUC-` ADR, since the template ships it (NUC-base-is-fixed §1).
    - It reads no `README.md`, no `template.md`, and no file in a directory below `docs/adr/`.
 3. **The field.** The rule reads the field `**Applies to:**` of the header, with its continuation

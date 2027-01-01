@@ -55,8 +55,8 @@ text or names another ADR's moving status, and fail under `--require`.
    - The head defaults to `HEAD`.
    - The base defaults to the merge base of the head with `origin/main`, else with `main`. A base
      of zeros, which a push reports for a new branch, counts as none.
-   - Where no base is given and neither `main` exists, the sensor reports that it has nothing to
-     compare and exits 0, `--require` or not.
+   - Where no base is given and neither `origin/main` nor `main` exists, the sensor reports that it
+     has nothing to compare. It exits 0 then, `--require` or not.
    - A base or a head that names no commit exits 2 with the key `[sense/adr-text:ref]`.
    - It takes `--repo <path>`, and refuses `--root` and any other argument as a usage error.
 3. **The range.** The sensor reads each commit of `git rev-list --reverse --no-merges
@@ -77,11 +77,12 @@ text or names another ADR's moving status, and fail under `--require`.
    - The finding names the commit, the file, and the line of the hunk. That line is in the
      commit's file, or in the parent's where the hunk adds no line.
    - Where the commit deletes such a file, the finding is `deleted`.
-   - An ADR added as accepted is held as a flip: only its Status and Date lines count as changed.
+   - An ADR that a commit adds as accepted fails as `changed`, since a flip changes its Status and
+     Date lines alone. An ADR is submitted as proposed first.
 6. **The moving status.** For each held file, accepted or not, the sensor reads the lines the
    commit adds or changes. It reads the file as the commit holds it, in sentences.
-   - A paragraph ends at a blank line. A heading, a list item, a table row, a fenced block, and the
-     Status line each stand apart. A fenced block is not read.
+   - A paragraph ends at a blank line. A heading, a list item, a table row, and a fenced block each
+     stand apart. The Status line and a fenced block are not read.
    - A sentence ends at `.`, `!`, or `?` before a space, after any closing `*`, `_`, `)`, `"`, or
      `` ` ``.
    - A sentence counts where it spans a line the commit adds or changes, and names another ADR.

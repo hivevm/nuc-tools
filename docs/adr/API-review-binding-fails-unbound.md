@@ -42,8 +42,9 @@ bound at the head of a range that holds a commit.
    - It stands before the base and the head, as for `plain-rules`:
      `nuc sense review-binding [--require] [base [head]]`.
 2. **When it fails.** With `--require`, the sensor exits 1 where two things hold. The range from the
-   base to the head holds a commit. And the report's first line does not say that a hand-off
-   commit binds the review at the head. That covers each case where the review does not bind:
+   base to the head holds a commit, a merge among them. And the report's first line does not say
+   that a hand-off commit binds the review at the head. That covers each case where the review
+   does not bind:
    - the range holds no hand-off commit, or only one reviewed against another base;
    - a trailer of the hand-off commit names no hash;
    - the hand-off commit changes files;

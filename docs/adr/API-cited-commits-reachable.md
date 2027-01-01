@@ -24,8 +24,7 @@ Issue #332 found two projects that wrote a check for it, each after a rebase:
 
 A rule of `nuc` is a function of values (ARCH-rules-hooks-plans-with-findings). Which object a word
 names, and whether `HEAD` reaches it, only git can answer. The shell asks git, and the core takes
-the answers as values, as the rules of the GitHub adapter take the answers of `gh`
-(ARCH-rules-ported-gh-for-settings).
+the answers as values, as `shell/mode` takes the entries of `git ls-files -s`.
 
 Forces:
 
@@ -74,6 +73,8 @@ We will have a rule `docs/cited-commits`, off by default, fail each word of a do
    - In a shallow repository, such a commit fails as `shallow`. There git cannot tell an ancestor
      beyond the shallow commits from a commit no branch holds (Q-1).
    - Each finding stands at the line of the word, and its message names the word.
+   - A commit that another branch holds and `HEAD` does not reach fails too. The branch cites it
+     only once it holds it.
    - Where git answers neither yes nor no, the rule cannot decide, and `nuc check` exits 2 as it
      does for an input it cannot read.
 6. **The copies.** A tree of no release names the rule, so no case of the copied tables or of the
@@ -86,8 +87,6 @@ We will have a rule `docs/cited-commits`, off by default, fail each word of a do
 **Out of scope:**
 
 - a citation outside `docs/`, such as in a comment of the code;
-- a commit that another branch holds but `HEAD` does not. It fails, since the branch cites it only
-  once it holds it;
 - the fetch depth of a workflow, which each project sets;
 - the turning on of the rule in a template release, which the template's maintainer decides.
 
@@ -117,8 +116,7 @@ None.
   mbrigl/opamp-fleet: `scripts/report-cited-commits.sh`. Both read on 2027-01-01 through `gh api`.
 - git, *git-cat-file* `--batch-check`, *git-merge-base* `--is-ancestor`, and *git-rev-parse*
   `--is-shallow-repository`.
-- ARCH-rules-ported-gh-for-settings, the prior art of a rule that takes the answers of a process as
-  values.
+- `src/rules/shell_mode.rs`, the prior art of a rule that takes the answers of git as values.
 - The plan `docs/plan/nuc-0-16-15/spec.md` and the maintainer's decisions of 2027-01-01.
 
 ## Consequences

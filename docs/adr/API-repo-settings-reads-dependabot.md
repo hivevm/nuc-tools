@@ -57,7 +57,9 @@ two points, each expected on.
    - `true false` matches.
    - `true true` reads `Dependabot security updates are paused`.
    - A line that starts `false ` reads `Dependabot security updates are off`.
-   - Any other line, and a call that fails, reads `Dependabot security updates could not be read`.
+   - Any other line, and a call that fails, reads `Dependabot security updates are off, or could
+     not be read`. GitHub answers 404 where the updates are not enabled, as it answers a token
+     that may not read them.
 4. **The order.** The two points follow the three points of the script, the alerts first.
    - The headline counts them with the script's points.
    - Where all five match, the report is the script's report of no difference.
@@ -101,7 +103,7 @@ None.
   `gh api`.
 - GitHub's REST API, *Check if vulnerability alerts are enabled for a repository* and *Check if
   Dependabot security updates are enabled for a repository*: the answers 204 and 404, and the
-  fields `enabled` and `paused`.
+  fields `enabled` and `paused`, read on 2027-01-01.
 - `src/sense/repo_settings.rs`, the calls, the points, and the report.
 - The plan `docs/plan/nuc-0-16-15/spec.md` and the maintainer's decisions of 2027-01-01.
 
@@ -109,7 +111,8 @@ None.
 
 - Positive: a maintainer who runs the sensor sees a Dependabot setting turned off (G-12).
 - Positive: hivevm/ocelli deletes its sensor and its self-test.
-- Negative: the report of a repository whose two settings are off changes from the script's. G-12
+- Negative: the report of a repository where either setting is not on, or cannot be read, changes
+  from the script's. G-12
   names the script's report, so its text changes with this ADR.
 - Negative: a project that turns a setting off on purpose sees the point on every run.
 - Negative: the sensor asks `gh` six calls, two more than the script.
