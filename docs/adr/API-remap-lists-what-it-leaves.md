@@ -208,7 +208,8 @@ v0.17.0, move `NUC-` citations in accepted ADRs too, list what it leaves, and na
      - A name read on the line stands for its anchor of clause 3.
      - A citation with a clause after it, such as `<CAT>-<slug> §4`, is no citation of a section.
        It stays all the same where its line names a section the map marks. So every citation of
-       an ADR on such a line stays, and a link keeps its text and its target together.
+       an ADR on such a line stays, and a link on one line keeps its text and its target
+       together. The rewrite reads line by line, so a link wrapped over two lines may still split.
      - A citation stands for each section named on its line. It stays where any of them is marked.
        It is listed as left once per section named on its line, and under no heading of sections
        to read.
