@@ -29,7 +29,7 @@ pub const RULE: Rule = Rule {
               one a macro of its file turns into tests, carries a 'Verifies:' marker citing the \
               ADR in that block. NUC- ADRs and ADRs of another status are not read. The rule \
               ships off: it runs only where the rules of nuc.toml name it, and no template \
-              release up to v0.19.0 names it (API-named-tests-exist-and-cite).",
+              release names it (API-named-tests-exist-and-cite).",
     // API-named-tests-exist-and-cite joins at its acceptance: every entry of a `decides` names an
     // accepted ADR.
     decides: &["NUC-decisions-cite-tests §3"],

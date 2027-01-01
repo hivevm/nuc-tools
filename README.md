@@ -714,6 +714,10 @@ span
 `docs/cited-commits` fails a commit that a tracked Markdown file under `docs/` cites where `HEAD`
 does not reach it, such as one a rebase rewrote, and fails it as `shallow` in a shallow clone
 ([API-cited-commits-reachable](docs/adr/API-cited-commits-reachable.md)).
+`traceability/named-tests`, off until `nuc.toml` names it too, fails a test that an accepted
+project ADR's *Enforcement* names where no file defines it, where the file the text names does
+not, or where a Rust test of that name lacks the ADR's marker
+([API-named-tests-exist-and-cite](docs/adr/API-named-tests-exist-and-cite.md)).
 `comments/width` is `nuc`'s own too: it holds a comment line of code to the 100 columns of
 `docs/prose-width`, in the `//` family of `.rs`, `.ts`, and `.js` and their kin, and the `#`
 family of `.sh`, `.yml`, `.toml`, and their kin. From 0.16.0 it leaves out a file `.gitattributes`

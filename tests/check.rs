@@ -2501,11 +2501,20 @@ fn named_tests_holds_each_case_of_the_table_of_markers() {
 }
 
 /// A tree whose accepted ADR names a test no file defines, one in a file that does not define
-/// it, and a Rust test without the ADR's marker.
+/// it, and a Rust test without the ADR's marker; and an accepted `NUC-` ADR that names a test no
+/// file defines, whose tests are `nuc`'s.
 fn named_tests_fixture(name: &str, config: &str) -> (Fixture, String) {
     let adr = cat_id("SEC", "a-rule");
+    let base = cat_id("NUC", "base-rule");
     let fixture = Fixture::project(name, config, README);
     fixture
+        .write(
+            &format!("docs/adr/{base}.md"),
+            &format!(
+                "# {base}: decision\n\n- **Status:** 🟢 accepted\n\n## Enforcement\n\n\
+                 `a_test_of_the_template_only` decides it.\n"
+            ),
+        )
         .write(
             &format!("docs/adr/{adr}.md"),
             &format!(
@@ -2525,7 +2534,8 @@ fn named_tests_fixture(name: &str, config: &str) -> (Fixture, String) {
 
 /// `traceability/named-tests`, where `nuc.toml` names it, fails a named test no file defines and
 /// one the text places in a file that does not define it at the ADR's line, and a named Rust test
-/// without the ADR's marker at the test's line, each message naming what it found.
+/// without the ADR's marker at the test's line, each message naming what it found; it reads no
+/// `NUC-` ADR.
 /// Verifies: API-named-tests-exist-and-cite
 #[test]
 fn named_tests_fails_a_test_undefined_elsewhere_or_unmarked() {
