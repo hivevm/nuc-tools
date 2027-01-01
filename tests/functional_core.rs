@@ -602,8 +602,9 @@ fn the_core_of_setup_has_no_effect_and_its_core_s_part_names_no_host() {
 /// `nuc setup --close` removes of the setup parts or refuses, the issue form of a template finding
 /// included. The scan reads the unit tests under `src/` too, so a unit test takes an expected path
 /// from the constant. The budget list and the template's plan and backlog, which the close removes
-/// too, are no setup parts, so the plan is taken where they stay.
-/// Verifies: API-upgrade-leaves-clean-merges, API-setup-close-removes-budget-list
+/// too, are no setup parts, so the plan is taken where the plan and the backlog stay, and the
+/// budget list, which the close removes on every tree, is left out.
+/// Verifies: API-upgrade-leaves-clean-merges, API-close-always-removes-budget-list
 #[test]
 fn each_setup_part_is_named_once_and_upgrade_leaves_out_what_setup_removes() {
     use nuc::setup::{self, close, github};
@@ -629,13 +630,13 @@ fn each_setup_part_is_named_once_and_upgrade_leaves_out_what_setup_removes() {
 
     let core = close::plan(&close::Inputs {
         added: Some(&[]),
-        budget_adr: true,
         ..close::Inputs::default()
     })
     .expect("planned");
     let mut removed: Vec<String> = github::SCRIPTS.map(str::to_owned).to_vec();
     for step in core.steps.iter().chain(&github::close().steps) {
         match step {
+            close::Step::Remove(path) if path == nuc::budget::LIST => {}
             close::Step::Remove(path) => removed.push(path.clone()),
             close::Step::RemoveTree(dir) => removed.push(format!("{dir}/SKILL.md")),
             other => panic!("a step the test does not map: {other:?}"),

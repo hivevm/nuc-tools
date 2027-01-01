@@ -166,17 +166,7 @@ fn close_core(tree: &Tree, readme: Option<&[u8]>) -> Result<close::Plan, String>
         config: config.as_deref(),
         added: added.as_deref(),
         listing: &listing,
-        budget_adr: budget_adr(tree)?,
     })
-}
-
-/// Whether something stands at the template's budget ADR, read without following a link: a tree
-/// before the cut of v0.19.0, which keeps the budget list (API-setup-close-removes-budget-list
-/// §6). Its directory resolves inside the repository, or the close refuses (Q-12).
-fn budget_adr(tree: &Tree) -> Result<bool, String> {
-    let dir = close::BUDGET_ADR_DIR;
-    tree.resolve_inside(&tree.path(dir), &|| outside(dir))?;
-    Ok(fs::symlink_metadata(tree.path(close::BUDGET_ADR)).is_ok())
 }
 
 /// The entry at `relative` under `docs/plan` or `docs/backlog`, and each below it where it is a

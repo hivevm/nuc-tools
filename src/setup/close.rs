@@ -4,12 +4,13 @@
 //! `docs/plan/` and `docs/backlog/`, and the paths the commit of the setup file added, as values,
 //! and returns its edits and removals as a [`Plan`], which the shell writes (§9). It refuses the
 //! template's title and a setup file no commit holds before the plan (§8). It names no file of
-//! the host (NUC-host-is-an-adapter §5). On a tree without the template's budget ADR it removes
-//! the budget list too (API-setup-close-removes-budget-list §6).
+//! the host (NUC-host-is-an-adapter §5). It removes the budget list too, wherever it stands
+//! (API-close-always-removes-budget-list §6).
 //!
 //! The script's awk and sed read bytes, so every reading here is of bytes, as in the C locale.
 
 use crate::bash::{awk_lines, contains, is_space};
+use crate::budget;
 
 use super::{Mode, SETUP_FILE};
 
@@ -27,18 +28,6 @@ pub const SKILL: [&str; 2] = [
     ".agents/skills/setup-project",
     ".claude/skills/setup-project",
 ];
-
-/// The template's budget list, which the close removes on a tree without the budget ADR
-/// (API-setup-close-removes-budget-list §6).
-pub const BUDGET_LIST: &str = crate::budget::LIST;
-
-/// The template's budget ADR, whose presence, read without following a link, marks a tree before
-/// the cut of v0.19.0, which keeps the list.
-pub const BUDGET_ADR: &str = concat!("docs/adr/NUC-", "rule-text-is-budgeted", ".md");
-
-/// The directory of [`BUDGET_ADR`], which the close resolves inside the repository before it reads
-/// what stands there (Q-12).
-pub const BUDGET_ADR_DIR: &str = "docs/adr";
 
 /// The reasons of the refusals of the close beside the scripts': the template's title, no commit
 /// that holds the setup file, a path outside the repository, and a write that failed.
@@ -79,8 +68,6 @@ pub struct Inputs<'a> {
     /// Each entry of `docs/plan` and `docs/backlog`, the two included, and each entry below a
     /// directory among them, no link followed.
     pub listing: &'a [(String, Kind)],
-    /// Whether something stands at [`BUDGET_ADR`], read without following a link.
-    pub budget_adr: bool,
 }
 
 /// One step of the plan, a path from the root.
@@ -113,8 +100,8 @@ pub fn refusal(reason: &str, message: &str) -> String {
 /// holds the setup file (API-setup-close-removes-budget-list §8). The steps are the script's:
 /// the setup file, the README's notes, the Project Layout's row, the setup's checks, the
 /// template's plan and backlog with each directory left empty, and the skill with its pointer;
-/// then the budget list, where nothing stands at the budget ADR
-/// (API-setup-close-removes-budget-list §6).
+/// then the budget list, [`budget::LIST`], wherever it stands
+/// (API-close-always-removes-budget-list §6).
 pub fn plan(inputs: &Inputs) -> Result<Plan, String> {
     title(inputs.readme)?;
     let Some(added) = inputs.added else {
@@ -139,11 +126,9 @@ pub fn plan(inputs: &Inputs) -> Result<Plan, String> {
     let (work, lines) = template_work(added, inputs.listing);
     steps.extend(work);
     steps.extend(SKILL.map(Step::RemoveTree));
-    // The budget list goes last, on a tree from the cut of v0.19.0 on, and no line names it
-    // (API-setup-close-removes-budget-list §6, §10).
-    if !inputs.budget_adr {
-        steps.push(Step::Remove(BUDGET_LIST.to_owned()));
-    }
+    // The budget list goes last, on every tree, and no line names it
+    // (API-close-always-removes-budget-list §6, §10).
+    steps.push(Step::Remove(budget::LIST.to_owned()));
     Ok(Plan { steps, lines })
 }
 
@@ -510,7 +495,6 @@ mod tests {
             config: Some(b"[[check]]\nlabel = \"Setup a\"\nrun = []\n"),
             added: Some(&[("docs/plan/a.md".to_owned(), true)]),
             listing: &[],
-            budget_adr: false,
         })
         .expect("planned");
         assert_eq!(
@@ -522,29 +506,27 @@ mod tests {
                 Step::Remove("docs/plan/a.md".to_owned()),
                 Step::RemoveTree(SKILL[0]),
                 Step::RemoveTree(SKILL[1]),
-                Step::Remove(BUDGET_LIST.to_owned()),
+                Step::Remove(budget::LIST.to_owned()),
             ]
         );
     }
 
-    // Verifies: API-setup-close-removes-budget-list
-    // The budget list goes as the last step of the core's part where nothing stands at the budget
-    // ADR, and stays where something does; the lines stay the same either way.
+    // Verifies: API-close-always-removes-budget-list
+    // The budget list goes as the last step of the core's part, after the skill's pointer, on
+    // every tree: the core reads nothing that keeps it.
     #[test]
-    fn the_budget_list_goes_last_where_no_budget_adr_stands() {
-        let inputs = |budget_adr| Inputs {
+    fn the_budget_list_goes_last_on_every_tree() {
+        let plan = plan(&Inputs {
             added: Some(&[]),
-            budget_adr,
             ..Inputs::default()
-        };
-        let gone = plan(&inputs(false)).expect("planned");
+        })
+        .expect("planned");
         assert_eq!(
-            gone.steps.last(),
-            Some(&Step::Remove(BUDGET_LIST.to_owned()))
+            plan.steps[plan.steps.len() - 2..],
+            [
+                Step::RemoveTree(SKILL[1]),
+                Step::Remove(budget::LIST.to_owned())
+            ]
         );
-        let kept = plan(&inputs(true)).expect("planned");
-        assert_eq!(kept.steps.last(), Some(&Step::RemoveTree(SKILL[1])));
-        assert!(!kept.steps.contains(&Step::Remove(BUDGET_LIST.to_owned())));
-        assert_eq!(gone.lines, kept.lines);
     }
 }

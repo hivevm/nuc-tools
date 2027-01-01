@@ -1034,10 +1034,9 @@ fn close_refuses_the_template_s_title_and_a_copy_no_commit_holds() {
 // A path the close would read or remove that resolves outside the repository refuses the close,
 // naming it, and nothing is changed, inside the repository or outside it (Q-12): a ticket of the
 // template's that links outside, the skill below a directory that does, the README, the
-// adapter's issue template for findings below a directory that does, the budget list, and the
-// directory of the budget ADR, whose presence the close reads (API-setup-close-removes-budget-list
-// §8).
-/// Verifies: Q-12, API-setup-close-removes-budget-list
+// adapter's issue template for findings below a directory that does, and the budget list
+// (API-close-always-removes-budget-list §8).
+/// Verifies: Q-12, API-close-always-removes-budget-list
 #[cfg(unix)]
 #[test]
 fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
@@ -1049,7 +1048,6 @@ fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
         ("setup", "TEMPLATE-SETUP.md"),
         ("pointer", ".claude/skills/setup-project"),
         ("budget", "docs/budget.txt"),
-        ("adr", "docs/adr"),
     ] {
         let fixture = closable(&format!("setup-close-outside-{case}"));
         fixture.commit("template");
@@ -1079,7 +1077,6 @@ fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
                 outside.join("skills/setup-project"),
             ),
             "budget" => link("docs/budget.txt", outside.join("file.md")),
-            "adr" => link("docs/adr", outside.clone()),
             _ => link("README.md", outside.join("file.md")),
         }
         let before_outside = support::snapshot(&outside);
@@ -1102,8 +1099,8 @@ fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
 
 // A write of the plan that fails once the close has written refuses it, `write`, and names what
 // it wrote before and what is left, and restores nothing: here a directory of the template's plan
-// the user may not write to. The budget list, removed after the skill where no budget ADR stands,
-// is among what is left (API-setup-close-removes-budget-list).
+// the user may not write to. The budget list, removed after the skill on every tree, is among what
+// is left (API-close-always-removes-budget-list).
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_close_and_names_what_was_written() {
@@ -1324,7 +1321,7 @@ fn close_refuses_a_name_of_no_utf_8_under_the_plan() {
     assert!(stderr(&output).contains("no UTF-8"), "{}", stderr(&output));
 }
 
-/// The template's budget list, and its budget ADR, whose file in the tree keeps the list.
+/// The template's budget list, and its budget ADR, whose file in the tree keeps no list.
 const BUDGET_LIST: &str = "docs/budget.txt";
 fn budget_adr() -> String {
     format!(
@@ -1349,16 +1346,16 @@ fn close_removes_the_budget_list_where_no_budget_adr_stands() {
     assert_eq!(worktree(&fixture), closed_tree(&[OWN_TICKET]));
 }
 
-// A tree whose NUC- files still hold the budget ADR is before the cut, and keeps the list; so
-// does one with a link there, read without following it, a dangling one included.
-/// Verifies: API-setup-close-removes-budget-list
+// A tree that still holds the file of the budget ADR loses the list all the same, with the same
+// output as a tree without it; so does one with a link there, a dangling one included.
+/// Verifies: API-close-always-removes-budget-list
 #[test]
-fn close_keeps_the_budget_list_where_the_budget_adr_stands() {
+fn close_removes_the_budget_list_where_the_budget_adr_stands() {
     for linked in [false, true] {
         if linked && !cfg!(unix) {
             continue;
         }
-        let fixture = closable(&format!("setup-close-budget-kept-{linked}"));
+        let fixture = closable(&format!("setup-close-budget-adr-{linked}"));
         fixture.write(BUDGET_LIST, "AGENTS.md 100\n");
         if linked {
             std::fs::create_dir_all(fixture.root().join("docs/adr")).expect("the directory");
@@ -1375,7 +1372,11 @@ fn close_keeps_the_budget_list_where_the_budget_adr_stands() {
             stdout(&output),
             CLOSED.replace(&format!("  kept: {OWN_TICKET}\n"), "")
         );
-        assert_eq!(read(&fixture, BUDGET_LIST), "AGENTS.md 100\n", "{linked}");
+        assert!(
+            std::fs::symlink_metadata(fixture.root().join(BUDGET_LIST)).is_err(),
+            "{linked}"
+        );
+        assert!(std::fs::symlink_metadata(fixture.root().join(budget_adr())).is_ok());
         assert!(!fixture.root().join("TEMPLATE-SETUP.md").exists());
     }
 }

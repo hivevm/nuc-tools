@@ -249,8 +249,6 @@ golden path and the test pattern an agent copies from are named here.
   file of the ADR lacks
   ([API-clause-citations-name-held-clauses](adr/API-clause-citations-name-held-clauses.md)).
   The source names the old ADR of the hooks nowhere; tests spell it in two parts with `cat_id`.
-  The source spells the budget ADR in two parts, `budget::ADR`, and `src/setup/close.rs` spells
-  the path of its file once more.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
   the lines of API-command-line-explains-clauses, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
@@ -488,11 +486,10 @@ golden path and the test pattern an agent copies from are named here.
   written (Q-8), and prints the core's lines, then the adapter's where the tree holds `.github/`.
   `src/setup/close.rs` plans the core's part of `--close` from values: the README,
   `CONTRIBUTING.md`, `nuc.toml`, the listing of `docs/plan/` and `docs/backlog/`, and the paths the
-  commit of the setup file added, and whether something stands at the template's budget ADR, read
-  without following a link. It returns the removals and the rewritten files as a plan, as the
-  core of `nuc upgrade` does; the removal of `docs/budget.txt`, where nothing stands at the budget
-  ADR, is its last step and prints no line
-  ([API-setup-close-removes-budget-list](adr/API-setup-close-removes-budget-list.md)).
+  commit of the setup file added. It returns the removals and the rewritten files as a plan, as
+  the core of `nuc upgrade` does; the removal of `docs/budget.txt`, `budget::LIST`, wherever it
+  stands, is its last step and prints no line
+  ([API-close-always-removes-budget-list](adr/API-close-always-removes-budget-list.md)).
   `src/setup/github.rs` plans the adapter's part, the removal of the issue template for findings.
   `shell::setup` reads those values and adds the adapter's plan where the tree holds `.github/`.
   It refuses each path of either that resolves outside the repository, and each path that stands
