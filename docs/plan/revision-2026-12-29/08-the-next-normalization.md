@@ -53,7 +53,7 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
 - **API-release-notes-sum-the-budget** sets aside the item *Standard output* of
   `API-sensors-ported-settings-read-inside` (now `API-sensors-ported-pass-take-ups`, now
   API-sensors-join-by-own-adrs) for one sensor, a set-aside that
-  DEV-own-clauses-change-by-supersession (proposed) says no later ADR makes. The successor
+  DEV-own-clauses-change-by-supersession says no later ADR makes. The successor
   superseded that ADR on 2027-01-01 and restated the item. The normalization folds the set-aside
   into the ADR in force that holds the item. The design revision of take-up-findings-v0-19-0 added
   this entry.
