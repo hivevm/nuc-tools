@@ -187,8 +187,10 @@ golden path and the test pattern an agent copies from are named here.
   full-line `//` comments, the Features by the depth of the braces, and the value of a top-level key
   up to the next one, as the bash's awk reads them, never as JSON. A file that is no object of JSON,
   by its strings and brackets alone, is a finding of its own, and no rule reads it. A file of the
-  Dev Container with a NUL byte is not decided. `rules::OWN` holds the five rules of `nuc`'s own,
-  which port no bash check and so have no row in `tests/releases.tsv`. `comments/width`
+  Dev Container with a NUL byte is not decided. `rules::OWN` holds the nine rules of `nuc`'s own,
+  which port no bash check and so have no row in `tests/releases.tsv`: the four width rules below,
+  `checks/declared`, `docs/adr-clauses`, `docs/adr-applies-paths`, `docs/cited-commits`, and
+  `traceability/named-tests`, the last four off until `nuc.toml` names them. `comments/width`
   holds a comment line of code to the width of `docs/prose-width`, reusing its reading of a line
   that cannot break, and leaves out a file marked generated or vendored (`Input::Vendored`);
   `comments/python`, `comments/proto`, and `workflows/width` hold their lines in the same module,
