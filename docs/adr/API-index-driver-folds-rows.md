@@ -67,12 +67,17 @@ imply. Where they imply none, the driver stops with git's conflict.
    The driver writes that row where the union holds it first. It drops every other line of the key.
    Every other line of the union stays in its place.
 3. **The conflict.** The sides imply no row where none of the three cases holds, or where a side
-   holds two rows of the key. Two such cases are both sides changing the row each otherwise, and
-   both adding it, each otherwise, neither proposed or both. There the driver writes git's
-   conflict with git's labels into ours and exits 1, as it does where the prose does not merge.
+   holds two rows of the key. Two such cases are these:
+   - both sides changed the row, each in its own way;
+   - both sides added it, each in its own way, with neither row proposed or both proposed.
+
+   There the driver writes git's conflict with git's labels into ours and exits 1, as it does
+   where the prose does not merge.
 4. **What stays.** The rows of different ADRs that both sides add both stay, in the order of the
    union. The prose, the labels, and the exit codes stay as
    API-pre-push-names-uncommitted-paths decides them.
+   - A key that the union holds on one line only stays as the union holds it. So does a row that
+     one side deleted while the other side kept or changed it, where the union keeps it.
 5. **The release.** The change decides every merge of the index from the first release of `nuc`
    after 0.19.0 on. Its release notes name this ADR and `nuc hook merge-adr-index`.
 
