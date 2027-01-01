@@ -39,45 +39,55 @@ each other that name the successor:
 The gate passed. The review of that branch found three such tests, and be2c31ae fixed them. Three
 more stand in `tests/contract.rs` at 4e6841f8. The case arises from any map and from a hand edit
 alike, so a check is the fix, not the map. This ADR restates that ADR and changes its clause 4
-alone (DEV-own-clauses-change-by-supersession).
+(DEV-own-clauses-change-by-supersession). Its clause 3 reads the repeat as clause 4 defines it.
 
-Two tests of this repository cite one ADR by two markers on lines next to each other, with two
-clauses: `§2` and `§4`. One stands in `src/rules/docs_adr_clauses.rs`, the other in
-`tests/contract.rs`. Each marker names a different clause the test proves. The maintainer decided on
-2027-01-01 that such markers pass. Only the same identifier with the same clause, or twice without
-a clause, is a repeat.
+Tests of this repository cite one ADR by two markers on lines next to each other, with different
+clauses. `src/rules/docs_adr_clauses.rs` holds `§2` over `§4`, and `tests/contract.rs` holds such
+blocks too. Each marker names a clause the test proves. Single markers name one ADR with two clauses
+as well, such as `A §5, A §12`. The maintainer decided on 2027-01-01 that such markers pass. Only
+the same identifier with a clause in common, or twice without a clause, is a repeat.
 
-No case of the copied tables moves. One case of `tests/tables/check-traceability.txt` holds two
-markers that name one identifier in one run: "a line's second marker split, after a first on one
-line". It expects `split` at line 1, and that finding still stands. The copies' test holds a case
-that fails to its expected key and subjects, so a further finding on that line moves no case. No
-passing case holds two markers that name one identifier.
+The rule reads every tracked file that holds a marker, the copied fixture tables among them. Their
+lines hold markers in the middle of a line, after the fields of a case, and the lines next to each
+other name `G-1` again and again. A block therefore counts only a line that a marker opens, after
+its indentation and its comment mark. On 2027-01-01 a reading of the tree by that measure found the
+three tests above and no other block that repeats an identifier.
+
+No case of the copied tables moves. Their cases hold no two lines next to each other that a marker
+opens and that name one identifier. One case holds two markers on one line that name `G-1`: "a
+line's second marker split, after a first on one line". The second marker does not open the line,
+so clause 4 does not read it, and the case fails as `split` alone, as before.
 
 ## Decision
 
 We will have `traceability/citations` fail an identifier repeated in one `Verifies:` marker, or in
-markers on lines next to each other.
+a block of markers on lines next to each other.
 
 1. **The rule and the releases.** The rule is `traceability/citations`. The change decides every
    tree `nuc` decides, each held to the list `nuc` carries.
 2. **The marker.** The rule reads each marker of a line as it does: `Verifies:` and the identifiers
    after it, joined by spaces, commas, or `and`. A marker stands on one line, and one split over
    two lines fails as `split`. An identifier is a criterion `G-n` or `Q-n`, or an ADR identifier.
-3. **The finding.** A marker that names one identifier twice is a finding at the line the marker
-   starts on. It names the identifier, and its reason is `repeated`. One finding stands for each
-   identifier named more than once.
-4. **The run of markers.** A run is a set of lines next to each other in one file, each of which
-   holds a marker. A line without a marker ends the run.
-   - The markers of one run that name one identifier twice fail. The reason is `repeated`.
-   - A repeat is one identifier named twice with the same clause, or twice without a clause. The
-     clause of an identifier is the ` §n` right after it on the marker's line.
-   - Two markers of one run that name one ADR with two different clauses pass, such as `A §2` and
-     `A §4`.
-   - The finding stands at the line of the first marker that names the identifier a second time.
-     It names the identifier. One finding stands for each identifier the run repeats. A marker
-     that repeats an identifier on its own line thus gives the one finding of clause 3.
-   - Two markers that each name one identifier once pass where they stand in two runs, in one file
-     or in two.
+3. **The finding.** A marker that repeats an identifier is a finding at the line the marker
+   starts on. A repeat is as clause 4 defines it. The finding names the identifier, and its reason
+   is `repeated`. One finding stands for each identifier the marker repeats.
+4. **The block of markers.** A marker opens its line where only blanks and a comment mark stand
+   before it. A comment mark is one to three characters, none of them a letter, a digit, or a
+   blank, such as `//`, `///`, `#`, or `--`.
+   - A block is a set of lines next to each other in one file, each of which a marker opens. A
+     line that no marker opens ends the block.
+   - A block reads the marker that opens each of its lines. A further marker on such a line is read
+     by clause 3 alone.
+   - The clauses of an identifier are its ` §n` and each `, §m` after it, as
+     API-clause-citations-name-held-clauses reads them.
+   - A repeat is one identifier named twice with a clause in common, or twice without a clause.
+     `A §2` and `A §4` pass, and so do `A` and `A §2`. `A §2, §4` and `A §4` repeat `A`.
+   - The markers of one block that repeat an identifier fail. The reason is `repeated`.
+   - The finding stands at the line of the first marker that repeats the identifier. It names the
+     identifier. One finding stands for each identifier the block repeats. A marker that repeats
+     an identifier on its own line thus gives the one finding of clause 3.
+   - Two markers that each name one identifier once pass where they stand in two blocks, in one
+     file or in two.
 5. **Releases with bash.** A tree of a release up to v0.14.5 was decided as its bash decides it.
    That release lies below the floor, which `nuc` refuses (API-floor-at-v0-16-0), so this clause
    decides no tree.
@@ -110,13 +120,17 @@ None.
   API-citations-refuse-a-repeated-identifier decided. The map then leaves a repeat the gate
   passes, as it did on 2027-01-01.
 - **Fail two markers of one ADR with two different clauses** — one reading of the repeat, by the
-  identifier alone. Each marker names a clause the test proves, and the two tests of this
-  repository would have to join them into one marker `A §2, §4`. The maintainer passed them.
+  identifier alone. Each marker names a clause the test proves, and the tests of this repository
+  would have to join them into one marker `A §2, §4`. The maintainer passed them.
 - **A new reason for a repeat across markers** — a key of its own, such as `repeated-block`. It
   names the same fault as `repeated`, and one more key is one more to keep stable.
-- **One comment block as the unit, lines of prose between the markers included** — it reads the
-  comment mark of each language, which the rule does not read today. A map leaves the markers on
-  lines next to each other, and so did every case found.
+- **The whole comment block as the unit, lines of prose between the markers included** — it
+  reads the comment syntax of each language, which the rule does not read today. A map leaves the
+  markers on lines next to each other, and so did every case found.
+- **Every line that holds a marker, wherever the marker stands** — the simpler reading. But the
+  copied fixture tables hold a marker in the middle of each line of a case. The lines next to each
+  other name `G-1` again and again, so the tree of this repository would fail on a file it must not
+  change.
 - **One test as the unit** — the rule reads lines, not functions, and knows no test of any
   language.
 
@@ -141,7 +155,8 @@ None.
   The release notes of 0.14.0 name the old ADR and the rule
   (DEV-checks-change-here-against-copies §4).
 - Negative: a tree that holds two such markers on lines next to each other turns red under the
-  release that carries this ADR. Its release notes name this ADR and the rule.
+  release that carries this ADR. Its release notes name this ADR and the rule
+  (DEV-checks-change-here-against-copies §4).
 - Negative: the reason `repeated` is one more key to keep stable.
 - Negative: two markers that repeat an identifier with a line of prose between them still pass.
 - Follow-ups: whether the template's map script reads a wrapped marker as one.
@@ -155,9 +170,11 @@ The unit tests of the rule cite this ADR with
 - an identifier named three times is one finding, and two identifiers repeated are two;
 - `Verifies: G-1` and `Verifies: G-1, Q-1` on lines next to each other fail at the second line,
   naming G-1, with `repeated`;
-- two markers of one ADR on lines next to each other pass with two different clauses, and fail
-  with one clause;
-- two markers that each name G-1 once pass in two runs, in one file or in two;
+- two markers of one ADR on lines next to each other pass with two different clauses;
+- they fail with a clause in common, `A §2, §4` over `A §4` among them;
+- one marker `A §2, A §4` passes;
+- two lines next to each other whose markers stand after other text, as in a fixture table, pass;
+- two markers that each name G-1 once pass in two blocks, in one file or in two;
 - an identifier repeated on the comment line after a split marker fails as `split` alone.
 
 `tests/contract.rule-keys` lists `traceability/citations:repeated`.

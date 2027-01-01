@@ -117,8 +117,7 @@ harness.
    - It runs from the root of the checkout, as `nuc gate` runs every declared check.
    - The vector names no toolchain, such as an argument `+<toolchain>`. `cargo` then runs the
      toolchain that `rust-toolchain.toml` pins, as the steps of clauses 6 and 7 do.
-   - Every other cargo build, test, format, and lint of the gate stays in the four tables of
-     clause 2.
+   - The four tables of clause 2 are the only tables of `nuc.toml` whose program is `cargo`.
 6. **The second workflow.** `.github/workflows/parity-and-platforms.yml` holds one job, and no
    other. It has `fail-fast` off, so that one red entry does not hide another.
    - No job runs a parity harness. The job `parity` is gone.
@@ -323,7 +322,7 @@ None.
 - The rule `checks/declared` of `nuc` holds the table of `scripts/check-deps.sh` and the four
   tables of clause 2 to the step `nuc gate --ci`.
 - `tests/macos_at_release.rs` holds clauses 6 and 7, and cites this ADR. It reads the commands of
-  the four tables of clause 2 from `nuc.toml`.
+  the tables of `nuc.toml` whose program is `cargo`, in their order.
   - It fails where the matrix of `portability` names a macOS runner.
   - It fails where the job `portability` lacks a step for a command of the tables, or runs the
     steps in another order.

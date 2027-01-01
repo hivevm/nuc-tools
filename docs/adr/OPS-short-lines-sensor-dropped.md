@@ -30,6 +30,7 @@ host holds or that changes the repository; a sensor that reports on the tree is 
 
 The maintainer chose on 2026-12-29 a sensor of this repository's own that reports and fails nothing,
 over a rule of `nuc` a template release would turn on, and over no check.
+
 OPS-short-lines-sensor-in-toml decided that sensor, and #287 added it:
 `scripts/sensor-short-lines.sh`, its self-test `scripts/test-sensor-short-lines.sh`, and its fixture
 table `scripts/fixtures/sensor-short-lines.txt`, each declared in `nuc.toml`.
@@ -59,7 +60,6 @@ We will run no sensor of the lines a change adds that end too short.
   `scripts/fixtures/sensor-short-lines.txt` are deleted.
 - **Its tables go.** `nuc.toml` declares no table `[[check]]` that runs the sensor or its self-test.
   `nuc gate` runs neither, in the hooks or in CI.
-- **The review reads the layout.** A review may name a line left short, as any other finding.
 
 **Out of scope:**
 
