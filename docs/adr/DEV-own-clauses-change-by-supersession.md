@@ -1,6 +1,6 @@
 # DEV-own-clauses-change-by-supersession: A change of a clause of an ADR of this repository is a supersession that restates the old ADR whole
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** every ADR of this repository that changes a clause of another ADR of this repository, and the drafts of such ADRs
