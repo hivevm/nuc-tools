@@ -1991,11 +1991,11 @@ fn adr_refs_passes_a_reference_qualified_of_hivevm_nuc_tools() {
              # {home} §2 of hivevm/nuc-toolsx\n# {home} §2  of hivevm/nuc-tools\n\
              # {home} §2 of  hivevm/nuc-tools\n# {home} §2 of hivevm/NUC-tools\n\
              # {home}§2 of hivevm/nuc-tools\n# {home} §2 §3 of hivevm/nuc-tools\n\
-             # `{home} §2`` of hivevm/nuc-tools\n"
+             # `{home} §2`` of hivevm/nuc-tools\n# {home} § of hivevm/nuc-tools\n"
         ),
     );
     let output = fixture.nuc(&["check"]);
-    let want: String = (2..=12)
+    let want: String = (2..=13)
         .map(|line| unmatched("scripts/take-up.sh", line, &home))
         .collect();
     assert_eq!(stdout(&output), want, "{}", stderr(&output));
