@@ -29,7 +29,8 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   `API-sensors-ported-settings-through-gh`, the ADR it superseded. So its index row does not say
   what it adds: the two differences from the script its review named (hand-off 557817ce, #296,
   *Unsure*). The design revision of port-template-bash took this entry over.
-- **API-setup-close-names-side-effects** (now API-setup-close-removes-budget-list), line 21: its
+- **`API-setup-close-names-side-effects`** (now `API-setup-close-removes-budget-list`, now
+  API-close-always-removes-budget-list), line 21: its
   *Context* says "The plan is `docs/plan/port-template-bash/`.", a plan its design revision closed
   on 2026-12-30. The fix reads "The plan was …, closed by its design revision".
 - **OPS-nuc-tools-governs-the-template**, lines 48 and 61: the row of the former
@@ -44,7 +45,7 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
 - **`API-citations-name-the-clause-home`** lines 63 and 258 (now API-citations-name-homes-in-force,
   which names the file no longer),
   **API-adrs-moved-whole-stay-named** (now API-adr-refs-reads-qualified-homes) lines 49 and 110,
-  **API-setup-close-removes-budget-list** lines 88 and 289, and
+  **API-close-always-removes-budget-list** lines 88 and 289, and
   **`API-upgrade-drops-unchanged-template-tables`** (now `API-upgrade-names-what-it-leaves`, now
   API-upgrade-leaves-clean-merges) lines 128
   and 683 name

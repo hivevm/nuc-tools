@@ -55,6 +55,6 @@ remap.rs read_map fs::read canonicalize
 # Makes the file beside a file nuc blobs, nuc budget --lower, or nuc setup --close writes whole,
 # only where nothing stands there, so that it neither reads nor writes through a link or a file
 # of the tree's (API-blob-lists-pinned-at-floor, API-budget-silent-on-derived-trees,
-# API-setup-close-removes-budget-list §9). It alone opens a file to write it, besides the lock of
+# API-close-always-removes-budget-list §9). It alone opens a file to write it, besides the lock of
 # nuc gate.
 whole.rs write OpenOptions

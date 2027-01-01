@@ -81,7 +81,7 @@ golden path and the test pattern an agent copies from are named here.
   as its bash check would, and notes for the summary. Each has one rule ID, the reason `nuc explain`
   gives, and the inputs it reads; the list of every rule is `rules::ALL`. A rule reads no file and
   runs no process
-  ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)). The rules
+  ([ARCH-core-folds-index-rows](adr/ARCH-core-folds-index-rows.md)). The rules
   of the decision record share one reading of it in `src/adr.rs` with the sensors binding-adrs,
   plain-rules, and review-binding. The rules of Markdown share one reading of its links and of its
   fenced code in `src/markdown.rs`, the fences with the sections of an ADR and the plain-rules
@@ -275,7 +275,7 @@ golden path and the test pattern an agent copies from are named here.
   `branch::ready::is_fixup` with `nuc branch ready` and `gate::fixups`
   ([API-hook-fixups-v0-14-2](adr/API-hook-fixups-v0-14-2.md)). A hook's
   function returns an answer, not a rule's outcome
-  ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
+  ([ARCH-core-folds-index-rows](adr/ARCH-core-folds-index-rows.md)).
   `pre-commit`, `pre-merge-commit`, `pre-push`, `reference-transaction`, and the merge driver of the
   ADR index are ported; `tests/bench/hook-latency.sh` measures `reference-transaction` against Q-5
   in `benchmark.yml`, on a schedule, never as a gate.
@@ -438,7 +438,7 @@ golden path and the test pattern an agent copies from are named here.
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
   fails after the first. The rules and the plan of `src/upgrade.rs` are the third kind of decision
   beside the rules and the hooks
-  ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
+  ([ARCH-core-folds-index-rows](adr/ARCH-core-folds-index-rows.md)).
 - **Blobs** — `src/blobs.rs` turns the bytes of a blob list and the blobs git computed into the
   new bytes of `docs/adr/NUC.blobs` or `.githooks/nuc.blobs`, with no effect, and keys each refusal
   `[blobs/run:<reason>]`
@@ -474,7 +474,7 @@ golden path and the test pattern an agent copies from are named here.
   the script does. `nuc gate` never runs it.
 - **Setup** — `src/setup.rs` is the core's part of `nuc setup`, which does the template setup's
   two acts as its two setup scripts of v0.18.0 did
-  ([API-setup-close-removes-budget-list](adr/API-setup-close-removes-budget-list.md)): it reads
+  ([API-close-always-removes-budget-list](adr/API-close-always-removes-budget-list.md)): it reads
   the arguments, words the refusal of a tree that still ships a script, and turns what `nuc check`
   writes on the view without `TEMPLATE-SETUP.md`, `nuc.toml`, the specification, and the overview
   into the lines of `--open`, as the core's script's grep, awk, and sed keep them. It names no

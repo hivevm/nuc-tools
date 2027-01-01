@@ -4341,7 +4341,7 @@ fn comments_width_reports_nothing_on_the_shims_unpinned() {
     assert_eq!(stdout(&output), "");
 }
 
-/// Verifies: ARCH-rules-hooks-plans-with-findings
+/// Verifies: ARCH-core-folds-index-rows
 #[test]
 fn a_rule_s_refusal_ends_the_run_before_the_findings_of_another_are_printed() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\", \"docs/prose-width\"]\n";

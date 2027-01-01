@@ -9,7 +9,7 @@
 //! The close's cases expect the tree and the output the core's script and then the adapter's left
 //! and printed with `--close` on a copy of the same fixture that held them, but for the core's last
 //! line, which names no adapter's script to run, and the two scripts, which removed the adapter's
-//! (API-setup-close-removes-budget-list §7, §10, §12).
+//! (API-close-always-removes-budget-list §7, §10, §12).
 //!
 //! The template-level cases of the two self-tests, which read the template's own tree, run on the
 //! copy of the tag v0.19.0 under `tests/support/v0-19-0/`, since CI fetches no tag of the template:
@@ -17,7 +17,7 @@
 //! its case where it fails. The core's case 2 on that copy is not shown: its listing is what
 //! `nuc setup --open` prints, which the cases above on fixtures of their own hold. The copy of core
 //! case 5, set up, is taken up to a release that follows v0.19.0 last (G-15).
-//! Verifies: API-setup-close-removes-budget-list, G-13
+//! Verifies: API-close-always-removes-budget-list, G-13
 
 use std::process::Output;
 
@@ -1161,7 +1161,7 @@ fn close_leaves_a_dangling_link_as_the_script_s_test_did_and_touches_nothing_out
 }
 
 // The files the close keeps are named in the order of their bytes, an upper case letter before a
-// lower case one, whatever the locale (API-setup-close-removes-budget-list §12).
+// lower case one, whatever the locale (API-close-always-removes-budget-list §12).
 #[test]
 fn close_names_the_kept_files_in_the_order_of_their_bytes() {
     let fixture = closable("setup-close-kept-order");
@@ -1195,7 +1195,7 @@ fn close_removes_a_file_that_stands_where_the_skill_stood() {
 }
 
 // A directory that stands at a path of the template's plan the commit added stays, and the close
-// names no removal of it (API-setup-close-removes-budget-list §9).
+// names no removal of it (API-close-always-removes-budget-list §9).
 #[test]
 fn close_leaves_a_directory_at_a_path_of_the_template_s_plan_unnamed() {
     let fixture = closable("setup-close-plan-dir");
@@ -1332,7 +1332,7 @@ fn budget_adr() -> String {
 
 // On a tree without the budget ADR, the close removes the budget list as the last step of the
 // core's part, and its output and the rest of the tree stay as on a tree without the list.
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[test]
 fn close_removes_the_budget_list_where_no_budget_adr_stands() {
     let fixture = closable("setup-close-budget");
@@ -1382,7 +1382,7 @@ fn close_removes_the_budget_list_where_the_budget_adr_stands() {
 }
 
 // A link at the budget list is removed, as the setup file is, and its target stays.
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[cfg(unix)]
 #[test]
 fn close_removes_a_link_at_the_budget_list_and_keeps_its_target() {
@@ -1397,7 +1397,7 @@ fn close_removes_a_link_at_the_budget_list_and_keeps_its_target() {
 }
 
 // A directory at the budget list stays, and no line names it.
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[test]
 fn close_leaves_a_directory_at_the_budget_list_unnamed() {
     let fixture = closable("setup-close-budget-dir");
@@ -1419,7 +1419,7 @@ fn close_leaves_a_directory_at_the_budget_list_unnamed() {
 
 // --open lists nothing on the budget list: it prints the same lines on a tree with the list as on
 // one without it.
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[test]
 fn open_prints_the_same_lines_with_the_budget_list() {
     let fixture = in_setup("setup-open-budget");

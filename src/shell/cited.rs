@@ -1,5 +1,5 @@
 //! What `docs/cited-commits` reads, and the paths git tracks for `docs/adr-applies-paths`: the
-//! shell asks git, and the rules take the answers as values (ARCH-rules-hooks-plans-with-findings,
+//! shell asks git, and the rules take the answers as values (ARCH-core-folds-index-rows,
 //! API-cited-commits-reachable §4).
 
 use std::collections::{BTreeMap, BTreeSet};

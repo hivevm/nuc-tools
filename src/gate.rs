@@ -1,7 +1,7 @@
 //! The decisions of `nuc gate` (API-gate-runs-lists-at-floor): its plan, the list `nuc` carries
 //! for the release the tree carries, of [`lists`], each entry in-process, and the checks `nuc.toml`
 //! declares; and the report of a run, from what each check returned. The shell reads `nuc.toml`,
-//! runs the plan, and prints the report (ARCH-rules-hooks-plans-with-findings). A tree below the
+//! runs the plan, and prints the report (ARCH-core-folds-index-rows). A tree below the
 //! floor, one with `scripts/check-all.sh` among them, is refused before any plan
 //! (API-floor-at-v0-19-0 §1).
 

@@ -1,6 +1,6 @@
 //! The one writer of a file of the working tree whole, which `nuc blobs`, `nuc budget --lower`,
 //! and `nuc setup --close` share: it makes a file beside the file anew, writes the bytes into it,
-//! and renames it over the file (Q-8, API-setup-close-removes-budget-list §9).
+//! and renames it over the file (Q-8, API-close-always-removes-budget-list §9).
 
 use std::fs;
 use std::io::{self, Write};

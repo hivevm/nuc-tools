@@ -64,7 +64,7 @@ is its gate, the new sensor replaces its ADR-text check.
 
 ## Existing behaviour
 
-- **The rules** (ARCH-rules-hooks-plans-with-findings, API-clause-citations-name-held-clauses). A
+- **The rules** (ARCH-core-folds-index-rows, API-clause-citations-name-held-clauses). A
   rule off by default runs only where the `rules` array of `nuc.toml` names it. No template release
   names it, so no case of the copied tables moves. `docs/adr-clauses` is the prior art; its tests
   in the check suite pin that form. The key list beside the contract test holds every key.
@@ -250,7 +250,7 @@ is its gate, the new sensor replaces its ADR-text check.
 ## ADR impact
 
 Binding: NUC-checks-run-by-nuc, NUC-decisions-cite-tests, NUC-decisions-are-proposed-then-accepted,
-NUC-design-is-revised, ARCH-rules-hooks-plans-with-findings, API-command-line-explains-clauses,
+NUC-design-is-revised, ARCH-core-folds-index-rows, API-command-line-explains-clauses,
 ARCH-rules-ported-gh-for-settings, SEC-checks-and-gh-spawned-directly,
 DEV-checks-change-here-against-copies, DEV-own-clauses-change-by-supersession,
 TEST-copied-tables-record-the-bash, OPS-unrun-lines-sensor-in-toml,

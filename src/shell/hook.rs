@@ -672,7 +672,7 @@ mod tests {
         }
     }
 
-    /// Verifies: ARCH-rules-hooks-plans-with-findings
+    /// Verifies: ARCH-core-folds-index-rows
     #[test]
     fn a_refusal_prints_only_with_a_reason_its_hook_rule_declares() {
         for rule in hook::ALL {

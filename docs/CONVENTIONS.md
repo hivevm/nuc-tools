@@ -90,7 +90,7 @@ none. Few entries that hold beat many that are skimmed; which go is
   inputs, before any rule runs, and a rule gets text, never a path. A rule's tests are then cases
   of text without a repository, and a file `nuc` cannot read ends the run before a rule could
   pass on less than it should have seen (Q-1). Where a refusal stands is decided in
-  [ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md),
+  [ARCH-core-folds-index-rows](adr/ARCH-core-folds-index-rows.md),
   where a read may lead in Q-12, and where in the shell a read may stand in
   `tests/functional_core.rs`.
 - **A port copies the bash, quirks included** — a rule reports what its bash check reports on

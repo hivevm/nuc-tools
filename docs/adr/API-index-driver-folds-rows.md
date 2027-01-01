@@ -1,6 +1,6 @@
 # API-index-driver-folds-rows: `nuc hook merge-adr-index` folds the rows of one ADR into the one row the three sides imply, and stops with git's conflict where they imply none
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the merge driver `nuc hook merge-adr-index`, the rows of `docs/adr/README.md` it writes, its decision in `src/hook.rs` and its shell in `src/shell/hook.rs`, and its tests in `src/hook.rs` and `tests/hooks.rs`
