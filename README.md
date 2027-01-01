@@ -363,7 +363,13 @@ risky = [".github/", "src/core/**"]
   of `--sections`, prints each ADR that names a path as its `We will` sentence and the headings of
   its clauses, and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the
   header, the Decision, and the Enforcement of `docs/adr/<ID>.md`
-  ([API-binding-adrs-prints-compact](docs/adr/API-binding-adrs-prints-compact.md)). `repo-settings`,
+  ([API-binding-adrs-prints-compact](docs/adr/API-binding-adrs-prints-compact.md)).
+  `review-binding` leaves out of its list of mixed commits the template's removal of an accepted
+  `NUC-` ADR with its line of the budget list, and a take-up: a commit whose message holds a line
+  `ADR map:` alone, or one of a tree without `TEMPLATE-SETUP.md` that changes no ADR text but the
+  base's `NUC-` ADRs
+  ([API-review-binding-passes-take-ups](docs/adr/API-review-binding-passes-take-ups.md)).
+  `repo-settings`,
   run on a maintainer's instruction alone, reports each setting of the host's repository that
   differs from *Repository settings* of `CONTRIBUTING.md`, as the template's
   `.github/scripts/sensor-repo-settings.sh` of v0.18.0 does: it asks `gh`, found on the `PATH` alone

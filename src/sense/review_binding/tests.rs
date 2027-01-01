@@ -284,7 +284,9 @@ fn a_commit_mixing_adr_text_with_other_paths_is_listed_under_its_own_headline() 
 }
 
 /// The template's correction of its own accepted ADRs with their lines of the budget mixes
-/// nothing; each condition that fails leaves the commit listed.
+/// nothing; each condition that fails leaves the commit listed. On a project's tree, the same
+/// commit changes the base alone, a take-up, and mixes nothing either.
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
 #[test]
 fn a_correction_of_the_template_s_adrs_with_their_budget_lines_is_not_listed() {
     const ADR: &str = "docs/adr/NUC-a.md";
@@ -320,8 +322,7 @@ fn a_correction_of_the_template_s_adrs_with_their_budget_lines_is_not_listed() {
     };
     assert!(!listed(&mut corrected()));
     type Change = fn(&mut Fake);
-    let broken: [(&str, Change); 9] = [
-        ("a project's tree", |f| f.objects.clear()),
+    let broken: [(&str, Change); 8] = [
         ("a path beside the budget", |f| {
             f.outside
                 .get_mut(MID)
@@ -377,6 +378,10 @@ fn a_correction_of_the_template_s_adrs_with_their_budget_lines_is_not_listed() {
         change(&mut fake);
         assert!(listed(&mut fake), "{what}");
     }
+    // On a project's tree, the commit changes the base alone beside other paths: a take-up.
+    let mut fake = corrected();
+    fake.objects.clear();
+    assert!(!listed(&mut fake), "a project's tree");
 }
 
 const TREE: &str = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
@@ -572,7 +577,7 @@ fn mixed_listed(fake: &mut Fake) -> bool {
 /// The template's removal of an accepted `NUC-` ADR with its line of the budget is a correction,
 /// alone or beside the correction of a kept `NUC-` ADR, and mixes nothing: its report is the one of
 /// a branch without the commit.
-/// Verifies: API-review-binding-passes-adr-removal
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
 #[test]
 fn the_template_s_removal_of_an_accepted_nuc_adr_with_its_budget_line_is_not_listed() {
     assert_eq!(
@@ -598,13 +603,14 @@ fn the_template_s_removal_of_an_accepted_nuc_adr_with_its_budget_line_is_not_lis
 }
 
 /// A removal that is no correction stays listed, as before: each condition that fails leaves the
-/// commit listed.
-/// Verifies: API-review-binding-passes-adr-removal
+/// commit listed. On a project's tree, the removal changes the base alone, a take-up, and is not
+/// listed.
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
 #[test]
 fn a_removal_that_is_no_correction_is_listed() {
     const GONE: &str = "docs/adr/NUC-r.md";
     type Change = fn(&mut Fake);
-    let broken: [(&str, Change); 8] = [
+    let broken: [(&str, Change); 7] = [
         (
             "a budget patch that deletes no line of the removed ADR",
             |f| {
@@ -624,7 +630,6 @@ fn a_removal_that_is_no_correction_is_listed() {
         ("an ADR without a file at the parent", |f| {
             f.files.remove(&(format!("{MID}~1"), GONE.to_owned()));
         }),
-        ("a project's tree", |f| f.objects.clear()),
         ("a path beside the budget", |f| {
             f.outside
                 .get_mut(MID)
@@ -668,15 +673,176 @@ fn a_removal_that_is_no_correction_is_listed() {
     fake.files
         .insert((format!("{MID}~1"), "docs/adr/API-r.md".to_owned()), text);
     assert!(mixed_listed(&mut fake), "an API- ADR");
+    // On a project's tree, the removal changes the base alone beside other paths: a take-up.
+    let mut fake = removal();
+    fake.objects.clear();
+    assert!(!mixed_listed(&mut fake), "a project's tree");
 }
 
 /// Of two mixed commits, the one a removal that passes leaves the list: `<n>` falls by one, and
 /// the first headline's `<k>` keeps its value, since a mixed commit is still listed. Where the
 /// removal is the last, the headline of the mixed commits goes and `<k>` falls with it.
-/// Verifies: API-review-binding-passes-adr-removal
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
 #[test]
 fn a_passed_removal_lowers_the_count_of_mixed_commits_and_keeps_the_findings_below() {
     let mut fake = removal();
+    fake.patches.insert(
+        HEAD.to_owned(),
+        "diff --git a/docs/adr/FIX-a.md b/docs/adr/FIX-a.md\n@@ -9 +9 @@\n-old\n+new\n".to_owned(),
+    );
+    fake.outside
+        .insert(HEAD.to_owned(), vec!["x.py".to_owned()]);
+    fake.subjects
+        .insert(HEAD.to_owned(), "ccccccc implement".to_owned());
+    assert_eq!(
+        run(&mut fake),
+        "Review binding sensor: 2 commits since aaaaaaa, bound only by a hand-off commit with the \
+         trailers Reviewed-tree and Reviewed-base (AGENTS.md, section 5); 1 finding below.\n\
+         Review binding sensor: 1 commit mixing ADR text with other paths, which \
+         NUC-decisions-are-proposed-then-accepted §4 keeps in commits apart:\n  - ccccccc \
+         implement: changes the text of docs/adr/FIX-a.md together with x.py\n"
+    );
+}
+
+/// A branch whose first commit, MID, is a take-up of a derived tree: it changes the text of the
+/// base's `docs/adr/NUC-a.md`, adds `docs/adr/NUC-n.md`, and removes `docs/adr/NUC-r.md`, together
+/// with `AGENTS.md` and a skill; the tree holds no `TEMPLATE-SETUP.md`.
+fn take_up() -> Fake {
+    let mut fake = branch();
+    let mut patch = String::new();
+    for (adr, hunk) in [
+        ("docs/adr/NUC-a.md", "@@ -9 +9 @@\n-old\n+new\n"),
+        (
+            "docs/adr/NUC-n.md",
+            "new file mode 100644\n@@ -0,0 +1 @@\n+# N\n",
+        ),
+        (
+            "docs/adr/NUC-r.md",
+            "deleted file mode 100644\n@@ -1 +0,0 @@\n-# R\n",
+        ),
+    ] {
+        patch.push_str(&format!("diff --git a/{adr} b/{adr}\n{hunk}"));
+    }
+    fake.patches.insert(MID.to_owned(), patch);
+    fake.outside.insert(
+        MID.to_owned(),
+        ["AGENTS.md", ".agents/skills/review/SKILL.md"]
+            .map(str::to_owned)
+            .to_vec(),
+    );
+    fake.subjects
+        .insert(MID.to_owned(), "bbbbbbb take up".to_owned());
+    fake
+}
+
+/// A branch whose first commit, MID, changes the text of the project's own ADR `docs/adr/API-o.md`
+/// together with a source file, its message `message`.
+fn own_adr_with_code(message: &str) -> Fake {
+    let mut fake = branch();
+    fake.patches.insert(
+        MID.to_owned(),
+        "diff --git a/docs/adr/API-o.md b/docs/adr/API-o.md\n@@ -9 +9 @@\n-old\n+new\n".to_owned(),
+    );
+    fake.outside
+        .insert(MID.to_owned(), vec!["src/lib.rs".to_owned()]);
+    fake.logs
+        .insert((MID.to_owned(), "%B".to_owned()), message.to_owned());
+    fake
+}
+
+/// A take-up of a derived tree, which changes only the base's ADRs beside other paths, mixes
+/// nothing: its report is the one of a branch without the commit. On the template's tree, the
+/// same commit is listed, since clauses 1 to 3 do not pass it; so is one that changes an own ADR
+/// beside the base.
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+#[test]
+fn a_take_up_that_changes_only_the_base_is_not_listed() {
+    assert_eq!(
+        run(&mut take_up()),
+        "Review binding sensor: 2 commits since aaaaaaa, bound only by a hand-off commit with the \
+         trailers Reviewed-tree and Reviewed-base (AGENTS.md, section 5).\n"
+    );
+    let mut fake = take_up();
+    fake.objects.insert(format!("{MID}:TEMPLATE-SETUP.md"));
+    assert!(mixed_listed(&mut fake), "on the template's tree");
+    let mut fake = take_up();
+    fake.patches
+        .get_mut(MID)
+        .expect("the patch")
+        .push_str("diff --git a/docs/adr/API-o.md b/docs/adr/API-o.md\n@@ -9 +9 @@\n-old\n+new\n");
+    assert!(mixed_listed(&mut fake), "an own ADR beside the base");
+    let mut fake = take_up();
+    let patch = fake.patches.get_mut(MID).expect("the patch");
+    *patch = patch.replace("NUC-a.md", "NUC-a+b.md");
+    assert!(mixed_listed(&mut fake), "a name of another byte");
+}
+
+/// A commit that carries the line `ADR map:` alone in its message mixes nothing, whatever ADRs it
+/// changes; without that line, or with the line in another form, it is listed as before.
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+#[test]
+fn a_commit_whose_message_holds_the_line_adr_map_is_not_listed() {
+    let listed = format!(
+        "Review binding sensor: 2 commits since aaaaaaa, bound only by a hand-off commit with the \
+         trailers Reviewed-tree and Reviewed-base (AGENTS.md, section 5); 1 finding below.\n\
+         Review binding sensor: 1 commit mixing ADR text with other paths, which \
+         NUC-decisions-are-proposed-then-accepted §4 keeps in commits apart:\n  - bbbbbbb {MID}: \
+         changes the text of docs/adr/API-o.md together with src/lib.rs\n"
+    );
+    let listed = listed.as_str();
+    let passed = "Review binding sensor: 2 commits since aaaaaaa, bound only by a hand-off commit \
+                  with the trailers Reviewed-tree and Reviewed-base (AGENTS.md, section 5).\n";
+    for (message, want) in [
+        ("docs: take up v0.20.0\n\nADR map:\nNUC-a API-o\n", passed),
+        ("ADR map:\n", passed),
+        ("docs: take up v0.20.0\n\nNUC-a API-o\n", listed),
+        ("docs: take up\n\nADR map: x\n", listed),
+        ("docs: take up\n\n  ADR map:\n", listed),
+        ("docs: take up\n\nADR map:\r\n", listed),
+        ("", listed),
+    ] {
+        assert_eq!(run(&mut own_adr_with_code(message)), want, "{message:?}");
+    }
+    // A commit that changes a `NUC-` ADR and an own ADR together, without the line, is listed.
+    let mut fake = take_up();
+    fake.patches
+        .get_mut(MID)
+        .expect("the patch")
+        .push_str("diff --git a/docs/adr/API-o.md b/docs/adr/API-o.md\n@@ -9 +9 @@\n-old\n+new\n");
+    assert!(mixed_listed(&mut fake), "the base and an own ADR");
+    fake.logs.insert(
+        (MID.to_owned(), "%B".to_owned()),
+        "x\n\nADR map:\n".to_owned(),
+    );
+    assert!(!mixed_listed(&mut fake), "the same, with the line");
+}
+
+/// The message is read only of a commit that would be listed as mixed.
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+#[test]
+fn the_message_is_read_only_of_a_commit_that_would_be_listed() {
+    let mut fake = removal();
+    run(&mut fake);
+    assert!(
+        !fake.asked.iter().any(|q| q.ends_with(" %B")),
+        "{:?}",
+        fake.asked
+    );
+    let mut fake = own_adr_with_code("x\n");
+    run(&mut fake);
+    assert!(
+        fake.asked.contains(&format!("log {MID} %B")),
+        "{:?}",
+        fake.asked
+    );
+}
+
+/// Of two mixed commits, the one a take-up leaves the list: `<n>` falls by one, and the first
+/// headline's `<k>` keeps its value, since a mixed commit is still listed.
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+#[test]
+fn a_passed_take_up_lowers_the_count_of_mixed_commits() {
+    let mut fake = take_up();
     fake.patches.insert(
         HEAD.to_owned(),
         "diff --git a/docs/adr/FIX-a.md b/docs/adr/FIX-a.md\n@@ -9 +9 @@\n-old\n+new\n".to_owned(),

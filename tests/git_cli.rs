@@ -1105,7 +1105,7 @@ mod stand_in {
     /// `docs/budget.txt`: no mixed commit is listed, the first headline counts no finding for it,
     /// and the sensor exits 0. A removal beside the correction of another ADR that keeps the
     /// removed ADR's line is listed.
-    /// Verifies: API-review-binding-passes-adr-removal
+    /// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
     #[test]
     fn review_binding_passes_the_template_s_removal_of_an_accepted_adr() {
         let adr = |text: &str| format!("# T\n\n- **Status:** 🟢 accepted\n\n{text}\n");
@@ -1142,6 +1142,64 @@ mod stand_in {
                     ),
                     "{out}"
                 );
+            }
+        }
+    }
+
+    /// review-binding passes a take-up: on a derived tree, a commit that changes the base's
+    /// `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs` with `AGENTS.md` and a skill, and a commit of
+    /// an own ADR and a source file whose message holds the line `ADR map:`. No mixed commit is
+    /// listed, the first headline counts no finding, and the sensor exits 0. Without the line, the
+    /// commit of an own ADR is listed.
+    /// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+    #[test]
+    fn review_binding_passes_a_take_up() {
+        let adr = |text: &str| format!("# T\n\n- **Status:** 🟢 accepted\n\n{text}\n");
+        let bound = "bound only by a hand-off commit with the trailers Reviewed-tree and \
+                     Reviewed-base (AGENTS.md, section 5).\n";
+        for (what, message, listed) in [
+            ("the base", "", false),
+            (
+                "own, mapped",
+                "docs: take up v0.20.0\n\nADR map:\nNUC-a API-o\n",
+                false,
+            ),
+            (
+                "own, unmapped",
+                "docs: take up v0.20.0\n\nNUC-a API-o\n",
+                true,
+            ),
+        ] {
+            let fixture = Fixture::project("take-up", CONFIG, README);
+            fixture
+                .write("docs/adr/NUC-a.md", &adr("We will."))
+                .write("docs/adr/NUC.blobs", "1 docs/adr/NUC-a.md\n")
+                .write("docs/adr/API-o.md", &adr("We will."))
+                .write("AGENTS.md", "# Agent Guide\n")
+                .write(".agents/skills/review/SKILL.md", "# Review\n")
+                .write("src/lib.rs", "\n")
+                .commit("before");
+            fixture.git(&["switch", "-q", "-c", "b"]);
+            if message.is_empty() {
+                fixture
+                    .write("docs/adr/NUC-a.md", &adr("We will, taken up."))
+                    .write("docs/adr/NUC.blobs", "2 docs/adr/NUC-a.md\n")
+                    .write("AGENTS.md", "# Agent Guide\n\nTaken up.\n")
+                    .write(".agents/skills/review/SKILL.md", "# Review\n\nTaken up.\n")
+                    .commit("docs: take up v0.20.0");
+            } else {
+                fixture
+                    .write("docs/adr/API-o.md", &adr("We will, cited anew."))
+                    .write("src/lib.rs", "// cited anew\n")
+                    .commit(message);
+            }
+            let output = fixture.nuc(&["sense", "review-binding"]);
+            assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+            let out = stdout(&output);
+            assert_eq!(out.contains("mixing ADR text"), listed, "{what}: {out}");
+            if !listed {
+                assert_eq!(out.lines().count(), 1, "{what}: {out}");
+                assert!(out.ends_with(bound), "{what}: {out}");
             }
         }
     }
