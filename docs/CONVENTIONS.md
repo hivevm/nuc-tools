@@ -43,6 +43,19 @@ none. Few entries that hold beat many that are skimmed; which go is
   the tree for its old wording and corrects it in the same change. A link check sees an anchor,
   and `tests/adr_citations.rs` a citation of a superseded or rejected ADR; neither sees a sentence
   that restates the rule.
+- **A rewrite of a citation is tried on each form of a link first** — a session that changes how
+  a command moves, keeps, or lists a citation in Markdown tests each of these forms before its
+  review:
+  - the identifier in the text of a link and in its target;
+  - a text that cites a clause while the target names a section, such as `OLD §2` in the text of
+    a link to `OLD.md#decision`;
+  - words after the citation inside the text;
+  - two links on one line;
+  - an anchor that holds a hyphen;
+  - a link wrapped over two lines.
+
+  Each of the three review rounds of ticket 03 of take-up-findings-v0-19-0 found one more form
+  that split a link under `nuc remap`, and the ADR of the command was revised after each.
 - **A self-test asserts what it builds** — it takes its fixtures from the tree it copies or writes
   them itself, never from the template's own ADRs, scripts, or numbers, so it holds in a derived
   project and after a normalization.
