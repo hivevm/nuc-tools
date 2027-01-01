@@ -15,7 +15,8 @@
 //! copy of the tag v0.19.0 under `tests/support/v0-19-0/`, since CI fetches no tag of the template:
 //! the end of the core's case 3, its cases 4 and 5, and the adapter's cases 4 and 5. Each names
 //! its case where it fails. The core's case 2 on that copy is not shown: its listing is what
-//! `nuc setup --open` prints, which the cases above on fixtures of their own hold.
+//! `nuc setup --open` prints, which the cases above on fixtures of their own hold. The copy of core
+//! case 5, set up, is taken up to a release that follows v0.19.0 last (G-15).
 //! Verifies: API-setup-close-removes-budget-list, G-13
 
 use std::process::Output;
@@ -2071,4 +2072,72 @@ fn adapter_case_5_the_setup_file_names_every_path_of_the_adapter() {
     let broken = support::template::v0_19_0("case-adapter-5-broken");
     broken.write(".github/FUNDING.yml", "github: [fixture]\n");
     breaks(ADAPTER_5, &adapter_case_5(&broken));
+}
+
+/// The judgment a line of `nuc upgrade` lists done as the project does it: a file both changed
+/// merged by the command the line names, the release's setup part left, since the project closed
+/// its setup. A failure for a line of another key, which the test does not know how to do.
+#[cfg(unix)]
+fn judge(project: &Fixture, line: &str) -> Option<String> {
+    if line.ends_with("[upgrade/file:setup]") {
+        return None;
+    }
+    let merge = line
+        .strip_suffix("[upgrade/file:both]")
+        .and_then(|rest| rest.split_once("git merge-file "))
+        .and_then(|(_, rest)| rest.split_once("; it exits"))
+        .and_then(|(command, _)| command.split_once(" > "));
+    let Some((args, path)) = merge else {
+        return Some(format!("a judgment the take-up does not do: {line}"));
+    };
+    let mut argv = vec!["merge-file"];
+    argv.extend(args.split(' '));
+    let output = project.git(&argv);
+    if code(&output) != Some(0) {
+        return Some(format!(
+            "git {} exits {:?}: {}",
+            argv.join(" "),
+            code(&output),
+            stderr(&output)
+        ));
+    }
+    project.write(path, &stdout(&output));
+    None
+}
+
+/// G-15 on the set-up copy of core case 5, whose gate passes: taken up by `nuc upgrade` to a
+/// made-up release that follows v0.19.0, the judgments it lists done as the project does them, and
+/// `nuc gate` passes. The release changes a file the project changed too, CONTRIBUTING.md, whose
+/// merge keeps the project's row of the Project Layout, and the setup file the close removed.
+/// Verifies: G-15
+#[cfg(unix)]
+#[test]
+fn the_set_up_copy_taken_up_passes_the_gate_once_the_judgments_are_done() {
+    let case = "the take-up of the set-up copy";
+    let template = support::upgrade::following_v0_19_0();
+    let project = support::template::v0_19_0("take-up-of-core-5");
+    let mut failures = setup_steps(&project, case);
+    failures.extend(gate_fails(&project, case));
+    holds(&failures);
+    project.commit("Set up");
+    project.git(&["switch", "-q", "-c", "feat/take-up"]);
+    support::upgrade::fetch_release(&project, &template, "v0.19.0");
+    support::upgrade::fetch_release(&project, &template, "v0.20.0");
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let listed = stdout(&output);
+    assert_eq!(listed.lines().count(), 2, "{listed}");
+    let mut failures: Vec<String> = listed
+        .lines()
+        .filter_map(|line| judge(&project, line))
+        .collect();
+    project.git(&["add", "-A"]);
+    failures.extend(gate_fails(&project, case));
+    holds(&failures);
+    let contributing = read(&project, "CONTRIBUTING.md");
+    assert!(
+        contributing.contains("Thank you for your interest")
+            && contributing.contains("src/                  # the fixture's code"),
+        "the merge keeps both sides:\n{contributing}"
+    );
 }
