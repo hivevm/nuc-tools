@@ -70,9 +70,10 @@ API-review-binding-passes-take-ups decides that pass. So the report of `review-b
 from the bash's once more.
 
 DEV-own-clauses-change-by-supersession holds the maintainer's ruling of 2026-12-31. No later ADR
-sets aside an item of another ADR of this repository. The two that did stand until the next
-normalization. So API-review-binding-passes-take-ups sets nothing aside. This ADR supersedes
-API-sensors-ported-settings-read-inside instead, and its item *Standard output* names the case of
+sets aside an item of another ADR of this repository. API-release-notes-sum-the-budget and
+API-review-binding-passes-adr-removal did so, and they stand until the next normalization. So
+API-review-binding-passes-take-ups sets nothing aside. This ADR supersedes
+API-sensors-ported-settings-read-inside instead. Its item *Standard output* names the case of
 `review-binding` itself.
 
 This ADR restates API-sensors-ported-settings-read-inside whole, as
@@ -155,12 +156,12 @@ beside sensors of `nuc`'s own.
   - The options `--compact` and `--adr` of `nuc sense binding-adrs` are `nuc`'s own. They print
     what API-binding-adrs-prints-compact decides, and no bash holds them.
   - The report of `nuc sense review-binding` leaves out of its list of mixed commits each commit
-    that API-review-binding-passes-take-ups passes. These are the template's removal of a `NUC-`
-    ADR with its budget line, and a take-up of a template release.
+    that clauses 1 to 3 or clause 6 of API-review-binding-passes-take-ups pass.
   - For such a commit, the report changes only as that ADR's clause 4 says. Its entry goes, and
-    the counts of its headlines fall by one. A headline left with no entry goes too.
-  - Every other line of that report keeps the bash's bytes, and so does every other sensor's
-    report.
+    the headline of mixed commits counts one fewer. Where no mixed commit remains, that headline
+    goes, and the first headline counts one finding fewer.
+  - Every other line of that report keeps the bash's bytes. So does the report of every other
+    sensor but `release-notes`, whose budget lines API-release-notes-sum-the-budget decides.
 - **Core:** each sensor must be a function of the library outside `src/shell/`. It takes the
   values the shell gathered, or asks the shell where the next item allows. It returns its report
   or a refusal. The shell prints the report or the refusal and exits. A sensor reads no file and
@@ -467,9 +468,11 @@ check the following:
 - A sensor that cannot read its input exits 2, and a failed `--require` exits 1.
 
 The unit tests of `review-binding` in `src/sense/review_binding/tests.rs` and its test in
-`tests/git_cli.rs` cite this ADR beside API-review-binding-passes-take-ups. They hold the item
-*Standard output* for that sensor: each commit that ADR passes leaves the list, and every other
-case keeps its bytes.
+`tests/git_cli.rs` must carry the marker
+`Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups`. They hold the
+item *Standard output* for that sensor. They check the cases of that ADR's *Enforcement* that
+count `<n>` and `<k>`. They check that each case of the existing test of a correction keeps its
+bytes.
 
 The unit tests of the core of `repo-settings` cite this ADR. They hold each point of the report to
 the answers that give it, and the names between the markers to their order by bytes.

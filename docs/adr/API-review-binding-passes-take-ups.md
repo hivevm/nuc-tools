@@ -150,8 +150,8 @@ together with its line of the budget list, and pass a take-up.
 - a removal whose commit leaves the budget list unchanged, which lists nothing beside the record;
 - the blob list `docs/adr/NUC.blobs`, which lies inside the record and the sensor does not read;
 - the other findings of the sensor, the hand-off and the merges among them;
-- every other sensor, which the item *Standard output* of API-sensors-ported-pass-take-ups still
-  holds;
+- every other sensor. The item *Standard output* of API-sensors-ported-pass-take-ups holds each,
+  and API-release-notes-sum-the-budget decides the budget lines of `release-notes`;
 - what a take-up writes, which `nuc upgrade` decides, and how its commit is reviewed, which the
   normalize skill describes;
 - a line `ADR map:` with text after it on the same line, or with leading blanks, which passes
@@ -223,7 +223,7 @@ None.
 - Negative / trade-offs: the sensor departs from the bash's `is_correction`, which no release
   from the floor on ships.
 - Neutral: the item *Standard output* of API-sensors-ported-pass-take-ups names this sensor's
-  report for the commits this ADR passes. The two ADRs are accepted together.
+  report for the commits this ADR passes. Both take effect in the same acceptance.
 - Negative / trade-offs: the sensor asks git for the deleted file at the parent, as it asks for a
   kept one. A removal costs no git call beyond those of a correction.
 - Positive: a take-up commits in one commit without a finding of the sensor (hivevm/nuc#215).
@@ -241,9 +241,9 @@ None.
 
 ## Enforcement
 
-The unit tests of the core in `src/sense/review_binding/tests.rs` must cite this ADR with
-`Verifies: API-review-binding-passes-take-ups` and `API-sensors-ported-pass-take-ups`. On the
-fake repository they check:
+The unit tests of the core in `src/sense/review_binding/tests.rs` must carry the marker
+`Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups`. On the fake
+repository they check:
 
 - a removed `NUC-` ADR whose Status line holds 🟢 at the parent, with its budget line deleted, is
   not listed;
