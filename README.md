@@ -371,17 +371,23 @@ risky = [".github/", "src/core/**"]
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-ported-settings-read-inside](docs/adr/API-sensors-ported-settings-read-inside.md)):
+  ([API-sensors-ported-pass-take-ups](docs/adr/API-sensors-ported-pass-take-ups.md)):
   `action-refs`, `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`,
   `review-binding`, `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the
   words a session starts from through `nuc`'s port of `binding-adrs` where the tree's script and its
   libraries are the template's
-  ([API-sensors-ported-settings-read-inside](docs/adr/API-sensors-ported-settings-read-inside.md)).
+  ([API-sensors-ported-pass-take-ups](docs/adr/API-sensors-ported-pass-take-ups.md)).
   `binding-adrs` takes two options of `nuc`'s own, which no bash parity holds: `--compact`, in place
   of `--sections`, prints each ADR that names a path as its `We will` sentence and the headings of
   its clauses, and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the
   header, the Decision, and the Enforcement of `docs/adr/<ID>.md`
-  ([API-binding-adrs-prints-compact](docs/adr/API-binding-adrs-prints-compact.md)). `repo-settings`,
+  ([API-binding-adrs-prints-compact](docs/adr/API-binding-adrs-prints-compact.md)).
+  `review-binding` leaves out of its list of mixed commits the template's removal of an accepted
+  `NUC-` ADR with its line of the budget list, and a take-up: a commit whose message holds a line
+  `ADR map:` alone, or one of a tree without `TEMPLATE-SETUP.md` that changes no ADR text but the
+  base's `NUC-` ADRs
+  ([API-review-binding-passes-take-ups](docs/adr/API-review-binding-passes-take-ups.md)).
+  `repo-settings`,
   run on a maintainer's instruction alone, reports each setting of the host's repository that
   differs from *Repository settings* of `CONTRIBUTING.md`, as the template's
   `.github/scripts/sensor-repo-settings.sh` of v0.18.0 does: it asks `gh`, found on the `PATH` alone
@@ -508,7 +514,7 @@ risky = [".github/", "src/core/**"]
   read. It writes one empty commit, prints `handoff: <commit>`, runs no hook, and pushes nothing
   ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)).
+  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)).
   On a branch of its own, with a clean working tree, fetch the release the README's `Template
   release` line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -525,11 +531,14 @@ risky = [".github/", "src/core/**"]
   it, and judged where both did. A check table the release drops goes where the project kept it as
   the old release had it, and is listed as `upgrade/file:kept` where the project changed it; the
   project's own tables follow at the end of a file written from the release's text. Each change it
-  cannot decide is a finding line under `upgrade/file`, `upgrade/citation`, or `upgrade/notes`: a
-  file both sides changed, with the `git diff` to merge it by, a citation of a `NUC-` ADR the old
-  release has and the new one lacks, but none in a hook the blob list of the release or of the
-  plan pins
-  ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)),
+  cannot decide is a finding line under `upgrade/file`, `upgrade/citation`, `upgrade/notes`,
+  `upgrade/pin`, or `upgrade/path`: a file both sides changed, with the `git diff` to merge it by,
+  and, but for `README.md` and `nuc.toml`, the `git merge-file` command that merges it three ways,
+  the old release's as its base, which needs git 2.43.0 or later
+  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)), a citation
+  of a `NUC-` ADR the old release has and the new one lacks, but none in a hook the blob list of
+  the release or of the plan pins
+  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)),
   and the notes of the releases a take-up skips. A file the release deletes that an own script, a
   `.sh` file the release does not have, sources by `source` or `.` stays, and each line that
   sources it is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`,
@@ -538,10 +547,18 @@ risky = [".github/", "src/core/**"]
   the file from the root, behind
   `"$(dirname "${BASH_SOURCE[0]}")/"`, or behind `"$ROOT/"` or `"${ROOT}/"`. A library kept this
   way is an own script too, so the files it sources stay as well. A script listed for another
-  reason keeps that reason alone, and its message names the files its lines keep. Where it writes
-  a hook the release's `.githooks/nuc.blobs` names, and each hook that list names is the release's,
-  it writes the list too, by the writer of `nuc blobs`. Where it deletes a file a check of
-  `nuc.toml` names, it drops each such argument from the check's `run`. A check whose program,
+  reason keeps that reason alone, and its message names the files its lines keep. A file kept this
+  way that only check tables the take-up leaves out of `nuc.toml` named is listed as
+  `upgrade/file:unlinted`, with their labels. A line of a workflow directly under
+  `.github/workflows/` that pins the nuc Action, `hivevm/nuc-tools@<ref> # v<X.Y.Z>`, below the
+  `minimum` of the `nuc.toml` the take-up leaves is listed as `upgrade/pin:old`. Each line of a
+  file neither release holds, but `nuc.toml`, that names from the root a path the release deletes
+  or moves, is listed as `upgrade/path:named`, one judgment per line, with a message of its own in
+  an accepted ADR; a file the hooks' blob list pins and a superseded or rejected ADR are not read
+  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)). Where it
+  writes a hook the release's `.githooks/nuc.blobs` names, and each hook that list names is the
+  release's, it writes the list too, by the writer of `nuc blobs`. Where it deletes a file a check
+  of `nuc.toml` names, it drops each such argument from the check's `run`. A check whose program,
   past `env`, is the file goes whole, with the comment lines above it. One that an interpreter
   such as `bash` runs on the file, or that it cannot edit so, stays. Each check that goes or stays
   is listed as `upgrade/file:check`. Settle each,
@@ -553,16 +570,27 @@ risky = [".github/", "src/core/**"]
 - `nuc remap [--check] <map file> [--repo <path>]` applies a map of ADR identifiers, clauses, and
   criteria to every reference in the tree, as `.agents/skills/normalize/remap.sh` of template
   release v0.17.0 does, with its contract
-  ([API-remap-moves-accepted-citations](docs/adr/API-remap-moves-accepted-citations.md)). The
+  ([API-remap-lists-what-it-leaves](docs/adr/API-remap-lists-what-it-leaves.md)). The
   map is a file of lines `OLD NEW`, read from the working directory, where a field that starts
-  with `#` ends the line; the files are those `git ls-files` lists, but the map, a symbolic link, a
-  file with a NUL byte, and a file the hooks' blob list pins. Under `docs/adr/`, an ADR identifier
-  or clause moves only by a line whose old one is a `NUC-` one and whose every new one has its file
-  in the tree, and only in an accepted project ADR and the row of the index that names it. No
-  criterion moves in `docs/SPECIFICATION.md` or in the base, `docs/adr/NUC-*.md` and
-  `docs/adr/NUC.blobs`. It prints each file it changed, or with `--check` each move as
-  `file:line: OLD -> NEW` and changes nothing; a reference it leaves for the hand follows the line
-  `remap: references left to rewrite by hand:` on the standard error. It exits 0 where every
+  with `#` ends the line, and a line `<ID>#<section> -`, such as `<ID>#latitude -`, marks a
+  section without a number of an ADR another line moves whole; the files are those
+  `git ls-files` lists, but the map, a symbolic link, a file with a NUL byte, and a file the
+  hooks' blob list pins. A line whose old one is a `NUC-` one
+  and whose one new one has no file in the tree moves nothing, in any file, and leaves each
+  citation for the hand. Under `docs/adr/`, an ADR identifier or clause moves only by a line whose
+  old one is a `NUC-` one and whose every new one has its file in the tree, and only in an
+  accepted project ADR and the row of the index that names it. No criterion moves in
+  `docs/SPECIFICATION.md` or in the base, `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs`. It prints
+  each file it changed, or with `--check` each move as `file:line: OLD -> NEW` and changes nothing;
+  a reference it leaves for the hand follows the line `remap: references left to rewrite by hand:`
+  on the standard error, one whose new home the tree lacks as
+  `file:line: OLD -> NEW, whose file the tree lacks`, and a citation of a marked section as
+  `file:line: OLD#<section> has no successor`. A citation of a section of an ADR a line moves
+  whole, on a line that names the section as a word or links `<ID>.md#<section>`, moves and
+  follows the line `remap: citations of a section to read:` as `file:line: OLD#<section> -> NEW`.
+  Without `--check`, the standard error ends in
+  `remap: moved <n> citation<s> in <m> file<s>`, `<s>` dropped where a count is 1, or
+  `remap: nothing to move`. It exits 0 where every
   reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
   standard error, and with `--check` where a reference would move. It reads no `nuc.toml`, takes
   `--repo <path>`, which the script does not, and a panic exits 101; `nuc gate` never runs it.
@@ -608,11 +636,11 @@ risky = [".github/", "src/core/**"]
   `unwritable`, having written nothing.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.16.0, v0.17.0, v0.18.0, and v0.19.0, the newest it knows;
-v0.18.0 from 0.16.5 on, v0.19.0 from 0.16.11 on. From 0.16.2 on, the gate holds v0.17.0 to a list of
-its own, and v0.18.0 and v0.19.0 to the same: the list of v0.16.0 without `docs/check-lists`, which
-reports nothing on a tree without the runner, so its line no longer names the rule as left off
-whether `nuc.toml` names it or not
+`nuc` decides the template releases v0.16.0, v0.17.0, v0.18.0, v0.19.0, and v0.20.0, the newest it
+knows; v0.18.0 from 0.16.5 on, v0.19.0 from 0.16.11 on, v0.20.0 from 0.16.14 on. From 0.16.2 on,
+the gate holds v0.17.0 to a list of its own, and v0.18.0, v0.19.0, and v0.20.0 to the same: the
+list of v0.16.0 without `docs/check-lists`, which reports nothing on a tree without the runner, so
+its line no longer names the rule as left off whether `nuc.toml` names it or not
 ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md), clause 8). It
 checks a tree that names a later release, or `unreleased`, as the newest
 ([API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). That is its floor: every command refuses
@@ -630,7 +658,9 @@ The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr
 `docs/skill-pointers`, `docs/inherited-adrs`, `docs/template-identity`, `docs/prose-width`,
 `docs/no-draft-on-main`, and `docs/template-release`; and the checks of `check-docs.sh` beside the
 numbered ones, `docs/adr-identifiers`, `docs/base-blobs`, `docs/opens-no-issue`, and
-`docs/check-tables`. They port
+`docs/check-tables`. `docs/adr-refs` passes a reference that names no ADR of the tree where
+` of hivevm/nuc-tools` follows it, as `OPS-template-cuts-its-releases §2 of hivevm/nuc-tools`
+([API-adr-refs-reads-qualified-homes](docs/adr/API-adr-refs-reads-qualified-homes.md)). They port
 every part of the template's `check-traceability.sh` too: `traceability/criteria`,
 `traceability/citations`, `traceability/coverage`, which names the criteria no test cites yet in
 the summary on standard error, and `traceability/sensor-tests`.

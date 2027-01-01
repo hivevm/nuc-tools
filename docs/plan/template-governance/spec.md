@@ -205,7 +205,7 @@ until the human lands them in the specification (NUC-documents-are-fixed §2).
 ## ADR impact
 
 Bound by API-citations-name-the-clause-home, API-budget-silent-on-derived-trees,
-API-command-line-explains-clauses, API-sensors-ported-settings-read-inside, API-floor-at-v0-16-0,
+API-command-line-explains-clauses, API-sensors-ported-pass-take-ups, API-floor-at-v0-16-0,
 OPS-nuc-minor-names-its-floor, OPS-release-tag-on-pinned-commit, and DEV-one-agent-one-ticket.
 Of the template's: the six ADRs whose clauses move, NUC-main-only-via-pr, NUC-base-is-fixed, and
 NUC-documents-are-fixed.
@@ -216,6 +216,6 @@ New ADRs are due before the work starts:
 - the citation of a moved clause, which supersedes the ADR on the successors, since it widens its
   table: API-citations-follow-the-clause-home (now API-citations-name-the-clause-home) (ticket 04);
 - the budget on a derived tree, API-budget-silent-on-derived-trees (ticket 06);
-- the release sum in `nuc sense release-notes` (ticket 07). API-sensors-ported-settings-read-inside
+- the release sum in `nuc sense release-notes` (ticket 07). API-sensors-ported-pass-take-ups
   holds each sensor's standard output byte for byte to the bash's. The new ADR narrows that clause
   for `release-notes` in an ADR of its own, as the index's mechanics allow, and supersedes nothing.

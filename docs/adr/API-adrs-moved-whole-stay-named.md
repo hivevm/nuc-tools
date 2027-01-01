@@ -1,6 +1,6 @@
 # API-adrs-moved-whole-stay-named: `docs/adr-refs` reads a mention of a `NUC-` ADR moved whole as naming the file of its `OPS-` home, where the tree holds that file
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-adr-refs-reads-qualified-homes
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `docs/adr-refs` in `src/rules/docs_adr_refs.rs`, its `decides` and its explain text, the list `MOVED_WHOLE` in `src/explain.rs` that it reads, and its tests in `tests/check.rs`

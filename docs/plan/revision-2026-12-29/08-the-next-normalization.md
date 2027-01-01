@@ -20,8 +20,9 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   64, 128, and 137; **API-blob-lists-written-and-pinned** line 14;
   **API-hook-fixups-v0-14-2** line 38; **API-pre-push-names-uncommitted-paths** lines 48 and 57.
 
-- **API-sensors-ported-settings-read-inside**: its title repeats word for word the title of
-  API-sensors-ported-settings-through-gh, superseded by API-sensors-ported-settings-read-inside.
+- **API-sensors-ported-settings-read-inside** (now API-sensors-ported-pass-take-ups): its title
+  repeats word for word the title of `API-sensors-ported-settings-through-gh`, the ADR it
+  superseded.
   So its index row does not say what it adds: the two differences from the script its review named
   (hand-off 557817ce, #296, *Unsure*). The design revision of port-template-bash took this entry
   over.
@@ -32,14 +33,16 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   NUC-template-learns-from-projects §5 in its clause 1 names as its home
   OPS-template-findings-are-read, now OPS-template-findings-get-answered (hand-off of #312). The
   design revision of take-up-v0-19-0 took this entry over from the review of #312.
-- **API-remap-moves-base-citations** (now API-remap-moves-accepted-citations), line 64: a quoted
-  former citation in a code span, which the take-up of v0.19.0 moved by the map, so its history
-  names NUC-hooks-and-index-run-nuc where the old ADR of the hooks stood (#318, *Unsure*). The
-  successor proposed as
-  API-remap-moves-accepted-citations restates it right.
-- **API-citations-name-the-clause-home** lines 63 and 258, **API-adrs-moved-whole-stay-named**
-  lines 49 and 110, **API-setup-close-removes-budget-list** lines 88 and 289, and
-  **API-upgrade-drops-unchanged-template-tables** lines 128 and 683 name
+- **`API-remap-moves-base-citations`** (now `API-remap-moves-accepted-citations`, now
+  API-remap-lists-what-it-leaves), line 64: a quoted former citation in a code span, which the
+  take-up of v0.19.0 moved by the map, so its history names NUC-hooks-and-index-run-nuc where the
+  old ADR of the hooks stood (#318, *Unsure*). The successor proposed as
+  API-remap-moves-accepted-citations (now API-remap-lists-what-it-leaves) restates it right.
+- **API-citations-name-the-clause-home** lines 63 and 258,
+  **API-adrs-moved-whole-stay-named** (now API-adr-refs-reads-qualified-homes) lines 49 and 110,
+  **API-setup-close-removes-budget-list** lines 88 and 289, and
+  **API-upgrade-drops-unchanged-template-tables** (now API-upgrade-names-what-it-leaves) lines 128
+  and 683 name
   `docs/plan/take-up-v0-19-0/spec.md`, which its design revision deleted on 2026-12-31. The fix
   reads "The plan was …, closed by its design revision".
 - The lines the take-up of v0.19.0 left, listed under *Lines left for the next normalization* in

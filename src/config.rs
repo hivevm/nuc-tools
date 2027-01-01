@@ -257,7 +257,7 @@ pub fn load(text: &str, running: Version) -> Result<Config, Refusal> {
 
 /// The version of the first line before any table that sets `minimum` to a readable `"X.Y.Z"`,
 /// if one does.
-fn minimum_first(text: &str) -> Option<Version> {
+pub fn minimum_first(text: &str) -> Option<Version> {
     text.split('\n')
         .take_while(|line| !strip_comment(line).trim_start().starts_with('['))
         .find_map(|line| {

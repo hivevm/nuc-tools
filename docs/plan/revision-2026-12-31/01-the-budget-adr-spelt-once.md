@@ -10,8 +10,9 @@ The source names the template's budget ADR in three constants:
 
 `upgrade::BUDGET_LIST` and `close::BUDGET_LIST` each restate `budget::LIST`.
 
-Question 1 of the plan take-up-v0-19-0 chose API-adrs-moved-whole-stay-named for a reason it named:
-the sources and tests then need no spelling in two parts for the ADRs moved whole.
+Question 1 of the plan take-up-v0-19-0 chose
+API-adrs-moved-whole-stay-named (now API-adr-refs-reads-qualified-homes) for a reason it named: the
+sources and tests then need no spelling in two parts for the ADRs moved whole.
 `explain::BASH_ADR` is spelt in one part since. `budget::ADR` and the two path constants stayed in
 two parts, as the hand-off of its ticket 04 named under *Doubts*. Ticket 02 of that plan added the
 two path constants.
@@ -38,7 +39,7 @@ moved whole, and `docs/adr-refs` fails a mention of it.
 
 - Touches: `src/budget.rs`, `src/upgrade.rs`, `src/setup/close.rs`, `src/shell/setup.rs`,
   `src/explain.rs`, `docs/ARCHITECTURE.md`
-- ADRs: API-adrs-moved-whole-stay-named, API-citations-name-the-clause-home,
+- ADRs: API-adr-refs-reads-qualified-homes, API-citations-name-the-clause-home,
   TEST-copies-keep-foreign-identifiers.
 - Conventions: *Prose names the constant, not its value*.
 - Overlaps revision-2026-12-30/01-one-list-of-the-setup-parts, whose list of the close's removals

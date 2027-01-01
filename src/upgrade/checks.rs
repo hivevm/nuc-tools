@@ -1,5 +1,5 @@
 //! The declared checks of `nuc.toml` that name a file the take-up deletes
-//! (API-upgrade-drops-unchanged-template-tables): a check whose program the release deletes is
+//! (API-upgrade-names-what-it-leaves): a check whose program the release deletes is
 //! dropped whole; one an interpreter runs on a deleted file is left to the hand; any other loses
 //! each deleted argument; and a table this reading cannot edit so is left to the hand. The text is
 //! read by its lines, as `config` reads it: a `[[check]]` table runs to the next header, its
@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use crate::finding::Finding;
 
-use super::{BOTH, CHECK, Change, FILE, Plan};
+use super::{BOTH, CHECK, Change, FILE, Plan, UNLINTED};
 
 /// The file the checks stand in.
 pub const TOML: &str = "nuc.toml";
@@ -195,7 +195,7 @@ fn tables(lines: &[&str]) -> Vec<Table> {
 }
 
 /// The declared checks of `text` as the take-up leaves them, `deleted` the paths it deletes
-/// (API-upgrade-drops-unchanged-template-tables).
+/// (API-upgrade-names-what-it-leaves).
 pub fn drop_deleted(text: &str, deleted: &BTreeSet<&str>) -> Checks {
     let lines: Vec<&str> = text.split('\n').collect();
     let mut out: Vec<Option<String>> = lines.iter().map(|line| Some((*line).to_owned())).collect();
@@ -338,11 +338,11 @@ fn decide(
 }
 
 /// The `nuc.toml` the plan leaves, `text`, with the checks that name a file the plan deletes edited
-/// (API-upgrade-drops-unchanged-template-tables): the bytes to write where they change, and the
+/// (API-upgrade-names-what-it-leaves): the bytes to write where they change, and the
 /// judgments of reason `check` added to the plan. Where `nuc.toml` carries a judgment of reason
 /// `both` on its rest, without a line, nothing of it is edited, and that judgment's message names
 /// each check this would edit, drop, or list; a judgment of another reason on it does not stop the
-/// edit (API-upgrade-drops-unchanged-template-tables).
+/// edit (API-upgrade-names-what-it-leaves).
 ///
 /// Where `readable`, the reading of `config`, reads the text and not the edited one, nothing is
 /// edited, and one judgment on `nuc.toml` names the checks to edit by hand.
@@ -399,6 +399,55 @@ pub fn declared(
         return None;
     }
     Some(checks.text.into_bytes())
+}
+
+/// Each of the `kept` files that a table of `have`, the project's `nuc.toml`, names in its `run`,
+/// and no table of `left`, the one the plan leaves: a judgment `unlinted` that names the labels of
+/// those tables (API-upgrade-names-what-it-leaves). A file already judged under `upgrade/file`
+/// carries that reason alone, as `sourced` comes first. A table names a file where a string of its
+/// run equals the path, byte for byte or after a leading `./`.
+pub fn unlinted(plan: &mut Plan, kept: &BTreeSet<String>, have: &str, left: &str) {
+    let (have, left) = (
+        have.split('\n').collect::<Vec<_>>(),
+        left.split('\n').collect::<Vec<_>>(),
+    );
+    let (have, left) = (tables(&have), tables(&left));
+    let linted = |file: &str, tables: &[Table]| -> Vec<String> {
+        let one = BTreeSet::from([file]);
+        tables
+            .iter()
+            .filter(|table| match &table.run {
+                Some(Some((run, _))) => run.items.iter().any(|i| names(&i.value, &one)),
+                _ => false,
+            })
+            .map(|table| table.label.clone())
+            .collect()
+    };
+    for file in kept {
+        let judged = plan
+            .judgments
+            .iter()
+            .any(|j| j.rule == FILE.id && j.file == *file);
+        let labels: Vec<String> = linted(file, &have)
+            .into_iter()
+            .map(|label| format!("'{label}'"))
+            .collect();
+        if judged || labels.is_empty() || !linted(file, &left).is_empty() {
+            continue;
+        }
+        plan.judgments.push(Finding {
+            rule: FILE.id,
+            reason: UNLINTED,
+            file: file.clone(),
+            line: None,
+            message: format!(
+                "kept for an own script that sources it, and no check of the nuc.toml the take-up \
+                 leaves names it, as {} did; lint it in a check of the project's own, or leave it \
+                 unlinted",
+                labels.join(", ")
+            ),
+        });
+    }
 }
 
 /// Each item of `gone` dropped from the lines of `out` with its comma: the comma before it where
@@ -466,7 +515,50 @@ mod tests {
 
     const HEAD: &str = "minimum = \"0.16.0\"\nrules = []\n";
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// A kept file that only a table the plan leaves out named is `unlinted`, by each label; one a
+    /// table the plan leaves names is not, nor is one judged already, nor one no table named.
+    /// Verifies: API-upgrade-names-what-it-leaves
+    #[test]
+    fn a_kept_file_whose_only_tables_the_plan_leaves_out_is_unlinted() {
+        let table =
+            |label: &str, run: &str| format!("\n[[check]]\nlabel = \"{label}\"\nrun = [{run}]\n");
+        let have = format!(
+            "{HEAD}{}{}{}",
+            table("ShellCheck", "\"shellcheck\", \"lib/a.sh\", \"./lib/b.sh\""),
+            table("Lint", "\"shellcheck\", \"lib/a.sh\""),
+            table(
+                "Own",
+                "\"shellcheck\", \"lib/b.sh\", \"lib/c.sh\", \"lib/d.sh\""
+            ),
+        );
+        // A run of no form this reading takes names no file.
+        let have = format!("{have}\n[[check]]\nlabel = \"Odd\"\nrun = \"shellcheck lib/e.sh\"\n");
+        let left = format!("{HEAD}{}", table("Own", "\"shellcheck\", \"lib/b.sh\""));
+        let kept: BTreeSet<String> = ["lib/a.sh", "lib/b.sh", "lib/c.sh", "lib/e.sh", "lib/d.sh"]
+            .map(str::to_owned)
+            .into();
+        let mut plan = Plan::default();
+        plan.judgments.push(Finding {
+            rule: FILE.id,
+            reason: super::super::SOURCED,
+            file: "lib/d.sh".to_owned(),
+            line: Some(2),
+            message: String::new(),
+        });
+        unlinted(&mut plan, &kept, &have, &left);
+        let judged: Vec<(&str, &str, Option<usize>)> = plan.judgments[1..]
+            .iter()
+            .map(|j| (j.file.as_str(), j.reason, j.line))
+            .collect();
+        assert_eq!(
+            judged,
+            [("lib/a.sh", UNLINTED, None), ("lib/c.sh", UNLINTED, None)]
+        );
+        assert!(plan.judgments[1].message.contains("'ShellCheck', 'Lint'"));
+        assert!(plan.judgments[2].message.contains("'Own'"));
+    }
+
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_deleted_argument_is_dropped_with_its_comma() {
         let text = format!(
@@ -518,7 +610,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn an_interpreter_on_a_deleted_file_is_left_to_the_hand() {
         for run in [
@@ -536,7 +628,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_deleted_program_drops_its_table_with_its_comments() {
         let text = format!(
@@ -554,7 +646,7 @@ mod tests {
         assert!(checks.judgments[0].message.contains("'Old'"));
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_table_it_cannot_edit_is_left_to_the_hand() {
         for (table, paths) in [
@@ -574,7 +666,7 @@ mod tests {
         assert_eq!(drop_deleted(&text, &deleted(&["y"])).text, text);
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_toml_judged_for_an_earlier_reason_is_left_and_names_the_checks() {
         let text =
@@ -603,7 +695,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn an_edit_nuc_would_not_read_is_left_to_the_hand() {
         let text = "minimum = \"0.16.0\"\nrules = []\n\n[[check]]\nlabel = \"Lint\"\n\
@@ -626,7 +718,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn only_a_both_on_the_rest_leaves_the_checks_unedited_and_names_each_it_would_touch() {
         let text = format!(

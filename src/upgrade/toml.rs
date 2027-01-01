@@ -1,4 +1,4 @@
-//! `nuc.toml` decided by its parts (API-upgrade-drops-unchanged-template-tables): the `rules` array
+//! `nuc.toml` decided by its parts (API-upgrade-names-what-it-leaves): the `rules` array
 //! merged three ways, `minimum` merged as one value, the setup tables left out of a project set up
 //! already, the check tables the release drops left out where the project kept them, the
 //! project's own tables kept, and the rest decided as every other path. The text is read by its
@@ -392,7 +392,7 @@ fn written(
     (out, minimum_line)
 }
 
-/// The check tables decided by their labels (API-upgrade-drops-unchanged-template-tables): the
+/// The check tables decided by their labels (API-upgrade-names-what-it-leaves): the
 /// lines each rest leaves out, the old release's and the project's; the lines of the project's
 /// text that the file written from it leaves out; the spans of the project's own tables, which
 /// follow at the end of the new release's text; and the judgments `kept`.
@@ -470,7 +470,7 @@ fn tables(
 /// The merge of the old release's `nuc.toml`, the new release's, and the project's, where
 /// `set_up` says the project has no `TEMPLATE-SETUP.md`, the releases named for the messages; none
 /// where one of the three is not in the form the merge reads, and the file is decided as every
-/// other path (API-upgrade-drops-unchanged-template-tables).
+/// other path (API-upgrade-names-what-it-leaves).
 pub fn merge(
     old: &str,
     new: &str,
@@ -706,7 +706,7 @@ mod tests {
         format!("\n{comment}[[check]]\nlabel = \"{label}\"\nrun = [\"{run}\"]\n")
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_table_the_release_drops_goes_where_the_project_kept_it_and_its_own_follow_at_the_end() {
         let old = toml(
@@ -754,7 +754,7 @@ mod tests {
     /// A table both releases hold, and one the new release adds that the project already holds,
     /// are the release's, not the project's own: they stay in the release's text, once each, and
     /// only the project's own table follows at the end.
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_table_of_both_releases_or_of_the_new_one_is_no_own_table() {
         let old = toml(
@@ -803,7 +803,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_dropped_table_the_project_changed_stays_and_is_listed_kept_by_its_label() {
         let old = toml("1.0.0", &["a/x"], &check("", "Lint", "shellcheck"));
@@ -817,7 +817,7 @@ mod tests {
         assert!(judgment.message.contains("'Lint'"), "{}", judgment.message);
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_table_without_a_label_or_two_of_one_label_leave_the_rest_as_before() {
         let unlabeled = "\n[[check]]\nrun = [\"make\"]\n";
@@ -836,7 +836,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_rest_both_changed_still_loses_the_dropped_table_the_project_kept() {
         let old = toml(
@@ -868,7 +868,7 @@ mod tests {
         assert_eq!(reasons, [(BOTH, None)]);
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_setup_table_the_release_drops_is_the_setup_parts_and_not_a_dropped_table() {
         let old = toml(
@@ -884,7 +884,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_dropped_table_goes_with_the_comment_the_project_changed_above_it() {
         let old = toml(
@@ -903,7 +903,7 @@ mod tests {
         assert!(out.judgments.is_empty(), "{:?}", out.judgments);
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn the_own_tables_and_the_setup_tables_follow_in_the_project_s_order() {
         let old = toml("1.0.0", &["a/x"], "x = 1\n");

@@ -10,7 +10,7 @@
 //! names an earlier one.
 //!
 //! A row `sense/<name>` is a sensor's, held the same way to the releases its report changes at.
-//! Verifies: API-sensors-ported-settings-read-inside
+//! Verifies: API-sensors-ported-pass-take-ups
 //!
 //! The unit tests of a rule and a sensor set only a release their code reads: one at which the
 //! row says the check changed and no reason covers it, the template release just before it, which
@@ -312,7 +312,7 @@ fn sensor_disagreements(table: &str, sensors: &[sense::Sensor]) -> Vec<String> {
         let id = format!("sense/{}", sensor.name);
         let n = rows.iter().filter(|row| row.rule == id).count();
         // A sensor of nuc's own has no bash, and so no row
-        // (API-sensors-ported-settings-read-inside).
+        // (API-sensors-ported-pass-take-ups).
         if sense::OWN.contains(&sensor.name) {
             if n != 0 {
                 found.push(format!("{id}: {n} rows of a sensor of nuc's own, not none"));
@@ -383,7 +383,7 @@ fn every_sensor_reports_by_the_releases_its_report_changed_at() {
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
 
-// Verifies: API-sensors-ported-settings-read-inside
+// Verifies: API-sensors-ported-pass-take-ups
 #[test]
 fn a_sensor_of_nucs_own_has_no_row() {
     assert!(sense::OWN.contains(&"citations"));
@@ -1676,6 +1676,7 @@ fn the_template_releases_hold_every_release_the_crate_names() {
         Version(0, 17, 0),
         Version(0, 18, 0),
         Version(0, 19, 0),
+        Version(0, 20, 0),
     ] {
         assert!(
             template.contains(&known),

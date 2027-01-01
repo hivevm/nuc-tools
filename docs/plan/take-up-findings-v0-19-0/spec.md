@@ -91,23 +91,27 @@ rebuild of the container. The template no longer ships the findings of #204, #21
 
 ## Existing behaviour
 
-- **`nuc remap`** (API-remap-moves-accepted-citations). Under `docs/adr/`, a `NUC-` line moves
-  only where the tree holds the file of each new identifier. Outside `docs/adr/`, a line moves
-  whatever files the tree holds. Without `--check` it prints each changed file on stdout, and
-  nothing where it changed none. It reads no section without a number. The contract tests of the
-  remap suite pin this, with the cases of the template's `test-remap.sh`, which must stay.
-- **`docs/adr-refs`** (API-adrs-moved-whole-stay-named, NUC-adrs-are-named-by-category §6). It
-  fails a reference to an ADR whose file is missing, with `unmatched`. It passes a mention of an
-  ADR moved whole where the tree holds its `OPS-` home. Its tests in the check suite pin it. The
-  copied tables hold each case of the bash, and those must stay (Q-2).
-- **`nuc sense review-binding`** (API-review-binding-passes-adr-removal,
-  API-sensors-ported-settings-read-inside). It lists each commit that changes ADR text with a path
-  outside the record, but the template's correction. Its unit tests pin this, and every other
-  line must keep its bytes.
-- **`nuc upgrade`** (API-upgrade-drops-unchanged-template-tables). It knows three rules,
-  `upgrade/citation`, `upgrade/notes`, and `upgrade/file` with ten reasons. A `both` judgment
-  names the `git diff` between the two tags. It reads no workflow file, and no project line that
-  names a path. The contract tests of `nuc upgrade` and its table tests pin it. The key list
+- **`nuc remap`** (API-remap-moves-accepted-citations, now API-remap-lists-what-it-leaves). Under
+  `docs/adr/`, a `NUC-` line moves only where the tree holds the file of each new identifier.
+  Outside `docs/adr/`, a line moves whatever files the tree holds. Without `--check` it prints each
+  changed file on stdout, and nothing where it changed none. It reads no section without a number.
+  The contract tests of the remap suite pin this, with the cases of the template's `test-remap.sh`,
+  which must stay.
+- **`docs/adr-refs`** (API-adrs-moved-whole-stay-named, now API-adr-refs-reads-qualified-homes;
+  NUC-adrs-are-named-by-category §6). It fails a reference to an ADR whose file is missing, with
+  `unmatched`. It passes a mention of an ADR moved whole where the tree holds its `OPS-` home. Its
+  tests in the check suite pin it. The copied tables hold each case of the bash, and those must stay
+  (Q-2).
+- **`nuc sense review-binding`**
+  (API-review-binding-passes-adr-removal, now API-review-binding-passes-take-ups;
+  API-sensors-ported-settings-read-inside, now API-sensors-ported-pass-take-ups). It lists each
+  commit that changes ADR text with a path outside the record, but the template's correction. Its
+  unit tests pin this, and every other line must keep its bytes.
+- **`nuc upgrade`**
+  (API-upgrade-drops-unchanged-template-tables, now API-upgrade-names-what-it-leaves). It knows
+  three rules, `upgrade/citation`, `upgrade/notes`, and `upgrade/file` with ten reasons. A `both`
+  judgment names the `git diff` between the two tags. It reads no workflow file, and no project line
+  that names a path. The contract tests of `nuc upgrade` and its table tests pin it. The key list
   beside the contract test holds its keys.
 - **The known releases.** `nuc` knows v0.16.0 to v0.19.0 and places a newer tree at v0.19.0
   (API-floor-at-v0-16-0). The test of the known releases and its table hold the list.
@@ -202,7 +206,7 @@ rebuild of the container. The template no longer ships the findings of #204, #21
   and tags (OPS-nuc-tools-governs-the-template, OPS-template-cuts-its-releases).
   - The skill `propose-adr` says when an ADR whose list its review completes is accepted (#204). It
     drops the sentence that `nuc remap` reads no file under `docs/adr/`, which
-    API-remap-moves-accepted-citations names as a follow-up.
+    API-remap-moves-accepted-citations (now API-remap-lists-what-it-leaves) names as a follow-up.
   - NUC-template-learns-from-projects names OPS-template-findings-get-answered as the home of its
     removed clause. That is the template's correction in place (OPS-template-corrects-in-place), in
     a commit of ADRs only, with its lines of the budget list (#220).
@@ -260,9 +264,11 @@ rebuild of the container. The template no longer ships the findings of #204, #21
 
 Binding:
 
-- API-remap-moves-accepted-citations, API-upgrade-drops-unchanged-template-tables,
-  API-adrs-moved-whole-stay-named, API-review-binding-passes-adr-removal, and
-  API-sensors-ported-settings-read-inside;
+- API-remap-moves-accepted-citations (now API-remap-lists-what-it-leaves),
+  API-upgrade-drops-unchanged-template-tables (now API-upgrade-names-what-it-leaves),
+  API-adrs-moved-whole-stay-named (now API-adr-refs-reads-qualified-homes),
+  API-review-binding-passes-adr-removal (now API-review-binding-passes-take-ups), and
+  API-sensors-ported-settings-read-inside (now API-sensors-ported-pass-take-ups);
 - API-command-line-explains-clauses, API-floor-at-v0-16-0, API-gate-runs-lists-per-release,
   API-tree-without-adapter-reports-nothing, ARCH-rules-hooks-plans-with-findings, and
   API-toml-minimum-rules-workflows;
@@ -277,28 +283,32 @@ Binding:
   NUC-procedures-are-skills §3, and NUC-releases-are-semver-tags §6.
 
 A change of a clause of an ADR of this repository is a supersession that restates the old ADR
-whole (DEV-own-clauses-change-by-supersession). Four successors are due, one per ADR, each
+whole (DEV-own-clauses-change-by-supersession). Five successors are due, one per ADR, each
 bundling all of its changes. Ticket 01 drafts them through `propose-adr`, under working titles:
 
-- `API-remap-lists-what-it-leaves` supersedes API-remap-moves-accepted-citations. It changes
+- API-remap-lists-what-it-leaves supersedes API-remap-moves-accepted-citations. It changes
   these clauses:
   - clause 3, for the section line;
   - clause 4, for no move without a home, in every file;
   - clause 5, for the listed sections and the closing line;
   - clause 6, for the exit on a missing home;
   - clause 8, for the new differences from the script.
-- `API-adr-refs-reads-qualified-homes` supersedes API-adrs-moved-whole-stay-named. It keeps the
+- API-adr-refs-reads-qualified-homes supersedes API-adrs-moved-whole-stay-named. It keeps the
   pass of an ADR moved whole and adds the pass of a qualified reference. So it changes clause 3,
   whose last bullet holds every other reference as before, and clause 5.
-- `API-review-binding-passes-take-ups` supersedes API-review-binding-passes-adr-removal. It keeps
+- API-review-binding-passes-take-ups supersedes API-review-binding-passes-adr-removal. It keeps
   the pass of a removal and adds the pass of a take-up. So it changes clause 4, the report, and its
-  *Out of scope*. It narrows the item *Standard output* of API-sensors-ported-settings-read-inside
-  for this sensor, as its predecessor did.
-- `API-upgrade-names-what-it-leaves` supersedes API-upgrade-drops-unchanged-template-tables. It
+  *Out of scope*. It sets aside no item of another ADR (DEV-own-clauses-change-by-supersession,
+  the maintainer's ruling of 2026-12-31).
+- API-sensors-ported-pass-take-ups supersedes API-sensors-ported-settings-read-inside. Its item
+  *Standard output* names the report of `review-binding` for each commit the successor above
+  passes. API-release-notes-sum-the-budget stands until the next normalization.
+- API-upgrade-names-what-it-leaves supersedes API-upgrade-drops-unchanged-template-tables. It
   changes the items *Output* (the `both` message, the new reason, the two new rules), *Sourced
   files*, and its *Out of scope*. It adds an item on the Action pin.
 
-The acceptance of the remap successor moves Q-12's citation of API-remap-moves-accepted-citations.
-The specification is the human's, so ticket 07 drafts that commit for the human
-(NUC-documents-are-fixed §2). The template's changes need no ADR of this repository. The sentence
-in NUC-template-learns-from-projects is the template's correction in place.
+The acceptance of the remap successor moves Q-12's citation of
+API-remap-moves-accepted-citations (now API-remap-lists-what-it-leaves). The specification is the
+human's, so ticket 07 drafts that commit for the human (NUC-documents-are-fixed §2). The template's
+changes need no ADR of this repository. The sentence in NUC-template-learns-from-projects is the
+template's correction in place.

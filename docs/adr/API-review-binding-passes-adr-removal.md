@@ -1,6 +1,6 @@
 # API-review-binding-passes-adr-removal: `nuc sense review-binding` passes the template's removal of a `NUC-` ADR in force before the commit, where the commit deletes its line of the budget list
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-review-binding-passes-take-ups
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the sensor `review-binding` of `nuc sense`, in `src/sense/review_binding.rs` and `src/sense/review_binding/tests.rs`, how it tells the template's correction of its own `NUC-` ADRs from a mixed commit, its `decides` and `nuc explain` text, and its tests in `tests/git_cli.rs`

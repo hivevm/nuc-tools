@@ -1,4 +1,4 @@
-//! Verifies: API-sensors-ported-settings-read-inside
+//! Verifies: API-sensors-ported-pass-take-ups
 
 use super::*;
 

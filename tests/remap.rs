@@ -1,6 +1,6 @@
 //! `nuc remap` on fixture repositories: each case of `test-remap.sh` of template release v0.17.0,
 //! run against the command in its own repository with its map, and the cases of the ADR besides.
-//! Verifies: API-remap-moves-accepted-citations
+//! Verifies: API-remap-lists-what-it-leaves
 //!
 //! The identifiers in the fixtures are assembled at run time, as the self-test assembles them: a
 //! literal one would be a reference that the rules docs/adr-refs and traceability/citations hold
@@ -112,8 +112,8 @@ fn has_line(text: &str, line: &str) -> bool {
 }
 
 /// An ADR moved to a new identifier: a citation, a clause, a link and its file, and a marker; then
-/// a second run of the same map changes nothing, and `--check` finds nothing to move.
-/// Verifies: API-remap-moves-accepted-citations
+/// a second run of the same map changes nothing and says so, and `--check` finds nothing to move.
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_move_rewrites_citations_links_and_markers_and_a_second_run_changes_nothing() {
     let d = repo("move");
@@ -180,7 +180,12 @@ fn a_move_rewrites_citations_links_and_markers_and_a_second_run_changes_nothing(
         before,
         "a second run changes nothing"
     );
-    assert_eq!(both(&output), "", "a second run prints nothing");
+    assert_eq!(stdout(&output), "", "a second run prints no path");
+    assert_eq!(
+        stderr(&output),
+        "remap: nothing to move\n",
+        "a second run says that nothing moved"
+    );
     let output = d.nuc(&["remap", "--check", &map]);
     assert_eq!(
         code(&output),
@@ -192,7 +197,7 @@ fn a_move_rewrites_citations_links_and_markers_and_a_second_run_changes_nothing(
 
 /// `--check` lists what the map would move, changes nothing, and exits 1, before or after the
 /// map; a second map is refused; a reference it would leave is listed beside a move.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn check_lists_the_moves_changes_nothing_and_exits_one() {
     let d = repo("check");
@@ -252,7 +257,7 @@ fn check_lists_the_moves_changes_nothing_and_exits_one() {
 
 /// A clause moved to another ADR: the citation and the file of its link move together, and the
 /// other clauses of the old ADR stay.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_clause_moves_with_the_file_of_its_link_and_another_clause_stays() {
     let d = repo("clause");
@@ -291,7 +296,7 @@ fn a_clause_moves_with_the_file_of_its_link_and_another_clause_stays() {
 
 /// A split: references are left for the hand and listed, but a marker that already names one of
 /// the successors drops the old identifier.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_split_is_left_and_listed_and_a_marker_naming_a_successor_drops_the_old() {
     let d = repo("split");
@@ -339,7 +344,7 @@ fn a_split_is_left_and_listed_and_a_marker_naming_a_successor_drops_the_old() {
 
 /// A marker that already names the successor of a move drops the old identifier too, and the old
 /// one dropped first takes the separator after it.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_marker_that_already_names_the_successor_keeps_it_once() {
     let d = repo("marker");
@@ -380,7 +385,7 @@ fn a_marker_that_already_names_the_successor_keeps_it_once() {
 /// A chain or a cycle among ADR identifiers is refused, with and without `--check`, and so is an
 /// option the command does not read, such as the `--record` the script once had; a refused map
 /// changes nothing.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_chain_a_cycle_and_an_unknown_option_are_refused() {
     let d = repo("chain");
@@ -463,7 +468,7 @@ fn a_chain_a_cycle_and_an_unknown_option_are_refused() {
 /// apart. A refusal prints nothing on stdout and only `remap: ` lines on stderr, and changes
 /// nothing. A move prints `file:line: OLD -> NEW` on stdout, and a reference left follows the line
 /// `remap: references left to rewrite by hand:` on stderr, though the exit says only the move.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn under_check_a_refusal_and_a_move_are_told_apart_by_what_is_printed() {
     let d = repo("apart");
@@ -533,7 +538,7 @@ fn under_check_a_refusal_and_a_move_are_told_apart_by_what_is_printed() {
 
 /// A swap of two criteria: in Markdown, on a marker line, and in an ADR; never in the
 /// specification and never on another line of a file that is not Markdown.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_criteria_swap_moves_them_in_markdown_markers_and_adrs_only() {
     let d = repo("criteria");
@@ -575,7 +580,7 @@ fn a_criteria_swap_moves_them_in_markdown_markers_and_adrs_only() {
 
 /// An ADR with no successor: its references stay and are listed, a link's among them, and the
 /// rest still moves.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_reference_to_an_adr_without_successor_is_listed_and_the_rest_moves() {
     let d = repo("noheir");
@@ -614,7 +619,7 @@ fn a_reference_to_an_adr_without_successor_is_listed_and_the_rest_moves() {
 }
 
 /// A file git ignores is left alone.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn an_ignored_file_is_left_alone() {
     let d = repo("ignored");
@@ -632,7 +637,7 @@ fn an_ignored_file_is_left_alone() {
 
 /// A hook the hooks' blob list pins is another repository's file and is left alone; a hook it
 /// does not pin moves like any other file.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_pinned_hook_is_left_alone_and_an_unpinned_one_moves() {
     let d = repo("pinned");
@@ -665,7 +670,7 @@ fn a_pinned_hook_is_left_alone_and_an_unpinned_one_moves() {
 
 /// A release's map, applied from where the tree ships it: a whole ADR moves, a split is left for
 /// the hand, and the map file itself, which names both, stays as it was.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_map_shipped_in_the_tree_applies_and_stays_as_it_was() {
     let d = repo("shipped");
@@ -708,8 +713,9 @@ fn a_map_shipped_in_the_tree_applies_and_stays_as_it_was() {
 }
 
 /// A file the map does not change keeps its bytes, a binary one and one without a final newline
-/// among them, and a file it changes keeps a missing final newline.
-/// Verifies: API-remap-moves-accepted-citations
+/// among them, and a file it changes keeps a missing final newline. Stderr holds the closing line
+/// alone.
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn files_keep_their_bytes_and_a_missing_final_newline() {
     let d = repo("bytes");
@@ -735,10 +741,11 @@ fn files_keep_their_bytes_and_a_missing_final_newline() {
         "a text file the map does not change keeps its bytes"
     );
     assert_eq!(
-        both(&output),
+        stdout(&output),
         "open.md\n",
         "only the file the map changes is printed"
     );
+    assert_eq!(stderr(&output), "remap: moved 1 citation in 1 file\n");
     assert_eq!(
         read(&d, "open.md"),
         format!("see {}", id("four")),
@@ -747,7 +754,7 @@ fn files_keep_their_bytes_and_a_missing_final_newline() {
 }
 
 /// An invalid map changes nothing, each kind of bad line refused with exit 1.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn an_invalid_map_exits_one_and_changes_nothing() {
     let d = repo("invalid");
@@ -816,7 +823,7 @@ fn an_invalid_map_exits_one_and_changes_nothing() {
 }
 
 /// Outside a repository the command refuses, with exit 1 and its line.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn outside_a_repository_the_command_refuses() {
     let d = repo("bare");
@@ -840,7 +847,7 @@ fn outside_a_repository_the_command_refuses() {
 
 /// Under `docs/adr/` a line of another category than `NUC-` moves no ADR identifier or clause, but
 /// a criterion moves; in `docs/SPECIFICATION.md` no criterion moves, but an identifier does.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn the_record_keeps_its_identifiers_and_the_specification_its_criteria() {
     let d = repo("record");
@@ -880,7 +887,7 @@ fn the_record_keeps_its_identifiers_and_the_specification_its_criteria() {
 
 /// A symbolic link, a file with a NUL byte, and the map file in the tree stay as they were; the
 /// file a link names outside the repository is not written through it.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_link_a_file_with_a_nul_byte_and_the_map_stay() {
     let d = repo("skipped");
@@ -921,7 +928,7 @@ fn a_link_a_file_with_a_nul_byte_and_the_map_stay() {
 
 /// An empty map is refused with exit 1 and its `remap: ` line, and an invalid one prints one
 /// `remap: ` line per bad line.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn an_empty_map_and_each_bad_line_are_refused_by_their_lines() {
     let d = repo("lines");
@@ -953,7 +960,7 @@ fn an_empty_map_and_each_bad_line_are_refused_by_their_lines() {
 
 /// A tree whose `nuc.toml` cannot be read is remapped as any other: the command reads none; and
 /// `--repo` names the repository while the map's path is read from the working directory.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn an_unreadable_nuc_toml_is_remapped_and_repo_names_the_repository() {
     let d = repo("toml");
@@ -980,7 +987,7 @@ fn an_unreadable_nuc_toml_is_remapped_and_repo_names_the_repository() {
 }
 
 /// `--check` names an old identifier it would drop beside its successor.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn check_names_an_identifier_it_would_drop() {
     let d = repo("dropped");
@@ -1006,7 +1013,7 @@ fn check_names_an_identifier_it_would_drop() {
 }
 
 /// `nuc gate` does not run `nuc remap`: no line of the list it prints names it.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn gate_does_not_run_remap() {
     let fixture = gate_fixture("remap-gate", "");
@@ -1018,7 +1025,7 @@ fn gate_does_not_run_remap() {
 
 /// A refusal of the map prints the bytes of its line as the script prints them, a byte no
 /// character encodes among them.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_bad_line_of_the_map_is_printed_as_its_bytes() {
     let d = repo("raw");
@@ -1055,7 +1062,7 @@ fn mode(path: &Path, mode: u32) {
 
 /// A file it cannot write refuses with exit 1 and its line; the file written before it stays
 /// written, and nothing stands on stdout, as for every refusal.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[cfg(unix)]
 #[test]
 fn a_file_it_cannot_write_refuses_and_prints_nothing_on_stdout() {
@@ -1092,7 +1099,7 @@ fn a_file_it_cannot_write_refuses_and_prints_nothing_on_stdout() {
 /// A listed file, a blob list of the hooks, or a map it cannot read refuses with exit 1 and the
 /// line that names it, before any file is written; the script skips the first two and reads the
 /// map as empty.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[cfg(unix)]
 #[test]
 fn a_file_a_blob_list_or_a_map_it_cannot_read_refuses() {
@@ -1132,7 +1139,7 @@ fn a_file_a_blob_list_or_a_map_it_cannot_read_refuses() {
 
 /// A listed path below a directory that is now a symbolic link out of the repository refuses with
 /// exit 1, and the file it leads to stays; the script rewrites that file.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[cfg(unix)]
 #[test]
 fn a_path_out_through_a_linked_directory_refuses() {
@@ -1164,7 +1171,7 @@ fn a_path_out_through_a_linked_directory_refuses() {
 /// A file whose first NUL byte stands past grep's first buffer is skipped all the same, as every
 /// file with a NUL byte is. The NUL stands past 128 KiB, beyond the first buffer of the greps in
 /// use, so the script's `grep -Iq .` reads the file as text where a grep is at hand.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_nul_byte_past_the_first_buffer_skips_the_file() {
     let d = repo("late-nul");
@@ -1194,7 +1201,7 @@ fn a_nul_byte_past_the_first_buffer_skips_the_file() {
 
 /// The files changed are printed in the order of their bytes, as `LC_ALL=C` sorts them, whatever
 /// the locale.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn the_output_is_in_the_order_of_bytes() {
     let d = repo("order");
@@ -1321,7 +1328,7 @@ fn kept(d: &Fixture) -> Vec<(String, Vec<u8>)> {
 /// it would move there. It moves the index row of each accepted ADR. The base, a proposed, a
 /// superseded, and a rejected ADR, their rows, the rest of the index, and the template stay byte
 /// for byte.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_base_line_moves_a_citation_only_in_an_accepted_adr_and_its_row() {
     let d = moved_base("base-moves");
@@ -1409,7 +1416,7 @@ fn a_base_line_moves_a_citation_only_in_an_accepted_adr_and_its_row() {
 
 /// A map line of a criterion leaves a base file byte for byte, and moves the criterion in another
 /// file under `docs/adr/`, a proposed ADR and the template among them.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_criterion_moves_under_docs_adr_but_not_in_the_base() {
     let d = moved_base("base-criterion");
@@ -1446,9 +1453,10 @@ fn a_criterion_moves_under_docs_adr_but_not_in_the_base() {
     );
 }
 
-/// A map line `NUC-<old> <new>` whose new file the tree lacks moves nothing under `docs/adr/`,
-/// but still moves outside it.
-/// Verifies: API-remap-moves-accepted-citations
+/// A map line `NUC-<old> <new>` whose new file the tree lacks moves nothing, under `docs/adr/`
+/// and outside it. Each citation is listed as left where the line would otherwise move: outside
+/// `docs/adr/`, and in an accepted project ADR and its row of the index. The run exits 2.
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_base_line_without_the_new_file_moves_nothing_under_docs_adr() {
     let d = moved_base("base-lacks");
@@ -1457,22 +1465,228 @@ fn a_base_line_without_the_new_file_moves_nothing_under_docs_adr() {
     let own = format!("docs/adr/{}.md", id("own"));
     let own_before = bytes(&d, &own);
     let index_before = bytes(&d, "docs/adr/README.md");
+    let kept = kept(&d);
     let map = maps.map("map-lacks", &[&format!("{} {}", base("old"), id("absent"))]);
     let output = d.nuc(&["remap", &map]);
-    assert_eq!(code(&output), Some(0), "{}", both(&output));
-    assert_eq!(stdout(&output), "README.md\n");
-    assert_eq!(read(&d, "README.md"), format!("See {}.\n", id("absent")));
+    let err = stderr(&output);
+    assert_eq!(code(&output), Some(2), "{}", both(&output));
+    assert_eq!(stdout(&output), "", "no file changed");
+    assert_eq!(read(&d, "README.md"), format!("See {}.\n", base("old")));
     assert_eq!(bytes(&d, &own), own_before, "the project ADR stays");
     assert_eq!(
         bytes(&d, "docs/adr/README.md"),
         index_before,
         "the index stays"
     );
+    let lacks =
+        |at: &str, tok: &str, new: &str| format!("{at}: {tok} -> {new}, whose file the tree lacks");
+    let old4 = format!("{} {S}4", base("old"));
+    let old2 = format!("{} {S}2", base("old"));
+    let new4 = format!("{} {S}4", id("absent"));
+    let new2 = format!("{} {S}2", id("absent"));
+    let also = format!("docs/adr/{}.md", id("also"));
+    let index = index();
+    let row_line = |word: &str| {
+        index
+            .lines()
+            .position(|line| line.starts_with(&format!("| [{}]", id(word))))
+            .expect("the row")
+            + 1
+    };
+    assert_eq!(
+        err,
+        [
+            "remap: references left to rewrite by hand:".to_owned(),
+            lacks("README.md:1", &base("old"), &id("absent")),
+            lacks(
+                &format!("docs/adr/README.md:{}", row_line("own")),
+                &old2,
+                &new2
+            ),
+            lacks(
+                &format!("docs/adr/README.md:{}", row_line("also")),
+                &old2,
+                &new2
+            ),
+            lacks(&format!("{also}:5"), &old4, &new4),
+            lacks(&format!("{also}:5"), &base("old"), &id("absent")),
+            lacks(&format!("{also}:5"), &old2, &new2),
+            lacks(&format!("{own}:5"), &old4, &new4),
+            lacks(&format!("{own}:5"), &base("old"), &id("absent")),
+            lacks(&format!("{own}:5"), &old2, &new2),
+            "remap: nothing to move".to_owned(),
+        ]
+        .map(|line| line + "\n")
+        .concat(),
+        "each citation where the line would move, the file of a link among them, is listed, then the \
+         closing line"
+    );
+    for (path, before) in &kept {
+        assert_eq!(&bytes(&d, path), before, "{path} stays byte for byte");
+    }
+}
+
+/// The identifier `OPS-rule-<word>`, a home of the fixtures outside the base.
+fn home(word: &str) -> String {
+    format!("{}-rule-{word}", "OPS")
+}
+
+/// A derived tree without the file of the home, whose guide under `docs/` links a clause of the
+/// old base ADR, as in hivevm/nuc#219.
+fn without_home(name: &str) -> Fixture {
+    let d = moved_base(name);
+    d.write(
+        "docs/guide.md",
+        &format!("Tags: [{} {S}3](adr/{}.md).\n", base("old"), base("old")),
+    );
+    d
+}
+
+/// A clause line of the base whose new home the tree lacks leaves its citation outside
+/// `docs/adr/`, as in hivevm/nuc#219: the document keeps its bytes, the citation is listed as left,
+/// and the run exits 2, with `--check` and without. `--check` prints no closing line.
+/// Verifies: API-remap-lists-what-it-leaves
+#[test]
+fn a_line_to_a_home_the_tree_lacks_leaves_the_citation_outside_docs_adr() {
+    let d = without_home("home-lacks");
+    let maps = Outside::new(&d);
+    let before = bytes(&d, "docs/guide.md");
+    let map = maps.map(
+        "map-home",
+        &[&format!("{}{S}3 {}{S}2", base("old"), home("cuts"))],
+    );
+    let listed = format!(
+        "remap: references left to rewrite by hand:\ndocs/guide.md:1: {} {S}3 -> {} {S}2, whose file the tree lacks\n",
+        base("old"),
+        home("cuts")
+    );
+    let output = d.nuc(&["remap", "--check", &map]);
+    assert_eq!(code(&output), Some(2), "{}", both(&output));
+    assert_eq!(stdout(&output), "", "--check prints no move");
+    assert_eq!(
+        stderr(&output),
+        listed,
+        "--check lists the citation as left"
+    );
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(2), "{}", both(&output));
+    assert_eq!(stdout(&output), "", "no file changed");
+    assert_eq!(
+        stderr(&output),
+        format!("{listed}remap: nothing to move\n"),
+        "the citation is listed as left, then the closing line"
+    );
+    assert_eq!(
+        bytes(&d, "docs/guide.md"),
+        before,
+        "the guide keeps its bytes"
+    );
+}
+
+/// The same line moves the citation and the file of its link where the tree holds the home's file,
+/// as before, and the closing line counts the move.
+/// Verifies: API-remap-lists-what-it-leaves
+#[test]
+fn a_line_to_a_home_the_tree_holds_moves_the_citation_as_before() {
+    let d = without_home("home-held");
+    let maps = Outside::new(&d);
+    d.write(
+        &format!("docs/adr/{}.md", home("cuts")),
+        &format!("# {}: h\n", home("cuts")),
+    );
+    let map = maps.map(
+        "map-home",
+        &[&format!("{}{S}3 {}{S}2", base("old"), home("cuts"))],
+    );
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(stdout(&output), "docs/guide.md\n");
+    assert_eq!(stderr(&output), "remap: moved 1 citation in 1 file\n");
+    assert_eq!(
+        read(&d, "docs/guide.md"),
+        format!("Tags: [{} {S}2](adr/{}.md).\n", home("cuts"), home("cuts"))
+    );
+}
+
+/// A map line of a criterion moves the criterion as before, in a document and in a project ADR,
+/// beside a line whose home the tree lacks, which is left and listed.
+/// Verifies: API-remap-lists-what-it-leaves
+#[test]
+fn a_criterion_moves_beside_a_line_without_a_home() {
+    let d = without_home("home-criterion");
+    let maps = Outside::new(&d);
+    d.write("docs/goals.md", "Serves G-1.\n");
+    let before = bytes(&d, "docs/guide.md");
+    let map = maps.map(
+        "map-home",
+        &[
+            &format!("{}{S}3 {}{S}2", base("old"), home("cuts")),
+            "G-1 G-2",
+        ],
+    );
+    let output = d.nuc(&["remap", &map]);
+    let err = stderr(&output);
+    assert_eq!(
+        code(&output),
+        Some(2),
+        "a reference is left: {}",
+        both(&output)
+    );
+    assert_eq!(
+        stdout(&output),
+        format!("docs/adr/{}.md\ndocs/goals.md\n", id("two"))
+    );
+    assert_eq!(
+        read(&d, "docs/goals.md"),
+        "Serves G-2.\n",
+        "the criterion moves"
+    );
+    assert_eq!(
+        bytes(&d, "docs/guide.md"),
+        before,
+        "the guide keeps its bytes"
+    );
+    assert!(
+        err.ends_with("whose file the tree lacks\nremap: moved 2 citations in 2 files\n"),
+        "the left citation, then the closing line: {err}"
+    );
+}
+
+/// The closing line counts the citations `--check` would print and the files a run prints: in two
+/// files, a dropped identifier among them; and a map that moves nothing says so, with nothing on
+/// stdout and exit 0.
+/// Verifies: API-remap-lists-what-it-leaves
+#[test]
+fn the_closing_line_says_what_moved_or_that_nothing_did() {
+    let d = repo("closing");
+    let maps = Outside::new(&d);
+    d.write(
+        "README.md",
+        &format!("See {} and {} {S}2.\n", id("one"), id("one")),
+    )
+    .write(
+        "src/test.sh",
+        &format!("# {}: {} {}\n", v(), id("one"), id("four")),
+    );
+    let map = maps.map("map-closing", &[&format!("{} {}", id("one"), id("four"))]);
+    let output = d.nuc(&["remap", "--check", &map]);
+    let moves = stdout(&output).lines().count();
+    assert_eq!(moves, 3, "{}", both(&output));
+    assert_eq!(stderr(&output), "", "--check prints no closing line");
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(stdout(&output), "README.md\nsrc/test.sh\n");
+    assert_eq!(stderr(&output), "remap: moved 3 citations in 2 files\n");
+    let map = maps.map("map-none", &[&format!("{} {}", id("nine"), id("ten"))]);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(stdout(&output), "");
+    assert_eq!(stderr(&output), "remap: nothing to move\n");
 }
 
 /// A field that starts with `#` ends the map line: `OLD NEW # why` moves `OLD` to `NEW`, as
 /// `OLD NEW #why` does, and a third field without `#` is still a split.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_comment_ends_a_map_line_and_a_third_field_is_still_a_split() {
     let d = repo("comment");
@@ -1526,7 +1740,7 @@ fn a_comment_ends_a_map_line_and_a_third_field_is_still_a_split() {
 /// A map line `NUC-<old> -`, which names no new identifier, and a split whose new files the tree
 /// holds, each list a citation in an accepted project ADR under `docs/adr/` for the hand and exit
 /// 2; the base and each ADR not accepted stay byte for byte and are not listed.
-/// Verifies: API-remap-moves-accepted-citations
+/// Verifies: API-remap-lists-what-it-leaves
 #[test]
 fn a_base_line_without_successor_or_split_lists_a_citation_under_docs_adr() {
     let own = format!("docs/adr/{}.md", id("own"));
@@ -1567,5 +1781,161 @@ fn a_base_line_without_successor_or_split_lists_a_citation_under_docs_adr() {
             );
             assert_eq!(&bytes(&d, path), before, "{name}: {path} stays");
         }
+    }
+}
+
+/// A derived tree whose base ADR moved whole, with the successor's file: an accepted project ADR
+/// cites a clause of the old ADR on its fifth line and links its *Latitude* on its sixth, and a
+/// guide names the *Latitude* of the old ADR in prose, as in hivevm/nuc#216.
+fn moved_section(name: &str) -> Fixture {
+    let d = repo(name);
+    d.write(
+        &format!("docs/adr/{}.md", base("new")),
+        &format!("# {}: n\n", base("new")),
+    )
+    .write(
+        &format!("docs/adr/{}.md", id("own")),
+        &format!(
+            "# {}: o\n\n- **Status:** 🟢 accepted\n\nRests on {old} {S}2.\nSee [{old}]({old}.md#latitude).\n",
+            id("own"),
+            old = base("old")
+        ),
+    )
+    .write(
+        "docs/guide.md",
+        &format!("The Latitude of {} holds.\n", base("old")),
+    );
+    d
+}
+
+/// A line that moves an ADR whole moves each citation of its *Latitude*, as a link with the
+/// fragment and in prose, and lists each under `remap: citations of a section to read:`, with
+/// `--check` and without; the list changes no exit.
+/// Verifies: API-remap-lists-what-it-leaves
+#[test]
+fn a_citation_of_a_section_of_a_moved_adr_moves_and_is_listed_to_read() {
+    let d = moved_section("section-read");
+    let maps = Outside::new(&d);
+    let own = format!("docs/adr/{}.md", id("own"));
+    let map = maps.map(
+        "map-section",
+        &[&format!("{} {}", base("old"), base("new"))],
+    );
+    let listed = format!(
+        "remap: citations of a section to read:\n{own}:6: {old}#latitude -> {new}\ndocs/guide.md:1: {old}#latitude -> {new}\n",
+        old = base("old"),
+        new = base("new")
+    );
+    let output = d.nuc(&["remap", "--check", &map]);
+    assert_eq!(code(&output), Some(1), "{}", both(&output));
+    assert_eq!(stdout(&output).lines().count(), 4, "{}", both(&output));
+    assert_eq!(stderr(&output), listed, "--check lists what would move");
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(stdout(&output), format!("{own}\ndocs/guide.md\n"));
+    assert_eq!(
+        stderr(&output),
+        format!("{listed}remap: moved 4 citations in 2 files\n"),
+        "the citations of a section, then the closing line"
+    );
+    assert!(
+        read(&d, &own).ends_with(&format!(
+            "Rests on {new} {S}2.\nSee [{new}]({new}.md#latitude).\n",
+            new = base("new")
+        )),
+        "the clause and the link with its fragment move: {}",
+        read(&d, &own)
+    );
+    assert_eq!(
+        read(&d, "docs/guide.md"),
+        format!("The Latitude of {} holds.\n", base("new")),
+        "the prose citation moves"
+    );
+}
+
+/// A section line `<old>#latitude -` keeps each citation of the *Latitude* byte for byte and lists
+/// it as left, and the run exits 2; a citation of a clause of the same ADR on another line moves.
+/// Verifies: API-remap-lists-what-it-leaves
+#[test]
+fn a_section_line_keeps_the_citations_of_its_section_and_lists_them_as_left() {
+    let d = moved_section("section-kept");
+    let maps = Outside::new(&d);
+    let own = format!("docs/adr/{}.md", id("own"));
+    let guide = bytes(&d, "docs/guide.md");
+    let map = maps.map(
+        "map-section",
+        &[
+            &format!("{} {}", base("old"), base("new")),
+            &format!("{}#latitude -", base("old")),
+        ],
+    );
+    let listed = format!(
+        "remap: references left to rewrite by hand:\n{own}:6: {old}#latitude has no successor\ndocs/guide.md:1: {old}#latitude has no successor\n",
+        old = base("old")
+    );
+    let output = d.nuc(&["remap", "--check", &map]);
+    assert_eq!(code(&output), Some(1), "{}", both(&output));
+    assert_eq!(
+        stdout(&output),
+        format!("{own}:5: {} {S}2 -> {} {S}2\n", base("old"), base("new")),
+        "--check prints the clause alone"
+    );
+    assert_eq!(stderr(&output), listed);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(2), "{}", both(&output));
+    assert_eq!(stdout(&output), format!("{own}\n"));
+    assert_eq!(
+        stderr(&output),
+        format!("{listed}remap: moved 1 citation in 1 file\n")
+    );
+    assert!(
+        read(&d, &own).ends_with(&format!(
+            "Rests on {new} {S}2.\nSee [{old}]({old}.md#latitude).\n",
+            new = base("new"),
+            old = base("old")
+        )),
+        "the clause moves, the link of the Latitude keeps its bytes: {}",
+        read(&d, &own)
+    );
+    assert_eq!(
+        bytes(&d, "docs/guide.md"),
+        guide,
+        "the guide keeps its bytes"
+    );
+}
+
+/// A section line whose ADR no other line moves whole is refused, as is one after a line `-`;
+/// nothing changes and the run exits 1.
+/// Verifies: API-remap-lists-what-it-leaves
+#[test]
+fn a_section_line_of_an_adr_no_line_moves_whole_is_refused() {
+    let d = moved_section("section-alone");
+    let maps = Outside::new(&d);
+    let guide = bytes(&d, "docs/guide.md");
+    for (name, lines) in [
+        ("alone", vec![format!("{}#latitude -", base("old"))]),
+        (
+            "none",
+            vec![
+                format!("{} -", base("old")),
+                format!("{}#latitude -", base("old")),
+            ],
+        ),
+    ] {
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let map = maps.map(&format!("map-{name}"), &lines);
+        let output = d.nuc(&["remap", &map]);
+        assert_eq!(code(&output), Some(1), "{name}: {}", both(&output));
+        assert_eq!(stdout(&output), "", "{name}");
+        assert_eq!(
+            stderr(&output),
+            format!(
+                "remap: map line {}: '{}#latitude' marks a section of an ADR no line moves whole\n",
+                lines.len(),
+                base("old")
+            ),
+            "{name}"
+        );
+        assert_eq!(bytes(&d, "docs/guide.md"), guide, "{name}: nothing changes");
     }
 }

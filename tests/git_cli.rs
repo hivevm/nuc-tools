@@ -944,7 +944,7 @@ mod stand_in {
     /// otherwise than by finding none, which the bash would read as no merge base, nor where
     /// `git rev-list` or `git log -1` fails, which the bash would read as nothing: each exits 2
     /// with its key `:git`, and writes nothing.
-    /// Verifies: API-sensors-ported-settings-read-inside
+    /// Verifies: API-sensors-ported-pass-take-ups
     #[test]
     fn the_merge_sensors_refuse_a_git_that_fails_where_the_bash_reads_on() {
         let fixture = Fixture::project("stand-in-merges", CONFIG, README);
@@ -978,7 +978,7 @@ mod stand_in {
     /// The two sensors that read the merges of main read `git merge-base` as finding none only
     /// where it exits 1 without output: where it exits 1 after it wrote a commit, each exits 2 with
     /// its key `:git`, and writes nothing.
-    /// Verifies: API-sensors-ported-settings-read-inside
+    /// Verifies: API-sensors-ported-pass-take-ups
     #[test]
     fn the_merge_sensors_refuse_a_merge_base_that_exits_1_after_its_output() {
         let fixture = Fixture::project("stand-in-merge-base", CONFIG, README);
@@ -1069,7 +1069,7 @@ mod stand_in {
     /// review-binding reads the Status of an ADR from the commit of a correction and from the one
     /// before it: the template's correction of an accepted ADR with its line of the budget is not
     /// listed, and the same change to an ADR that was only proposed is.
-    /// Verifies: API-sensors-ported-settings-read-inside
+    /// Verifies: API-sensors-ported-pass-take-ups
     #[test]
     fn review_binding_reads_the_status_of_a_corrected_adr_from_the_commits() {
         for (status, listed) in [("🟢 accepted", false), ("🟡 proposed", true)] {
@@ -1105,7 +1105,7 @@ mod stand_in {
     /// `docs/budget.txt`: no mixed commit is listed, the first headline counts no finding for it,
     /// and the sensor exits 0. A removal beside the correction of another ADR that keeps the
     /// removed ADR's line is listed.
-    /// Verifies: API-review-binding-passes-adr-removal
+    /// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
     #[test]
     fn review_binding_passes_the_template_s_removal_of_an_accepted_adr() {
         let adr = |text: &str| format!("# T\n\n- **Status:** 🟢 accepted\n\n{text}\n");
@@ -1146,10 +1146,68 @@ mod stand_in {
         }
     }
 
+    /// review-binding passes a take-up: on a derived tree, a commit that changes the base's
+    /// `docs/adr/NUC-*.md` and `docs/adr/NUC.blobs` with `AGENTS.md` and a skill, and a commit of
+    /// an own ADR and a source file whose message holds the line `ADR map:`. No mixed commit is
+    /// listed, the first headline counts no finding, and the sensor exits 0. Without the line, the
+    /// commit of an own ADR is listed.
+    /// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+    #[test]
+    fn review_binding_passes_a_take_up() {
+        let adr = |text: &str| format!("# T\n\n- **Status:** 🟢 accepted\n\n{text}\n");
+        let bound = "bound only by a hand-off commit with the trailers Reviewed-tree and \
+                     Reviewed-base (AGENTS.md, section 5).\n";
+        for (what, message, listed) in [
+            ("the base", "", false),
+            (
+                "own, mapped",
+                "docs: take up v0.20.0\n\nADR map:\nNUC-a API-o\n",
+                false,
+            ),
+            (
+                "own, unmapped",
+                "docs: take up v0.20.0\n\nNUC-a API-o\n",
+                true,
+            ),
+        ] {
+            let fixture = Fixture::project("take-up", CONFIG, README);
+            fixture
+                .write("docs/adr/NUC-a.md", &adr("We will."))
+                .write("docs/adr/NUC.blobs", "1 docs/adr/NUC-a.md\n")
+                .write("docs/adr/API-o.md", &adr("We will."))
+                .write("AGENTS.md", "# Agent Guide\n")
+                .write(".agents/skills/review/SKILL.md", "# Review\n")
+                .write("src/lib.rs", "\n")
+                .commit("before");
+            fixture.git(&["switch", "-q", "-c", "b"]);
+            if message.is_empty() {
+                fixture
+                    .write("docs/adr/NUC-a.md", &adr("We will, taken up."))
+                    .write("docs/adr/NUC.blobs", "2 docs/adr/NUC-a.md\n")
+                    .write("AGENTS.md", "# Agent Guide\n\nTaken up.\n")
+                    .write(".agents/skills/review/SKILL.md", "# Review\n\nTaken up.\n")
+                    .commit("docs: take up v0.20.0");
+            } else {
+                fixture
+                    .write("docs/adr/API-o.md", &adr("We will, cited anew."))
+                    .write("src/lib.rs", "// cited anew\n")
+                    .commit(message);
+            }
+            let output = fixture.nuc(&["sense", "review-binding"]);
+            assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+            let out = stdout(&output);
+            assert_eq!(out.contains("mixing ADR text"), listed, "{what}: {out}");
+            if !listed {
+                assert_eq!(out.lines().count(), 1, "{what}: {out}");
+                assert!(out.ends_with(bound), "{what}: {out}");
+            }
+        }
+    }
+
     /// review-binding reads `git rev-parse <commit>~1^{tree}` as naming nothing where it exits
     /// other than 0, whatever it wrote: a hand-off commit whose parent's tree git writes and then
     /// fails on is read as one that changes files, and binds nothing.
-    /// Verifies: API-sensors-ported-settings-read-inside
+    /// Verifies: API-sensors-ported-pass-take-ups
     #[test]
     fn review_binding_reads_a_parent_tree_git_fails_on_as_none() {
         let fixture = Fixture::project("stand-in-parent-tree", CONFIG, README);
@@ -1193,7 +1251,7 @@ mod stand_in {
 
     /// revision-due passes its pathspecs to git after `--`, as its bash does: a git that refuses a
     /// call with the pathspec `:(exclude)docs` and no `--` before it leaves the report as it is.
-    /// Verifies: API-sensors-ported-settings-read-inside
+    /// Verifies: API-sensors-ported-pass-take-ups
     #[test]
     fn revision_due_sets_its_pathspecs_off_by_a_double_dash() {
         let fixture = Fixture::project("stand-in-pathspecs", CONFIG, README);
@@ -1220,7 +1278,7 @@ mod stand_in {
     /// fails on a question of its core, which the shell asks of git nowhere else: exit 2, with its
     /// own key `:git`, and nothing written. So does each sensor whose shell asks git, where git
     /// fails on the call its report is read by.
-    /// Verifies: API-sensors-ported-settings-read-inside
+    /// Verifies: API-sensors-ported-pass-take-ups
     #[test]
     fn each_sensor_that_asks_git_names_itself_where_its_git_fails() {
         let revision = Fixture::project("stand-in-revision", CONFIG, README);

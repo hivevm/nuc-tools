@@ -1,4 +1,4 @@
-//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-drops-unchanged-template-tables). It
+//! `nuc upgrade <tag>`: the shell of the take-up (API-upgrade-names-what-it-leaves). It
 //! reads `nuc.toml` as `nuc check` does where the project has one, the release the README names,
 //! the two template tags under `refs/template/`, and the trees of both and of `HEAD`; the core
 //! decides the plan; the shell refuses before the first write what the plan or the working tree
@@ -29,7 +29,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let root = git::toplevel(&start)?;
     let repo = Repo::new(root)?;
     // A project without nuc.toml has no minimum to judge
-    // (API-upgrade-drops-unchanged-template-tables).
+    // (API-upgrade-names-what-it-leaves).
     if let Some(text) = repo
         .read(&repo.root.join("nuc.toml"))
         .map_err(config::unreadable)?
@@ -66,7 +66,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     );
     let mut plan = upgrade::plan(&was, &now, &head, (old, new), carries_mode(&root)?);
     let merged = merge_toml(&root, &mut plan, [&was, &now, &head], (old, new))?;
-    keep_sourced(&root, &mut plan, &head, &now, new)?;
+    let kept = keep_sourced(&root, &mut plan, &head, &now, new)?;
     settle(&root, &mut plan, &head)?;
     let hooks_pin = hooks_pin(&root, &mut plan, &head, &now)?;
     let (blobs, mut judgments) = read_and_cite(
@@ -85,6 +85,9 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     upgrade::pinned_hooks_judged(&mut plan, [pin(&was), pin(&now)]);
     judgments.extend(upgrade::skipped(old, new));
     let toml = toml_written(&mut plan, merged.as_ref(), &head, &blobs);
+    let left = toml_after(toml.as_deref(), merged.as_ref(), &plan, &head, &blobs);
+    let trees = [&was, &now, &head];
+    judgments.extend(handed(&root, &mut plan, &kept, trees, &blobs, (left, new))?);
     let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
     let mut spliced: Vec<(&str, &[u8])> = Vec::new();
     if let Some(readme) = readme.as_deref() {
@@ -123,7 +126,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
 }
 
 /// `nuc.toml` decided by its parts where the old release, the new one, and `HEAD` each hold it as
-/// a regular file in the form the merge reads (API-upgrade-drops-unchanged-template-tables): the
+/// a regular file in the form the merge reads (API-upgrade-names-what-it-leaves): the
 /// path rule's change and judgments on it are dropped from the plan, and its judgments added. None,
 /// and the plan as it was, where one of them does not.
 fn merge_toml(
@@ -234,6 +237,57 @@ fn toml_written(
         (have.map(Vec::as_slice) != Some(merged.text.as_bytes()))
             .then(|| merged.text.clone().into_bytes())
     })
+}
+
+/// What the tree as the plan leaves it gives the hand (API-upgrade-names-what-it-leaves), `left`
+/// the `nuc.toml` it writes and `blobs` the bytes of each file it leaves:
+/// - each of the `kept` files whose only lint was a check table the plan leaves out of `nuc.toml`,
+///   a judgment `unlinted` added to the plan; `HEAD`'s `nuc.toml` is read only where a file is
+///   kept, before the first write;
+/// - the pins of the nuc Action below the minimum of `left` in the workflows, returned;
+/// - each line of a file that neither release holds that names a path the release `new` deletes,
+///   returned.
+fn handed(
+    root: &Path,
+    plan: &mut Plan,
+    kept: &BTreeSet<String>,
+    [was, now, head]: [&Tree; 3],
+    blobs: &Blobs,
+    (left, new): (Option<&[u8]>, config::Version),
+) -> Result<Vec<Finding>, String> {
+    if let Some(entry) = head.get(checks::TOML).filter(|e| e.kind.regular())
+        && !kept.is_empty()
+    {
+        let have = read_blobs(root, &BTreeSet::from([entry.object.as_str()]))?;
+        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+        let left = left.map(text).unwrap_or_default();
+        checks::unlinted(plan, kept, &text(&have[&entry.object]), &left);
+    }
+    let minimum = left
+        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+        .and_then(config::minimum_first);
+    let files: BTreeMap<String, &[u8]> = upgrade::kept_files(plan, head)
+        .into_iter()
+        .filter_map(|(path, object)| Some((path, blobs.get(&object)?.as_slice())))
+        .collect();
+    let mut found = upgrade::action::old_pins(&files, minimum);
+    let deleted = upgrade::named::deleted(was, now, plan, head);
+    found.extend(upgrade::named::named(&files, &deleted, [was, now], new));
+    Ok(found)
+}
+
+/// The bytes of `nuc.toml` the take-up leaves: `written`, where it writes them, else the merged
+/// file, else the file as the plan leaves it.
+fn toml_after<'a>(
+    written: Option<&'a [u8]>,
+    merged: Option<&'a upgrade::toml::Merged>,
+    plan: &Plan,
+    head: &Tree,
+    blobs: &'a Blobs,
+) -> Option<&'a [u8]> {
+    written
+        .or(merged.map(|m| m.text.as_bytes()))
+        .or_else(|| toml_left(plan, head, blobs))
 }
 
 /// The bytes of `nuc.toml` as the plan leaves it: the new release's where the plan writes it, the
@@ -448,17 +502,17 @@ fn found(root: &Path, path: &str) -> Found {
 
 /// The deletions dropped where an own script sources the file, read from the files
 /// `upgrade::sourced_inputs` names, in one batch before the first write; none is read where there
-/// is none (API-upgrade-drops-unchanged-template-tables).
+/// is none (API-upgrade-names-what-it-leaves). The files kept so are returned.
 fn keep_sourced(
     root: &Path,
     plan: &mut Plan,
     head: &Tree,
     now: &Tree,
     new: config::Version,
-) -> Result<(), String> {
+) -> Result<BTreeSet<String>, String> {
     let scripts = upgrade::sourced_inputs(plan, head, now);
     if scripts.is_empty() {
-        return Ok(());
+        return Ok(BTreeSet::new());
     }
     let objects: BTreeSet<&str> = scripts.values().map(String::as_str).collect();
     let blobs = read_blobs(root, &objects)?;
@@ -466,8 +520,7 @@ fn keep_sourced(
         .iter()
         .map(|(path, object)| (path.clone(), blobs[object].as_slice()))
         .collect();
-    upgrade::keep_sourced(plan, &texts, now, new);
-    Ok(())
+    Ok(upgrade::keep_sourced(plan, &texts, now, new))
 }
 
 /// The entry of the hooks' blob list in the tree, where it is a regular file.
@@ -500,7 +553,7 @@ fn read_and_cite(
     }));
     let blobs = read_blobs(root, &objects)?;
     // A hook the new release's list pins is read for no citation, as one the list the plan
-    // leaves pins is not (API-upgrade-drops-unchanged-template-tables).
+    // leaves pins is not (API-upgrade-names-what-it-leaves).
     let pinned_now = pin_list(now)
         .map(|entry| crate::pin::pinned_files(&blobs[&entry.object]))
         .unwrap_or_default();

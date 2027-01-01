@@ -198,7 +198,8 @@ pub const BASH_HOME: &str = "OPS-template-bash-moves-into-nuc";
 
 /// The `NUC-` ADRs OPS-nuc-tools-governs-the-template §1 moves whole, each with its home. `cited`
 /// moves only one with a row of [`MOVED`], and `docs/adr-refs` passes a mention of each where the
-/// tree holds its home (API-citations-name-the-clause-home §4, API-adrs-moved-whole-stay-named §2).
+/// tree holds its home (API-citations-name-the-clause-home §4,
+/// API-adr-refs-reads-qualified-homes §2).
 pub const MOVED_WHOLE: &[(&str, &str)] =
     &[(crate::budget::ADR, BUDGET_HOME), (BASH_ADR, BASH_HOME)];
 
