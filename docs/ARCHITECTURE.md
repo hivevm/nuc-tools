@@ -828,8 +828,10 @@ git directory git hands it only for a transaction that touches `main`: the hook 
 of a ref, and each git call costs a process (Q-5).
 `nuc hook merge-adr-index` is the merge driver `.gitattributes` names for `docs/adr/README.md`,
 through `merge.adr-index.driver`: it has `git merge-file` merge the prose of the three sides, every
-line but a table row, and their union, writes the union into ours where its prose is the prose
-merged on its own, and otherwise the usual conflict markers with git's labels. Its git runs under
+line but a table row, and their union. Where the union's prose is the prose merged on its own, it
+folds the rows of each ADR the union holds twice into the one row the sides imply, and writes that
+into ours. Otherwise, or where the sides imply no such row, it writes the usual conflict markers
+with git's labels (API-index-driver-folds-rows). Its git runs under
 the cleared environment of the shell, which passes `PATH` and `HOME`, and `SystemRoot` on Windows,
 and nothing else. So it reads the configuration of the repository, of the system, and of the user at
 its default places under `HOME`, and none git hands it through the environment, as `git -c

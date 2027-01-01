@@ -553,9 +553,9 @@ fn turned_on(root: Option<&Path>) -> Result<Vec<&'static HookRule>, String> {
 }
 
 /// `nuc hook merge-adr-index <base> <ours> <theirs> [<base label> <ours label> <theirs label>]`,
-/// the merge driver of the ADR index, as `.gitattributes` names it: the union of both sides' lines
-/// written into ours where its prose is the prose merged on its own, exit 0; else the usual
-/// conflict markers with git's labels, exit 1 (G-3).
+/// the merge driver of the ADR index, as `.gitattributes` names it: the union of both sides' lines,
+/// one row per ADR, written into ours where its prose is the prose merged on its own and the sides
+/// imply each such row, exit 0; else the usual conflict markers with git's labels, exit 1 (G-3).
 fn merge_adr_index(args: &[&str]) -> Result<u8, String> {
     let (&[base, ours, theirs], labels) = (args.get(..3).unwrap_or_default(), args.get(3..)) else {
         return Err("usage: nuc hook merge-adr-index <base> <ours> <theirs> [<base label> <ours label> <theirs label>]".to_owned());
@@ -614,7 +614,8 @@ fn scratch_dir(dir: &Path) -> Result<PathBuf, String> {
     Err(format!("{last} — not decided"))
 }
 
-/// The union of the three sides where it stands, as the bash driver decides it; none where the
+/// The union of the three sides where it stands, as the bash driver decides it, with the rows of
+/// each ADR it holds twice folded into one (API-index-driver-folds-rows); none where the
 /// merge is a conflict. The prose of each side is written into `scratch` for git to merge.
 fn merge_sides(
     dir: &Path,
@@ -622,12 +623,14 @@ fn merge_sides(
     [base, ours, theirs]: [&str; 3],
 ) -> Result<Option<Vec<u8>>, String> {
     let mut prose_paths = Vec::new();
+    let mut texts = Vec::new();
     for (side, path) in [("base", base), ("ours", ours), ("theirs", theirs)] {
         let text = read_merge_side(Path::new(path))?;
         let prose_path = scratch.join(side);
         fs::write(&prose_path, hook::prose(&text))
             .map_err(|e| format!("{}: unwritable — {e} — not decided", prose_path.display()))?;
         prose_paths.push(prose_path.display().to_string());
+        texts.push(text);
     }
     let clean = |args: &[&str]| -> Result<Option<Vec<u8>>, String> {
         let (code, out) = git::status_and_output(dir, args)?;
@@ -642,8 +645,11 @@ fn merge_sides(
         &prose_paths[2],
     ])?;
     let union = clean(&["merge-file", "-q", "-p", "--union", ours, base, theirs])?;
-    Ok(hook::takes_union(prose_merged.as_deref(), union.as_deref())
-        .then(|| union.unwrap_or_default()))
+    let Some(union) = union.filter(|union| hook::takes_union(prose_merged.as_deref(), Some(union)))
+    else {
+        return Ok(None);
+    };
+    Ok(hook::fold_rows([&texts[0], &texts[1], &texts[2]], &union))
 }
 
 /// The bytes of one side of a merge, at the path git hands the driver, a file git wrote for it.

@@ -3224,6 +3224,100 @@ fn nuc_as_the_driver_keeps_both_rows_and_stops_on_a_rule_both_sides_changed() {
     assert!(index.starts_with("<<<<<<< HEAD\nRule: three.\n"), "{index}");
 }
 
+/// An index of two tables, the rows in force under `binding` and the others under `inactive`.
+fn index_of(binding: &[&str], inactive: &[&str]) -> String {
+    let rows = |rows: &[&str]| {
+        rows.iter()
+            .map(|row| format!("{row}\n"))
+            .collect::<String>()
+    };
+    format!(
+        "Rule: one.\n\n| ADR | Status |\n|-----|--------|\n{}\nInactive:\n\n| ADR | Status |\n\
+         |-----|--------|\n{}",
+        rows(binding),
+        rows(inactive)
+    )
+}
+
+/// A fixture whose `main` holds the index of `base`, with `nuc` itself as the driver; `ours` is
+/// committed on `ours`, which stays checked out, and `theirs` on `theirs`, both from `main`.
+fn forked_index(name: &str, base: &str, ours: &str, theirs: &str) -> Fixture {
+    const DRIVER: &str = "nuc hook merge-adr-index %O %A %B %S %X %Y";
+    let index = "docs/adr/README.md";
+    let fixture = Fixture::new(name);
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "init"]);
+    fixture.git(&["config", "merge.adr-index.driver", DRIVER]);
+    fixture
+        .write(".gitattributes", "docs/adr/README.md merge=adr-index\n")
+        .write(index, base);
+    fixture.commit("index");
+    fixture.git(&["switch", "-q", "-c", "theirs"]);
+    fixture.write(index, theirs);
+    fixture.commit("theirs");
+    fixture.git(&["switch", "-q", "-c", "ours", "main"]);
+    fixture.write(index, ours);
+    fixture.commit("ours");
+    fixture
+}
+
+const KEPT: &str = "| [K](K.md) | 🟢 accepted |";
+const OLD: &str = "| [O](O.md) | 🟢 accepted |";
+const OLD_SUPERSEDED: &str = "| [O](O.md) | ⚪ superseded by N |";
+const NEW_PROPOSED: &str = "| [N](N.md) | 🟡 proposed |";
+const NEW_ACCEPTED: &str = "| [N](N.md) | 🟢 accepted |";
+
+/// The commit that proposed N, a successor of O, and D replayed onto the commit that accepted N
+/// and moved O's row: the index keeps one row of N and of O, as the accepting side holds it, where
+/// the union would hold both rows of each, and the row of D beside them.
+/// Verifies: API-index-driver-folds-rows §1, API-index-driver-folds-rows §2
+#[test]
+fn a_replayed_proposal_leaves_one_row_per_adr_the_accepted_one() {
+    const OTHER: &str = "| [D](D.md) | 🟡 proposed |";
+    let fixture = forked_index(
+        "hooks-driver-replay",
+        &index_of(&[KEPT, OLD], &[]),
+        &index_of(&[KEPT, NEW_ACCEPTED], &[OLD_SUPERSEDED]),
+        &index_of(&[KEPT, OLD, NEW_PROPOSED, OTHER], &[]),
+    );
+    let output = git_hooked(&fixture, Some(&built()), &[], &["cherry-pick", "theirs"]);
+    assert!(output.status.success(), "{}", both(&output));
+    assert_eq!(
+        std::fs::read_to_string(fixture.root().join("docs/adr/README.md")).expect("the index"),
+        index_of(&[KEPT, NEW_ACCEPTED, OTHER], &[OLD_SUPERSEDED])
+    );
+}
+
+/// Both sides change the one row of O, each otherwise: the driver decides no row, exits 1, and
+/// leaves git's conflict in the index.
+/// Verifies: API-index-driver-folds-rows §3
+#[test]
+fn a_row_both_sides_changed_otherwise_stays_a_conflict() {
+    let fixture = forked_index(
+        "hooks-driver-row-both",
+        &index_of(&[KEPT, OLD], &[]),
+        &index_of(&[KEPT, "| [O](O.md) | 🔴 rejected |"], &[]),
+        &index_of(&[KEPT, OLD_SUPERSEDED], &[]),
+    );
+    let output = git_hooked(
+        &fixture,
+        Some(&built()),
+        &[],
+        &["merge", "-q", "-m", "m", "theirs"],
+    );
+    assert!(!output.status.success(), "a row both sides changed merged");
+    assert!(
+        both(&output).contains("CONFLICT (content): Merge conflict in docs/adr/README.md"),
+        "{}",
+        both(&output)
+    );
+    let index =
+        std::fs::read_to_string(fixture.root().join("docs/adr/README.md")).expect("the index");
+    assert!(
+        index.contains("<<<<<<< HEAD\n| [O](O.md) | 🔴 rejected |\n=======\n"),
+        "{index}"
+    );
+}
+
 /// Verifies: SEC-git-transport-on-users-route, Q-9
 #[test]
 fn the_driver_takes_the_conflict_style_from_the_repository_never_from_the_environment() {
