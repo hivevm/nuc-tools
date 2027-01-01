@@ -56,11 +56,11 @@ pub const SENSOR: Sensor = Sensor {
 };
 
 /// The reason of a finding on a line of an accepted ADR changed beyond its Status and Date.
-pub const CHANGED: &str = "changed";
+const CHANGED: &str = "changed";
 /// The reason of a finding on an accepted ADR deleted.
-pub const DELETED: &str = "deleted";
+const DELETED: &str = "deleted";
 /// The reason of a finding on an added line that names another ADR by a status that moves.
-pub const NAMED: &str = "named";
+const NAMED: &str = "named";
 
 /// The label that opens the headline of the report.
 pub const LABEL: &str = "ADR text sensor";
@@ -103,7 +103,7 @@ fn entries(listing: &[u8]) -> Vec<(&[u8], &[u8])> {
 
 /// Whether the path is a project ADR the sensor holds: a file `docs/adr/<name>.md` directly under
 /// `docs/adr/`, `README.md`, `template.md`, and each `NUC-` ADR aside.
-pub fn held(path: &[u8]) -> bool {
+fn held(path: &[u8]) -> bool {
     let Some(name) = path.strip_prefix(b"docs/adr/") else {
         return false;
     };
@@ -116,7 +116,7 @@ pub fn held(path: &[u8]) -> bool {
 
 /// Whether the text is accepted: its first line that starts `- **Status:**` holds `accepted`. A
 /// binary file, one with a NUL byte, has no line to read, as grep reads none of it.
-pub fn accepted(text: Option<&[u8]>) -> bool {
+fn accepted(text: Option<&[u8]>) -> bool {
     let Some(text) = text.filter(|text| !text.contains(&0)) else {
         return false;
     };
@@ -145,7 +145,7 @@ fn hunk_head(line: &[u8]) -> Option<(u64, u64, u64)> {
 /// The line of each hunk of a patch that changes a line other than a Status or a Date line: in
 /// the commit's file, or in the parent's where the hunk adds no line. Inside a hunk a line of
 /// `---` or `+++` is a line of the file; the headers of the file stand before the first hunk.
-pub fn beyond_flip(patch: &[u8]) -> Vec<u64> {
+fn beyond_flip(patch: &[u8]) -> Vec<u64> {
     let mut lines = Vec::new();
     let mut hunk: Option<(u64, bool)> = None;
     for line in patch.split(|&b| b == b'\n') {
@@ -169,7 +169,7 @@ pub fn beyond_flip(patch: &[u8]) -> Vec<u64> {
 }
 
 /// The numbers of the lines a patch adds to the file or changes in it.
-pub fn added_lines(patch: &[u8]) -> Vec<u64> {
+fn added_lines(patch: &[u8]) -> Vec<u64> {
     patch
         .split(|&b| b == b'\n')
         .filter_map(hunk_head)
@@ -179,7 +179,7 @@ pub fn added_lines(patch: &[u8]) -> Vec<u64> {
 
 /// The categories of the identifiers of an ADR, from a listing of `git ls-tree -z --name-only`:
 /// of each `docs/adr/<CAT>-<rest>.md`, the two to five capital letters of `<CAT>`.
-pub fn categories(listing: &[u8]) -> Vec<Vec<u8>> {
+fn categories(listing: &[u8]) -> Vec<Vec<u8>> {
     let file = regex!(r"(?-u)^docs/adr/([A-Z]{2,5})-.*[.]md$");
     listing
         .split(|&b| b == 0)
@@ -216,10 +216,10 @@ fn counts(sentence: &[u8], at: usize) -> bool {
 
 /// What a sentence reader needs of the file: its own identifier, the lines the commit adds, and
 /// the categories of identifiers.
-pub struct Context<'a> {
-    pub own: &'a [u8],
-    pub added: &'a [u64],
-    pub categories: &'a [Vec<u8>],
+struct Context<'a> {
+    own: &'a [u8],
+    added: &'a [u64],
+    categories: &'a [Vec<u8>],
 }
 
 impl Context<'_> {
@@ -350,7 +350,7 @@ impl Paragraph {
 /// The lines of the text of an ADR that name another ADR by a status that still moves, in the
 /// order they are found, each once. A paragraph ends at a blank line; a heading and a table row
 /// stand alone, a list item opens a paragraph, and a fenced block and the Status line are not read.
-pub fn status_named(text: &[u8], context: &Context) -> Vec<u64> {
+fn status_named(text: &[u8], context: &Context) -> Vec<u64> {
     let fence = regex!(r"(?-u)^[ \t]*(```|~~~)");
     let row = regex!(r"(?-u)^[ \t]*\|");
     let item = regex!(r"(?-u)^[ \t]*([-*+]|[0-9]+\.)[ \t]");

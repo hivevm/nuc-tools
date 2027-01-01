@@ -69,7 +69,7 @@ fn required(fixture: &Fixture) -> Output {
 /// Whether a line of the report ends in `[<key>]` and holds each subject, in that order, with no
 /// ASCII letter, digit, hyphen, or underscore beside it, in its part before the key: the form of
 /// the fixture table of the self-test.
-pub(super) fn holds(report: &str, key: &str, subjects: &[&str]) -> bool {
+fn holds(report: &str, key: &str, subjects: &[&str]) -> bool {
     let word =
         |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
     report.lines().any(|line| {

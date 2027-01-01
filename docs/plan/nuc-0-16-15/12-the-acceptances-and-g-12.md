@@ -8,6 +8,8 @@ ticket then lands them on `feat/nuc-0-16-15`:
 - It flips each ADR the human accepted, and each old ADR its successor replaces.
 - It moves the citations of each replaced ADR by a map, through `nuc remap`. The commit carries
   its `ADR map:` line.
+- It adds API-adr-text-holds-accepted-text to the `decides` of `src/sense/adr_text.rs` in the
+  commit that flips it, and drops the comment that waits for it.
 - It lands the human's text of G-12 in `docs/SPECIFICATION.md`. The draft of ticket 01 is its
   start; the human writes or approves the words.
 

@@ -330,11 +330,14 @@ golden path and the test pattern an agent copies from are named here.
   tree's release writes on the standard output, byte for byte, or a refusal keyed
   `sense/<name>:<reason>`. `src/sense/repo_settings.rs` takes as values what `gh` answered to the
   script's calls and the text of `CONTRIBUTING.md`, and reads no JSON; `shell::sense` asks `gh`
-  through `shell::gh`, and no list of `nuc gate` runs it. Beside them stands citations, a sensor of
-  `nuc`'s own that `sense::OWN` names: no bash, no parity row, and from the floor on;
+  through `shell::gh`, and no list of `nuc gate` runs it. Beside them stand the sensors of
+  `nuc`'s own that `sense::OWN` names: no bash, no parity row, and from the floor on.
   `sense::citations::report` takes the markers, the record, and the base as values, and reads them
   as traceability/coverage does
-  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)). Six
+  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)).
+  `sense::adr_text::report` asks git through `adr_text::Repo`, since the files it reads depend on
+  the changes of each commit of the range
+  ([API-adr-text-holds-accepted-text](adr/API-adr-text-holds-accepted-text.md)). Six
   of the ported take only the values the shell gathered: binding-adrs takes the file and the diff of
   each path `binding_adrs::checked_paths` names, and the file of each ADR `binding_adrs::superseded`
   names, which the shell reads before the report, and for its own `--adr` the files of the ADRs
@@ -346,7 +349,8 @@ golden path and the test pattern an agent copies from are named here.
   `revision_due::History` for the history of the closed specs, which its bash reads spec by spec,
   each read named by the answer before, and work-measures and release-notes through
   `work_measures::History` and `release_notes::History`, which extend `change::Merges`, since they
-  find the hand-off commit of each merge's branch commit by commit; their cores read no file and run
+  find the hand-off commit of each merge's branch commit by commit, and adr-text through
+  `adr_text::Repo`; their cores read no file and run
   no process. `shell::sense` answers each of these traits with one adapter, `SensorGit`. It holds
   the tree and the name of the sensor it refuses for, and the inputs only some sensors need: the
   change for plain-rules and the hand-off for review-binding. It keeps one helper for each way a
