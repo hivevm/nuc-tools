@@ -57,6 +57,10 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   superseded that ADR on 2027-01-01 and restated the item. The normalization folds the set-aside
   into the ADR in force that holds the item. The design revision of take-up-findings-v0-19-0 added
   this entry.
+- **DEV-own-clauses-change-by-supersession**, lines 34 and 36: the item *Standard output* "now
+  stands in" and is named by `API-sensors-join-by-own-adrs`, which API-sensors-revision-due-departs
+  superseded on 2027-01-01, the day the DEV ADR was accepted. The review of revision-2027-01-01
+  found it.
 - **API-remap-lists-what-it-leaves** lines 128 and 430,
   **API-adr-refs-reads-qualified-homes** lines 70 and 170,
   **API-review-binding-passes-take-ups** lines 71 and 214,
