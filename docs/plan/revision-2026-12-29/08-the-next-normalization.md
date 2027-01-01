@@ -101,8 +101,8 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
     defines it now. `traceability/named-tests` fails it as `undefined`.
   - **DEV-mutants-sensor-runs-on-instruction** lines 43 and 45 cite 1ff88b0 and 68deb76, which a
     rebase rewrote; the first is f66cf40a on `main`. `docs/cited-commits` fails them as
-    `unreachable`. Its other 60 findings name commits of the template, which ticket 01 of
-    revision-2027-01-01 takes up; the normalization leaves those citations as they read.
+    `unreachable`. Its other 60 findings at ed0b9f5b name commits of the template, which ticket 07
+    of revision-2027-01-01 takes up; the normalization leaves those citations as they read.
 - **API-action-refs-forms-and-owners** lines 36 and 136,
   **API-adr-text-holds-accepted-text** lines 34 and 173,
   **API-applies-paths-stand-in-backticks** lines 35 and 113,
@@ -136,10 +136,10 @@ holds the list until then; the normalization deletes it.
 
 ## Blocked by
 
-- None (can start immediately)
+- `docs/plan/revision-2027-01-01/09-the-tests-of-the-index-driver-cite-its-adr.md`
 
 ## Mode
 
 with the human: only the human orders a normalization. NUC-template-work-is-paced §3 allows one
 normalization per minor of the template, after its take-up: the last ran on 2026-12-29 on v0.17.0,
-and this repository has taken up v0.18.0 since.
+and this repository has taken up v0.18.0, v0.19.0, and v0.20.0 since.

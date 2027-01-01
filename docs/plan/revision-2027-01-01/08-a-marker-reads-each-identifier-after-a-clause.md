@@ -16,7 +16,7 @@ The design revision of nuc-0-16-15 tried it on this tree at ed0b9f5b, with nuc 0
 - With `API-no-such-adr-at-all` first and the clause after it, `traceability/citations` fails it as
   `missing`.
 
-Ten markers of this form stand on `main`, among them `tests/contract.rs` line 13477
+Eight markers of this form stand on `main`, among them `tests/contract.rs` line 13477
 (`API-citations-name-homes-in-force §1, G-6`), whose `G-6` no reader counts, and the two markers of
 API-index-driver-folds-rows in `src/hook.rs` and `tests/hooks.rs` that #342 added. The sessions
 write the form because one marker `A §2, A §4` passes by

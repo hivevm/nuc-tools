@@ -14,7 +14,7 @@ The design revision of nuc-0-16-15 proposes it as the rule that prevented nothin
 revision (NUC-design-is-revised §7):
 
 - No run of CI on `main` failed since the last revision, and the script has not changed since
-  2026-12-25. Its fixture was edited twice for nuc 0.16.15 to follow the steps (e1b7d0b4,
+  2026-12-27 (0b0e3b21). Its fixture was edited twice for nuc 0.16.15 to follow the steps (e1b7d0b4,
   23b6fb4b): a cost, not a mistake it caught. No ADR and no criterion cites the check or its
   self-test, which carries no marker.
 - Since nuc 0.16.15 (e1b7d0b4) the macOS jobs run the four `cargo` commands as steps, and
