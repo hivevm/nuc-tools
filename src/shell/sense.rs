@@ -29,21 +29,18 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         rest => (None, rest),
     };
     // `--repo` names the repository, as for every command; the bash's `--root` is refused, and so
-    // is every other argument that reads as an option but the `--require` of `action-refs`,
-    // `adr-text`, and `plain-rules`, as the bash refuses them. `binding-adrs` and `review-binding`
-    // read their own options first, and refuse the rest by `sense::positional`, as the dispatch
-    // below does for `tests-kept`, `adr-text`, and `plain-rules`; `release-notes` reads its
-    // `--since` and refuses the rest.
-    let takes_require = [
-        action_refs::SENSOR.name,
-        adr_text::SENSOR.name,
-        plain_rules::SENSOR.name,
-    ]
-    .contains(&name);
+    // is every other argument that reads as an option but the `--require` of `adr-text` and
+    // `plain-rules`, as the bash refuses them. `binding-adrs` and `review-binding` read their own
+    // options first, and refuse the rest by `sense::positional`, as the dispatch below does for
+    // `tests-kept`, `adr-text`, and `plain-rules`; `release-notes` reads its `--since` and refuses
+    // the rest; `action-refs` reads its `--require` and its options of nuc's own, and refuses the
+    // rest (API-action-refs-forms-and-owners §7).
+    let takes_require = [adr_text::SENSOR.name, plain_rules::SENSOR.name].contains(&name);
     let flag = |(at, arg): (usize, &&str)| {
         arg.starts_with('-') && !(takes_require && at == 0 && *arg == "--require")
     };
     let own_options = [
+        action_refs::SENSOR.name,
         binding_adrs::SENSOR.name,
         review_binding::SENSOR.name,
         release_notes::SENSOR.name,
@@ -118,19 +115,16 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     }
     refuse_environment(sensor.name, &tree.root)?;
     if sensor.name == action_refs::SENSOR.name {
-        let require = match args {
-            [] => None,
-            ["--require", value] => Some(action_refs::Form::parse(value).ok_or_else(|| {
-                Refusal {
-                    sensor: sensor.name,
-                    reason: "require",
-                    message: format!("'--require' takes 'major-tag' or 'sha', not '{value}'"),
-                }
-                .to_string()
-            })?),
-            _ => return Err(super::usage()),
-        };
-        let outcome = action_refs(&tree, require).map_err(|refusal| refusal.to_string())?;
+        let (require, own) = action_refs::parse(args).map_err(|refused| match refused {
+            action_refs::Refused::Usage => super::usage(),
+            action_refs::Refused::Require(value) => Refusal {
+                sensor: sensor.name,
+                reason: "require",
+                message: format!("'--require' takes 'major-tag' or 'sha', not '{value}'"),
+            }
+            .to_string(),
+        })?;
+        let outcome = action_refs(&tree, require, own).map_err(|refusal| refusal.to_string())?;
         return Ok(Sensed {
             report: outcome.report,
             failed: outcome.failed,
@@ -228,9 +222,12 @@ fn write_report(report: &[u8]) -> Result<(), String> {
 /// What `action-refs` needs: the workflows as the bash's globs list them, `*.yml` and then
 /// `*.yaml`, each in the order of its bytes, with their texts; and `.github/dependabot.yml` where
 /// it is a file. An entry the glob lists that is no file, such as a directory, has no line to read.
+/// With `--files`, only the workflows `git ls-files -- <pathspec>…` lists are read
+/// (API-action-refs-forms-and-owners §1).
 fn action_refs(
     tree: &Tree,
     require: Option<action_refs::Form>,
+    own: action_refs::Own,
 ) -> Result<action_refs::Outcome, Refusal> {
     let sensor = action_refs::SENSOR.name;
     let refuse = |message: String| Refusal {
@@ -248,6 +245,20 @@ fn action_refs(
             }
         }
     }
+    if !own.files.is_empty() {
+        let mut args = vec!["ls-files", "-z", "--"];
+        args.extend(own.files.iter().map(String::as_str));
+        let listed = git::run_bytes(&tree.root, &args).map_err(|why| Refusal {
+            sensor,
+            reason: "git",
+            message: unwrapped(format!("git cannot list the workflows of --files: {why}")),
+        })?;
+        let listed: Vec<&[u8]> = listed.split(|&b| b == 0).collect();
+        workflows.retain(|name| {
+            let relative = format!("{}/{name}", action_refs::WORKFLOWS);
+            listed.contains(&relative.as_bytes())
+        });
+    }
     if workflows.is_empty() {
         return Ok(action_refs::Outcome {
             report: action_refs::no_workflow(),
@@ -257,7 +268,7 @@ fn action_refs(
     // The bytes as grep reads them; a file with a NUL byte, which grep reads as binary, is not
     // decided.
     let read = |relative: &str| tree.read_file(relative).map_err(refuse);
-    let mut count = action_refs::Count::default();
+    let mut count = action_refs::Count::new(own);
     for name in &workflows {
         let relative = format!("{}/{name}", action_refs::WORKFLOWS);
         if let Some(text) = read(&relative)? {

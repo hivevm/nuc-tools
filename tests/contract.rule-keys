@@ -238,6 +238,7 @@ hooks/toml:rule
 sense/action-refs:environment
 sense/action-refs:file
 sense/action-refs:floor
+sense/action-refs:git
 sense/action-refs:release
 sense/action-refs:require
 sense/adr-text:changed

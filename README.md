@@ -387,6 +387,13 @@ risky = [".github/", "src/core/**"]
   `ADR map:` alone, or one of a tree without `TEMPLATE-SETUP.md` that changes no ADR text but the
   base's `NUC-` ADRs
   ([API-review-binding-passes-take-ups](docs/adr/API-review-binding-passes-take-ups.md)).
+  `action-refs` takes five options of `nuc`'s own, each changing nothing unless given:
+  `--files <pathspec>`, repeatable, reads only the workflows `git ls-files` lists for the
+  pathspecs, so that a form per workflow is two declared checks; `--owners <owner>[,<owner>]`, with
+  either `--require`, fails a reference of another owner; with `--require sha`,
+  `--first-party <owner>[,<owner>]` holds those owners on a major tag, `--version-comment` asks a
+  comment `# v<version>` beside each SHA, and `--dependabot` asks the `github-actions` entry
+  ([API-action-refs-forms-and-owners](docs/adr/API-action-refs-forms-and-owners.md)).
   `repo-settings`,
   run on a maintainer's instruction alone, reports each setting of the host's repository that
   differs from *Repository settings* of `CONTRIBUTING.md`, as the template's

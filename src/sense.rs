@@ -142,20 +142,16 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
     Some(rest)
 }
 
-/// Whether `nuc sense <name>` takes these arguments, which its shell reads alike: `--require` and
-/// `major-tag` or `sha` for `action-refs`, an optional `--require` and the positional arguments for
-/// `adr-text` and `plain-rules`, the own options of `binding-adrs` and `review-binding`, the
-/// positional arguments for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none
-/// for the rest, `rule-load` among them.
+/// Whether `nuc sense <name>` takes these arguments, which its shell reads alike: an optional
+/// `--require` and `major-tag` or `sha` and the options of `nuc`'s own for `action-refs`, an
+/// optional `--require` and the positional arguments for `adr-text` and `plain-rules`, the own
+/// options of `binding-adrs` and `review-binding`, the positional arguments for `tests-kept`, an
+/// optional `--since <tag>` for `release-notes`, and none for the rest, `rule-load` among them.
 /// `nuc gate` runs a sensor in-process only where it does (API-gate-runs-lists-per-release §1);
 /// `--root`, which the bash takes, is no such argument.
 pub fn takes(name: &str, args: &[&str]) -> bool {
     match name {
-        "action-refs" => match args {
-            [] => true,
-            ["--require", value] => action_refs::Form::parse(value).is_some(),
-            _ => false,
-        },
+        "action-refs" => action_refs::parse(args).is_ok(),
         "adr-text" | "plain-rules" => {
             let rest = args.strip_prefix(&["--require"][..]).unwrap_or(args);
             positional(rest, 2).is_some()
@@ -339,6 +335,9 @@ mod tests {
             ("adr-text", &["main", "--require"], false),
             ("adr-text", &["a", "b", "c"], false),
             ("adr-text", &["--root", "."], false),
+            ("action-refs", &["--files", "a", "--require", "sha"], true),
+            ("action-refs", &["--require", "sha", "--dependabot"], true),
+            ("action-refs", &["--dependabot"], false),
             ("plain-rules", &["--require"], true),
             ("plain-rules", &["--require", "main", "HEAD"], true),
             ("plain-rules", &["main", "--require"], false),

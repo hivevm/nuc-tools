@@ -2537,6 +2537,295 @@ fn a_failed_require_exits_one_and_one_that_holds_exits_zero() {
     );
 }
 
+/// A SHA of an action, forty hexadecimal digits.
+const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// A project whose release workflow stands on SHAs and whose other workflow on major tags, with a
+/// `github-actions` entry, committed so that git lists the workflows.
+fn two_forms(name: &str) -> Fixture {
+    let fixture = Fixture::project(name, CONFIG, README);
+    fixture
+        .write(
+            ".github/workflows/release.yml",
+            &format!("jobs:\n  x:\n    steps:\n      - uses: actions/checkout@{SHA} # v4.2.2\n"),
+        )
+        .write(
+            ".github/workflows/ci.yml",
+            "jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n",
+        )
+        .write(
+            ".github/dependabot.yml",
+            "updates:\n  - package-ecosystem: github-actions\n",
+        )
+        .commit("workflows");
+    fixture
+}
+
+/// The run of `nuc sense action-refs` with `args`: its exit, standard output, and standard error.
+fn action_refs(fixture: &Fixture, args: &[&str]) -> (Option<i32>, String, String) {
+    let output = fixture.nuc(&[&["sense", "action-refs"][..], args].concat());
+    (code(&output), stdout(&output), stderr(&output))
+}
+
+/// `--files` reads only the workflows its pathspecs list, so a form per workflow is two declared
+/// checks, one with the pathspec of the workflow and one with its exclusion `:!`; without it, one
+/// form for every workflow fails.
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+#[test]
+fn a_form_per_workflow_is_two_runs_split_by_files() {
+    let fixture = two_forms("sense-action-refs-files");
+    let release = ".github/workflows/release.yml";
+    let rest = format!(":!{release}");
+    let (exit, out, err) = action_refs(&fixture, &["--require", "sha", "--files", release]);
+    assert_eq!(exit, Some(0), "{err}");
+    assert_eq!(
+        out,
+        "Action references check (sha): 0 on a major tag, 0 on a full version tag, 1 on a commit \
+         SHA — every reference is in the decided form.\n"
+    );
+    let (exit, out, err) = action_refs(&fixture, &["--files", &rest, "--require", "major-tag"]);
+    assert_eq!(exit, Some(0), "{err}");
+    assert_eq!(
+        out,
+        "Action references check (major-tag): 1 on a major tag, 0 on a full version tag, 0 on a \
+         commit SHA — every reference is in the decided form.\n"
+    );
+    let (exit, _, err) = action_refs(&fixture, &["--require", "sha"]);
+    assert_eq!(exit, Some(1), "{err}");
+    assert!(
+        err.contains("ci.yml:4: 'actions/checkout@v4' is on a major tag"),
+        "{err}"
+    );
+    // A pathspec that lists no workflow leaves the tree without one, and a repeated `--files`
+    // reads what each lists.
+    let (exit, out, _) = action_refs(&fixture, &["--require", "sha", "--files", "docs"]);
+    assert_eq!(exit, Some(0));
+    assert_eq!(
+        out,
+        "Action references sensor: no workflow under .github/workflows — nothing to report.\n"
+    );
+    let (exit, _, err) = action_refs(
+        &fixture,
+        &[
+            "--require",
+            "sha",
+            "--files",
+            "docs",
+            "--files",
+            ".github/workflows/ci.yml",
+        ],
+    );
+    assert_eq!(exit, Some(1), "{err}");
+    assert!(err.contains("(sha): 1 reference(s) outside"), "{err}");
+    // A pathspec git cannot read ends the run not decided, with git's reason.
+    let (exit, out, err) = action_refs(&fixture, &["--files", ":(nomagic)x"]);
+    assert_eq!(exit, Some(2), "{out}");
+    assert!(err.trim_end().ends_with("[sense/action-refs:git]"), "{err}");
+}
+
+/// `--owners` fails a reference of an owner it does not name, under either form, naming the
+/// reference; a local action and an image name no owner.
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+#[test]
+fn an_owner_outside_the_list_fails() {
+    let fixture = Fixture::project("sense-action-refs-owners", CONFIG, README);
+    fixture
+        .write(
+            ".github/workflows/ci.yml",
+            "jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n      - uses: \
+             hivevm/setup@v1\n      - uses: ./local\n      - uses: docker://alpine:3\n",
+        )
+        .write(
+            ".github/dependabot.yml",
+            "updates:\n  - package-ecosystem: github-actions\n",
+        )
+        .commit("workflow");
+    let (exit, out, err) = action_refs(
+        &fixture,
+        &["--require", "major-tag", "--owners", "actions,hivevm"],
+    );
+    assert_eq!(exit, Some(0), "{err}");
+    assert!(
+        out.ends_with("every reference is in the decided form.\n"),
+        "{out}"
+    );
+    let (exit, out, err) =
+        action_refs(&fixture, &["--require", "major-tag", "--owners", "actions"]);
+    assert_eq!(exit, Some(1), "{out}");
+    assert_eq!(out, "");
+    assert_eq!(
+        err,
+        "Action references check (major-tag): 1 reference(s) outside the decided form:\n  - \
+         .github/workflows/ci.yml:5: 'hivevm/setup@v1' is of the owner 'hivevm', which --owners \
+         does not name\n"
+    );
+    let (exit, _, err) = action_refs(&fixture, &["--owners", "actions", "--require", "sha"]);
+    assert_eq!(exit, Some(1));
+    assert!(
+        err.contains("'hivevm/setup@v1' is of the owner 'hivevm'"),
+        "{err}"
+    );
+    assert!(err.contains("(sha): 3 reference(s)"), "{err}");
+}
+
+/// `--first-party` holds its owners' actions on a major tag under `--require sha`, and every other
+/// owner on a SHA.
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+#[test]
+fn a_first_party_stands_on_a_major_tag_and_the_rest_on_a_sha() {
+    let fixture = Fixture::project("sense-action-refs-first-party", CONFIG, README);
+    let workflow = |third: &str| {
+        format!(
+            "jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n      - uses: \
+             other/tool@{third}\n"
+        )
+    };
+    fixture
+        .write(".github/workflows/ci.yml", &workflow(SHA))
+        .commit("on a SHA");
+    let args = ["--require", "sha", "--first-party", "actions"];
+    let (exit, out, err) = action_refs(&fixture, &args);
+    assert_eq!(exit, Some(0), "{err}");
+    assert_eq!(
+        out,
+        "Action references check (sha): 1 on a major tag, 0 on a full version tag, 1 on a commit \
+         SHA — every reference is in the decided form.\n"
+    );
+    fixture
+        .write(".github/workflows/ci.yml", &workflow("v2"))
+        .commit("on a tag");
+    let (exit, _, err) = action_refs(&fixture, &args);
+    assert_eq!(exit, Some(1));
+    assert!(
+        err.contains("ci.yml:5: 'other/tool@v2' is on a major tag, not on a commit SHA"),
+        "{err}"
+    );
+    fixture
+        .write(
+            ".github/workflows/ci.yml",
+            &format!("jobs:\n  x:\n    steps:\n      - uses: actions/checkout@{SHA}\n"),
+        )
+        .commit("first party on a SHA");
+    let (exit, _, err) = action_refs(&fixture, &args);
+    assert_eq!(exit, Some(1));
+    assert!(err.contains("--first-party"), "{err}");
+}
+
+/// `--version-comment` fails a SHA without a comment that names a version.
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+#[test]
+fn a_sha_without_a_version_comment_fails() {
+    let fixture = Fixture::project("sense-action-refs-comment", CONFIG, README);
+    fixture
+        .write(
+            ".github/workflows/ci.yml",
+            &format!(
+                "jobs:\n  x:\n    steps:\n      - uses: a/b@{SHA} # v4.2.2\n      - uses: \
+                 c/d@{SHA}\n"
+            ),
+        )
+        .commit("workflow");
+    let (exit, out, err) = action_refs(&fixture, &["--require", "sha", "--version-comment"]);
+    assert_eq!(exit, Some(1), "{out}");
+    assert_eq!(
+        err,
+        format!(
+            "Action references check (sha): 1 reference(s) outside the decided form:\n  - \
+             .github/workflows/ci.yml:5: 'c/d@{SHA}' is on a commit SHA without a comment \
+             '# v<version>', which --version-comment asks for\n"
+        )
+    );
+    let (exit, _, err) = action_refs(&fixture, &["--require", "sha"]);
+    assert_eq!(exit, Some(0), "{err}");
+}
+
+/// `--dependabot` fails a tree without a `github-actions` entry under `--require sha`.
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+#[test]
+fn a_sha_without_the_dependabot_entry_fails_under_the_option() {
+    let fixture = Fixture::project("sense-action-refs-dependabot", CONFIG, README);
+    fixture
+        .write(
+            ".github/workflows/ci.yml",
+            &format!("jobs:\n  x:\n    steps:\n      - uses: a/b@{SHA}\n"),
+        )
+        .commit("workflow");
+    let (exit, _, err) = action_refs(&fixture, &["--require", "sha"]);
+    assert_eq!(exit, Some(0), "{err}");
+    let (exit, out, err) = action_refs(&fixture, &["--require", "sha", "--dependabot"]);
+    assert_eq!(exit, Some(1), "{out}");
+    assert_eq!(
+        err,
+        "Action references check (sha): 1 reference(s) outside the decided form:\n  - \
+         .github/dependabot.yml: no 'github-actions' entry, which --dependabot asks for\n"
+    );
+    fixture
+        .write(
+            ".github/dependabot.yml",
+            "updates:\n  - package-ecosystem: github-actions\n",
+        )
+        .commit("entry");
+    let (exit, _, err) = action_refs(&fixture, &["--require", "sha", "--dependabot"]);
+    assert_eq!(exit, Some(0), "{err}");
+}
+
+/// Each usage error of the options exits 2: an option without the `--require` it needs or with
+/// the other form, one given twice, an empty list or owner, and `--files` without a value.
+/// Verifies: API-action-refs-forms-and-owners
+#[test]
+fn the_options_of_action_refs_refuse_their_usage_errors() {
+    let fixture = two_forms("sense-action-refs-usage");
+    for args in [
+        &["--owners", "actions"][..],
+        &["--first-party", "actions"],
+        &["--require", "major-tag", "--first-party", "actions"],
+        &["--version-comment"],
+        &["--require", "major-tag", "--version-comment"],
+        &["--dependabot"],
+        &["--require", "major-tag", "--dependabot"],
+        &["--require", "sha", "--owners", "a", "--owners", "b"],
+        &[
+            "--require",
+            "sha",
+            "--first-party",
+            "a",
+            "--first-party",
+            "a",
+        ],
+        &["--require", "sha", "--version-comment", "--version-comment"],
+        &["--require", "sha", "--dependabot", "--dependabot"],
+        &["--require", "sha", "--owners", ""],
+        &["--require", "sha", "--owners", "a,,b"],
+        &["--require", "sha", "--first-party", "a,"],
+        &["--files"],
+        &["--files", ""],
+        &["--require", "sha", "--require", "sha"],
+        &["--root", "."],
+    ] {
+        let (exit, out, err) = action_refs(&fixture, args);
+        assert_eq!(exit, Some(2), "{args:?}: {out}");
+        assert!(err.contains("usage:"), "{args:?}: {err}");
+    }
+}
+
+/// `nuc explain action-refs` names each option of `nuc`'s own.
+/// Verifies: API-action-refs-forms-and-owners
+#[test]
+fn nuc_explain_names_the_options_of_action_refs() {
+    let fixture = Fixture::new("contract-explain-action-refs");
+    let output = fixture.nuc(&["explain", "action-refs"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    for option in [
+        "--files",
+        "--owners",
+        "--first-party",
+        "--version-comment",
+        "--dependabot",
+    ] {
+        assert!(stdout(&output).contains(option), "{option}");
+    }
+}
+
 /// A sensor's argument that reads as an option is refused, as the bash refuses it.
 #[test]
 fn a_sensor_argument_that_reads_as_an_option_is_refused() {
