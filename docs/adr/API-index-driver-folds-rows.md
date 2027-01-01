@@ -45,9 +45,11 @@ sides appended and stops on a line changed right below such a row, stay as they 
 
 API-pre-push-names-uncommitted-paths decides the driver's contract: `nuc` writes the merged file
 into ours, and exits 0 on a merge, 1 on a conflict, and 2 where it cannot decide. This ADR keeps
-that contract. ARCH-rules-hooks-plans-with-findings decides the shape: pure functions over the
-bytes of the sides decide the merge, and the shell has git merge and writes what they decide. The
-fold is one more such function. So this ADR changes no clause of either, and supersedes neither.
+that contract. ARCH-rules-hooks-plans-with-findings decides the shape: two pure functions over the
+bytes of the sides decide the merge, and the shell writes the union or git's conflict. The fold is
+a third such function, and the shell writes the folded union. The maintainer judged on 2027-01-01
+that this changes that item. So its successor ARCH-core-folds-index-rows restates it with the
+fold, as DEV-own-clauses-change-by-supersession §1 asks.
 
 ## Decision
 
@@ -117,8 +119,8 @@ None.
   `feat/nuc-0-16-11` it reports.
 - git, *git-merge-file*, the options `--union` and `-p`, and *gitattributes*, the section
   *Defining a custom merge driver*.
-- G-3, DEV-checks-change-here-against-copies §2, API-pre-push-names-uncommitted-paths, and
-  ARCH-rules-hooks-plans-with-findings.
+- G-3, DEV-checks-change-here-against-copies §2, API-pre-push-names-uncommitted-paths,
+  ARCH-rules-hooks-plans-with-findings, and its successor ARCH-core-folds-index-rows.
 - `src/hook.rs` and `src/shell/hook.rs`, the driver as it stood before this ADR.
 
 ## Consequences
