@@ -472,6 +472,8 @@ project's `HEAD`. Each change it cannot decide is a finding.
     read, whatever the project's copy holds.
   - A file the hooks' blob list pins is not read, nor is a file with a NUL byte or of no UTF-8.
     Nor is a superseded or rejected project ADR, whose text is history.
+  - Nor is `nuc.toml`, whose checks on a deleted file the item *Declared checks* decides. A
+    project's own `nuc.toml` would list those lines twice.
   - A line names a path where the path stands in it from the root of the tree, whole. The byte
     before it is none of a letter, a digit, `_`, `-`, `.`, and `/`, or the line starts with it. A
     leading `./` before the path counts as such a start, where the byte before the `./` holds the
@@ -1048,7 +1050,8 @@ tags under `refs/template/` it must check the following:
   whether a dropped table named it too or not.
 - An own script whose header names a path the release deletes gives `upgrade/path:named` at that
   line. A line of an accepted project ADR that names it gives the same key with its own message. A
-  file of the release, such as `CONTRIBUTING.md`, gives none, and so does a superseded ADR.
+  file of the release, such as `CONTRIBUTING.md`, gives none, and so do a superseded ADR and
+  `nuc.toml`.
 - A path that names the deleted one as a prefix, such as `<path>.bak`, is no mention. A mention
   followed by `.` at the end of a sentence, or in a code span, is one.
 - A take-up without a `both` file, a pin, or a kept file, whose release deletes no path, gives the
