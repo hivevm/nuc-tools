@@ -1,6 +1,6 @@
 //! `nuc sense repo-settings`: the settings of the host's repository that differ from *Repository
 //! settings* of `CONTRIBUTING.md`, as the template's `.github/scripts/sensor-repo-settings.sh` of
-//! v0.18.0 reports them (API-sensors-ported-settings-read-inside, G-12). The shell asks `gh` the
+//! v0.18.0 reports them (API-sensors-ported-pass-take-ups, G-12). The shell asks `gh` the
 //! script's calls, each with the script's expression for `--jq`, and hands the core the lines `gh`
 //! printed and whether it succeeded; the core reads no JSON and writes the script's report.
 
@@ -20,7 +20,7 @@ pub const SENSOR: Sensor = Sensor {
     // NUC-main-only-via-pr §7 is the clause the template's self-test of the script cited up to
     // v0.18.0, and the one v0.19.0 names `nuc sense repo-settings` for in its Enforcement.
     decides: &[
-        "API-sensors-ported-settings-read-inside",
+        "API-sensors-ported-pass-take-ups",
         "NUC-main-only-via-pr §7",
     ],
     since: crate::rules::EARLIEST,
@@ -114,7 +114,7 @@ pub fn resolved(view: &Answer) -> Option<String> {
 /// reports nothing.
 pub fn without_adapter_note() -> String {
     "nuc sense repo-settings: the tree has no .github/, so no repository of GitHub is asked and \
-     nothing is reported (API-sensors-ported-settings-read-inside)\n"
+     nothing is reported (API-sensors-ported-pass-take-ups)\n"
         .to_owned()
 }
 

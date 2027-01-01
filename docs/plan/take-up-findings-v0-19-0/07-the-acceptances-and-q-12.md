@@ -8,8 +8,9 @@ The end of the feature pull request of `feat/nuc-0-16-14`, once tickets 02 to 06
   Each acceptance flips its ADR and its predecessor in one change, as `propose-adr/supersede.md`
   says. The citations of each predecessor move to its successor by `nuc remap`, tests and sources
   included.
-- **Q-12.** Q-12 cites API-remap-moves-accepted-citations twice. A commit of its own moves both
-  citations to the remap successor. The human lands it (NUC-documents-are-fixed §2).
+- **Q-12.** Q-12 cites API-remap-moves-accepted-citations (now API-remap-lists-what-it-leaves)
+  twice. A commit of its own moves both citations to the remap successor. The human lands it
+  (NUC-documents-are-fixed §2).
 - **The architecture.** `docs/ARCHITECTURE.md` names the successors where it names their
   predecessors.
 
@@ -29,8 +30,8 @@ The end of the feature pull request of `feat/nuc-0-16-14`, once tickets 02 to 06
 - Touches: `docs/adr/` (the four successors, their predecessors, and the index), `src/`, `tests/`,
   `docs/ARCHITECTURE.md`, `docs/SPECIFICATION.md` (a draft commit only)
 - `propose-adr/supersede.md`, section 3.
-- Golden path: the acceptance of API-remap-moves-accepted-citations (6129b9cb) and the commit of
-  Q-12 (47b9657b).
+- Golden path: the acceptance (6129b9cb) and the commit of Q-12 (47b9657b) of
+  API-remap-moves-accepted-citations (now API-remap-lists-what-it-leaves).
 
 ## Blocked by
 

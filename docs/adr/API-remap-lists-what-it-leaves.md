@@ -1,6 +1,6 @@
 # API-remap-lists-what-it-leaves: `nuc remap` ports the template's map script with its arguments, map format, output, and exit codes, moves a citation of a `NUC-` ADR the map names in an accepted ADR under `docs/adr/` too, leaves and lists a citation whose new home the tree lacks, lists the sections of a moved ADR, says what it moved, and names each way it differs from the script
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc remap` command, its source in the shell and in the core, the map format it reads, its section lines among them, the files it reads and rewrites under `docs/adr/` and outside it, its output on stdout and on stderr, its closing line among it, and its exit codes, the reading of an ADR's status in `src/adr.rs` that it shares, and the contract tests that hold it to the cases of the template's `test-remap.sh`

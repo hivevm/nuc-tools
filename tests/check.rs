@@ -879,7 +879,7 @@ fn explain_names_both_kinds_of_tree_for_the_budget_rules() {
 
 /// `nuc explain upgrade/file` names the deletion of the budget list from a project without
 /// `TEMPLATE-SETUP.md` at a take-up of a release without the budget ADR.
-/// Verifies: API-upgrade-drops-unchanged-template-tables
+/// Verifies: API-upgrade-names-what-it-leaves
 #[test]
 fn explain_names_the_deletion_of_the_budget_list_by_upgrade() {
     let fixture = Fixture::new("explain-upgrade-budget");
@@ -1868,7 +1868,7 @@ fn adr_clauses_reports_nothing_where_nuc_toml_does_not_name_it() {
 /// without that file fails each mention `unmatched` as before, also where the tree holds the home
 /// of another ADR moved whole, and a missing ADR outside the list still fails where the home is a
 /// file.
-/// Verifies: API-adrs-moved-whole-stay-named, API-adr-refs-reads-qualified-homes
+/// Verifies: API-adr-refs-reads-qualified-homes
 #[test]
 fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-refs\"]\n";
@@ -1940,7 +1940,7 @@ fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
         .into_iter()
         .find(|d| d.id == "docs/adr-refs");
     assert!(
-        rule.is_some_and(|rule| rule.decides.contains(&"API-adrs-moved-whole-stay-named")),
+        rule.is_some_and(|rule| rule.decides.contains(&"API-adr-refs-reads-qualified-homes")),
         "decides"
     );
     assert!(

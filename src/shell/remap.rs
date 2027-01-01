@@ -1,5 +1,5 @@
 //! `nuc remap [--check] <map file> [--repo <path>]`: the shell of the port of the normalize
-//! skill's `remap.sh` (API-remap-moves-accepted-citations). It reads the map from the working
+//! skill's `remap.sh` (API-remap-lists-what-it-leaves). It reads the map from the working
 //! directory, finds the top of the repository, lists the files as the script lists them, reads
 //! each it does not skip, writes those the core changed, and prints what the script prints, on the
 //! same streams. It reads no `nuc.toml`, as the script reads none, and exits with the script's
@@ -120,7 +120,7 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<Vec<u8>>> {
         }
     }
     // Every file is written before the first path is printed, so that a refusal to write leaves
-    // nothing on stdout (API-remap-moves-accepted-citations §8).
+    // nothing on stdout (API-remap-lists-what-it-leaves §8).
     for file in &written {
         write_file(&file.path, &file.bytes).map_err(undecided)?;
     }
@@ -204,7 +204,7 @@ fn listed(tree: &Tree) -> Result<Vec<Vec<u8>>, String> {
 /// The bytes of the map at `path`, read from the working directory where it is relative, and where
 /// it stands, its directory resolved, as the script names it by `pwd -P`; none where it is no
 /// file, as `-f` finds it. The map may stand outside the repository: its path is the one
-/// argument of `nuc remap` read outside it (API-remap-moves-accepted-citations §3).
+/// argument of `nuc remap` read outside it (API-remap-lists-what-it-leaves §3).
 fn read_map(path: &Path) -> Result<Option<(Vec<u8>, PathBuf)>, String> {
     if !path.is_file() {
         return Ok(None);

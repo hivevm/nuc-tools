@@ -1,5 +1,5 @@
 //! The declared checks of `nuc.toml` that name a file the take-up deletes
-//! (API-upgrade-drops-unchanged-template-tables): a check whose program the release deletes is
+//! (API-upgrade-names-what-it-leaves): a check whose program the release deletes is
 //! dropped whole; one an interpreter runs on a deleted file is left to the hand; any other loses
 //! each deleted argument; and a table this reading cannot edit so is left to the hand. The text is
 //! read by its lines, as `config` reads it: a `[[check]]` table runs to the next header, its
@@ -195,7 +195,7 @@ fn tables(lines: &[&str]) -> Vec<Table> {
 }
 
 /// The declared checks of `text` as the take-up leaves them, `deleted` the paths it deletes
-/// (API-upgrade-drops-unchanged-template-tables).
+/// (API-upgrade-names-what-it-leaves).
 pub fn drop_deleted(text: &str, deleted: &BTreeSet<&str>) -> Checks {
     let lines: Vec<&str> = text.split('\n').collect();
     let mut out: Vec<Option<String>> = lines.iter().map(|line| Some((*line).to_owned())).collect();
@@ -338,11 +338,11 @@ fn decide(
 }
 
 /// The `nuc.toml` the plan leaves, `text`, with the checks that name a file the plan deletes edited
-/// (API-upgrade-drops-unchanged-template-tables): the bytes to write where they change, and the
+/// (API-upgrade-names-what-it-leaves): the bytes to write where they change, and the
 /// judgments of reason `check` added to the plan. Where `nuc.toml` carries a judgment of reason
 /// `both` on its rest, without a line, nothing of it is edited, and that judgment's message names
 /// each check this would edit, drop, or list; a judgment of another reason on it does not stop the
-/// edit (API-upgrade-drops-unchanged-template-tables).
+/// edit (API-upgrade-names-what-it-leaves).
 ///
 /// Where `readable`, the reading of `config`, reads the text and not the edited one, nothing is
 /// edited, and one judgment on `nuc.toml` names the checks to edit by hand.
@@ -558,7 +558,7 @@ mod tests {
         assert!(plan.judgments[2].message.contains("'Own'"));
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_deleted_argument_is_dropped_with_its_comma() {
         let text = format!(
@@ -610,7 +610,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn an_interpreter_on_a_deleted_file_is_left_to_the_hand() {
         for run in [
@@ -628,7 +628,7 @@ mod tests {
         }
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_deleted_program_drops_its_table_with_its_comments() {
         let text = format!(
@@ -646,7 +646,7 @@ mod tests {
         assert!(checks.judgments[0].message.contains("'Old'"));
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_table_it_cannot_edit_is_left_to_the_hand() {
         for (table, paths) in [
@@ -666,7 +666,7 @@ mod tests {
         assert_eq!(drop_deleted(&text, &deleted(&["y"])).text, text);
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn a_toml_judged_for_an_earlier_reason_is_left_and_names_the_checks() {
         let text =
@@ -695,7 +695,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn an_edit_nuc_would_not_read_is_left_to_the_hand() {
         let text = "minimum = \"0.16.0\"\nrules = []\n\n[[check]]\nlabel = \"Lint\"\n\
@@ -718,7 +718,7 @@ mod tests {
         );
     }
 
-    /// Verifies: API-upgrade-drops-unchanged-template-tables
+    /// Verifies: API-upgrade-names-what-it-leaves
     #[test]
     fn only_a_both_on_the_rest_leaves_the_checks_unedited_and_names_each_it_would_touch() {
         let text = format!(

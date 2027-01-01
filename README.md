@@ -353,12 +353,12 @@ risky = [".github/", "src/core/**"]
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-ported-settings-read-inside](docs/adr/API-sensors-ported-settings-read-inside.md)):
+  ([API-sensors-ported-pass-take-ups](docs/adr/API-sensors-ported-pass-take-ups.md)):
   `action-refs`, `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`,
   `review-binding`, `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the
   words a session starts from through `nuc`'s port of `binding-adrs` where the tree's script and its
   libraries are the template's
-  ([API-sensors-ported-settings-read-inside](docs/adr/API-sensors-ported-settings-read-inside.md)).
+  ([API-sensors-ported-pass-take-ups](docs/adr/API-sensors-ported-pass-take-ups.md)).
   `binding-adrs` takes two options of `nuc`'s own, which no bash parity holds: `--compact`, in place
   of `--sections`, prints each ADR that names a path as its `We will` sentence and the headings of
   its clauses, and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the
@@ -496,7 +496,7 @@ risky = [".github/", "src/core/**"]
   read. It writes one empty commit, prints `handoff: <commit>`, runs no hook, and pushes nothing
   ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)).
+  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)).
   On a branch of its own, with a clean working tree, fetch the release the README's `Template
   release` line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -520,7 +520,7 @@ risky = [".github/", "src/core/**"]
   ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)), a citation
   of a `NUC-` ADR the old release has and the new one lacks, but none in a hook the blob list of
   the release or of the plan pins
-  ([API-upgrade-drops-unchanged-template-tables](docs/adr/API-upgrade-drops-unchanged-template-tables.md)),
+  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)),
   and the notes of the releases a take-up skips. A file the release deletes that an own script, a
   `.sh` file the release does not have, sources by `source` or `.` stays, and each line that
   sources it is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`,
@@ -552,7 +552,7 @@ risky = [".github/", "src/core/**"]
 - `nuc remap [--check] <map file> [--repo <path>]` applies a map of ADR identifiers, clauses, and
   criteria to every reference in the tree, as `.agents/skills/normalize/remap.sh` of template
   release v0.17.0 does, with its contract
-  ([API-remap-moves-accepted-citations](docs/adr/API-remap-moves-accepted-citations.md)). The
+  ([API-remap-lists-what-it-leaves](docs/adr/API-remap-lists-what-it-leaves.md)). The
   map is a file of lines `OLD NEW`, read from the working directory, where a field that starts
   with `#` ends the line, and a line `<ID>#<section> -`, such as `<ID>#latitude -`, marks a
   section without a number of an ADR another line moves whole; the files are those

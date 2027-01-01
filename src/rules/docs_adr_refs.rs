@@ -35,7 +35,7 @@ pub const RULE: Rule = Rule {
               by ' of hivevm/nuc-tools' passes.",
     decides: &[
         "NUC-adrs-are-named-by-category §6",
-        "API-adrs-moved-whole-stay-named",
+        "API-adr-refs-reads-qualified-homes",
     ],
     reads: &[
         Input::Adr,

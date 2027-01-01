@@ -1,6 +1,6 @@
 # API-adr-refs-reads-qualified-homes: `docs/adr-refs` reads a mention of a `NUC-` ADR moved whole as naming the file of its `OPS-` home, where the tree holds that file, and passes a reference qualified ` of hivevm/nuc-tools` in every file it reads
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `docs/adr-refs` in `src/rules/docs_adr_refs.rs`, its `decides` and its explain text, the list `MOVED_WHOLE` in `src/explain.rs` that it reads, its reading of a reference qualified ` of hivevm/nuc-tools`, and its tests in `tests/check.rs`

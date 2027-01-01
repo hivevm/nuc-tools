@@ -38,7 +38,7 @@ pub const SENSOR: Sensor = Sensor {
     decides: &[
         "NUC-decisions-are-proposed-then-accepted §4",
         "OPS-template-corrects-in-place §1",
-        "API-review-binding-passes-adr-removal",
+        "API-review-binding-passes-take-ups",
         "NUC-main-only-via-pr §5",
         "NUC-main-only-via-pr §8",
     ],
@@ -65,7 +65,7 @@ pub struct Args<'a> {
 }
 
 /// The arguments as the bash reads them, the base and the head; none where `nuc sense` refuses
-/// them: `--root` wherever it stands (API-sensors-ported-settings-read-inside), and what
+/// them: `--root` wherever it stands (API-sensors-ported-pass-take-ups), and what
 /// [`super::positional`] refuses, one rule for every sensor that takes a base and a head, among
 /// them `--hand-off`, which the bash refuses as an argument it does not read.
 pub fn parse<'a>(args: &[&'a str]) -> Option<Args<'a>> {
@@ -216,7 +216,7 @@ fn held(repo: &mut dyn Repo, commit: &str) -> Result<bool, Refusal> {
 /// `TEMPLATE-SETUP.md`, each ADR is a `NUC-` ADR accepted before the commit and after it, and the
 /// lines of the budget it changes are theirs. An ADR the commit removes, its path no entry of the
 /// commit's tree, counts as corrected where it was accepted before the commit and the budget's
-/// patch deletes a line of its path and adds none (API-review-binding-passes-adr-removal).
+/// patch deletes a line of its path and adds none (API-review-binding-passes-take-ups).
 fn is_correction(
     repo: &mut dyn Repo,
     commit: &str,

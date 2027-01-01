@@ -3,7 +3,7 @@
 //! beside a setup table, under a comment; v0.19.0 declares none, rewrites the comment, raises the
 //! minimum, adds a rule, and deletes the scripts the tables ran and five files under
 //! `docs/backlog/`. The project, derived from v0.18.0 and set up already, has no `docs/backlog/`.
-//! Verifies: API-upgrade-drops-unchanged-template-tables, G-4
+//! Verifies: API-upgrade-names-what-it-leaves, G-4
 
 use super::support::upgrade::{fetch_release, template};
 use super::support::{Fixture, cat_id, stderr, stdout};

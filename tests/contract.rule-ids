@@ -62,7 +62,7 @@ traceability/sensor-tests
 workflows/width
 
 # The judgments of nuc upgrade, which no nuc.toml names, and which a reader branches on alike
-# (API-upgrade-drops-unchanged-template-tables).
+# (API-upgrade-names-what-it-leaves).
 upgrade/file
 upgrade/citation
 upgrade/notes

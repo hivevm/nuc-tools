@@ -3,7 +3,7 @@
 //! working directory, and the environment the stand-in sees. The stand-in is the example
 //! `gh_stand_in`, which `cargo test` builds on every platform, or the test compiles where the run
 //! built no examples.
-//! Verifies: API-sensors-ported-settings-read-inside, SEC-checks-and-gh-spawned-directly, G-12
+//! Verifies: API-sensors-ported-pass-take-ups, SEC-checks-and-gh-spawned-directly, G-12
 
 use std::path::{Path, PathBuf};
 use std::process::Output;

@@ -334,7 +334,7 @@ golden path and the test pattern an agent copies from are named here.
   `nuc`'s own that `sense::OWN` names: no bash, no parity row, and from the floor on;
   `sense::citations::report` takes the markers, the record, and the base as values, and reads them
   as traceability/coverage does
-  ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)). Six
+  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)). Six
   of the ported take only the values the shell gathered: binding-adrs takes the file and the diff of
   each path `binding_adrs::checked_paths` names, and the file of each ADR `binding_adrs::superseded`
   names, which the shell reads before the report, and for its own `--adr` the files of the ADRs
@@ -357,7 +357,7 @@ golden path and the test pattern an agent copies from are named here.
   the last release beside `main`, and reads `docs/budget.txt` at it and at `HEAD` through git, a
   regular file alone, for the release sum its core prints after the merges
   ([API-release-notes-sum-the-budget](adr/API-release-notes-sum-the-budget.md)). The *Core* of
-  [API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md) allows
+  [API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md) allows
   that where gathering up front would read more than the bash and no value of the core can tell the
   shell what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
@@ -393,13 +393,13 @@ golden path and the test pattern an agent copies from are named here.
   reports alike from the floor on ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)). For
   rule-load, `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and
   the shell runs no script of the tree and compares no blob. It exits 2 where the port refuses
-  ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)). The
+  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)). The
   one ported sensor that needs a process other than git, and the network with it, is
   repo-settings, through `shell::gh`; red-commits, which runs the checks of each commit, is not
   ported
-  ([API-sensors-ported-settings-read-inside](adr/API-sensors-ported-settings-read-inside.md)).
+  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-drops-unchanged-template-tables](adr/API-upgrade-drops-unchanged-template-tables.md)):
+  ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md)):
   from the README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the
   trees of both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
   judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
@@ -425,13 +425,13 @@ golden path and the test pattern an agent copies from are named here.
   text; in such a project, at a take-up of a release without the template's budget ADR, the budget
   list `docs/budget.txt` deleted before the guard that skips a path the release left, and judged
   only where `HEAD` holds a link or a submodule there
-  ([API-upgrade-drops-unchanged-template-tables](adr/API-upgrade-drops-unchanged-template-tables.md));
+  ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md));
   each line of a file outside the base that names a `NUC-` ADR the old release has and the new
   release lacks, read as the rule `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-drops-unchanged-template-tables](adr/API-upgrade-drops-unchanged-template-tables.md));
+  ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md));
   the rule `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
@@ -456,7 +456,7 @@ golden path and the test pattern an agent copies from are named here.
   the list through no symbolic link.
 - **Remap** — `src/remap.rs` ports `.agents/skills/normalize/remap.sh` of template release v0.17.0
   with its contract
-  ([API-remap-moves-accepted-citations](adr/API-remap-moves-accepted-citations.md)): it reads
+  ([API-remap-lists-what-it-leaves](adr/API-remap-lists-what-it-leaves.md)): it reads
   the arguments, judges the map into one refusal line per bad line, and rewrites the bytes of one
   file as the script's awk program does under `LC_ALL=C`, match by match, with the moves `--check`
   lists, the references left for the hand, and the citations of a section of an ADR moved whole,

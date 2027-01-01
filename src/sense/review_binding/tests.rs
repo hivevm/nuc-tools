@@ -147,7 +147,7 @@ fn the_arguments_read_as_the_bash_reads_them() {
     // `--hand-off` is an argument the bash does not read.
     assert_eq!(parse(&["--hand-off", "h.md", "main", "work"]), None);
     assert_eq!(parse(&["--hand-off"]), None);
-    // `--root` anywhere, as API-sensors-ported-settings-read-inside refuses it.
+    // `--root` anywhere, as API-sensors-ported-pass-take-ups refuses it.
     assert_eq!(parse(&["--root"]), None);
     assert_eq!(parse(&["main", "work", "--root"]), None);
     // A third positional argument is refused.
@@ -577,7 +577,7 @@ fn mixed_listed(fake: &mut Fake) -> bool {
 /// The template's removal of an accepted `NUC-` ADR with its line of the budget is a correction,
 /// alone or beside the correction of a kept `NUC-` ADR, and mixes nothing: its report is the one of
 /// a branch without the commit.
-/// Verifies: API-review-binding-passes-adr-removal
+/// Verifies: API-review-binding-passes-take-ups
 /// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
 #[test]
 fn the_template_s_removal_of_an_accepted_nuc_adr_with_its_budget_line_is_not_listed() {
@@ -683,7 +683,7 @@ fn a_removal_that_is_no_correction_is_listed() {
 /// Of two mixed commits, the one a removal that passes leaves the list: `<n>` falls by one, and
 /// the first headline's `<k>` keeps its value, since a mixed commit is still listed. Where the
 /// removal is the last, the headline of the mixed commits goes and `<k>` falls with it.
-/// Verifies: API-review-binding-passes-adr-removal
+/// Verifies: API-review-binding-passes-take-ups
 /// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
 #[test]
 fn a_passed_removal_lowers_the_count_of_mixed_commits_and_keeps_the_findings_below() {

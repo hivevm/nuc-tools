@@ -58,7 +58,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **take-up** — The move of a derived project from its carried release to a later template
   release: the base replaced, the other files the template changed taken up, and the Template
   release line moved
-  ([API-upgrade-drops-unchanged-template-tables](adr/API-upgrade-drops-unchanged-template-tables.md)).
+  ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md)).
 - **migration** — One mechanical change of a take-up that `nuc upgrade` decides from the two
   template releases and the project's tree: a file written or deleted, or the release line moved.
   _Avoid:_ upgrade step.

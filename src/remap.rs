@@ -1,5 +1,5 @@
 //! `nuc remap`: the port of `.agents/skills/normalize/remap.sh` of template release v0.17.0, with
-//! its contract (API-remap-moves-accepted-citations). The core reads the arguments, judges the
+//! its contract (API-remap-lists-what-it-leaves). The core reads the arguments, judges the
 //! map, and rewrites the bytes of one file as the script's awk program rewrites them; the shell
 //! reads the map and the files, writes what changed, and prints.
 //!
@@ -146,7 +146,7 @@ impl Map {
     }
 
     /// The map with the identifiers of the accepted project ADRs, in whose files and rows of the
-    /// index the held lines move (API-remap-moves-accepted-citations §4).
+    /// index the held lines move (API-remap-lists-what-it-leaves §4).
     #[must_use]
     pub fn accepting(mut self, accepted: HashSet<Vec<u8>>) -> Self {
         self.accepted = accepted;
