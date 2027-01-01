@@ -2806,6 +2806,21 @@ fn the_options_of_action_refs_refuse_their_usage_errors() {
         assert_eq!(exit, Some(2), "{args:?}: {out}");
         assert!(err.contains("usage:"), "{args:?}: {err}");
     }
+    // A usage error is refused before the repository is read, as an option was before the
+    // options of `nuc`'s own.
+    let outside = Fixture::new("sense-action-refs-usage-outside");
+    let repo = outside.root().join("none");
+    std::fs::create_dir_all(&repo).unwrap();
+    let repo = repo.to_str().unwrap();
+    for args in [&["-x"][..], &["--dependabot"]] {
+        let output = fixture.nuc(&[&["sense", "action-refs", "--repo", repo][..], args].concat());
+        assert_eq!(code(&output), Some(2), "{args:?}");
+        assert!(
+            stderr(&output).contains("usage:"),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+    }
 }
 
 /// `nuc explain action-refs` names each option of `nuc`'s own.

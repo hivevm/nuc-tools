@@ -49,6 +49,13 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
     if !own_options && args.iter().enumerate().any(flag) {
         return Err(super::usage());
     }
+    // A usage error of `action-refs` is refused before the repository is read, as the check above
+    // refused an option the bash does not take.
+    if name == action_refs::SENSOR.name
+        && action_refs::parse(args).err() == Some(action_refs::Refused::Usage)
+    {
+        return Err(super::usage());
+    }
     let start = match repo {
         Some(repo) => repo,
         None => {
