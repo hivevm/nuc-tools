@@ -205,7 +205,8 @@ v0.17.0, move `NUC-` citations in accepted ADRs too, list what it leaves, and na
      - A name read on the line stands for its anchor of clause 3.
      - A citation with a clause after it, such as `<CAT>-<slug> §4`, is no citation of a section.
      - A citation stands for each section named on its line. It stays where any of them is marked.
-       It is listed once per section.
+       It is listed as left once per section named on its line, and under no heading of sections
+       to read.
    - Under `docs/adr/`, a map line moves an ADR identifier or clause only where two things hold.
      Its old identifier is of the category `NUC-`. The bullet on the file of its new identifier
      lets it move.

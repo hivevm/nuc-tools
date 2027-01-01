@@ -534,8 +534,9 @@ project's `HEAD`. Each change it cannot decide is a finding.
     - A `both` on the `minimum` or on the rest of `nuc.toml` names no such command. The plan writes
       that file with the merged `rules` and `minimum`, which a merge from `HEAD` would undo.
     - `nuc upgrade` runs no merge. The path in the command stands as in the `git diff` before it.
-    - The message says that the command exits with the count of conflicts, and leaves markers in
-      the file for each. An exit of 1 or more is then no failure of git.
+    - The message says that the command exits with the count of conflicts, at most 127, and
+      leaves markers in the file for each. An exit from 1 to 127 is no failure of git, and 255 is
+      one.
   - The rules are explained by `nuc explain`. Their keys join the list kept beside the contract
     test, `upgrade/file:unlinted`, `upgrade/pin:old`, and `upgrade/path:named` among them.
     `nuc.toml` turns none of them on or off.
