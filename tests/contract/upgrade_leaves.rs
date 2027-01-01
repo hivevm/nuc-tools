@@ -1,7 +1,7 @@
 //! `nuc upgrade` on what a take-up leaves to the hand: the command that merges a file both sides
 //! changed, a pin of the nuc Action below the minimum, and a line that names a path the release
-//! deletes (API-upgrade-names-what-it-leaves).
-//! Verifies: API-upgrade-names-what-it-leaves, G-4
+//! deletes (API-upgrade-takes-up-from-floor).
+//! Verifies: API-upgrade-takes-up-from-floor, G-4
 
 use super::support::upgrade::{UPGRADE_TOML, fetch_release, template};
 use super::support::{Fixture, stderr, stdout};

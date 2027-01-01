@@ -22,8 +22,9 @@ Revise the draft in a commit of ADRs only, before the human accepts it:
   ticket said it sets aside none.
 - Add to its *Consequences* what the rule cost in take-up-findings-v0-19-0. Five successors
   restated their predecessors whole, 2601 lines of ADR text, among them 1076 lines of
-  API-upgrade-names-what-it-leaves. Ticket 01 took four review rounds on them. Tickets 03 to 06
-  revised them in eight more commits of ADRs only. The hand-off of #324 names each.
+  API-upgrade-names-what-it-leaves (now API-upgrade-takes-up-from-floor). Ticket 01 took four
+  review rounds on them. Tickets 03 to 06 revised them in eight more commits of ADRs only. The
+  hand-off of #324 names each.
 
 The human then decides whether to accept the draft, or to weigh its alternative *A case set aside*
 again against that cost.

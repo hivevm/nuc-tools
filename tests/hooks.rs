@@ -1,6 +1,6 @@
 //! `nuc hook` and the reference shims, through git.
 //! Verifies: API-command-line-explains-clauses API-pre-push-names-uncommitted-paths
-//! Verifies: API-floor-at-v0-16-0 API-toml-minimum-rules-workflows
+//! Verifies: API-floor-at-v0-19-0 API-toml-minimum-rules-workflows
 //! Verifies: G-2 G-3 G-5 Q-1 Q-4 Q-7 Q-8 Q-9 Q-10 Q-11
 //!
 //! Each case builds a fixture repository whose hooks path is the repository's `shims/`, puts a
@@ -1625,7 +1625,7 @@ fn every_refusal_and_warning_of_every_shim_has_its_exit_and_key() {
 }
 
 /// Each of the four refusals of a red check cites §3 of the ADR on the checks, whether the tree has
-/// its file or not: every tree `nuc` decides has that ADR in force (API-floor-at-v0-16-0).
+/// its file or not: every tree `nuc` decides has that ADR in force (API-floor-at-v0-19-0).
 /// Verifies: API-pre-push-names-uncommitted-paths
 #[cfg(unix)]
 #[test]
@@ -2669,7 +2669,7 @@ fn without_origin_main_the_local_main_bounds_the_commits_and_without_either_all_
 /// v0.17.0 refuse alike, and so do a tree of `unreleased`, one whose README names no release, and
 /// one without a README, since no `hook/` rule reads it.
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-floor-at-v0-16-0, API-toml-minimum-rules-workflows
+/// Verifies: API-hook-fixups-v0-14-2, API-floor-at-v0-19-0, API-toml-minimum-rules-workflows
 #[test]
 fn the_rule_refuses_on_every_release_and_without_a_release_line() {
     let readmes = [
@@ -2706,9 +2706,9 @@ fn refuses_the_fixup(fixture: &Fixture) {
 /// A README whose link leads outside the repository, one the hook may not read, and one with a
 /// NUL byte are not decided by `nuc hook pre-push`: the rule reads no README, but the floor reads
 /// it before any rule decides, and a README it cannot read may name a release before v0.16.0, so
-/// the hook fails closed (API-floor-at-v0-16-0 §1, Q-1, Q-12).
+/// the hook fails closed (API-floor-at-v0-19-0 §1, Q-1, Q-12).
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-floor-at-v0-16-0, Q-12
+/// Verifies: API-hook-fixups-v0-14-2, API-floor-at-v0-19-0, Q-12
 #[cfg(unix)]
 #[test]
 fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
@@ -2764,7 +2764,7 @@ fn a_readme_whose_link_leads_outside_or_that_cannot_be_read_is_not_decided() {
 /// The rule ships off: a `nuc.toml` that does not list it, and a tree without one, refuse nothing
 /// for a fixup, while without `nuc.toml` the rules that port a bash hook stay on.
 ///
-/// Verifies: API-hook-fixups-v0-14-2, API-floor-at-v0-16-0, API-toml-minimum-rules-workflows
+/// Verifies: API-hook-fixups-v0-14-2, API-floor-at-v0-19-0, API-toml-minimum-rules-workflows
 #[test]
 fn the_rule_refuses_only_where_nuc_toml_lists_it() {
     for (case, toml) in [
@@ -3446,7 +3446,7 @@ fn nuc_hook_runs_no_script_of_the_repository_for_any_shim() {
 /// shim refuses; `reference-transaction` on a move of `main`, the one update it decides. The floor
 /// is asked before `nuc.toml`, which a tree of v0.15.5 may hold in a form this nuc cannot read. A
 /// tree of v0.16.0 without the runner is kept.
-/// Verifies: API-floor-at-v0-16-0
+/// Verifies: API-floor-at-v0-19-0
 #[test]
 fn every_hook_refuses_a_tree_below_the_floor() {
     let advice = "nuc 0.15.0 takes the tree up to v0.16.0, the earliest release this nuc decides \
@@ -3847,8 +3847,8 @@ fn a_concluded_merge_answers_its_check_and_main_is_refused_first() {
 
 /// A README no hook can read, one with a NUL byte, is not decided by `pre-commit` and `pre-push`
 /// whatever rules `nuc.toml` turns on: the floor reads it before any rule decides, and it may name
-/// a release before v0.16.0 (API-floor-at-v0-16-0 §1, Q-1).
-/// Verifies: API-pre-push-names-uncommitted-paths, API-floor-at-v0-16-0, Q-1
+/// a release before v0.16.0 (API-floor-at-v0-19-0 §1, Q-1).
+/// Verifies: API-pre-push-names-uncommitted-paths, API-floor-at-v0-19-0, Q-1
 #[test]
 fn a_readme_no_hook_can_read_is_not_decided_whatever_rules_are_on() {
     let unreadable = "a\0b\n";
@@ -3895,7 +3895,7 @@ fn a_recorded_tree_is_pushed_without_its_checks() {
 /// runs the check through `--only`, the push runs the list, which holds no self-test. Git for
 /// Windows hands its hooks the bash it bundles whatever the `PATH` holds, so there nothing shows
 /// that no bash ran; on Unix a check run as bash would fail.
-/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-lists-per-release, G-11, Q-4
+/// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-lists-at-floor, G-11, Q-4
 #[test]
 fn the_shims_run_ported_checks_with_no_bash_and_refuse_them_red() {
     let fixture = support::gate::gate_fixture("hooks-ported", "");

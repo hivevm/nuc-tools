@@ -42,7 +42,7 @@ The human may choose the other way instead: keep G-15 and make each such step a 
 ## Read first
 
 - Touches: `docs/SPECIFICATION.md`
-- ADRs: NUC-documents-are-fixed, API-upgrade-names-what-it-leaves,
+- ADRs: NUC-documents-are-fixed, API-upgrade-takes-up-from-floor,
   OPS-template-cuts-its-releases.
 
 ## Blocked by

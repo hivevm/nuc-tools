@@ -72,7 +72,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
         .ok_or_else(|| unreadable(format!("{LIST}: unreadable")))?
         .map_err(unreadable)?;
     // The rises cite the home in force, as the findings of `nuc check` do
-    // (API-citations-name-the-clause-home §6, §7).
+    // (API-citations-name-homes-in-force §6, §7).
     let (rises, _) = super::cited(&tree, Ok((rises(&budget, &lowered.list), Vec::new())))?;
     if budget.list.as_deref() != Some(lowered.list.as_slice()) {
         write(&path, &lowered.list)?;
@@ -93,7 +93,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
 }
 
 /// Refused where `nuc check` refuses the tree by its README: below the floor with `floor`, placed
-/// nowhere with `release` (API-floor-at-v0-16-0 §1, §5).
+/// nowhere with `release` (API-floor-at-v0-19-0 §1, §5).
 fn placed(tree: &Tree) -> Result<(), String> {
     let readme = tree
         .read_checked(&tree.root.join("README.md"))

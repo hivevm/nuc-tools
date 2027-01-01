@@ -298,12 +298,12 @@ risky = [".github/", "src/core/**"]
   answers `nuc explain <ADR>`, not a clause. An ADR that names only sensors is not held yet. A
   successor that keeps the clause numbers, such as `NUC-hooks-and-index-run-nuc`, answers as the
   ADR it supersedes for the clauses they share, and where a tree holds its file the findings cite it
-  ([API-citations-name-the-clause-home](docs/adr/API-citations-name-the-clause-home.md)).
+  ([API-citations-name-homes-in-force](docs/adr/API-citations-name-homes-in-force.md)).
 - `nuc gate [--changed] [--verbose] [--findings] [--only <label>]`, or `nuc gate [--verbose]
   [--findings] --ci <target> <base> <head>`, runs the list `nuc` carries for the template release
   the README names, the checks of the last runner in their order under its labels
-  ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md),
-  [API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). It runs each in-process: the
+  ([API-gate-runs-lists-at-floor](docs/adr/API-gate-runs-lists-at-floor.md),
+  [API-floor-at-v0-19-0](docs/adr/API-floor-at-v0-19-0.md)). It runs each in-process: the
   documentation, traceability, Dev Container, hooks pin, budget, boundary, GitHub adapter, script
   modes, and comment width checks as their rules of `nuc check`, the sensors as `nuc sense` with
   the entry's arguments, and the fixups check. An entry all of whose rules `nuc.toml` leaves off is
@@ -322,7 +322,7 @@ risky = [".github/", "src/core/**"]
   ([API-pre-push-names-uncommitted-paths](docs/adr/API-pre-push-names-uncommitted-paths.md)). The
   shims run the documentation check so. With `--ci <target> <base> <head>` it runs the list for a
   pull request into the branch `<target>`, from the commit `<base>` to the commit `<head>`
-  ([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md)): each sensor
+  ([API-gate-runs-lists-at-floor](docs/adr/API-gate-runs-lists-at-floor.md)): each sensor
   whose entry takes a range gets the base, the base and the head, or all three, as the last runner
   passed them. Where `<target>` is `main`, the fixups check fails on each commit of the range whose
   subject starts with `fixup! `, `squash! `, or `amend! `, by a finding `[history/fixups:fixup]` at
@@ -536,7 +536,7 @@ risky = [".github/", "src/core/**"]
   read. It writes one empty commit, prints `handoff: <commit>`, runs no hook, and pushes nothing
   ([API-branch-handoff-fills-measures](docs/adr/API-branch-handoff-fills-measures.md)).
 - `nuc upgrade <tag>` takes up the template release `<tag>`
-  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)).
+  ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)).
   On a branch of its own, with a clean working tree, fetch the release the README's `Template
   release` line names and the one to take up, each into `refs/template/`:
   `git fetch --no-tags https://github.com/hivevm/nuc.git refs/tags/<tag>:refs/template/<tag>`.
@@ -557,10 +557,10 @@ risky = [".github/", "src/core/**"]
   `upgrade/pin`, or `upgrade/path`: a file both sides changed, with the `git diff` to merge it by,
   and, but for `README.md` and `nuc.toml`, the `git merge-file` command that merges it three ways,
   the old release's as its base, which needs git 2.43.0 or later
-  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)), a citation
+  ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)), a citation
   of a `NUC-` ADR the old release has and the new one lacks, but none in a hook the blob list of
   the release or of the plan pins
-  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)),
+  ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)),
   and the notes of the releases a take-up skips. A file the release deletes that an own script, a
   `.sh` file the release does not have, sources by `source` or `.` stays, and each line that
   sources it is listed as `upgrade/file:sourced`. The command starts the line or follows `&&`,
@@ -577,7 +577,7 @@ risky = [".github/", "src/core/**"]
   file neither release holds, but `nuc.toml`, that names from the root a path the release deletes
   or moves, is listed as `upgrade/path:named`, one judgment per line, with a message of its own in
   an accepted ADR; a file the hooks' blob list pins and a superseded or rejected ADR are not read
-  ([API-upgrade-names-what-it-leaves](docs/adr/API-upgrade-names-what-it-leaves.md)). Where it
+  ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)). Where it
   writes a hook the release's `.githooks/nuc.blobs` names, and each hook that list names is the
   release's, it writes the list too, by the writer of `nuc blobs`. Where it deletes a file a check
   of `nuc.toml` names, it drops each such argument from the check's `run`. A check whose program,
@@ -636,7 +636,7 @@ risky = [".github/", "src/core/**"]
   was written and what is left. It exits 0 once the listing is printed or the setup is closed, and
   2 on a usage error and each refusal.
 - `nuc blobs <list>` writes a blob list from the files of the working tree
-  ([API-blob-lists-written-and-pinned](docs/adr/API-blob-lists-written-and-pinned.md)).
+  ([API-blob-lists-pinned-at-floor](docs/adr/API-blob-lists-pinned-at-floor.md)).
   `docs/adr/NUC.blobs`
   gets one line `<blob> <name>` for each `NUC-` ADR, in the byte order of the names, and then
   `AGENTS.md`; it is the template's to rewrite, since a derived project keeps the list of its
@@ -663,9 +663,9 @@ knows; v0.18.0 from 0.16.5 on, v0.19.0 from 0.16.11 on, v0.20.0 from 0.16.14 on.
 the gate holds v0.17.0 to a list of its own, and v0.18.0, v0.19.0, and v0.20.0 to the same: the
 list of v0.16.0 without `docs/check-lists`, which reports nothing on a tree without the runner, so
 its line no longer names the rule as left off whether `nuc.toml` names it or not
-([API-gate-runs-lists-per-release](docs/adr/API-gate-runs-lists-per-release.md), clause 8). It
+([API-gate-runs-lists-at-floor](docs/adr/API-gate-runs-lists-at-floor.md), clause 8). It
 checks a tree that names a later release, or `unreleased`, as the newest
-([API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)). That is its floor: every command refuses
+([API-floor-at-v0-19-0](docs/adr/API-floor-at-v0-19-0.md)). That is its floor: every command refuses
 a tree whose README names an earlier release, and any tree that has `scripts/check-all.sh`, the
 runner no release from v0.15.0 on ships, with exit 2 and a key whose reason is `floor`, such as
 `[check/run:floor]`, and names `nuc` 0.15.0, which takes the tree up to v0.16.0; the hooks refuse
@@ -698,7 +698,7 @@ rule the list names. From 0.16.0, `hooks/pin` also holds the list to the release
 table of the shims and the `hook/` rules of each release from v0.11.0 on: a hook pinned by another
 release's SHA-1 blob fails as `blob`, while a SHA-256 name is not held to the table; a rule line
 missing, extra, or twice fails as `rule`, and a release the table lacks as `unknown`
-([API-blob-lists-written-and-pinned](docs/adr/API-blob-lists-written-and-pinned.md)). The rules of
+([API-blob-lists-pinned-at-floor](docs/adr/API-blob-lists-pinned-at-floor.md)). The rules of
 the area `devcontainer` port every rule of `check-devcontainer.sh`: `devcontainer/definition`,
 `devcontainer/socket`, `devcontainer/lock`, `devcontainer/settings`, `devcontainer/git-settings`,
 `devcontainer/mount-path`, and `devcontainer/nuc`, which also holds the version the lock pins for
@@ -761,7 +761,7 @@ commit off `main` and on a merge. On a tree with a `nuc.toml`, where `nuc` carri
 release, the hook refuses red; without a `nuc.toml` it passes without a check. A hook refuses a tree
 below the floor, and a README it cannot read, with exit 2
 ([API-pre-push-names-uncommitted-paths](docs/adr/API-pre-push-names-uncommitted-paths.md),
-[API-floor-at-v0-16-0](docs/adr/API-floor-at-v0-16-0.md)).
+[API-floor-at-v0-19-0](docs/adr/API-floor-at-v0-19-0.md)).
 
 A red check, or one that cannot run, refuses with the key of the hook's rule, such as
 `[hook/commit-docs:red]`. A check waits while another run of `nuc gate` in the repository holds its

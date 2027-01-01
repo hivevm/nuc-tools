@@ -39,7 +39,7 @@ moved whole, and `docs/adr-refs` fails a mention of it.
 
 - Touches: `src/budget.rs`, `src/upgrade.rs`, `src/setup/close.rs`, `src/shell/setup.rs`,
   `src/explain.rs`, `docs/ARCHITECTURE.md`
-- ADRs: API-adr-refs-reads-qualified-homes, API-citations-name-the-clause-home,
+- ADRs: API-adr-refs-reads-qualified-homes, API-citations-name-homes-in-force,
   TEST-copies-keep-foreign-identifiers.
 - Conventions: *Prose names the constant, not its value*.
 - Overlaps revision-2026-12-30/01-one-list-of-the-setup-parts, whose list of the close's removals

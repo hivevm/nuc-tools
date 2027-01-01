@@ -83,14 +83,14 @@ pub(super) struct Sensed {
 
 /// The report of the sensor `name` on the repository at `root`, given the arguments the bash sensor
 /// takes, or the refusal that ends the run not decided. `nuc sense` and `nuc gate` run a sensor
-/// through it (API-gate-runs-lists-per-release §1).
+/// through it (API-gate-runs-lists-at-floor §1).
 pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed, String> {
     let tree = Tree::new(root)?;
     let placed = super::placed(&tree.root)?;
     // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
     let runner = tree.root.join(crate::check_lists::CHECK_ALL).is_file();
     // The floor is asked before `nuc.toml`, so that a tree below it is refused naming the nuc
-    // that takes it up, whatever its `nuc.toml` says, or without one (API-floor-at-v0-16-0
+    // that takes it up, whatever its `nuc.toml` says, or without one (API-floor-at-v0-19-0
     // §1); a name no sensor carries has no key to refuse it under, and is judged after the file.
     let found = sense::find(name);
     if let Some(sensor) = found {
@@ -1986,7 +1986,7 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 }
 
 /// What `rule-load` needs, on a tree whose list `nuc` carries, without a comparison of any script
-/// of the tree (API-sensors-join-by-own-adrs, API-floor-at-v0-16-0 §7): `AGENTS.md`
+/// of the tree (API-sensors-join-by-own-adrs, API-floor-at-v0-19-0 §7): `AGENTS.md`
 /// where it is a file, as `-f` finds it; the report of `nuc`'s port of the binding ADRs sensor,
 /// given the bash's arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name
 /// that starts with no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where

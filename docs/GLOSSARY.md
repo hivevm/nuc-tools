@@ -17,7 +17,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
   ([NUC-releases-are-semver-tags §4](adr/NUC-releases-are-semver-tags.md)).
 - **carried release** — The template release a tree names in the Template release line of its
   README; a rule whose bash check changed between releases checks the tree as that release does
-  ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)).
+  ([API-floor-at-v0-19-0](adr/API-floor-at-v0-19-0.md)).
 - **floor** — The earliest template release `nuc` decides, the first of `placement::KNOWN`. Every
   command that decides a tree refuses one before it and names the `nuc` that takes it up; the minor
   version of `nuc` names the floor's
@@ -58,7 +58,7 @@ inside a longer term of this glossary, such as "shape" in **Node shape**, is no 
 - **take-up** — The move of a derived project from its carried release to a later template
   release: the base replaced, the other files the template changed taken up, and the Template
   release line moved
-  ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md)).
+  ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md)).
 - **migration** — One mechanical change of a take-up that `nuc upgrade` decides from the two
   template releases and the project's tree: a file written or deleted, or the release line moved.
   _Avoid:_ upgrade step.

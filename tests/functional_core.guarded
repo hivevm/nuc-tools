@@ -39,7 +39,7 @@ measure.rs entries read_dir
 measure.rs read fs::read
 # Lists the entries below a directory of the working tree at a path nuc upgrade writes, that
 # directory and each above it read as a directory and no link, without following a link below
-# (API-upgrade-names-what-it-leaves).
+# (API-upgrade-takes-up-from-floor).
 upgrade.rs list_below read_dir
 # Opens the lock of nuc gate, a file in its directory in the common git directory, or where
 # NUC_GATE_LOCK names, the user's own choice (SEC-checks-and-gh-spawned-directly §6); the lock
@@ -54,7 +54,7 @@ gate.rs holder fs::read
 remap.rs read_map fs::read canonicalize
 # Makes the file beside a file nuc blobs, nuc budget --lower, or nuc setup --close writes whole,
 # only where nothing stands there, so that it neither reads nor writes through a link or a file
-# of the tree's (API-blob-lists-written-and-pinned, API-budget-silent-on-derived-trees,
+# of the tree's (API-blob-lists-pinned-at-floor, API-budget-silent-on-derived-trees,
 # API-setup-close-removes-budget-list §9). It alone opens a file to write it, besides the lock of
 # nuc gate.
 whole.rs write OpenOptions

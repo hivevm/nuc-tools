@@ -97,7 +97,7 @@ golden path and the test pattern an agent copies from are named here.
   there too ([API-named-tests-exist-and-cite](adr/API-named-tests-exist-and-cite.md)). The shell
   matches path patterns as bash's pathname expansion does through `src/glob.rs`. Every rule checks
   each release from v0.16.0, the earliest `nuc` decides, alike
-  (API-floor-at-v0-16-0); `github/check-lists` alone reads the release, for the list `nuc`
+  (API-floor-at-v0-19-0); `github/check-lists` alone reads the release, for the list `nuc`
   carries of it. Every tree the floor keeps is held to that list, as `gate::lists::held_to`
   decides: `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage`
   read what takes the scripts' place there, the budget rules on the template's tree alone
@@ -118,7 +118,7 @@ golden path and the test pattern an agent copies from are named here.
   `nuc remap`, `nuc blobs`, and `nuc measure` decide no tree and ask none. A README before the
   earliest, and a tree with `scripts/check-all.sh`, which it tests for existence alone, are
   refused with the reason `placement::FLOOR`, naming `nuc` 0.15.0, which takes the tree up to
-  v0.16.0 (API-floor-at-v0-16-0 §1). `placement::checked_as`
+  v0.16.0 (API-floor-at-v0-19-0 §1). `placement::checked_as`
   places a tree for `nuc check`, or says why nowhere; `placement::acted_as` for a sensor and a
   subcommand of `nuc branch`. `nuc gate` and the hooks ask the same functions and restate none.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
@@ -135,7 +135,7 @@ golden path and the test pattern an agent copies from are named here.
   `src/pin.rs` also carries the table `pin::SHIMS`, the blobs of `shims/` and the `hook/` rules of
   each release of nuc-tools from v0.11.0 on, by which `hooks/pin` holds a pin to the release it
   names
-  ([API-blob-lists-written-and-pinned](adr/API-blob-lists-written-and-pinned.md)); a release adds
+  ([API-blob-lists-pinned-at-floor](adr/API-blob-lists-pinned-at-floor.md)); a release adds
   its row in the change that releases it. The rules of
   `scripts/check-budget.sh`, `budget/list` and `budget/size`, share one reading of the list
   `docs/budget.txt` (`budget::LIST`) and of the words of the rule text in `src/budget.rs`. They
@@ -249,7 +249,7 @@ golden path and the test pattern an agent copies from are named here.
   of a moved clause names both homes in its `decides`, so `nuc explain` answers for either. A
   moved bullet of a clause that stays has no row: its sensor, `review-binding`, keeps its citation
   and only adds the home to its `decides`
-  ([API-citations-name-the-clause-home](adr/API-citations-name-the-clause-home.md)).
+  ([API-citations-name-homes-in-force](adr/API-citations-name-homes-in-force.md)).
   `explain::decided_clauses` is that reading of the clauses a `NUC-` ADR holds, and
   `explain::clauses` that of the clauses a citation names; the rule `docs/adr-clauses`, off until
   `nuc.toml` names it, shares both to fail a citation outside `docs/adr/` of a clause the tree's
@@ -275,7 +275,7 @@ golden path and the test pattern an agent copies from are named here.
   reads the README first, through `placement::refused`, and refuses a tree below
   the floor with exit 2 before it reads `nuc.toml`, its key `hook/run:floor`, one for every hook;
   `reference-transaction` asks only where `main` moves, so that `git fetch` keeps working
-  (API-floor-at-v0-16-0). Without `nuc` a shim decides in sh,
+  (API-floor-at-v0-19-0). Without `nuc` a shim decides in sh,
   with git alone: it refuses what would change `main`, passes the rest with a warning, and runs no
   check. Each refusal and each warning of a shim's own ends in its key,
   `shim/<hook>` or the `hook/` rule of a red check
@@ -400,7 +400,7 @@ golden path and the test pattern an agent copies from are named here.
   and release-notes. `shell::sense` reads `nuc.toml` as `nuc check` does, the README's release line,
   the files of the tree, and git as the bash asks it, and writes the report. A tree below the floor
   is refused through `placement::below_floor`, with the key `sense/<name>:floor`; every sensor
-  reports alike from the floor on ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)). For
+  reports alike from the floor on ([API-floor-at-v0-19-0](adr/API-floor-at-v0-19-0.md)). For
   rule-load, `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and
   the shell runs no script of the tree and compares no blob. It exits 2 where the port refuses
   ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)). The
@@ -409,7 +409,7 @@ golden path and the test pattern an agent copies from are named here.
   ported
   ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
-  ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md)):
+  ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md)):
   from the README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the
   trees of both and of `HEAD`, each path with its kind and object, a plan of writes, deletions, and
   judgments, the findings of `upgrade::ALL`; the plan settled against what the working tree holds at
@@ -424,7 +424,7 @@ golden path and the test pattern an agent copies from are named here.
   a judgment `both` names; the pins of the nuc Action below the minimum the plan leaves, read in
   the workflows by `src/upgrade/action.rs`; each line of a file neither release holds that names a
   path the release deletes, read by `src/upgrade/named.rs` from the tree as the plan leaves it
-  ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md)); the hooks' blob
+  ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md)); the hooks' blob
   list written by the core of `nuc blobs` where the plan
   writes the hooks it names; the checks of `nuc.toml` that name a file the plan deletes, edited or
   judged by `src/upgrade/checks.rs`, which reads the file by its lines as `config` does;
@@ -435,13 +435,13 @@ golden path and the test pattern an agent copies from are named here.
   text; in such a project, at a take-up of a release without the template's budget ADR, the budget
   list `docs/budget.txt` deleted before the guard that skips a path the release left, and judged
   only where `HEAD` holds a link or a submodule there
-  ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md));
+  ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md));
   each line of a file outside the base that names a `NUC-` ADR the old release has and the new
   release lacks, read as the rule `docs/adr-refs` reads a reference;
   and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
   naming `nuc` 0.15.0, which takes it up to v0.16.0
-  ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md));
+  ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md));
   the rule `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
@@ -451,7 +451,7 @@ golden path and the test pattern an agent copies from are named here.
 - **Blobs** — `src/blobs.rs` turns the bytes of a blob list and the blobs git computed into the
   new bytes of `docs/adr/NUC.blobs` or `.githooks/nuc.blobs`, with no effect, and keys each refusal
   `[blobs/run:<reason>]`
-  ([API-blob-lists-written-and-pinned](adr/API-blob-lists-written-and-pinned.md)). `shell::blobs`
+  ([API-blob-lists-pinned-at-floor](adr/API-blob-lists-pinned-at-floor.md)). `shell::blobs`
   finds the
   root, reads the list and the files it names through the tree, has git hash them as
   `docs/base-blobs` and `hooks/pin` do, refusing one under a filter, and writes the one file in
@@ -551,7 +551,7 @@ golden path and the test pattern an agent copies from are named here.
   `update-ref`, so no hook runs
   ([API-branch-handoff-fills-measures](adr/API-branch-handoff-fills-measures.md)).
 - **Gate** — `src/gate.rs` decides `nuc gate`
-  ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)): its plan and its
+  ([API-gate-runs-lists-at-floor](adr/API-gate-runs-lists-at-floor.md)): its plan and its
   report, its unit tests in `src/gate/tests.rs`. Which list a run takes is `lists::source` of
   `src/gate/lists.rs`, once `placement::refused` kept the tree: the list of the release the README
   names, read as the latest `nuc` carries at or before it, or for `unreleased` the newest; a tree
@@ -563,7 +563,7 @@ golden path and the test pattern an agent copies from are named here.
   constant without `docs/check-lists` in the entry `Documentation consistency`; its unit tests in
   `src/gate/lists/tests.rs` hold the first to the last runner, the template's at the commit of the
   copies, kept as `tests/runners/check-all.v0-15-0`, and the second to the first but for that rule
-  ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)). The lists are a
+  ([API-gate-runs-lists-at-floor](adr/API-gate-runs-lists-at-floor.md)). The lists are a
   constant of the core, and no variable or option hands the gate one, since a caller could then
   choose what the gate runs. The table `PORTED` maps each check to its rules: the documentation,
   traceability, Dev Container, hooks pin, budget, and boundary checks and the GitHub adapter's
@@ -571,7 +571,7 @@ golden path and the test pattern an agent copies from are named here.
   fixups check to `gate::fixups`, on the commits of a pull request into `main` that `git::subjects`
   lists, as it does for `hook/push-fixups`, each fixup a finding `history/fixups` that no `nuc.toml`
   lists, and to a pass that runs no process without one
-  ([API-gate-runs-lists-per-release](adr/API-gate-runs-lists-per-release.md)), the table naming no
+  ([API-gate-runs-lists-at-floor](adr/API-gate-runs-lists-at-floor.md)), the table naming no
   release by a literal. The report of a run on the standard error is worded as the last runner
   worded it; under `--findings`, `gate::Report` leaves out a check that passed and skipped nothing,
   and a sensor that did not fail and reports no finding

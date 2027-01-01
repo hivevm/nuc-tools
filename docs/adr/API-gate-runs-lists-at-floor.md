@@ -1,6 +1,6 @@
 # API-gate-runs-lists-at-floor: `nuc gate` runs the list `nuc` carries for the tree's template release, in-process, with the checks `nuc.toml` declares
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc gate` command and its source in the shell and in the core, the list of checks it carries for each template release it knows, in `src/gate/lists.rs`, the labels of its entries and those of the GitHub adapter among them, what `nuc gate` shows for them, its options, `--only` and the range of a pull request among them, its lock, its job control, its output and exit codes, the release notes that name a changed label, the list of v0.19.0 and the rule `docs/check-lists` it leaves out, and the test that reads each list

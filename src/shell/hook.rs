@@ -375,7 +375,7 @@ fn reference_transaction(args: &[&str]) -> Result<u8, String> {
     same_git_dir(&dir)?;
     // Only a move of main is decided, so the floor refuses only there, before `nuc.toml` is read:
     // a transaction this hook passes on any tree stays passed, and `git fetch` keeps working on a
-    // tree below the floor (API-floor-at-v0-16-0 §1).
+    // tree below the floor (API-floor-at-v0-19-0 §1).
     floor(work_tree(&dir)?.as_deref())?;
     let on = turned_on(Some(&dir))?;
     let refs = git::run(
@@ -509,7 +509,7 @@ fn same_git_dir(dir: &Path) -> Result<(), String> {
 /// Not decided where the floor refuses the work tree at `root`: its README names a release before
 /// the floor, or the runner lies in it, whatever its README names. Every hook refuses as its
 /// refusals do, fail closed, under the one key [`placement::HOOK_KEY`]
-/// (API-floor-at-v0-16-0 §1). Without a work tree there is no tree to refuse. A README that
+/// (API-floor-at-v0-19-0 §1). Without a work tree there is no tree to refuse. A README that
 /// cannot be read is not decided (Q-12).
 fn floor(root: Option<&Path>) -> Result<(), String> {
     let Some(root) = root else {

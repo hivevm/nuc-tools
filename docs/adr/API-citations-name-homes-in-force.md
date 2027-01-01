@@ -1,6 +1,6 @@
 # API-citations-name-homes-in-force: `nuc`'s own citations, and `nuc explain`, name the home that template releases from v0.19.0 on hold for each `NUC-` clause `nuc` cites, and the list of ADRs moved whole holds each one
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the list of ADRs moved whole in `src/explain.rs`, the citations in the findings and refusals of the rules `nuc check` and `nuc gate` run and of `nuc budget`, the citation `src/budget.rs` holds, the `decides` of each rule and sensor of a moved clause among them `src/rules/budget_list.rs`, `src/rules/budget_size.rs`, `src/rules/docs_template_release.rs`, and `src/sense/review_binding.rs`, each `decides` and message that cited the old ADR of the hooks, what `src/rules/traceability_coverage.rs` counts for another ADR, `nuc explain <ADR> [§n]` for a successor or a home, the contract test of `decides` in `tests/contract.rs`, the move of the citations in `cited` of `src/shell/mod.rs` and the tables of successors and of moved clauses in `src/explain.rs` that it removes, the copies of template release v0.18.0 under `tests/support/` that it removes and the copy of v0.19.0 there, and their tests

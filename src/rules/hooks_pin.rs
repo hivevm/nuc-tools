@@ -4,7 +4,7 @@
 //! one listed (NUC-hooks-and-index-run-nuc §2). A tree without the shim `merge-adr-index` pins the
 //! four others alone (API-index-driver-is-nuc §2). From template release v0.16.0 on, the blobs and
 //! the rule lines are those of the release the list names, by the table of `crate::pin`
-//! (API-blob-lists-written-and-pinned).
+//! (API-blob-lists-pinned-at-floor).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::explain::HOOKS_RUN_NUC;
@@ -157,7 +157,7 @@ const SHA1_LEN: usize = 40;
 /// The findings of a pin held to the release its `release` line names, by the table `nuc`
 /// carries: the release is one of its rows, each hook it lists has that release's blob, and its
 /// rule lines are that release's `hook/` rules, each once
-/// (API-blob-lists-written-and-pinned §11–§5).
+/// (API-blob-lists-pinned-at-floor §11–§5).
 fn held_to_the_release(list: &crate::pin::List, release: &str) -> Vec<Finding> {
     let Some(shims) = crate::pin::shims(release) else {
         return vec![finding(
@@ -165,7 +165,7 @@ fn held_to_the_release(list: &crate::pin::List, release: &str) -> Vec<Finding> {
             LIST,
             format!(
                 "names nuc-tools v{release}, whose shims this nuc does not know — pin a release \
-                 from v0.11.0 on, none newer than this nuc (API-blob-lists-written-and-pinned §13)"
+                 from v0.11.0 on, none newer than this nuc (API-blob-lists-pinned-at-floor §13)"
             ),
         )];
     };
@@ -179,13 +179,13 @@ fn held_to_the_release(list: &crate::pin::List, release: &str) -> Vec<Finding> {
                 format!(
                     "pins the hook '{hook}' by a blob other than its shim in nuc-tools v{release} \
                      — a pin holds the shims of the release it names; take the hooks and this \
-                     list from one release (API-blob-lists-written-and-pinned §11)"
+                     list from one release (API-blob-lists-pinned-at-floor §11)"
                 ),
             ));
         }
     }
     const ONCE: &str = "a pin lists each hook/ rule of the release it names, once \
-                        (API-blob-lists-written-and-pinned §12)";
+                        (API-blob-lists-pinned-at-floor §12)";
     for rule in shims.rules {
         if !list.rules.iter().any(|listed| listed == rule) {
             findings.push(finding(
@@ -313,7 +313,7 @@ mod tests {
 
     /// A pin in a repository of SHA-256 objects lists each hook by a SHA-256 name, which the table
     /// does not hold: no hook is held to the table, and the rule lines still are.
-    /// Verifies: API-blob-lists-written-and-pinned
+    /// Verifies: API-blob-lists-pinned-at-floor
     #[test]
     fn a_hook_pinned_by_a_sha256_name_is_not_held_to_the_table() {
         let mut text = format!("# The pin\nrelease v{RELEASE}\n");
@@ -343,7 +343,7 @@ mod tests {
 
     /// A pin of v0.11.0 whose hooks are the shims of v0.15.0, as a hand edit of its `release` line
     /// leaves it: each hook it lists has another blob in the release it names.
-    /// Verifies: API-blob-lists-written-and-pinned
+    /// Verifies: API-blob-lists-pinned-at-floor
     #[test]
     fn a_pin_of_one_release_with_the_blobs_of_another_fails_with_blob_for_each_hook() {
         let found = keys(Some(&list_of("0.11.0", RELEASE)), blobs());
@@ -353,7 +353,7 @@ mod tests {
                 format!(
                     ".githooks/nuc.blobs: pins the hook '{hook}' by a blob other than its shim in \
                      nuc-tools v0.11.0 — a pin holds the shims of the release it names; take the \
-                     hooks and this list from one release (API-blob-lists-written-and-pinned §11) \
+                     hooks and this list from one release (API-blob-lists-pinned-at-floor §11) \
                      [blob]"
                 )
             })
@@ -367,7 +367,7 @@ mod tests {
         assert_eq!(keys(Some(&four), tree), expected[1..]);
     }
 
-    /// Verifies: API-blob-lists-written-and-pinned
+    /// Verifies: API-blob-lists-pinned-at-floor
     #[test]
     fn a_pin_whose_rule_lines_are_not_the_hook_rules_of_its_release_fails_with_rule() {
         let deleted = list("").replace("rule hook/main-moves\n", "");
@@ -376,7 +376,7 @@ mod tests {
             [
                 ".githooks/nuc.blobs: lacks the line 'rule hook/main-moves' of nuc-tools v0.15.0 — \
                  a pin lists each hook/ rule of the release it names, once \
-                 (API-blob-lists-written-and-pinned §12) [rule]"
+                 (API-blob-lists-pinned-at-floor §12) [rule]"
             ]
         );
         assert_eq!(
@@ -389,18 +389,18 @@ mod tests {
             ),
             [
                 ".githooks/nuc.blobs: lists 'rule hook/push-checks' more than once — a pin lists \
-                 each hook/ rule of the release it names, once (API-blob-lists-written-and-pinned \
+                 each hook/ rule of the release it names, once (API-blob-lists-pinned-at-floor \
                  §12) [rule]",
                 ".githooks/nuc.blobs: lists 'rule hook/of-a-later-release', which is no hook/ rule \
                  of nuc-tools v0.15.0 — a pin lists each hook/ rule of the release it names, once \
-                 (API-blob-lists-written-and-pinned §12) [rule]",
+                 (API-blob-lists-pinned-at-floor §12) [rule]",
             ]
         );
     }
 
     /// A release before v0.11.0, one newer than any row, and one written with a leading zero name
     /// no row; the blobs and the rule lines are then held to nothing.
-    /// Verifies: API-blob-lists-written-and-pinned
+    /// Verifies: API-blob-lists-pinned-at-floor
     #[test]
     fn a_pin_of_a_release_the_table_lacks_fails_with_unknown_alone() {
         for release in ["0.10.0", "0.2.2", "9.0.0", "0.015.0"] {
@@ -411,14 +411,14 @@ mod tests {
                 [format!(
                     ".githooks/nuc.blobs: names nuc-tools v{release}, whose shims this nuc does not \
                      know — pin a release from v0.11.0 on, none newer than this nuc \
-                     (API-blob-lists-written-and-pinned §13) [unknown]"
+                     (API-blob-lists-pinned-at-floor §13) [unknown]"
                 )]
             );
         }
     }
 
     /// The newest release of the table, with its own shims and rules, and each older one.
-    /// Verifies: API-blob-lists-written-and-pinned
+    /// Verifies: API-blob-lists-pinned-at-floor
     #[test]
     fn a_pin_of_each_release_of_the_table_with_its_shims_and_rules_passes() {
         for shims in crate::pin::SHIMS {
@@ -494,7 +494,7 @@ mod tests {
         );
         assert!(found[1].contains("of nuc-tools v that"), "{found:?}");
         // Without a release, the pin is held to no row of the table
-        // (API-blob-lists-written-and-pinned §14).
+        // (API-blob-lists-pinned-at-floor §14).
         assert_eq!(found.len(), 2, "{found:?}");
     }
 

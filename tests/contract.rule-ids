@@ -65,16 +65,16 @@ traceability/sensor-tests
 workflows/width
 
 # The judgments of nuc upgrade, which no nuc.toml names, and which a reader branches on alike
-# (API-upgrade-names-what-it-leaves).
+# (API-upgrade-takes-up-from-floor).
 upgrade/file
 upgrade/citation
 upgrade/notes
 upgrade/runner
 # The pins of the nuc Action and the lines that name a deleted path
-# (API-upgrade-names-what-it-leaves).
+# (API-upgrade-takes-up-from-floor).
 upgrade/pin
 upgrade/path
 
 # The finding of nuc gate --ci on a fixup in a pull request into main, which no nuc.toml names
-# (API-gate-runs-lists-per-release).
+# (API-gate-runs-lists-at-floor).
 history/fixups

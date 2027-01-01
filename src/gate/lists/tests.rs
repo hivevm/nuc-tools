@@ -128,7 +128,7 @@ fn ported(script: &str) -> Option<Port> {
 /// with the port of its script and the words of its line, and each check of the runner the list
 /// lacks is one of [`LEFT_OUT`] or a self-test. The two entries of the GitHub adapter take the
 /// labels of what they run, as [`RELABELLED`] gives them, and no label names a script.
-/// Verifies: API-gate-runs-lists-per-release
+/// Verifies: API-gate-runs-lists-at-floor
 #[test]
 fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
     let entries = entries();
@@ -191,7 +191,7 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
 }
 
 /// The labels the last runner gave the checks of the GitHub adapter, and the labels the list
-/// gives them, by what they run (API-gate-runs-lists-per-release §7).
+/// gives them, by what they run (API-gate-runs-lists-at-floor §7).
 const RELABELLED: [(&str, &str); 2] = [
     ("github: check-github.sh", "github: adapter check"),
     (
@@ -212,7 +212,7 @@ fn relabelled(label: &str) -> String {
 /// Every entry runs in-process. Without a pull request, and with one into no branch, no entry gets
 /// a range; with one, each sensor gets the words of its line after its own arguments, and the
 /// fixups check all three, which it judges into `main` alone. `nuc sense` takes each.
-/// Verifies: API-gate-runs-lists-per-release
+/// Verifies: API-gate-runs-lists-at-floor
 #[test]
 fn every_entry_is_planned_in_process_with_the_range_its_line_names() {
     let on = every_rule(&entries());
@@ -286,7 +286,7 @@ fn every_entry_is_planned_in_process_with_the_range_its_line_names() {
 /// An entry runs the rules `nuc.toml` turns on and names the others; with none on it is skipped,
 /// for that. Where `nuc.toml` cannot be read, every entry of rules runs whole, so that it fails on
 /// the file.
-/// Verifies: API-gate-runs-lists-per-release, Q-1
+/// Verifies: API-gate-runs-lists-at-floor, Q-1
 #[test]
 fn an_entry_names_the_rules_nuc_toml_leaves_off() {
     let mut on = every_rule(&entries());
@@ -399,8 +399,8 @@ fn the_entry_of_comment_width_is_off_until_nuc_toml_names_the_rule() {
 /// before it, and for `unreleased` the newest; a README that names no release, a tag `nuc` cannot
 /// place, or none at all is not decided, and so is a release before every list. The rules, the
 /// sensors, and `nuc upgrade` hold a tree to the same list by `held_in`.
-/// Verifies: API-gate-runs-lists-per-release, API-check-lists-hold-all-gates, Q-1
-/// Verifies: API-floor-at-v0-16-0
+/// Verifies: API-gate-runs-lists-at-floor, API-check-lists-hold-all-gates, Q-1
+/// Verifies: API-floor-at-v0-19-0
 #[test]
 fn the_release_decides_which_list_a_run_takes() {
     let entries = entries();
@@ -482,7 +482,7 @@ const SEVENTEEN: Version = Version(0, 17, 0);
 /// same order, each with its label, its port, and its arguments, the entry `Documentation
 /// consistency` without that rule and with every other of its rules; and it holds every rule that
 /// reports at its release in one entry, but that one.
-/// Verifies: API-gate-runs-lists-per-release
+/// Verifies: API-gate-runs-lists-at-floor
 #[test]
 fn the_list_of_v0_17_0_is_that_of_v0_16_0_without_docs_check_lists() {
     let dropped = rules::docs_check_lists::RULE_ID;
@@ -525,7 +525,7 @@ fn the_list_of_v0_17_0_is_that_of_v0_16_0_without_docs_check_lists() {
 /// Each entry of each list that names a script of [`PORTED`] runs that script's port, or a part of
 /// its rules and no other rule; an entry that names none runs no port of that table whole. So the
 /// scripts a list ports are those its entries name, which `github/check-lists` reads.
-/// Verifies: API-gate-runs-lists-per-release
+/// Verifies: API-gate-runs-lists-at-floor
 #[test]
 fn each_entry_names_the_script_it_ports() {
     for list in LISTS {
@@ -559,7 +559,7 @@ fn each_entry_names_the_script_it_ports() {
 
 /// `--only` finds an entry by its label, and a declared check that carries the label of one is not
 /// decided.
-/// Verifies: API-gate-runs-lists-per-release
+/// Verifies: API-gate-runs-lists-at-floor
 #[test]
 fn a_label_names_an_entry_or_a_declared_check_and_never_both() {
     let entries = entries();
@@ -624,7 +624,7 @@ fn with_nuc_toml_each_hook_answers_its_check() {
 /// held to that list's. The list of v0.17.0 comes with 0.16.2; a tree of v0.17.0 needs no
 /// `minimum` for it, since an older `nuc` runs it by the list of v0.16.0, which stays green
 /// whether `nuc.toml` names `docs/check-lists` or not.
-/// Verifies: API-gate-runs-lists-per-release, API-upgrade-names-what-it-leaves
+/// Verifies: API-gate-runs-lists-at-floor, API-upgrade-takes-up-from-floor
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
     for list in LISTS {

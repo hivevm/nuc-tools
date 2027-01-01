@@ -1,6 +1,6 @@
 # API-blob-lists-pinned-at-floor: `nuc blobs <list>` writes the blob list of the base or of the hooks from the working tree, and `hooks/pin` holds the hooks' list to the shims and `hook/` rules of the release it names
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc blobs` command, its source in the shell and in the core, its arguments, output, and exit codes, the fix text of `docs/base-blobs`, the writer of `.githooks/nuc.blobs` that `nuc upgrade` shares, the rule `hooks/pin` on a tree `nuc` decides, the table of the shims' blobs and `hook/` rules of each release of nuc-tools that `nuc` carries and its test, the rule's reasons, keys, and `nuc explain` text, the base of the copy `check-hooks` in `tests/tables.rs`, and the cases of `tests/tables.cases` it moves

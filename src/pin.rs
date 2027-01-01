@@ -20,7 +20,7 @@ pub const PINNED_HOOKS: [&str; 5] = [
 /// The `hook/` rules from release v0.11.0 to v0.16.15 of nuc-tools, which kept them unchanged, and
 /// which a pin of each of those releases lists, each once. A row once released never changes, so a
 /// later release that changes the rules names a list of its own, as [`SHIMS_0_11`] is for the blobs
-/// (API-blob-lists-written-and-pinned §10).
+/// (API-blob-lists-pinned-at-floor §10).
 pub const HOOK_RULES_0_11: [&str; 11] = [
     "hook/commit-docs",
     "hook/commit-on-main",
@@ -65,7 +65,7 @@ const SHIMS_0_11: [&str; 5] = [
 ];
 
 /// Each release of nuc-tools from v0.11.0 on, the release the hooks of template release v0.16.0
-/// come from, the earliest `nuc` decides (API-blob-lists-written-and-pinned §10). A release adds
+/// come from, the earliest `nuc` decides (API-blob-lists-pinned-at-floor §10). A release adds
 /// its
 /// row in the change that releases it, and a row once released never changes; a test holds the row
 /// of the release being built to the files under `shims/` and to the `hook/` rules of the code.

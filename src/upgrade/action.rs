@@ -1,5 +1,5 @@
 //! The pins of the nuc Action in the workflows a take-up leaves, each below the minimum of the
-//! `nuc.toml` it leaves a judgment `upgrade/pin:old` (API-upgrade-names-what-it-leaves).
+//! `nuc.toml` it leaves a judgment `upgrade/pin:old` (API-upgrade-takes-up-from-floor).
 
 use std::collections::BTreeMap;
 

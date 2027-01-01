@@ -216,7 +216,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
 fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, String> {
     // Where the README places the tree, read once, for every use of it. The floor is asked first,
     // before `nuc.toml`, so that a tree below it is refused naming the nuc that takes it up
-    // whatever its `nuc.toml` says, or without one (API-floor-at-v0-16-0 §1).
+    // whatever its `nuc.toml` says, or without one (API-floor-at-v0-19-0 §1).
     let readme = tree.read_checked(&tree.root.join("README.md"))?;
     let placed = placement::of(readme.as_deref());
     // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
@@ -244,7 +244,7 @@ fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, Strin
     let mut unspelled = std::collections::BTreeSet::new();
     // The tree is placed nowhere without a README, for a tag nuc cannot place, or for a line that
     // names no release unless the Template release rule fails the run on it, whatever rules are
-    // turned on (API-floor-at-v0-16-0 §5).
+    // turned on (API-floor-at-v0-19-0 §5).
     let reported = selected
         .iter()
         .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
@@ -326,7 +326,7 @@ fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, Strin
 /// The findings and the refusal of a run with each citation of a moved clause moved to its `OPS-`
 /// home where the tree holds the base list and not the clause, then each citation of an old ADR
 /// moved to its successor where the tree holds the successor's file, by a test of existence
-/// (API-citations-name-the-clause-home §7). A `NUC-` ADR of a moved clause is read through the
+/// (API-citations-name-homes-in-force §7). A `NUC-` ADR of a moved clause is read through the
 /// tree, inside it (Q-12), only for a message that cites it, and once per run; a file that cannot
 /// be read counts as holding the clause. A file outside the tree counts as held too; today the
 /// budget rules refuse such a file before a citation is moved.
@@ -476,7 +476,7 @@ fn placed(root: &Path) -> Result<Placed, String> {
 }
 
 /// The release `nuc check` hands the rules for a tree placed as `checked`: the one `nuc` compares
-/// it at, the latest it knows at or before the tree's (API-floor-at-v0-16-0 §2, §3); none for
+/// it at, the latest it knows at or before the tree's (API-floor-at-v0-19-0 §2, §3); none for
 /// `unreleased` and for a README that names no release.
 fn release_for_rules(checked: placement::Checked) -> Option<Version> {
     match checked {

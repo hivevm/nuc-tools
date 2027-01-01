@@ -1,9 +1,9 @@
-//! The decisions of `nuc gate` (API-gate-runs-lists-per-release): its plan, the list `nuc` carries
+//! The decisions of `nuc gate` (API-gate-runs-lists-at-floor): its plan, the list `nuc` carries
 //! for the release the tree carries, of [`lists`], each entry in-process, and the checks `nuc.toml`
 //! declares; and the report of a run, from what each check returned. The shell reads `nuc.toml`,
 //! runs the plan, and prints the report (ARCH-rules-hooks-plans-with-findings). A tree below the
 //! floor, one with `scripts/check-all.sh` among them, is refused before any plan
-//! (API-floor-at-v0-16-0 §1).
+//! (API-floor-at-v0-19-0 §1).
 
 use crate::bash;
 use crate::branch::ready::is_fixup;
@@ -34,8 +34,8 @@ pub fn recorded(text: &[u8]) -> Option<(String, u64)> {
     Some((tree.to_owned(), seconds.parse().ok()?))
 }
 
-/// The usage of `nuc gate`, with the variables it reads (API-gate-runs-lists-per-release §3,
-/// API-gate-runs-lists-per-release §6).
+/// The usage of `nuc gate`, with the variables it reads (API-gate-runs-lists-at-floor §3,
+/// API-gate-runs-lists-at-floor §6).
 pub const USAGE: &str = "usage: nuc gate [--changed] [--verbose] [--findings] [--only <label>] \
                          | nuc gate [--verbose] [--findings] --ci <target> <base> <head> [--only \
                          <label>]... — --findings shows only the checks that failed or skipped \
@@ -79,11 +79,11 @@ pub enum Port {
     /// template releases from the one `nuc sense` reports it from on, its [`sense::Sensor::since`].
     Sensor { name: &'static str },
     /// As the fixups check of a pull request into `main`, which passes without one
-    /// (API-gate-runs-lists-per-release §1, §14). `nuc.toml` turns nothing on for it.
+    /// (API-gate-runs-lists-at-floor §1, §14). `nuc.toml` turns nothing on for it.
     Fixups,
 }
 
-/// The table of the scripts `nuc gate` runs in-process (API-gate-runs-lists-per-release §1), from
+/// The table of the scripts `nuc gate` runs in-process (API-gate-runs-lists-at-floor §1), from
 /// template release v0.15.0 on, the earliest `nuc` decides. A rule and a sensor name the release
 /// they report from themselves, and the table names neither. `scripts/check-shell.sh` is not here:
 /// its ported rules, `shell/mode`, `shell/sed-in-place`, and `shell/grep-q-pipefail`, run from the
@@ -172,7 +172,7 @@ pub const NO_PULL_REQUEST: &str =
     "nuc gate passed it in-process: no pull request into main to judge.\n";
 
 /// The ID of the finding on a fixup in a pull request into `main`, which `nuc gate` reports and
-/// `nuc.toml` cannot list, since it is no rule of `nuc check` (API-gate-runs-lists-per-release §6).
+/// `nuc.toml` cannot list, since it is no rule of `nuc check` (API-gate-runs-lists-at-floor §6).
 pub const FIXUPS: &str = "history/fixups";
 
 /// The one reason of [`FIXUPS`].
@@ -229,21 +229,21 @@ pub enum How {
     /// In-process, as `nuc check` with these rules.
     InProcess(Vec<&'static str>),
     /// In-process, as `nuc check` with these rules, an entry of a list `nuc` carries whose rules
-    /// `off` `nuc.toml` leaves off, which its line names (API-gate-runs-lists-per-release §1).
+    /// `off` `nuc.toml` leaves off, which its line names (API-gate-runs-lists-at-floor §1).
     Partly {
         rules: Vec<&'static str>,
         off: Vec<&'static str>,
     },
     /// Skipped, as an entry of a list `nuc` carries all of whose rules `nuc.toml` leaves off
-    /// (API-gate-runs-lists-per-release §1).
+    /// (API-gate-runs-lists-at-floor §1).
     Off(Vec<&'static str>),
     /// In-process, as `nuc sense` with this sensor and these arguments.
     Sense(&'static str, Vec<String>),
     /// Passed in-process, printing this line, as the fixups check's bash passes without a pull
-    /// request into `main` (API-gate-runs-lists-per-release §1).
+    /// request into `main` (API-gate-runs-lists-at-floor §1).
     Pass(&'static str),
     /// In-process, as the fixups check of the pull request into `main` whose commits these are,
-    /// its base and its head (API-gate-runs-lists-per-release §6).
+    /// its base and its head (API-gate-runs-lists-at-floor §6).
     Fixups { base: String, head: String },
     /// As the program a check of `nuc.toml` declares, with its arguments, after the runner's list
     /// (SEC-checks-and-gh-spawned-directly §2).
@@ -466,7 +466,7 @@ pub fn clash(list: &[impl Labelled], checks: &[Declared]) -> Result<(), String> 
 }
 
 /// The report of a run on the standard error, written as its checks end
-/// (API-gate-runs-lists-per-release §4):
+/// (API-gate-runs-lists-at-floor §4):
 /// each check's line once it and every check before it in the
 /// list have ended, with its findings for the standard output, and the slowest check and the
 /// summary once all have. The bytes of each stream are those of a report written at the end; only
