@@ -9,7 +9,7 @@
 //! The close's cases expect the tree and the output the core's script and then the adapter's left
 //! and printed with `--close` on a copy of the same fixture that held them, but for the core's last
 //! line, which names no adapter's script to run, and the two scripts, which removed the adapter's
-//! (API-setup-close-removes-budget-list §7, §10, §12).
+//! (API-close-always-removes-budget-list §7, §10, §12).
 //!
 //! The template-level cases of the two self-tests, which read the template's own tree, run on the
 //! copy of the tag v0.19.0 under `tests/support/v0-19-0/`, since CI fetches no tag of the template:
@@ -17,7 +17,7 @@
 //! its case where it fails. The core's case 2 on that copy is not shown: its listing is what
 //! `nuc setup --open` prints, which the cases above on fixtures of their own hold. The copy of core
 //! case 5, set up, is taken up to a release that follows v0.19.0 last (G-15).
-//! Verifies: API-setup-close-removes-budget-list, G-13
+//! Verifies: API-close-always-removes-budget-list, G-13
 
 use std::process::Output;
 
@@ -1034,10 +1034,9 @@ fn close_refuses_the_template_s_title_and_a_copy_no_commit_holds() {
 // A path the close would read or remove that resolves outside the repository refuses the close,
 // naming it, and nothing is changed, inside the repository or outside it (Q-12): a ticket of the
 // template's that links outside, the skill below a directory that does, the README, the
-// adapter's issue template for findings below a directory that does, the budget list, and the
-// directory of the budget ADR, whose presence the close reads (API-setup-close-removes-budget-list
-// §8).
-/// Verifies: Q-12, API-setup-close-removes-budget-list
+// adapter's issue template for findings below a directory that does, and the budget list
+// (API-close-always-removes-budget-list §8).
+/// Verifies: Q-12, API-close-always-removes-budget-list
 #[cfg(unix)]
 #[test]
 fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
@@ -1049,7 +1048,6 @@ fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
         ("setup", "TEMPLATE-SETUP.md"),
         ("pointer", ".claude/skills/setup-project"),
         ("budget", "docs/budget.txt"),
-        ("adr", "docs/adr"),
     ] {
         let fixture = closable(&format!("setup-close-outside-{case}"));
         fixture.commit("template");
@@ -1079,7 +1077,6 @@ fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
                 outside.join("skills/setup-project"),
             ),
             "budget" => link("docs/budget.txt", outside.join("file.md")),
-            "adr" => link("docs/adr", outside.clone()),
             _ => link("README.md", outside.join("file.md")),
         }
         let before_outside = support::snapshot(&outside);
@@ -1102,8 +1099,8 @@ fn close_refuses_a_path_that_resolves_outside_the_repository_naming_it() {
 
 // A write of the plan that fails once the close has written refuses it, `write`, and names what
 // it wrote before and what is left, and restores nothing: here a directory of the template's plan
-// the user may not write to. The budget list, removed after the skill where no budget ADR stands,
-// is among what is left (API-setup-close-removes-budget-list).
+// the user may not write to. The budget list, removed after the skill on every tree, is among what
+// is left (API-close-always-removes-budget-list).
 #[cfg(unix)]
 #[test]
 fn a_write_that_fails_refuses_the_close_and_names_what_was_written() {
@@ -1164,7 +1161,7 @@ fn close_leaves_a_dangling_link_as_the_script_s_test_did_and_touches_nothing_out
 }
 
 // The files the close keeps are named in the order of their bytes, an upper case letter before a
-// lower case one, whatever the locale (API-setup-close-removes-budget-list §12).
+// lower case one, whatever the locale (API-close-always-removes-budget-list §12).
 #[test]
 fn close_names_the_kept_files_in_the_order_of_their_bytes() {
     let fixture = closable("setup-close-kept-order");
@@ -1198,7 +1195,7 @@ fn close_removes_a_file_that_stands_where_the_skill_stood() {
 }
 
 // A directory that stands at a path of the template's plan the commit added stays, and the close
-// names no removal of it (API-setup-close-removes-budget-list §9).
+// names no removal of it (API-close-always-removes-budget-list §9).
 #[test]
 fn close_leaves_a_directory_at_a_path_of_the_template_s_plan_unnamed() {
     let fixture = closable("setup-close-plan-dir");
@@ -1324,7 +1321,7 @@ fn close_refuses_a_name_of_no_utf_8_under_the_plan() {
     assert!(stderr(&output).contains("no UTF-8"), "{}", stderr(&output));
 }
 
-/// The template's budget list, and its budget ADR, whose file in the tree keeps the list.
+/// The template's budget list, and its budget ADR, whose file in the tree keeps no list.
 const BUDGET_LIST: &str = "docs/budget.txt";
 fn budget_adr() -> String {
     format!(
@@ -1335,7 +1332,7 @@ fn budget_adr() -> String {
 
 // On a tree without the budget ADR, the close removes the budget list as the last step of the
 // core's part, and its output and the rest of the tree stay as on a tree without the list.
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[test]
 fn close_removes_the_budget_list_where_no_budget_adr_stands() {
     let fixture = closable("setup-close-budget");
@@ -1349,16 +1346,16 @@ fn close_removes_the_budget_list_where_no_budget_adr_stands() {
     assert_eq!(worktree(&fixture), closed_tree(&[OWN_TICKET]));
 }
 
-// A tree whose NUC- files still hold the budget ADR is before the cut, and keeps the list; so
-// does one with a link there, read without following it, a dangling one included.
-/// Verifies: API-setup-close-removes-budget-list
+// A tree that still holds the file of the budget ADR loses the list all the same, with the same
+// output as a tree without it; so does one with a link there, a dangling one included.
+/// Verifies: API-close-always-removes-budget-list
 #[test]
-fn close_keeps_the_budget_list_where_the_budget_adr_stands() {
+fn close_removes_the_budget_list_where_the_budget_adr_stands() {
     for linked in [false, true] {
         if linked && !cfg!(unix) {
             continue;
         }
-        let fixture = closable(&format!("setup-close-budget-kept-{linked}"));
+        let fixture = closable(&format!("setup-close-budget-adr-{linked}"));
         fixture.write(BUDGET_LIST, "AGENTS.md 100\n");
         if linked {
             std::fs::create_dir_all(fixture.root().join("docs/adr")).expect("the directory");
@@ -1375,13 +1372,17 @@ fn close_keeps_the_budget_list_where_the_budget_adr_stands() {
             stdout(&output),
             CLOSED.replace(&format!("  kept: {OWN_TICKET}\n"), "")
         );
-        assert_eq!(read(&fixture, BUDGET_LIST), "AGENTS.md 100\n", "{linked}");
+        assert!(
+            std::fs::symlink_metadata(fixture.root().join(BUDGET_LIST)).is_err(),
+            "{linked}"
+        );
+        assert!(std::fs::symlink_metadata(fixture.root().join(budget_adr())).is_ok());
         assert!(!fixture.root().join("TEMPLATE-SETUP.md").exists());
     }
 }
 
 // A link at the budget list is removed, as the setup file is, and its target stays.
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[cfg(unix)]
 #[test]
 fn close_removes_a_link_at_the_budget_list_and_keeps_its_target() {
@@ -1396,7 +1397,7 @@ fn close_removes_a_link_at_the_budget_list_and_keeps_its_target() {
 }
 
 // A directory at the budget list stays, and no line names it.
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[test]
 fn close_leaves_a_directory_at_the_budget_list_unnamed() {
     let fixture = closable("setup-close-budget-dir");
@@ -1418,7 +1419,7 @@ fn close_leaves_a_directory_at_the_budget_list_unnamed() {
 
 // --open lists nothing on the budget list: it prints the same lines on a tree with the list as on
 // one without it.
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[test]
 fn open_prints_the_same_lines_with_the_budget_list() {
     let fixture = in_setup("setup-open-budget");

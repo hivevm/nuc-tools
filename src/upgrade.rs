@@ -8,6 +8,7 @@ use std::fmt;
 
 use crate::adr;
 use crate::bash;
+use crate::budget;
 use crate::config::Version;
 use crate::finding::Finding;
 use crate::rules::{Carried, docs_base_blobs, docs_template_release};
@@ -408,10 +409,6 @@ fn template_work(
 /// other path (API-upgrade-leaves-clean-merges).
 pub const TEMPLATE_SETUP: &str = crate::setup::SETUP_FILE;
 
-/// The template's budget list, which a take-up deletes from a project without
-/// `TEMPLATE-SETUP.md` (API-upgrade-leaves-clean-merges).
-pub const BUDGET_LIST: &str = crate::budget::LIST;
-
 /// Whether the path is a setup part: [`TEMPLATE_SETUP`], each path under the setup skill, its
 /// pointer and each path under it, the adapter's setup script and its self-test, and the issue
 /// form of a template finding, each as `nuc setup` names it (API-upgrade-leaves-clean-merges). The
@@ -536,7 +533,7 @@ pub fn plan(
         // file, nothing where it holds none, and a judgment where it holds a link or a submodule,
         // whatever the releases hold (API-upgrade-leaves-clean-merges). This decides before the
         // guard below.
-        if set_up && path == BUDGET_LIST {
+        if set_up && path == budget::LIST {
             match have {
                 Some(entry) if entry.kind.regular() => {
                     plan.changes.insert(path.clone(), Change::Delete);
@@ -639,7 +636,7 @@ pub fn sourced_inputs(plan: &Plan, head: &Tree, new: &Tree) -> BTreeMap<String, 
 /// Who deletes `target` in the message of a `sourced` judgment: the budget list is no file of a
 /// release, so the take-up deletes it; any other file the release does.
 fn deleted_by(target: &str, release: Version) -> String {
-    if target == BUDGET_LIST {
+    if target == budget::LIST {
         format!(
             "which nuc upgrade deletes at the take-up of {}",
             tag(release)
@@ -2431,7 +2428,7 @@ mod tests {
              project's own, or change the script"
         );
         // The budget list is deleted by the take-up, not by the release.
-        let mut plan = deleting(&[BUDGET_LIST]);
+        let mut plan = deleting(&[budget::LIST]);
         let scripts: BTreeMap<String, &[u8]> =
             [("own.sh".to_owned(), &b"source docs/budget.txt\n"[..])].into();
         keep_sourced(&mut plan, &scripts, &new, Version(0, 19, 0));
@@ -2709,8 +2706,8 @@ mod tests {
     fn budget_releases(was: Option<Entry>, now: Option<Entry>) -> (Tree, Tree) {
         let mut old = Tree::new();
         let mut new = Tree::new();
-        old.extend(was.map(|entry| (BUDGET_LIST.to_owned(), entry)));
-        new.extend(now.map(|entry| (BUDGET_LIST.to_owned(), entry)));
+        old.extend(was.map(|entry| (budget::LIST.to_owned(), entry)));
+        new.extend(now.map(|entry| (budget::LIST.to_owned(), entry)));
         (old, new)
     }
 
@@ -2787,9 +2784,9 @@ mod tests {
         for (name, was, now, have, change, reason) in cases {
             let (old, new) = budget_releases(was, now);
             let mut head = Tree::new();
-            head.extend(have.map(|entry| (BUDGET_LIST.to_owned(), entry)));
+            head.extend(have.map(|entry| (budget::LIST.to_owned(), entry)));
             let plan = plan(&old, &new, &head, R, true);
-            assert_eq!(plan.changes.get(BUDGET_LIST), change.as_ref(), "{name}");
+            assert_eq!(plan.changes.get(budget::LIST), change.as_ref(), "{name}");
             let judged: Vec<&str> = plan.judgments.iter().map(|j| j.reason).collect();
             assert_eq!(judged, Vec::from_iter(reason), "{name}");
         }
@@ -2800,16 +2797,16 @@ mod tests {
     #[test]
     fn the_budget_list_is_every_other_path_in_the_setup() {
         let (one, two) = (Some(file("l1")), Some(file("l2")));
-        let head = tree(&[(TEMPLATE_SETUP, file("s")), (BUDGET_LIST, file("l1"))]);
+        let head = tree(&[(TEMPLATE_SETUP, file("s")), (budget::LIST, file("l1"))]);
         let (old, new) = budget_releases(one.clone(), two.clone());
         let plan = super::plan(&old, &new, &head, R, true);
         assert_eq!(
-            plan.changes.get(BUDGET_LIST),
+            plan.changes.get(budget::LIST),
             Some(&Change::Write(file("l2")))
         );
         let (old, new) = budget_releases(one.clone(), one);
         let plan = super::plan(&old, &new, &head, R, true);
-        assert_eq!(plan.changes.get(BUDGET_LIST), None);
+        assert_eq!(plan.changes.get(budget::LIST), None);
         assert!(plan.judgments.is_empty(), "{:?}", plan.judgments);
         let (old, new) = budget_releases(two, None);
         let plan = super::plan(&old, &new, &head, R, true);

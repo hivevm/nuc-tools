@@ -1,4 +1,4 @@
-//! The structural test of the shape of the code. Verifies: ARCH-rules-hooks-plans-with-findings
+//! The structural test of the shape of the code. Verifies: ARCH-core-folds-index-rows
 //! Verifies: API-sensors-revision-due-departs
 //! Verifies: ARCH-branch-cores-act-through-shell
 //!
@@ -533,7 +533,7 @@ fn a_rule_module_without_exactly_one_well_formed_id_is_found() {
 }
 
 /// Verifies: API-upgrade-leaves-clean-merges
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[test]
 fn the_core_names_no_effect() {
     let src = root().join("src");
@@ -570,7 +570,7 @@ fn uncommented(source: &str) -> String {
 /// The core of `nuc setup` has no effect, and its core's part names no path of the host: no
 /// string of `src/setup.rs` or of `src/setup/close.rs` holds `.github`, and their code calls
 /// nothing of the adapter's module, which the shell runs after it (NUC-host-is-an-adapter §5).
-/// Verifies: G-13, API-setup-close-removes-budget-list
+/// Verifies: G-13, API-close-always-removes-budget-list
 #[test]
 fn the_core_of_setup_has_no_effect_and_its_core_s_part_names_no_host() {
     let src = root().join("src");
@@ -602,8 +602,9 @@ fn the_core_of_setup_has_no_effect_and_its_core_s_part_names_no_host() {
 /// `nuc setup --close` removes of the setup parts or refuses, the issue form of a template finding
 /// included. The scan reads the unit tests under `src/` too, so a unit test takes an expected path
 /// from the constant. The budget list and the template's plan and backlog, which the close removes
-/// too, are no setup parts, so the plan is taken where they stay.
-/// Verifies: API-upgrade-leaves-clean-merges, API-setup-close-removes-budget-list
+/// too, are no setup parts, so the plan is taken where the plan and the backlog stay, and the
+/// budget list, which the close removes on every tree, is left out.
+/// Verifies: API-upgrade-leaves-clean-merges, API-close-always-removes-budget-list
 #[test]
 fn each_setup_part_is_named_once_and_upgrade_leaves_out_what_setup_removes() {
     use nuc::setup::{self, close, github};
@@ -629,13 +630,13 @@ fn each_setup_part_is_named_once_and_upgrade_leaves_out_what_setup_removes() {
 
     let core = close::plan(&close::Inputs {
         added: Some(&[]),
-        budget_adr: true,
         ..close::Inputs::default()
     })
     .expect("planned");
     let mut removed: Vec<String> = github::SCRIPTS.map(str::to_owned).to_vec();
     for step in core.steps.iter().chain(&github::close().steps) {
         match step {
+            close::Step::Remove(path) if path == nuc::budget::LIST => {}
             close::Step::Remove(path) => removed.push(path.clone()),
             close::Step::RemoveTree(dir) => removed.push(format!("{dir}/SKILL.md")),
             other => panic!("a step the test does not map: {other:?}"),
@@ -1016,7 +1017,7 @@ fn the_shell_reads_only_through_the_guard() {
 }
 
 /// Verifies: Q-8, API-upgrade-leaves-clean-merges
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[test]
 fn the_shell_writes_only_where_its_list_says() {
     let found = shell_calls_outside(
@@ -1086,7 +1087,7 @@ fn allowed_to(allowed: &str, call: &str) -> Vec<String> {
 /// file out of the repository (Q-8). `hook.rs record_pending` renames in the git directory; the
 /// lock of `nuc gate` opens its file there. A second function that renames is found by its name.
 /// Verifies: Q-8, API-blob-lists-pinned-at-floor, API-budget-silent-on-derived-trees
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[test]
 fn one_function_alone_renames_a_file_beside_another_over_it() {
     assert_eq!(

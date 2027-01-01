@@ -1,6 +1,6 @@
 # API-setup-close-removes-budget-list: `nuc setup` with `--open` or `--close` does the template setup's two acts in one command, the core's part and then the GitHub adapter's, as the template's two setup scripts did, on a tree that no longer ships them, with the rules on the repository itself, the close's writes and their side effects named, and the template's budget list removed from a tree after the cut
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-close-always-removes-budget-list
 - **Date:** 2026-12-31
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc setup` command, its source in the shell and in the core, the files it reads, writes, and removes, the rules it runs for `--open`, its refusals and keys, and the tree it acts on, among them `docs/budget.txt`, which the close removes on a tree without `docs/adr/NUC-rule-text-is-budgeted.md`

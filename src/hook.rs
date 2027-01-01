@@ -679,6 +679,90 @@ pub fn takes_union(prose_merged: Option<&[u8]>, union: Option<&[u8]>) -> bool {
     }
 }
 
+/// The key of a row of the index: its first cell, where that cell is a link to an ADR; none for
+/// any other line, a header or a separator among them.
+fn row_key(line: &[u8]) -> Option<&[u8]> {
+    let rest = line.strip_prefix(b"| [")?;
+    let end = rest.iter().position(|&b| b == b'|')?;
+    Some(rest[..end].trim_ascii_end())
+}
+
+/// Whether the status of a row, its last cell, is `🟡 proposed`.
+fn proposed(row: &[u8]) -> bool {
+    let cells = row.trim_ascii_end();
+    let cells = cells.strip_suffix(b"|").unwrap_or(cells);
+    let last = cells.rsplit(|&b| b == b'|').next().unwrap_or_default();
+    last.trim_ascii() == "🟡 proposed".as_bytes()
+}
+
+/// The lines of a text, each without its newline.
+fn lines_of(text: &[u8]) -> impl Iterator<Item = &[u8]> {
+    text.split_inclusive(|&b| b == b'\n')
+        .map(|line| line.strip_suffix(b"\n").unwrap_or(line))
+}
+
+/// The one row of the ADR `key` that the three sides imply, or none where they imply no single
+/// row (API-index-driver-folds-rows §2).
+fn implied_row<'a>(key: &[u8], sides: [&'a [u8]; 3]) -> Option<&'a [u8]> {
+    let mut rows = [None; 3];
+    for (row, side) in rows.iter_mut().zip(sides) {
+        let mut of_key = lines_of(side).filter(|line| row_key(line) == Some(key));
+        *row = of_key.next();
+        if of_key.next().is_some() {
+            return None;
+        }
+    }
+    let [base, ours, theirs] = rows;
+    match (ours?, theirs?) {
+        (ours, theirs) if ours == theirs => Some(ours),
+        (ours, theirs) if base == Some(theirs) => Some(ours),
+        (ours, theirs) if base == Some(ours) => Some(theirs),
+        (ours, theirs) if base.is_none() && proposed(ours) != proposed(theirs) => {
+            Some(if proposed(ours) { theirs } else { ours })
+        }
+        _ => None,
+    }
+}
+
+/// The union of the index with the rows of each ADR it holds more than once folded into the one
+/// row the three sides imply, at the place of that row in the union; none where the sides imply
+/// no single row for such an ADR, and the merge is a conflict (API-index-driver-folds-rows).
+pub fn fold_rows(sides: [&[u8]; 3], union: &[u8]) -> Option<Vec<u8>> {
+    let mut counts: Vec<(&[u8], usize)> = Vec::new();
+    for key in lines_of(union).filter_map(row_key) {
+        match counts.iter_mut().find(|(seen, _)| *seen == key) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((key, 1)),
+        }
+    }
+    let mut kept: Vec<(&[u8], &[u8], bool)> = Vec::new();
+    for (key, count) in counts {
+        if count > 1 {
+            let row = implied_row(key, sides)?;
+            if !lines_of(union).any(|line| line == row) {
+                return None;
+            }
+            kept.push((key, row, false));
+        }
+    }
+    let mut out = Vec::with_capacity(union.len());
+    for line in union.split_inclusive(|&b| b == b'\n') {
+        let bare = line.strip_suffix(b"\n").unwrap_or(line);
+        let keep = match row_key(bare).and_then(|key| kept.iter_mut().find(|k| k.0 == key)) {
+            Some((_, row, taken)) if !*taken && bare == *row => {
+                *taken = true;
+                true
+            }
+            Some(_) => false,
+            None => true,
+        };
+        if keep {
+            out.extend_from_slice(line);
+        }
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1319,5 +1403,70 @@ mod tests {
         assert!(!takes_union(Some(b"Rule.\nAfter two.\n"), Some(union)));
         assert!(!takes_union(None, Some(union)));
         assert!(!takes_union(Some(b"Rule.\nAfter.\n"), None));
+    }
+
+    /// Verifies: API-index-driver-folds-rows §1, API-index-driver-folds-rows §2
+    #[test]
+    fn the_rows_of_one_adr_fold_into_the_row_the_sides_imply() {
+        let p = "| [N](N.md) | T | 🟡 proposed |\n";
+        let a = "| [N](N.md) | T | 🟢 accepted |\n";
+        let fold = |base: &str, ours: &str, theirs: &str, union: &str| {
+            fold_rows(
+                [base.as_bytes(), ours.as_bytes(), theirs.as_bytes()],
+                union.as_bytes(),
+            )
+            .map(|out| String::from_utf8(out).expect("UTF-8"))
+        };
+        let two = format!("R.\n{a}| [M](M.md) |\n{p}");
+        // Both sides added the row, one side accepted it: the accepted row, where the union has
+        // it, in either order of the sides.
+        let want = Some(format!("R.\n{a}| [M](M.md) |\n"));
+        assert_eq!(fold("", a, p, &two), want);
+        assert_eq!(fold("", p, a, &two), want);
+        // One side changed the row the other kept.
+        assert_eq!(fold(p, a, p, &two), want);
+        assert_eq!(fold(p, p, a, &two), want);
+        // Different rows of different ADRs: both stay, the union as it is.
+        let rows = "| [A](A.md) |\n| [B](B.md) |\n";
+        assert_eq!(
+            fold("", "| [A](A.md) |\n", "| [B](B.md) |\n", rows).as_deref(),
+            Some(rows)
+        );
+        // A header is no row of an ADR, though each table repeats it.
+        let tables = "| ADR |\n|---|\nX\n| ADR |\n|---|\n";
+        assert_eq!(fold("", "", "", tables).as_deref(), Some(tables));
+        // The union holds the implied row twice: it stays once, where the union holds it first.
+        assert_eq!(
+            fold("", a, a, &format!("{a}X\n{a}")),
+            Some(format!("{a}X\n"))
+        );
+    }
+
+    /// Verifies: API-index-driver-folds-rows §3
+    #[test]
+    fn rows_the_sides_imply_no_single_one_of_stay_a_conflict() {
+        let p = "| [N](N.md) | T | 🟡 proposed |\n";
+        let a = "| [N](N.md) | T | 🟢 accepted |\n";
+        let r = "| [N](N.md) | T | 🔴 rejected |\n";
+        let fold = |base: &str, ours: &str, theirs: &str| {
+            let union = format!("{ours}{theirs}");
+            fold_rows(
+                [base.as_bytes(), ours.as_bytes(), theirs.as_bytes()],
+                union.as_bytes(),
+            )
+        };
+        // Both sides changed the row, each otherwise.
+        assert_eq!(fold(p, a, r), None);
+        // Both sides added it, neither as proposed, or both as proposed.
+        assert_eq!(fold("", a, r), None);
+        assert_eq!(fold("", p, "| [N](N.md) | U | 🟡 proposed |\n"), None);
+        // A side that holds the row twice implies none.
+        assert_eq!(fold("", &format!("{a}{a}"), p), None);
+        // A row the sides imply that the union does not hold is no row to keep.
+        let union = format!("{p}{r}");
+        assert_eq!(
+            fold_rows([b"", a.as_bytes(), a.as_bytes()], union.as_bytes()),
+            None
+        );
     }
 }

@@ -1,5 +1,5 @@
 //! The rules: one module each, with one rule ID, unique across the crate (G-6,
-//! ARCH-rules-hooks-plans-with-findings). A rule is a pure function from the [`Inputs`] the shell
+//! ARCH-core-folds-index-rows). A rule is a pure function from the [`Inputs`] the shell
 //! gathered to its outcome: its findings, a refusal of its own, and notes for the summary.
 
 use crate::config::Version;
@@ -253,7 +253,7 @@ pub struct Rule {
 
 /// What a rule returns: its findings; a refusal of its own, the reason it cannot decide the tree
 /// as its bash check would; and notes for the summary of the run, which are no findings
-/// (ARCH-rules-hooks-plans-with-findings).
+/// (ARCH-core-folds-index-rows).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Outcome {
     pub findings: Vec<Finding>,

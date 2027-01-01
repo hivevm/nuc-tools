@@ -2,7 +2,7 @@
 //! `NUC-` ADR aside, cites no commit that `HEAD` does not reach, such as one a rebase rewrote. The
 //! core reads the words of 7 to 40 lower-case hex digits; the shell asks git which object each
 //! names, whether `HEAD` reaches each commit, and whether the clone is shallow, and hands the
-//! answers over as values (ARCH-rules-hooks-plans-with-findings). No template release names the
+//! answers over as values (ARCH-core-folds-index-rows). No template release names the
 //! rule, so it ships off.
 
 use std::collections::{BTreeMap, BTreeSet};

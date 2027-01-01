@@ -1,5 +1,5 @@
 //! The imperative shell: the only module that spawns processes, touches the file system, reads
-//! the environment, or prints (ARCH-rules-hooks-plans-with-findings). It reads the command line and
+//! the environment, or prints (ARCH-core-folds-index-rows). It reads the command line and
 //! the repository, calls the rules, and reports what they return.
 
 mod blobs;

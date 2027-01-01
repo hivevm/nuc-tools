@@ -9,7 +9,7 @@
 # `nuc gate`, and every `nuc hook` (API-floor-at-v0-19-0). Of `nuc branch`, the keys of the
 # refusals of the hand-off's sections and of its lane (API-ready-judges-base-and-main). The keys of
 # the refusals of `nuc blobs` (API-blob-lists-pinned-at-floor). The keys of the refusals of
-# `nuc setup` (API-setup-close-removes-budget-list). The judgments `nuc upgrade` adds by
+# `nuc setup` (API-close-always-removes-budget-list). The judgments `nuc upgrade` adds by
 # API-upgrade-leaves-clean-merges.
 
 blobs/run:hash

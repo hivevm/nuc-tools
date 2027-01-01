@@ -81,7 +81,7 @@ golden path and the test pattern an agent copies from are named here.
   as its bash check would, and notes for the summary. Each has one rule ID, the reason `nuc explain`
   gives, and the inputs it reads; the list of every rule is `rules::ALL`. A rule reads no file and
   runs no process
-  ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)). The rules
+  ([ARCH-core-folds-index-rows](adr/ARCH-core-folds-index-rows.md)). The rules
   of the decision record share one reading of it in `src/adr.rs` with the sensors binding-adrs,
   plain-rules, and review-binding. The rules of Markdown share one reading of its links and of its
   fenced code in `src/markdown.rs`, the fences with the sections of an ADR and the plain-rules
@@ -249,8 +249,6 @@ golden path and the test pattern an agent copies from are named here.
   file of the ADR lacks
   ([API-clause-citations-name-held-clauses](adr/API-clause-citations-name-held-clauses.md)).
   The source names the old ADR of the hooks nowhere; tests spell it in two parts with `cat_id`.
-  The source spells the budget ADR in two parts, `budget::ADR`, and `src/setup/close.rs` spells
-  the path of its file once more.
 - **Formats** — `src/format.rs` turns what a run of `nuc check` decided into its standard output:
   the lines of API-command-line-explains-clauses, one JSON document, or one SARIF 2.1.0 log, without
   a crate and byte for byte the same for the same findings
@@ -277,7 +275,7 @@ golden path and the test pattern an agent copies from are named here.
   `branch::ready::is_fixup` with `nuc branch ready` and `gate::fixups`
   ([API-hook-fixups-v0-14-2](adr/API-hook-fixups-v0-14-2.md)). A hook's
   function returns an answer, not a rule's outcome
-  ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
+  ([ARCH-core-folds-index-rows](adr/ARCH-core-folds-index-rows.md)).
   `pre-commit`, `pre-merge-commit`, `pre-push`, `reference-transaction`, and the merge driver of the
   ADR index are ported; `tests/bench/hook-latency.sh` measures `reference-transaction` against Q-5
   in `benchmark.yml`, on a schedule, never as a gate.
@@ -440,7 +438,7 @@ golden path and the test pattern an agent copies from are named here.
   writes the plan in `write_plan`, the one writer of the take-up, naming what it wrote where a write
   fails after the first. The rules and the plan of `src/upgrade.rs` are the third kind of decision
   beside the rules and the hooks
-  ([ARCH-rules-hooks-plans-with-findings](adr/ARCH-rules-hooks-plans-with-findings.md)).
+  ([ARCH-core-folds-index-rows](adr/ARCH-core-folds-index-rows.md)).
 - **Blobs** — `src/blobs.rs` turns the bytes of a blob list and the blobs git computed into the
   new bytes of `docs/adr/NUC.blobs` or `.githooks/nuc.blobs`, with no effect, and keys each refusal
   `[blobs/run:<reason>]`
@@ -476,7 +474,7 @@ golden path and the test pattern an agent copies from are named here.
   the script does. `nuc gate` never runs it.
 - **Setup** — `src/setup.rs` is the core's part of `nuc setup`, which does the template setup's
   two acts as its two setup scripts of v0.18.0 did
-  ([API-setup-close-removes-budget-list](adr/API-setup-close-removes-budget-list.md)): it reads
+  ([API-close-always-removes-budget-list](adr/API-close-always-removes-budget-list.md)): it reads
   the arguments, words the refusal of a tree that still ships a script, and turns what `nuc check`
   writes on the view without `TEMPLATE-SETUP.md`, `nuc.toml`, the specification, and the overview
   into the lines of `--open`, as the core's script's grep, awk, and sed keep them. It names no
@@ -488,11 +486,10 @@ golden path and the test pattern an agent copies from are named here.
   written (Q-8), and prints the core's lines, then the adapter's where the tree holds `.github/`.
   `src/setup/close.rs` plans the core's part of `--close` from values: the README,
   `CONTRIBUTING.md`, `nuc.toml`, the listing of `docs/plan/` and `docs/backlog/`, and the paths the
-  commit of the setup file added, and whether something stands at the template's budget ADR, read
-  without following a link. It returns the removals and the rewritten files as a plan, as the
-  core of `nuc upgrade` does; the removal of `docs/budget.txt`, where nothing stands at the budget
-  ADR, is its last step and prints no line
-  ([API-setup-close-removes-budget-list](adr/API-setup-close-removes-budget-list.md)).
+  commit of the setup file added. It returns the removals and the rewritten files as a plan, as
+  the core of `nuc upgrade` does; the removal of `docs/budget.txt`, `budget::LIST`, wherever it
+  stands, is its last step and prints no line
+  ([API-close-always-removes-budget-list](adr/API-close-always-removes-budget-list.md)).
   `src/setup/github.rs` plans the adapter's part, the removal of the issue template for findings.
   `shell::setup` reads those values and adds the adapter's plan where the tree holds `.github/`.
   It refuses each path of either that resolves outside the repository, and each path that stands
@@ -831,8 +828,10 @@ git directory git hands it only for a transaction that touches `main`: the hook 
 of a ref, and each git call costs a process (Q-5).
 `nuc hook merge-adr-index` is the merge driver `.gitattributes` names for `docs/adr/README.md`,
 through `merge.adr-index.driver`: it has `git merge-file` merge the prose of the three sides, every
-line but a table row, and their union, writes the union into ours where its prose is the prose
-merged on its own, and otherwise the usual conflict markers with git's labels. Its git runs under
+line but a table row, and their union. Where the union's prose is the prose merged on its own, it
+folds the rows of each ADR the union holds twice into the one row the sides imply, and writes that
+into ours. Otherwise, or where the sides imply no such row, it writes the usual conflict markers
+with git's labels (API-index-driver-folds-rows). Its git runs under
 the cleared environment of the shell, which passes `PATH` and `HOME`, and `SystemRoot` on Windows,
 and nothing else. So it reads the configuration of the repository, of the system, and of the user at
 its default places under `HOME`, and none git hands it through the environment, as `git -c

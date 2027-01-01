@@ -14,7 +14,7 @@ mod repo_settings;
 #[path = "contract/adr_text.rs"]
 mod adr_text;
 
-/// `nuc setup` on fixture repositories (API-setup-close-removes-budget-list).
+/// `nuc setup` on fixture repositories (API-close-always-removes-budget-list).
 #[path = "contract/setup.rs"]
 mod setup;
 
@@ -536,7 +536,7 @@ fn shim_keys() -> Vec<(String, String)> {
 /// The keys of the refusals of the commands that write, `[upgrade/run:<reason>]`,
 /// `[blobs/run:<reason>]` (API-blob-lists-pinned-at-floor), `[budget/run:<reason>]`
 /// (API-budget-silent-on-derived-trees), and `[setup/<mode>:<reason>]`
-/// (API-setup-close-removes-budget-list).
+/// (API-close-always-removes-budget-list).
 fn run_keys() -> Vec<(String, String)> {
     let keyed = |run: &str, reasons: &[&str]| -> Vec<(String, String)> {
         reasons
@@ -577,7 +577,7 @@ fn branch_keys() -> Vec<(String, String)> {
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
 /// Verifies: API-toml-minimum-rules-workflows, API-sensors-revision-due-departs
 /// Verifies: API-upgrade-leaves-clean-merges, API-floor-at-v0-19-0
-/// Verifies: API-setup-close-removes-budget-list
+/// Verifies: API-close-always-removes-budget-list
 #[test]
 fn every_key_stays_once_listed_and_each_reason_is_in_lower_case() {
     assert!(
@@ -914,7 +914,7 @@ fn a_listed_key_without_a_reason_or_shown_after_all_fails() {
     );
 }
 
-/// Verifies: ARCH-rules-hooks-plans-with-findings, G-6
+/// Verifies: ARCH-core-folds-index-rows, G-6
 #[test]
 fn no_rule_id_is_held_twice_by_the_rules_the_hooks_and_the_take_up() {
     let mut seen = std::collections::BTreeSet::new();
@@ -5928,7 +5928,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
 }
 
 /// Verifies: API-upgrade-leaves-clean-merges, G-5
-/// Verifies: ARCH-rules-hooks-plans-with-findings
+/// Verifies: ARCH-core-folds-index-rows
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();

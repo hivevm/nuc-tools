@@ -39,7 +39,7 @@ remap.rs write_file fs::write
 # directories they leave empty, the setup skill with its pointer, the budget list on a tree without
 # the budget ADR, and the adapter's issue template for findings, and writes the README,
 # CONTRIBUTING.md, and nuc.toml whole, each where it resolves, keeping its mode, through whole.rs
-# write (API-setup-close-removes-budget-list §9).
+# write (API-close-always-removes-budget-list §9).
 setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
 # The one writer of a file of the working tree whole, at a path inside the repository its caller
 # found and read, which for nuc blobs and nuc budget --lower is no symbolic link nor below one:
@@ -47,6 +47,6 @@ setup.rs write_plan fs::remove_file fs::remove_dir fs::remove_dir_all
 # renamed over the file, or made writable and removed where a step fails. nuc blobs writes
 # docs/adr/NUC.blobs or .githooks/nuc.blobs, nuc budget --lower docs/budget.txt, and nuc setup
 # --close the files its plan edits (API-blob-lists-pinned-at-floor,
-# API-budget-silent-on-derived-trees, API-setup-close-removes-budget-list §9). It alone renames a file of
+# API-budget-silent-on-derived-trees, API-close-always-removes-budget-list §9). It alone renames a file of
 # the working tree; tests/functional_core.rs fails on a second function that does.
 whole.rs write fs::set_permissions fs::rename fs::remove_file
