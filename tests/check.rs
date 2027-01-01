@@ -463,7 +463,8 @@ fn budget_fixture(name: &str, template: bool, list: &str) -> Fixture {
 }
 
 /// An item over its line and one under it, each with the counts the template's bash names on the
-/// same tree.
+/// same tree; on this tree without `docs/adr/NUC.blobs` the rise cites the `OPS-` home.
+/// Verifies: API-citations-name-homes-in-force §6
 #[test]
 fn budget_reports_an_item_over_and_one_under_its_line() {
     let list = "2 AGENTS.md\n9 .agents/skills/x/\n";
@@ -479,8 +480,9 @@ fn budget_reports_an_item_over_and_one_under_its_line() {
     assert!(
         lines[0].starts_with(
             "AGENTS.md: budget/size: 3 words over its line of 2 — a rise is the human's to \
-             accept: raise the line in docs/budget.txt and name it in the hand-off (NUC-"
-        ) && lines[0].ends_with("[budget/size:over]"),
+             accept: raise the line in docs/budget.txt and name it in the hand-off \
+             (OPS-template-rule-text-is-budgeted) [budget/size:over]"
+        ),
         "{out}"
     );
     assert_eq!(
@@ -2609,7 +2611,7 @@ fn named_tests_reports_nothing_where_nuc_toml_does_not_name_it() {
 #[test]
 fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-refs\"]\n";
-    let hooks = nuc::explain::HOOKS_RUN_NUC;
+    let hooks = cat_id("NUC", "hooks-run-nuc");
     let unmatched = |file: &str, line: usize, id: &str| {
         format!(
             "{file}:{line}: docs/adr-refs: reference '{id}' matches no ADR file in docs/adr/ \
@@ -2649,7 +2651,7 @@ fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
                 // A missing ADR outside the list fails where the home is a file.
                 fixture.write("other.md", &format!("See {hooks} §3.\n"));
                 let out = stdout(&fixture.nuc(&["check"]));
-                assert_eq!(out, unmatched("other.md", 1, hooks), "{home}");
+                assert_eq!(out, unmatched("other.md", 1, &hooks), "{home}");
                 continue;
             }
             let want = [
@@ -3497,7 +3499,9 @@ fn without_a_release_line_a_finding_every_release_reports_stays_though_its_citat
     );
 }
 
-/// Verifies: NUC-releases-are-semver-tags
+/// The finding cites OPS-template-cuts-its-releases §4, on this tree without
+/// `docs/adr/NUC.blobs` as on every other.
+/// Verifies: NUC-releases-are-semver-tags, API-citations-name-homes-in-force §5
 #[test]
 fn a_branch_that_moves_the_release_line_over_a_proposed_nuc_adr_fails() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
@@ -3506,7 +3510,7 @@ fn a_branch_that_moves_the_release_line_over_a_proposed_nuc_adr_fails() {
         format!(
             "docs/adr/NUC-releases-are-semver-tags.md: docs/template-release: proposed, and the \
              change moves the Template release line from {base} to {now} — a release carries \
-             only accepted NUC- ADRs (NUC-releases-are-semver-tags §8) \
+             only accepted NUC- ADRs (OPS-template-cuts-its-releases §4) \
              [docs/template-release:proposed]\n"
         )
     };
@@ -5263,7 +5267,8 @@ fn a_blob_list_that_breaks_the_pin_fails_as_hooks_pin() {
     }
 }
 
-/// Verifies: NUC-hooks-and-index-run-nuc
+/// The finding cites NUC-hooks-and-index-run-nuc, on a tree without its file.
+/// Verifies: NUC-hooks-and-index-run-nuc, API-citations-name-homes-in-force §1
 #[test]
 fn a_hook_checked_out_with_crlf_under_core_autocrlf_holds_its_blob_as_git_stores_it() {
     // test-check-hooks.sh: a hook checked out with CRLF under core.autocrlf passes as git stores it
@@ -5276,13 +5281,12 @@ fn a_hook_checked_out_with_crlf_under_core_autocrlf_holds_its_blob_as_git_stores
     assert_eq!(
         stdout(&output).lines().next(),
         Some(
-            format!(
-                ".githooks/pre-commit: hooks/pin: differs from the shim of nuc-tools v0.15.0 that \
+            ".githooks/pre-commit: hooks/pin: differs from the shim of nuc-tools v0.15.0 that \
                  .githooks/nuc.blobs pins — a hook is the release's file unchanged; take it again \
-                 from shims/ of that release ({} §1, §2) [hooks/pin:differs]",
-                nuc::explain::HOOKS_RUN_NUC
-            )
-            .as_str()
+                 from shims/ of that release (NUC-hooks-and-index-run-nuc §1, §2) \
+                 [hooks/pin:differs]"
+                .to_owned()
+                .as_str()
         )
     );
     fixture.git(&["config", "core.autocrlf", "true"]);
@@ -5639,8 +5643,10 @@ fn vs_code_settings_that_link_outside_the_repository_are_not_decided() {
 
 /// On a tree of v0.19.0 without `scripts/check-all.sh`, the template's budget is read at
 /// `docs/budget.txt`, a `scripts/budget.txt` left behind counts for nothing, and
-/// `docs/check-lists` reports nothing. A derived tree gets no budget finding at all.
+/// `docs/check-lists` reports nothing. A derived tree gets no budget finding at all. The tree holds
+/// no `docs/adr/NUC.blobs`, and a missing list cites the `OPS-` home.
 /// Verifies: API-check-lists-hold-all-gates, API-budget-silent-on-derived-trees
+/// Verifies: API-citations-name-homes-in-force §6
 #[test]
 fn a_tree_of_v0_15_0_without_the_runner_reads_what_takes_the_scripts_place() {
     let config =
@@ -5658,7 +5664,7 @@ fn a_tree_of_v0_15_0_without_the_runner_reads_what_takes_the_scripts_place() {
     assert_eq!(
         stdout(&output),
         "docs/budget.txt: budget/list: not found — it holds one line '<count> <item>' per item of \
-         the rule text (NUC-rule-text-is-budgeted) [budget/list:absent]\n"
+         the rule text (OPS-template-rule-text-is-budgeted) [budget/list:absent]\n"
     );
     fixture.write("docs/budget.txt", "3 AGENTS.md\n");
     let output = fixture.nuc(&["check"]);

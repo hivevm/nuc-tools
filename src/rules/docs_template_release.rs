@@ -6,6 +6,7 @@ use super::{Carried, EARLIEST, Input, Inputs, Rule};
 use crate::adr;
 use crate::bash;
 use crate::config::Version;
+use crate::explain::RELEASES_HOME;
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "docs/template-release";
@@ -22,7 +23,6 @@ pub const RULE: Rule = Rule {
               accepted NUC- ADRs.",
     decides: &[
         "NUC-releases-are-semver-tags §4",
-        "NUC-releases-are-semver-tags §8",
         "OPS-template-cuts-its-releases §4",
     ],
     reads: &[Input::Readme, Input::Adr, Input::ReleaseBase],
@@ -83,7 +83,8 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 /// The findings of a change that moves the release line while a `NUC-` ADR is proposed: one at
 /// each proposed `NUC-` ADR, where the README at the merge base with `main` names another release
 /// than the README now, or none. It compares the line as text, as the bash does, a tag `carried`
-/// cannot place among them.
+/// cannot place among them. Each cites the clause's `OPS-` home, on every tree
+/// (API-citations-name-homes-in-force §5).
 fn moved(inputs: &Inputs, readme: &str) -> Vec<Finding> {
     let (Some(now), Some(base)) = (release_of(readme), inputs.release_base.as_deref()) else {
         return Vec::new();
@@ -110,7 +111,7 @@ fn moved(inputs: &Inputs, readme: &str) -> Vec<Finding> {
             line: None,
             message: format!(
                 "proposed, and the change moves the Template release line from {was} to {now} — \
-                 a release carries only accepted NUC- ADRs ({RELEASES_ADR} §8)"
+                 a release carries only accepted NUC- ADRs ({RELEASES_HOME} §4)"
             ),
         })
         .collect()
@@ -395,7 +396,7 @@ mod tests {
             [format!(
                 "docs/adr/{RELEASES_ADR}.md: proposed, and the change moves the Template release \
                  line from v0.11.1 to v0.12.0 — a release carries only accepted NUC- ADRs \
-                 ({RELEASES_ADR} §8)"
+                 ({RELEASES_HOME} §4)"
             )]
         );
         assert_eq!(
@@ -422,7 +423,7 @@ mod tests {
             [format!(
                 "docs/adr/{RELEASES_ADR}.md: proposed, and the change moves the Template release \
                  line from v0.11.1 to {unplaced} — a release carries only accepted NUC- ADRs \
-                 ({RELEASES_ADR} §8)"
+                 ({RELEASES_HOME} §4)"
             )]
         );
         assert!(

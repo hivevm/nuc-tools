@@ -124,8 +124,8 @@ golden path and the test pattern an agent copies from are named here.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
   every other list of them to it: the lists `nuc` carries, the copies of the fixture tables, and
   `rules::RELEASES`. It holds the one set
-  `traceability_coverage::CITED_BY_NUC` to the markers of the tests; it counts the old ADR of each
-  row of `explain::SUCCESSORS` as cited where the set holds that row's successor. One function,
+  `traceability_coverage::CITED_BY_NUC` to the markers of the tests; no ADR counts by the markers
+  of another. One function,
   `placement::compared`, names the release a tree is compared at, the latest known at or before its
   own: `nuc check` for the release it hands the rules, and the gate and the hooks through
   `gate::lists`. The rules of
@@ -236,19 +236,12 @@ golden path and the test pattern an agent copies from are named here.
   ([API-command-line-explains-clauses](adr/API-command-line-explains-clauses.md)). A contract
   test holds each rule and each sensor a `NUC-` ADR names in its Applies to, Decision, or
   Enforcement, a sensor as `nuc sense <name>`, to name that ADR, but for the pairs
-  `tests/contract.nuc-decides` lists with their reasons. Where a tree
-  holds the file of a successor `explain::SUCCESSORS` lists, the shell's `cited` moves `nuc`'s own
-  citations of the old ADR in the rules' findings and refusals to it, each the identifier followed
-  by a clause; the identifier alone, as a finding quotes it from the tree, stays. `nuc explain`
-  answers for the successor as for the old ADR, up to the last clause they share. A second table,
-  `explain::MOVED`, lists each moved clause `nuc` cites, with its bold title and its `OPS-` home,
-  and `explain::MOVED_WHOLE` each such `NUC-` ADR moved whole. Where the tree holds the base list
-  and its `NUC-` ADR holds no line `n. **<title>.**` in its Decision, `cited` moves a citation of
-  the clause, and `(<NUC>)` of an ADR moved whole, to the home; it reads that ADR through the tree
-  once per run, and only for a message that cites it. The rows go first, then the successors. A rule
-  of a moved clause names both homes in its `decides`, so `nuc explain` answers for either. A
-  moved bullet of a clause that stays has no row: its sensor, `review-binding`, keeps its citation
-  and only adds the home to its `decides`
+  `tests/contract.nuc-decides` lists with their reasons. The rules cite each `NUC-` clause by the
+  ADR that holds it from template release v0.19.0 on, NUC-hooks-and-index-run-nuc for the hooks,
+  and a moved clause by its `OPS-` home, on every tree; no code moves a citation by the tree. A rule
+  of a moved clause names its `OPS-` home alone in its `decides`. A moved bullet of a clause that
+  stays keeps its citation: its sensor, `review-binding`, only adds the home to its `decides`.
+  `explain::MOVED_WHOLE` lists each `NUC-` ADR moved whole with its home, for `docs/adr-refs`
   ([API-citations-name-homes-in-force](adr/API-citations-name-homes-in-force.md)).
   `explain::decided_clauses` is that reading of the clauses a `NUC-` ADR holds, and
   `explain::clauses` that of the clauses a citation names; the rule `docs/adr-clauses`, off until

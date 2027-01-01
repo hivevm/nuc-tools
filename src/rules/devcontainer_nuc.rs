@@ -9,7 +9,6 @@
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::config::Version;
 use crate::devcontainer::{self, CONFIG, LOCK};
-use crate::explain::HOOKS_RUN_NUC;
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "devcontainer/nuc";
@@ -23,8 +22,8 @@ pub const RULE: Rule = Rule {
               of nuc.toml: a container rebuilt from a lock behind it installs a nuc every hook \
               refuses.",
     decides: &[
-        concat!(crate::explain::hooks_run_nuc!(), " §3"),
-        concat!(crate::explain::hooks_run_nuc!(), " §4"),
+        "NUC-hooks-and-index-run-nuc §3",
+        "NUC-hooks-and-index-run-nuc §4",
     ],
     reads: &[Input::Devcontainer, Input::DevcontainerLock, Input::Toml],
     since: EARLIEST,
@@ -72,7 +71,7 @@ fn locked(inputs: &Inputs, id: &[u8]) -> Outcome {
             format!(
                 "its entry for '{}' names no version X.Y.Z — the version names the release of nuc \
                  the Feature installs, which the minimum of nuc.toml bounds; regenerate the lock \
-                 ({HOOKS_RUN_NUC} \u{a7}3, \u{a7}4)",
+                 (NUC-hooks-and-index-run-nuc \u{a7}3, \u{a7}4)",
                 devcontainer::spelled(id)
             ),
         );
@@ -100,7 +99,7 @@ fn locked(inputs: &Inputs, id: &[u8]) -> Outcome {
             format!(
                 "pins the nuc Feature at {text}, older than the minimum {} of nuc.toml — a \
                  container rebuilt from it installs a nuc every hook refuses; move the lock with \
-                 the minimum ({HOOKS_RUN_NUC} \u{a7}3, \u{a7}4)",
+                 the minimum (NUC-hooks-and-index-run-nuc \u{a7}3, \u{a7}4)",
                 toml.minimum_text
             ),
         );
@@ -123,9 +122,9 @@ fn check(inputs: &Inputs) -> Outcome {
     if let Some(id) = added {
         return locked(inputs, &id);
     }
-    let without = format!(
-        "without it they run no check and only guard main ({HOOKS_RUN_NUC} \u{a7}4, \u{a7}7)"
-    );
+    let without = "without it they run no check and only guard main \
+         (NUC-hooks-and-index-run-nuc \u{a7}4, \u{a7}7)"
+        .to_owned();
     finding(
         "absent",
         CONFIG,
@@ -157,11 +156,12 @@ mod tests {
         tree.config();
         assert_eq!(
             keys(&tree),
-            [format!(
+            [
                 ".devcontainer/devcontainer.json: adds no Feature 'ghcr.io/hivevm/features/nuc' — \
               the git hooks hand their work to nuc, and without it they run no check and only \
-              guard main ({HOOKS_RUN_NUC} \u{a7}4, \u{a7}7) [absent]"
-            )]
+              guard main (NUC-hooks-and-index-run-nuc \u{a7}4, \u{a7}7) [absent]"
+                    .to_owned()
+            ]
         );
     }
 
@@ -193,12 +193,13 @@ mod tests {
         };
         assert_eq!(
             at("0.2.2", "0.4.0"),
-            [format!(
+            [
                 ".devcontainer/devcontainer-lock.json: pins the nuc Feature at 0.2.2, older than \
               the minimum 0.4.0 of nuc.toml — a container rebuilt from it installs a nuc every \
-              hook refuses; move the lock with the minimum ({HOOKS_RUN_NUC} \u{a7}3, \u{a7}4) \
-              [outdated]"
-            )]
+              hook refuses; move the lock with the minimum \
+              (NUC-hooks-and-index-run-nuc \u{a7}3, \u{a7}4) [outdated]"
+                    .to_owned()
+            ]
         );
         // check-devcontainer.txt: versions compare by number, so 0.10.0 is newer than 0.9.0
         // check-devcontainer.txt: 0.9.0 is older than a minimum of 0.10.0
@@ -222,8 +223,8 @@ mod tests {
                 [format!(
                     ".devcontainer/devcontainer-lock.json: its entry for '{NUC}' names no version \
                      X.Y.Z — the version names the release of nuc the Feature installs, which the \
-                     minimum of nuc.toml bounds; regenerate the lock ({HOOKS_RUN_NUC} \u{a7}3, \
-                     \u{a7}4) [unversioned]"
+                     minimum of nuc.toml bounds; regenerate the lock \
+                     (NUC-hooks-and-index-run-nuc \u{a7}3, \u{a7}4) [unversioned]"
                 )],
                 "{fields}"
             );

@@ -308,7 +308,7 @@ fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, Strin
     if needs(Input::Identity) && !inputs.setup_file {
         inputs.identity = tree.read_identity()?;
     }
-    let (findings, notes) = cited(tree, run_rules(&selected, &inputs, unplaced))?;
+    let (findings, notes) = run_rules(&selected, &inputs, unplaced)?;
     if let Some(finding) = findings.iter().find(|f| unspelled.contains(&f.file)) {
         return Err(format!(
             "{}: a finding names a path that is no UTF-8, which nuc cannot spell as the bash does — not decided",
@@ -321,43 +321,6 @@ fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, Strin
         notes,
         without_adapter: !tree.has_adapter(),
     })
-}
-
-/// The findings and the refusal of a run with each citation of a moved clause moved to its `OPS-`
-/// home where the tree holds the base list and not the clause, then each citation of an old ADR
-/// moved to its successor where the tree holds the successor's file, by a test of existence
-/// (API-citations-name-homes-in-force §7). A `NUC-` ADR of a moved clause is read through the
-/// tree, inside it (Q-12), only for a message that cites it, and once per run; a file that cannot
-/// be read counts as holding the clause. A file outside the tree counts as held too; today the
-/// budget rules refuse such a file before a citation is moved.
-fn cited(
-    tree: &Tree,
-    run: Result<(Vec<Finding>, Vec<String>), String>,
-) -> Result<(Vec<Finding>, Vec<String>), String> {
-    let root = &tree.root;
-    let present = |id: &str| root.join("docs/adr").join(format!("{id}.md")).is_file();
-    let base_list = tree.is_file(&root.join(crate::blobs::BASE));
-    let mut read: std::collections::BTreeMap<&str, Result<Option<Vec<u8>>, String>> =
-        std::collections::BTreeMap::new();
-    let mut cite = |text: &str| {
-        let holds = |row: &crate::explain::Moved| {
-            let file = read.entry(row.adr).or_insert_with(|| {
-                tree.read_bytes(&root.join("docs/adr").join(format!("{}.md", row.adr)))
-            });
-            match file {
-                Ok(Some(text)) => crate::explain::holds_clause(text, row),
-                Ok(None) => false,
-                Err(_) => true,
-            }
-        };
-        let moved = crate::explain::cite_moved(text, base_list, holds);
-        crate::explain::cite_in_force(&moved, present)
-    };
-    let (mut findings, notes) = run.map_err(|refusal| cite(&refusal))?;
-    for finding in &mut findings {
-        finding.message = cite(&finding.message);
-    }
-    Ok((findings, notes))
 }
 
 /// The outcome of every rule turned on, carried out alike: the first refusal ends the run not

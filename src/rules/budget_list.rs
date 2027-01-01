@@ -7,7 +7,8 @@
 use std::collections::BTreeSet;
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
-use crate::budget::{ADR, Line, item, lines, no_items, words};
+use crate::budget::{Line, item, lines, no_items, words};
+use crate::explain::BUDGET_HOME;
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "budget/list";
@@ -24,10 +25,7 @@ pub const RULE: Rule = Rule {
               TEMPLATE-SETUP.md exists, the rule reports every finding; on a derived project's \
               tree, without it, the rule reports nothing, a missing list and a malformed line \
               among them, since the project does not own the text the list counts.",
-    decides: &[
-        "NUC-rule-text-is-budgeted §1",
-        "OPS-template-rule-text-is-budgeted §1",
-    ],
+    decides: &["OPS-template-rule-text-is-budgeted §1"],
     reads: &[Input::Budget, Input::SetupFile],
     since: EARLIEST,
     check,
@@ -56,7 +54,7 @@ fn check(inputs: &Inputs) -> Outcome {
             at,
             None,
             format!(
-                "not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
+                "not found — it holds one line '<count> <item>' per item of the rule text ({BUDGET_HOME})"
             ),
         )]
         .into();
@@ -202,7 +200,7 @@ mod tests {
         assert_eq!(
             keys(&held(tree.clone())),
             [format!(
-                "docs/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({ADR})"
+                "docs/budget.txt absent not found — it holds one line '<count> <item>' per item of the rule text ({BUDGET_HOME})"
             )]
         );
         assert!(keys(&inputs(tree.clone(), false)).is_empty());

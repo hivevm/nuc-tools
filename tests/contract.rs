@@ -13308,30 +13308,13 @@ fn nuc_sense_citations_shows_an_adr_cited_by_nuc_and_refuses_unread_markers() {
 }
 
 /// What is wrong with an entry of a `decides`, judged against the `docs/adr/` under `root`; none
-/// where it holds. A `NUC-` half of a row of the table of moved clauses is held to its copy of
-/// v0.18.0, whatever the tree holds; every other entry names an accepted ADR of `docs/adr/` and,
-/// where it names a clause, a numbered clause of its Decision.
+/// where it holds: it names an accepted ADR of `docs/adr/` and, where it names a clause, a
+/// numbered clause of its Decision (API-citations-name-homes-in-force §11).
 fn entry_wrong(root: &std::path::Path, entry: &str) -> Option<String> {
     let (id, clause) = match entry.split_once(" §") {
         Some((id, n)) => (id, Some(n.parse::<u32>().expect("a number"))),
         None => (entry, None),
     };
-    if let Some(row) = nuc::explain::MOVED
-        .iter()
-        .find(|row| row.adr == id && Some(row.clause) == clause)
-    {
-        let copy = support::TEMPLATE_COPIES.iter().find(|(adr, _)| *adr == id);
-        return (!copy.is_some_and(|(_, copy)| nuc::explain::holds_clause(copy.as_bytes(), row)))
-            .then(|| {
-                format!(
-                    "no copy of v0.18.0 holds clause {} as '{}'",
-                    row.clause, row.title
-                )
-            });
-    }
-    // The old ADR of a successor reads as the successor this record holds
-    // (API-citations-name-homes-in-force).
-    let id = successor_of(id);
     match clauses_of(root, id) {
         None => Some(format!("no file docs/adr/{id}.md")),
         Some((_, false)) => Some("not accepted".to_owned()),
@@ -13341,57 +13324,21 @@ fn entry_wrong(root: &std::path::Path, entry: &str) -> Option<String> {
     }
 }
 
-/// A `NUC-` half of `decides` with a row of the table of moved clauses passes by its copy on a tree
-/// without its file, and one without a row fails as before.
+/// An entry of `decides` that names an ADR this repository's record lacks fails, with a clause or
+/// without one, whatever the template's record held of it.
 /// Verifies: API-citations-name-homes-in-force §11
 #[test]
-fn a_nuc_half_of_decides_is_held_to_its_row_and_its_copy() {
-    let fixture = Fixture::new("decides-moved-row");
+fn an_entry_of_decides_without_its_file_fails() {
+    let fixture = Fixture::new("decides-without-file");
     let empty = fixture.root();
     std::fs::create_dir_all(empty.join("docs/adr")).expect("created");
-    let row = &nuc::explain::MOVED[0];
-    assert_eq!(
-        entry_wrong(empty, &format!("{} §{}", row.adr, row.clause)),
-        None
-    );
-    let id = row.adr;
-    for entry in [format!("{id} §{}", row.clause + 1), id.to_owned()] {
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    for entry in [format!("{id} §1"), id.clone()] {
         assert_eq!(
             entry_wrong(empty, &entry),
             Some(format!("no file docs/adr/{id}.md")),
             "{entry}"
         );
-    }
-}
-
-/// The test of the template copies in `src/explain.rs` includes the copies of v0.18.0 under
-/// `tests/support/`, the same files the contract of `decides` reads, and no file of `docs/adr/`;
-/// each copy names only ADRs the tree holds or ADRs moved whole.
-/// Verifies: API-citations-name-homes-in-force §12
-#[test]
-fn the_template_copies_are_read_from_tests_support() {
-    let source = std::fs::read_to_string("src/explain.rs").expect("read");
-    let included: Vec<&str> = source
-        .split("include_bytes!(\"")
-        .skip(1)
-        .filter_map(|rest| rest.split_once('"').map(|(path, _)| path))
-        .collect();
-    let want: Vec<String> = support::TEMPLATE_COPIES
-        .iter()
-        .map(|(adr, _)| format!("../tests/support/{adr}.v0-18-0"))
-        .collect();
-    assert_eq!(included, want);
-    // A copy names only ADRs the tree holds or ADRs moved whole.
-    let id = regex::Regex::new(r"[A-Z]{2,5}-[a-z0-9]+(?:-[a-z0-9]+)+").expect("pattern");
-    for (adr, copy) in support::TEMPLATE_COPIES {
-        for found in id.find_iter(copy) {
-            let named = found.as_str();
-            let moved = nuc::explain::MOVED_WHOLE.iter().any(|(a, _)| *a == named);
-            assert!(
-                moved || std::path::Path::new(&format!("docs/adr/{named}.md")).is_file(),
-                "{adr}: {named}"
-            );
-        }
     }
 }
 
@@ -13449,58 +13396,91 @@ fn every_clause_a_rule_decides_is_a_clause_of_an_accepted_adr() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// A finding cites `NUC-hooks-and-index-run-nuc` in place of its old ADR where the tree's
-/// `docs/adr/` holds its file, and the old ADR where it does not; `nuc explain` of the successor
-/// answers as the old ADR for the clauses they share and exits 2 beyond them.
-/// Verifies: API-citations-name-homes-in-force, G-6
-#[test]
-fn a_finding_cites_the_successor_whose_file_the_tree_holds() {
-    let (old, new, last) = nuc::explain::SUCCESSORS[0];
-    let release = support::SHIMS_RELEASE;
-    let config = format!("minimum = \"{release}\"\nrules = [\"hooks/pin\"]\n");
-    let fixture = Fixture::project("cites-successor", &config, README);
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(code(&output), Some(1), "{}", stdout(&output));
-    assert!(
-        stdout(&output).contains(&format!("({old} §2) [hooks/pin:absent]")),
-        "{}",
-        stdout(&output)
-    );
-    fixture.write(
-        &format!("docs/adr/{new}.md"),
-        &format!("# {new}: the successor\n"),
-    );
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(code(&output), Some(1), "{}", stdout(&output));
-    assert!(
-        stdout(&output).contains(&format!("({new} §2) [hooks/pin:absent]")),
-        "{}",
-        stdout(&output)
-    );
-    assert!(!stdout(&output).contains(old), "{}", stdout(&output));
+/// The ADR of the hooks as template releases from v0.19.0 on hold it.
+const HOOKS_ADR: &str = "NUC-hooks-and-index-run-nuc";
 
-    let output = fixture.nuc(&["explain", new, "§2"]);
-    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    assert_eq!(
-        stdout(&output),
-        stdout(&fixture.nuc(&["explain", old, "§2"]))
-    );
-    assert!(
-        stdout(&output).starts_with("hooks/pin "),
-        "{}",
-        stdout(&output)
-    );
-    let beyond = format!("§{}", last + 1);
-    assert_eq!(code(&fixture.nuc(&["explain", new, &beyond])), Some(2));
+/// The old ADR of the hooks, which NUC-hooks-and-index-run-nuc supersedes, assembled so that the
+/// docs check reads no citation of it here.
+fn old_hooks_adr() -> String {
+    cat_id("NUC", "hooks-run-nuc")
 }
 
-/// Where the tree holds the successor's file, a finding that quotes a citation of the old ADR from
-/// the tree quotes it as the line holds it: `docs/adr-refs` names the old identifier and its
-/// successor, never the successor twice.
-/// Verifies: API-citations-name-homes-in-force
+/// A finding of `hooks/pin` and of `devcontainer/nuc` cites NUC-hooks-and-index-run-nuc, on a tree
+/// without its file as on one with it, and never the old ADR of the hooks.
+/// Verifies: API-citations-name-homes-in-force §1, G-6
+#[test]
+fn a_finding_cites_the_hooks_adr_whether_the_tree_holds_it_or_not() {
+    let release = support::SHIMS_RELEASE;
+    let config =
+        format!("minimum = \"{release}\"\nrules = [\"hooks/pin\", \"devcontainer/nuc\"]\n");
+    let fixture = Fixture::project("cites-hooks-adr", &config, README);
+    fixture.write(".devcontainer/devcontainer.json", "{ \"image\": \"x\" }\n");
+    let cites = |fixture: &Fixture| {
+        let output = fixture.nuc(&["check"]);
+        assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+        let out = stdout(&output);
+        assert!(
+            out.contains(&format!("({HOOKS_ADR} §2) [hooks/pin:absent]")),
+            "{out}"
+        );
+        assert!(
+            out.contains(&format!("({HOOKS_ADR} §4, §7) [devcontainer/nuc:absent]")),
+            "{out}"
+        );
+        assert!(!out.contains(&old_hooks_adr()), "{out}");
+        out
+    };
+    let without = cites(&fixture);
+    fixture.write(
+        &format!("docs/adr/{HOOKS_ADR}.md"),
+        &format!("# {HOOKS_ADR}: the hooks\n"),
+    );
+    assert_eq!(cites(&fixture), without);
+}
+
+/// `nuc explain NUC-hooks-and-index-run-nuc §n` lists the rules that decide clause n, for each
+/// clause from 1 to 7 that a rule decides, and exits 2 on the others; `nuc explain` of the old ADR
+/// of the hooks exits 2, with a clause or without one.
+/// Verifies: API-citations-name-homes-in-force §2
+#[test]
+fn nuc_explain_lists_the_rules_of_each_clause_of_the_hooks_adr() {
+    let fixture = Fixture::new("explain-hooks-adr");
+    let deciding: [(u32, &[&str]); 7] = [
+        (1, &[]),
+        (2, &["hooks/pin"]),
+        (3, &["devcontainer/nuc", "hooks/toml"]),
+        (4, &["devcontainer/lock", "devcontainer/nuc"]),
+        (5, &[]),
+        (6, &["hooks/pin"]),
+        (7, &[]),
+    ];
+    for (clause, rules) in deciding {
+        let output = fixture.nuc(&["explain", HOOKS_ADR, &format!("§{clause}")]);
+        let listed: Vec<String> = stdout(&output)
+            .lines()
+            .filter_map(|line| line.split(' ').next().map(str::to_owned))
+            .collect();
+        let mut listed = listed;
+        listed.sort();
+        assert_eq!(listed, rules, "§{clause}");
+        let want = if rules.is_empty() { 2 } else { 0 };
+        assert_eq!(code(&output), Some(want), "§{clause}: {}", stderr(&output));
+    }
+    let old = old_hooks_adr();
+    for args in [vec![old.as_str()], vec![old.as_str(), "§2"]] {
+        let output = fixture.nuc(&[&["explain"], args.as_slice()].concat());
+        assert_eq!(code(&output), Some(2), "{args:?}: {}", stdout(&output));
+        assert_eq!(stdout(&output), "", "{args:?}");
+    }
+}
+
+/// A finding that quotes the identifier of the old ADR of the hooks from the tree, without a
+/// clause, quotes it as the line holds it: `docs/adr-refs` names the old identifier and its
+/// successor, never the successor twice (a pin).
+/// Verifies: API-citations-name-homes-in-force §1
 #[test]
 fn a_finding_quotes_the_old_citation_the_tree_holds() {
-    let (old, new, _) = nuc::explain::SUCCESSORS[0];
+    let (old, new) = (old_hooks_adr(), HOOKS_ADR);
     let release = support::SHIMS_RELEASE;
     let config = format!(
         "minimum = \"{release}\"\nrules = [\"docs/adr-refs\", \"traceability/citations\"]\n"
@@ -13544,21 +13524,21 @@ fn a_finding_quotes_the_old_citation_the_tree_holds() {
 }
 
 /// The home of NUC-rule-text-is-budgeted, which clause 4 of API-citations-name-homes-in-force
-/// moves whole.
+/// lists as moved whole.
 const BUDGET_HOME: &str = "OPS-template-rule-text-is-budgeted";
 
 /// The text of NUC-rule-text-is-budgeted as v0.16.0 to v0.18.0 carry it, its Decision cut to the
-/// numbered lines this test reads, with `item` in place of clause 1's line.
-fn budgeted_adr(item: &str) -> String {
+/// numbered lines this test reads, with clause 1's line.
+fn budgeted_adr() -> String {
     let id = cat_id("NUC", "rule-text-is-budgeted");
     format!(
-        "# {id}: T\n\n- **Status:** 🟢 accepted\n\n## Context\n\n1. **Ratchet.** not here\n\n\
-         ## Decision\n\nWe will budget.\n\n{item}\n2. **Baseline.** b\n\n## Enforcement\n\nend\n"
+        "# {id}: T\n\n- **Status:** 🟢 accepted\n\n## Decision\n\nWe will budget.\n\n\
+         1. **Ratchet.** r\n2. **Baseline.** b\n\n## Enforcement\n\nend\n"
     )
 }
 
-/// A template tree with the two budget rules on that holds NUC-rule-text-is-budgeted as v0.16.0 to
-/// v0.18.0 did, named v0.19.0, the earliest release nuc decides: its base list, that ADR, and a
+/// A template tree with the two budget rules on that holds NUC-rule-text-is-budgeted with its
+/// clause 1, named v0.19.0, the earliest release nuc decides: its base list, that ADR, and a
 /// budget list whose two lines are too low, so that `budget/size` finds each over its line.
 fn budget_release_tree(name: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\"]\n";
@@ -13572,10 +13552,7 @@ fn budget_release_tree(name: &str) -> Fixture {
             "docs/adr/NUC.blobs",
             &format!("0123456789012345678901234567890123456789 {id}.md\n"),
         )
-        .write(
-            &format!("docs/adr/{id}.md"),
-            &budgeted_adr("1. **Ratchet.** r"),
-        )
+        .write(&format!("docs/adr/{id}.md"), &budgeted_adr())
         .write(
             "docs/budget.txt",
             &format!("1 AGENTS.md\n1 docs/adr/{id}.md\n"),
@@ -13592,12 +13569,12 @@ fn agents_over(cite: &str) -> String {
     )
 }
 
-/// On a tree that holds NUC-rule-text-is-budgeted, each finding of the budget rules is what nuc
-/// 0.16.9 prints, byte for byte, the citation of that ADR kept (a pin); so on a tree without the
-/// base list, the trees of the other contract tests.
-/// Verifies: API-citations-name-homes-in-force §5, API-citations-name-homes-in-force §6
+/// On a tree that holds NUC-rule-text-is-budgeted with its clause 1, each finding of the budget
+/// rules cites its `OPS-` home, and an item path that names the `NUC-` file stays as it is; so on
+/// a twin without the base list and without the ADR.
+/// Verifies: API-citations-name-homes-in-force §6
 #[test]
-fn the_budget_findings_of_a_tree_with_the_budget_adr_are_those_of_0_16_9() {
+fn a_budget_finding_cites_the_home_where_the_tree_holds_the_adr() {
     let id = cat_id("NUC", "rule-text-is-budgeted");
     let fixture = budget_release_tree("budget-with-adr");
     let output = fixture.nuc(&["check"]);
@@ -13607,56 +13584,28 @@ fn the_budget_findings_of_a_tree_with_the_budget_adr_are_those_of_0_16_9() {
         format!(
             "{}\ndocs/adr/{id}.md: budget/size: 10 words over its line of 1 — a rise is the \
              human's to accept: raise the line in docs/budget.txt and name it in the hand-off \
-             ({id}) [budget/size:over]\n",
-            agents_over(&id)
+             ({BUDGET_HOME}) [budget/size:over]\n",
+            agents_over(BUDGET_HOME)
         )
     );
     std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("the list goes");
     let absent = format!(
         "docs/budget.txt: budget/list: not found — it holds one line '<count> <item>' per item of \
-         the rule text ({id}) [budget/list:absent]\n"
+         the rule text ({BUDGET_HOME}) [budget/list:absent]\n"
     );
     assert_eq!(stdout(&fixture.nuc(&["check"])), absent);
-    // Without the base list the citation stays, whatever the tree holds of the ADR.
     std::fs::remove_file(fixture.root().join("docs/adr/NUC.blobs")).expect("the list goes");
+    assert_eq!(stdout(&fixture.nuc(&["check"])), absent);
     std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
     assert_eq!(stdout(&fixture.nuc(&["check"])), absent);
 }
 
-/// On a twin without NUC-rule-text-is-budgeted, each budget finding cites its `OPS-` home, and an
-/// item path that names the `NUC-` file stays as it is.
-/// Verifies: API-citations-name-homes-in-force §6
-#[test]
-fn a_budget_finding_cites_the_home_where_the_tree_lacks_the_adr() {
-    let id = cat_id("NUC", "rule-text-is-budgeted");
-    let fixture = budget_release_tree("budget-without-adr");
-    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(
-        stdout(&output),
-        format!(
-            "docs/budget.txt:2: budget/list: names docs/adr/{id}.md, which is no item of the \
-             rule text — remove the line [budget/list:gone]\n{}\n",
-            agents_over(BUDGET_HOME)
-        )
-    );
-    std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("the list goes");
-    assert_eq!(
-        stdout(&fixture.nuc(&["check"])),
-        format!(
-            "docs/budget.txt: budget/list: not found — it holds one line '<count> <item>' per \
-             item of the rule text ({BUDGET_HOME}) [budget/list:absent]\n"
-        )
-    );
-}
-
-/// `nuc budget --lower` prints its rises in the form `budget/size` gives them, the citation moved
-/// as `nuc check` moves it: on a twin without NUC-rule-text-is-budgeted a rise left cites its
-/// `OPS-` home and the run exits 1, the gone line of the ADR deleted; on the tree that holds the
-/// ADR, every byte of the standard output is what 0.16.10 prints (a pin).
+/// `nuc budget --lower` prints its rises in the form `budget/size` gives them, each citing the
+/// `OPS-` home: on a tree that holds NUC-rule-text-is-budgeted as on a twin without it, where the
+/// gone line of the ADR is deleted; a refusal keeps its key and its words.
 /// Verifies: API-budget-silent-on-derived-trees, API-citations-name-homes-in-force §6
 #[test]
-fn nuc_budget_lower_cites_the_home_in_force() {
+fn nuc_budget_lower_cites_the_home() {
     let id = cat_id("NUC", "rule-text-is-budgeted");
     let fixture = budget_release_tree("budget-lower-with-adr");
     let output = fixture.nuc(&["budget", "--lower"]);
@@ -13666,8 +13615,8 @@ fn nuc_budget_lower_cites_the_home_in_force() {
         format!(
             "{}\ndocs/adr/{id}.md: budget/size: 10 words over its line of 1 — a rise is the \
              human's to accept: raise the line in docs/budget.txt and name it in the hand-off \
-             ({id}) [budget/size:over]\n",
-            agents_over(&id)
+             ({BUDGET_HOME}) [budget/size:over]\n",
+            agents_over(BUDGET_HOME)
         )
     );
     let fixture = budget_release_tree("budget-lower-without-adr");
@@ -13676,7 +13625,6 @@ fn nuc_budget_lower_cites_the_home_in_force() {
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert_eq!(stdout(&output), format!("{}\n", agents_over(BUDGET_HOME)));
     assert_eq!(budget_list(&fixture), "1 AGENTS.md\n");
-    // A refusal keeps its key and its words.
     std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("the setup goes");
     let output = fixture.nuc(&["budget", "--lower"]);
     assert_eq!(code(&output), Some(2), "{}", stderr(&output));
@@ -13691,97 +13639,14 @@ fn nuc_budget_lower_cites_the_home_in_force() {
     );
 }
 
-/// A twin whose NUC-rule-text-is-budgeted holds clause 1 under another title, or the title under
-/// another number, or the title outside its Decision, holds no clause, and the finding cites the
-/// home; one whose file is no UTF-8, or cannot be read, keeps the `NUC-` citation.
-/// Verifies: API-citations-name-homes-in-force §5
+/// `nuc explain OPS-template-rule-text-is-budgeted §1` lists both budget rules with their keys;
+/// `nuc explain` of NUC-rule-text-is-budgeted, which no entry names, exits 2.
+/// Verifies: API-citations-name-homes-in-force §2, API-citations-name-homes-in-force §8
 #[test]
-fn a_budget_finding_cites_the_home_where_the_clause_is_not_held() {
-    let id = cat_id("NUC", "rule-text-is-budgeted");
-    let path = format!("docs/adr/{id}.md");
-    let fixture = budget_release_tree("budget-clause-moved");
-    // The template's tree, the one the budget rules hold (API-budget-silent-on-derived-trees §4);
-    // the finding on AGENTS.md is the one read, whatever the list asks of the ADR.
-    let agents = |output: &std::process::Output| -> Vec<String> {
-        stdout(output)
-            .lines()
-            .filter(|line| line.starts_with("AGENTS.md:"))
-            .map(str::to_owned)
-            .collect()
-    };
-    // The one other line is the ADR's own finding, which cites the same home.
-    let others = |output: &std::process::Output, cite: &str| {
-        let text = stdout(output);
-        let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines.len(), 2, "{}", stdout(output));
-        let adr = lines.iter().find(|line| !line.starts_with("AGENTS.md:"));
-        assert!(
-            adr.is_some_and(|line| line.starts_with(&format!("{path}: budget/size:"))
-                && line.ends_with(&format!("({cite}) [budget/size:over]"))),
-            "{}",
-            stdout(output)
-        );
-    };
-    for (item, cite) in [
-        ("1. **Ratchet.** r", id.as_str()),
-        ("1. **Ratchets.** r", BUDGET_HOME),
-        ("1. **Budget.** r", BUDGET_HOME),
-        ("7. **Ratchet.** r", BUDGET_HOME),
-        ("11. **Ratchet.** r", BUDGET_HOME),
-        (" 1. **Ratchet.** r", BUDGET_HOME),
-        ("1. Ratchet. r", BUDGET_HOME),
-    ] {
-        fixture.write(&path, &budgeted_adr(item));
-        let output = fixture.nuc(&["check"]);
-        assert_eq!(agents(&output), [agents_over(cite)], "{item}");
-        others(&output, cite);
-    }
-    // A file without a Decision heading holds no clause.
-    fixture.write(
-        &path,
-        &budgeted_adr("1. **Ratchet.** r").replace("## Decision", "## Choice"),
-    );
-    assert_eq!(agents(&fixture.nuc(&["check"])), [agents_over(BUDGET_HOME)]);
-    // A file that is no UTF-8 counts as holding it.
-    let mut bytes = budgeted_adr("1. **Budget.** r").into_bytes();
-    bytes.extend(b"\xff\n");
-    std::fs::write(fixture.root().join(&path), bytes).expect("written");
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(agents(&output), [agents_over(&id)], "{}", stderr(&output));
-}
-
-/// A file of NUC-rule-text-is-budgeted that cannot be read, here a directory in its place, counts
-/// as holding the clause, so the finding keeps its citation.
-/// Verifies: API-citations-name-homes-in-force §5
-#[test]
-fn an_unreadable_budget_adr_keeps_the_nuc_citation() {
-    let id = cat_id("NUC", "rule-text-is-budgeted");
-    let fixture = budget_release_tree("budget-adr-unreadable");
-    // The template's tree, where a directory in the ADR's place is no item of the rule text.
-    std::fs::write(fixture.root().join("docs/budget.txt"), "1 AGENTS.md\n").expect("written");
-    let path = fixture.root().join(format!("docs/adr/{id}.md"));
-    std::fs::remove_file(&path).expect("the ADR goes");
-    std::fs::create_dir(&path).expect("a directory in its place");
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(
-        stdout(&output),
-        format!("{}\n", agents_over(&id)),
-        "{}",
-        stderr(&output)
-    );
-}
-
-/// `nuc explain` with NUC-rule-text-is-budgeted §1, and with its home's clause 1, lists both budget
-/// rules with their keys, the same lines.
-/// Verifies: API-citations-name-homes-in-force §8
-#[test]
-fn nuc_explain_lists_the_budget_rules_under_either_home() {
-    let fixture = Fixture::new("explain-budget-homes");
-    let id = cat_id("NUC", "rule-text-is-budgeted");
-    let nuc = fixture.nuc(&["explain", &id, "§1"]);
+fn nuc_explain_lists_the_budget_rules_under_their_home() {
+    let fixture = Fixture::new("explain-budget-home");
     let home = fixture.nuc(&["explain", BUDGET_HOME, "§1"]);
     assert_eq!(code(&home), Some(0), "{}", stderr(&home));
-    assert_eq!(stdout(&home), stdout(&nuc));
     for rule in ["budget/list", "budget/size"] {
         let line = stdout(&home)
             .lines()
@@ -13794,19 +13659,19 @@ fn nuc_explain_lists_the_budget_rules_under_either_home() {
             stdout(&home)
         );
     }
+    let id = cat_id("NUC", "rule-text-is-budgeted");
+    assert_eq!(code(&fixture.nuc(&["explain", &id, "§1"])), Some(2));
+    assert_eq!(code(&fixture.nuc(&["explain", &id])), Some(2));
 }
 
 /// `nuc explain` lists `docs/template-release` with its keys under the home of clause 8 of the
-/// release ADR, as under that clause.
-/// Verifies: API-citations-name-homes-in-force §8
+/// release ADR, and exits 2 on that clause, which no entry names.
+/// Verifies: API-citations-name-homes-in-force §2, API-citations-name-homes-in-force §8
 #[test]
-fn nuc_explain_lists_the_release_rule_under_either_home() {
-    let fixture = Fixture::new("explain-release-homes");
-    let id = cat_id("NUC", "releases-are-semver-tags");
-    let nuc = fixture.nuc(&["explain", &id, "§8"]);
+fn nuc_explain_lists_the_release_rule_under_its_home() {
+    let fixture = Fixture::new("explain-release-home");
     let home = fixture.nuc(&["explain", RELEASES_HOME, "§4"]);
     assert_eq!(code(&home), Some(0), "{}", stderr(&home));
-    assert_eq!(stdout(&home), stdout(&nuc));
     let rule = "docs/template-release";
     assert!(
         stdout(&home)
@@ -13815,6 +13680,8 @@ fn nuc_explain_lists_the_release_rule_under_either_home() {
         "{}",
         stdout(&home)
     );
+    let id = cat_id("NUC", "releases-are-semver-tags");
+    assert_eq!(code(&fixture.nuc(&["explain", &id, "§8"])), Some(2));
 }
 
 /// The headline `review-binding` prints, as nuc 0.16.9 does, over one commit that mixes ADR text
@@ -13877,43 +13744,47 @@ fn nuc_explain_lists_review_binding_under_the_home_of_the_moved_bullet() {
     );
 }
 
-/// Each decider of a moved bullet of a clause that stays, by its ID, with the `NUC-` clause and
-/// the bullet's `OPS-` home (API-citations-name-homes-in-force §9).
-const MOVED_BULLETS: &[(&str, &str, &str)] = &[(
-    "review-binding",
-    "NUC-decisions-are-proposed-then-accepted §4",
-    "OPS-template-corrects-in-place §1",
-)];
-
-/// Each rule and each sensor whose `decides` names a moved clause of `nuc::explain::MOVED` names
-/// its `OPS-` home too, and each that names the home names the `NUC-` clause; each decider of a
-/// moved bullet names both.
-/// Verifies: API-citations-name-homes-in-force §8, API-citations-name-homes-in-force §11
-/// Verifies: API-citations-name-homes-in-force §9
+/// No `decides` names a moved `NUC-` clause: NUC-rule-text-is-budgeted, with a clause or without,
+/// nor NUC-releases-are-semver-tags §8. Each rule of a moved clause names its `OPS-` home, and the
+/// decider of the moved bullet names the `NUC-` clause and the bullet's home.
+/// Verifies: API-citations-name-homes-in-force §8, API-citations-name-homes-in-force §9
+/// Verifies: API-citations-name-homes-in-force §11
 #[test]
-fn a_rule_that_decides_a_moved_clause_names_both_homes() {
+fn no_decides_names_a_moved_clause() {
+    let budget = cat_id("NUC", "rule-text-is-budgeted");
+    let releases = format!("{} §8", cat_id("NUC", "releases-are-semver-tags"));
+    let all = nuc::explain::all();
     let mut wrong = Vec::new();
-    for row in nuc::explain::MOVED {
-        let old = format!("{} §{}", row.adr, row.clause);
-        let home = format!("{} §{}", row.home, row.home_clause);
-        let mut held = false;
-        for decider in nuc::explain::all() {
-            let names = |entry: &str| decider.decides.contains(&entry);
-            if names(&old) != names(&home) {
-                wrong.push(format!("{}: names one of {old} and {home}", decider.id));
+    for decider in &all {
+        for entry in decider.decides {
+            if entry.split(" §").next() == Some(budget.as_str()) || *entry == releases {
+                wrong.push(format!("{}: names {entry}", decider.id));
             }
-            held |= names(&old);
-        }
-        if !held {
-            wrong.push(format!("{old}: no rule decides it"));
         }
     }
-    // A moved bullet of a clause that stays has no row; its deciders, by name, name both homes.
-    for (id, old, home) in MOVED_BULLETS {
-        match nuc::explain::all().into_iter().find(|d| d.id == *id) {
+    let homes: [(&str, &[&str]); 4] = [
+        ("budget/list", &["OPS-template-rule-text-is-budgeted §1"]),
+        ("budget/size", &["OPS-template-rule-text-is-budgeted §1"]),
+        (
+            "docs/template-release",
+            &[
+                "NUC-releases-are-semver-tags §4",
+                "OPS-template-cuts-its-releases §4",
+            ],
+        ),
+        (
+            "review-binding",
+            &[
+                "NUC-decisions-are-proposed-then-accepted §4",
+                "OPS-template-corrects-in-place §1",
+            ],
+        ),
+    ];
+    for (id, entries) in homes {
+        match all.iter().find(|d| d.id == id) {
             None => wrong.push(format!("{id}: no rule or sensor")),
             Some(decider) => {
-                for entry in [old, home] {
+                for entry in entries {
                     if !decider.decides.contains(entry) {
                         wrong.push(format!("{id}: lacks {entry}"));
                     }
@@ -13924,14 +13795,13 @@ fn a_rule_that_decides_a_moved_clause_names_both_homes() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// The home of NUC-releases-are-semver-tags §8, which clause 4 of
-/// API-citations-name-homes-in-force names.
+/// The home of NUC-releases-are-semver-tags §8, which OPS-nuc-tools-governs-the-template §1 names.
 const RELEASES_HOME: &str = "OPS-template-cuts-its-releases";
 
 /// A template tree of release v0.19.0 on main, whose change moves the release line to v0.20.0
 /// while a `NUC-` ADR is proposed: its base list, and its NUC-releases-are-semver-tags with
-/// `item` in place of clause 8's line.
-fn release_moved_tree(name: &str, item: &str) -> Fixture {
+/// clause 8 as v0.18.0 held it.
+fn release_moved_tree(name: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
     let readme = |release: &str| format!("# Fixture\n\n- **Template release:** {release}\n");
     let fixture = Fixture::project(name, config, &readme("v0.19.0"));
@@ -13946,9 +13816,8 @@ fn release_moved_tree(name: &str, item: &str) -> Fixture {
         .write(
             &format!("docs/adr/{id}.md"),
             &format!(
-                "# {id}: T\n\n- **Status:** 🟢 accepted\n\n## Context\n\n8. **Accepted only.** \
-                 not here\n\n## Decision\n\nWe will tag.\n\n7. **Re-cut.** r\n{item}\n\n\
-                 ## Enforcement\n\nend\n"
+                "# {id}: T\n\n- **Status:** 🟢 accepted\n\n## Decision\n\nWe will tag.\n\n\
+                 7. **Re-cut.** r\n8. **Accepted only.** a\n\n## Enforcement\n\nend\n"
             ),
         )
         .write(
@@ -13970,39 +13839,90 @@ fn proposed_on_a_moved_line(cite: &str) -> String {
     )
 }
 
-/// On a tree whose NUC-releases-are-semver-tags holds clause 8 under its title, as v0.18.0 did,
-/// with a proposed `NUC-` ADR and a moved release line, the finding is what nuc 0.16.9 prints, byte
-/// for byte (a pin); so on a tree without the base list.
+/// On a tree whose NUC-releases-are-semver-tags holds clause 8 too, as v0.18.0 did, with a
+/// proposed `NUC-` ADR and a moved release line, the finding cites OPS-template-cuts-its-releases
+/// §4; so on a twin without the base list and without the ADR.
 /// Verifies: API-citations-name-homes-in-force §5
 #[test]
-fn the_release_line_finding_of_a_tree_with_clause_8_is_that_of_0_16_9() {
-    let id = cat_id("NUC", "releases-are-semver-tags");
-    let fixture = release_moved_tree("release-with-clause-8", "8. **Accepted only.** a");
-    let output = fixture.nuc(&["check"]);
-    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
-    let kept = proposed_on_a_moved_line(&format!("{id} §8"));
-    assert_eq!(stdout(&output), kept);
-    std::fs::remove_file(fixture.root().join("docs/adr/NUC.blobs")).expect("the list goes");
-    std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
-    assert_eq!(stdout(&fixture.nuc(&["check"])), kept);
-}
-
-/// On a twin without clause 8 under its title, or without the file, the finding cites the
-/// `OPS-` home's clause 4.
-/// Verifies: API-citations-name-homes-in-force §5
-#[test]
-fn the_release_line_finding_cites_the_home_where_the_tree_lacks_clause_8() {
+fn the_release_line_finding_cites_the_home_where_the_tree_holds_clause_8() {
     let id = cat_id("NUC", "releases-are-semver-tags");
     let home = proposed_on_a_moved_line(&format!("{RELEASES_HOME} §4"));
-    for item in ["8. **Accepted.** a", "9. **Accepted only.** a", ""] {
-        let fixture = release_moved_tree("release-clause-8-moved", item);
-        let output = fixture.nuc(&["check"]);
-        assert_eq!(code(&output), Some(1), "{}", stderr(&output));
-        assert_eq!(stdout(&output), home, "{item}");
-    }
-    let fixture = release_moved_tree("release-without-adr", "8. **Accepted only.** a");
+    let fixture = release_moved_tree("release-with-clause-8");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(stdout(&output), home);
+    std::fs::remove_file(fixture.root().join("docs/adr/NUC.blobs")).expect("the list goes");
     std::fs::remove_file(fixture.root().join(format!("docs/adr/{id}.md"))).expect("the ADR goes");
     assert_eq!(stdout(&fixture.nuc(&["check"])), home);
+}
+
+/// On the copy of template release v0.19.0, each finding of the budget rules and of
+/// `docs/template-release` is what nuc 0.16.15 prints, byte for byte (a pin): a rise, a line of no
+/// item, an item without a line, a missing list, and a proposed `NUC-` ADR under a moved release
+/// line.
+/// Verifies: API-citations-name-homes-in-force §5, API-citations-name-homes-in-force §6
+/// Verifies: API-citations-name-homes-in-force §12
+#[test]
+fn the_findings_on_the_copy_of_v0_19_0_are_those_of_0_16_15() {
+    let fixture = support::template::v0_19_0("cites-v0-19-0");
+    fixture.write(
+        "nuc.toml",
+        "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\", \
+         \"docs/template-release\"]\n",
+    );
+    let list = std::fs::read_to_string(fixture.root().join("docs/budget.txt")).expect("list");
+    let agents = list
+        .lines()
+        .find(|line| line.ends_with(" AGENTS.md"))
+        .expect("a line of AGENTS.md");
+    let count: u32 = agents
+        .split(' ')
+        .next()
+        .and_then(|n| n.parse().ok())
+        .expect("a count");
+    let edited = list.replace(agents, &format!("{} AGENTS.md", count - 1)) + "3 docs/gone.md\n";
+    fixture.write("docs/budget.txt", &edited);
+    let readme = std::fs::read_to_string(fixture.root().join("README.md")).expect("README");
+    let line = "- **Template release:** v0.19.0";
+    fixture.write(
+        "README.md",
+        &readme.replace(line, "- **Template release:** v0.20.0"),
+    );
+    let proposed = cat_id("NUC", "a-rule");
+    fixture.write(
+        &format!("docs/adr/{proposed}.md"),
+        &format!("# {proposed}: X\n\n- **Status:** 🟡 proposed\n"),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    let n = list.lines().count() + 1;
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "docs/adr/{proposed}.md: docs/template-release: proposed, and the change moves the \
+             Template release line from v0.19.0 to v0.20.0 — a release carries only accepted \
+             NUC- ADRs ({RELEASES_HOME} §4) [docs/template-release:proposed]\n\
+             docs/budget.txt:{n}: budget/list: names docs/gone.md, which is no item of the rule \
+             text — remove the line [budget/list:gone]\n\
+             docs/adr/{proposed}.md: budget/list: no line in docs/budget.txt — add '0 \
+             docs/adr/{proposed}.md', and name it in the hand-off [budget/list:missing]\n\
+             AGENTS.md: budget/size: {count} words over its line of {} — a rise is the human's to \
+             accept: raise the line in docs/budget.txt and name it in the hand-off \
+             ({BUDGET_HOME}) [budget/size:over]\n",
+            count - 1
+        )
+    );
+    std::fs::remove_file(fixture.root().join("docs/budget.txt")).expect("the list goes");
+    assert_eq!(
+        stdout(&fixture.nuc(&["check"])),
+        format!(
+            "docs/adr/{proposed}.md: docs/template-release: proposed, and the change moves the \
+             Template release line from v0.19.0 to v0.20.0 — a release carries only accepted \
+             NUC- ADRs ({RELEASES_HOME} §4) [docs/template-release:proposed]\n\
+             docs/budget.txt: budget/list: not found — it holds one line '<count> <item>' per \
+             item of the rule text ({BUDGET_HOME}) [budget/list:absent]\n"
+        )
+    );
 }
 
 /// The pairs of a `NUC-` ADR and a rule whose `decides` need not name it, each with its reason.
@@ -14124,7 +14044,7 @@ fn undecided_namings(adrs: &[(String, String)]) -> (Vec<String>, usize) {
             let names = decider
                 .decides
                 .iter()
-                .any(|entry| entry.split(" §").next().map(successor_of) == Some(id));
+                .any(|entry| entry.split(" §").next() == Some(id));
             if !names {
                 missing.push(format!("{rule}: named by {id}, which its decides lacks"));
             }
@@ -15069,13 +14989,4 @@ mod handoff_measures {
         );
         assert_eq!(diverged.checkout.git(&["rev-parse", "HEAD"]).stdout, head);
     }
-}
-
-/// The successor `nuc` lists for `id` in `nuc::explain::SUCCESSORS`, or `id` itself: the record
-/// of this repository holds the successor, and `nuc`'s own entries keep the old ADR.
-fn successor_of(id: &str) -> &str {
-    nuc::explain::SUCCESSORS
-        .iter()
-        .find(|(old, _, _)| *old == id)
-        .map_or(id, |(_, new, _)| *new)
 }
