@@ -1676,6 +1676,7 @@ fn the_template_releases_hold_every_release_the_crate_names() {
         Version(0, 17, 0),
         Version(0, 18, 0),
         Version(0, 19, 0),
+        Version(0, 20, 0),
     ] {
         assert!(
             template.contains(&known),

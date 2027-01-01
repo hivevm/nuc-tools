@@ -4911,6 +4911,40 @@ fn a_tree_of_v0_19_0_is_checked_as_named_v0_18_0() {
     assert_eq!(nineteen, named("v0.18.0"));
 }
 
+/// A tree whose README names template release v0.20.0, the copy of v0.19.0 renamed, is checked as
+/// it is checked named v0.19.0: the cut of v0.20.0, the template's `main` at 03c0719d, changes no
+/// check, so the list of v0.17.0 checks it, and every finding stays (API-floor-at-v0-16-0 §3,
+/// API-gate-runs-lists-per-release §8). The same holds once the setup file is deleted, where the
+/// `template-identity` rules name each placeholder left.
+/// Verifies: API-floor-at-v0-16-0, API-gate-runs-lists-per-release
+#[test]
+fn a_tree_named_v0_20_0_is_checked_as_named_v0_19_0() {
+    let fixture = support::template::v0_19_0("check-v0-20-0");
+    let line = "- **Template release:** v0.19.0";
+    let readme = std::fs::read_to_string(fixture.root().join("README.md")).expect("README");
+    assert!(readme.contains(line), "the copy names v0.19.0");
+    let named = |release: &str| {
+        fixture.write(
+            "README.md",
+            &readme.replace(line, &format!("- **Template release:** {release}")),
+        );
+        let output = fixture.nuc(&["check"]);
+        (code(&output), stdout(&output), stderr(&output))
+    };
+    let twenty = named("v0.20.0");
+    // Where the platform makes no links, `docs/skill-pointers:copy` names each link of the copy
+    // written as a file; the comparison holds there too.
+    #[cfg(unix)]
+    assert_eq!(twenty.0, Some(0), "{}{}", twenty.1, twenty.2);
+    assert_eq!(twenty, named("v0.19.0"));
+    std::fs::remove_file(fixture.root().join("TEMPLATE-SETUP.md")).expect("removed");
+    fixture.git(&["add", "-A"]);
+    let twenty = named("v0.20.0");
+    assert_eq!(twenty.0, Some(1), "{}", twenty.2);
+    assert!(twenty.1.contains("/template-identity:"), "{}", twenty.1);
+    assert_eq!(twenty, named("v0.19.0"));
+}
+
 /// A tree for `docs/adr-supersessions` alone: a `NUC-` ADR whose Decision holds clause 1, an old
 /// `SEC-` ADR with the status and the header field given, and, where the status names it, its
 /// accepted successor. The identifiers are assembled, so that the gate's checks read no reference

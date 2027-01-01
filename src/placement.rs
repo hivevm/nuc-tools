@@ -31,15 +31,16 @@ pub enum Placed {
 }
 
 /// The template releases `nuc` knows, the earliest first: the floor, v0.16.0, v0.17.0, v0.18.0,
-/// and v0.19.0 (API-floor-at-v0-16-0 §1, §3). v0.16.0 and v0.17.0 are each checked by a list of
-/// their own, v0.18.0 and v0.19.0 by that of v0.17.0, since neither changes a check
-/// (API-gate-runs-lists-per-release §8). Every other list of releases, in the source and in the
-/// data of the tests, is derived from it or held to it by a test.
+/// v0.19.0, and v0.20.0 (API-floor-at-v0-16-0 §1, §3). v0.16.0 and v0.17.0 are each checked by a
+/// list of their own, v0.18.0, v0.19.0, and v0.20.0 by that of v0.17.0, since none of them changes
+/// a check (API-gate-runs-lists-per-release §8). Every other list of releases, in the source and
+/// in the data of the tests, is derived from it or held to it by a test.
 pub const KNOWN: &[Version] = &[
     Version(0, 16, 0),
     Version(0, 17, 0),
     Version(0, 18, 0),
     Version(0, 19, 0),
+    Version(0, 20, 0),
 ];
 
 /// The release of `nuc` that takes a tree before the floor up to it, which each refusal of the
