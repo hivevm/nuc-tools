@@ -51,6 +51,7 @@ pub mod shell_sed_in_place;
 pub mod traceability_citations;
 pub mod traceability_coverage;
 pub mod traceability_criteria;
+pub mod traceability_named_tests;
 pub mod traceability_sensor_tests;
 
 /// What the shell reads from the repository for the rules, before any of them runs.
@@ -343,6 +344,7 @@ pub const ALL: &[Rule] = &[
     traceability_citations::RULE,
     traceability_coverage::RULE,
     traceability_sensor_tests::RULE,
+    traceability_named_tests::RULE,
     budget_list::RULE,
     budget_size::RULE,
     boundary_core::RULE,
@@ -357,8 +359,9 @@ pub const ALL: &[Rule] = &[
 /// does not hold: the four rules of the width (API-comment-width-rules-per-kind), the
 /// rule of the fourth list (SEC-checks-and-gh-spawned-directly §8), the rule of the clauses a
 /// citation names (API-clause-citations-name-held-clauses), the rule of the paths of *Applies to*
-/// (API-applies-paths-stand-in-backticks), and the rule of the cited commits
-/// (API-cited-commits-reachable).
+/// (API-applies-paths-stand-in-backticks), the rule of the cited commits
+/// (API-cited-commits-reachable), and the rule of the named tests
+/// (API-named-tests-exist-and-cite).
 pub const OWN: &[&str] = &[
     comments_width::RULE_ID,
     comments_width::PYTHON_ID,
@@ -368,6 +371,7 @@ pub const OWN: &[&str] = &[
     docs_adr_clauses::RULE_ID,
     docs_adr_applies_paths::RULE_ID,
     docs_cited_commits::RULE_ID,
+    traceability_named_tests::RULE_ID,
 ];
 
 /// The rule with the ID, if this `nuc` knows it.

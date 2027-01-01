@@ -161,7 +161,7 @@ pub fn citations(markers: &BTreeMap<String, Vec<u8>>) -> Vec<Citation> {
 /// `Verifies:[[:space:]]*(ID)([[:space:],]+(ID))*`, leftmost and longest, the search going on
 /// after it, and `grep -oE ID` takes the identifiers out of it. A separator may also be
 /// `[[:space:]]+and[[:space:]]+`, as the bash's `IDS_RE` has it.
-fn cited(line: &[u8]) -> Vec<&[u8]> {
+pub fn cited(line: &[u8]) -> Vec<&[u8]> {
     marked(line).into_iter().flatten().collect()
 }
 

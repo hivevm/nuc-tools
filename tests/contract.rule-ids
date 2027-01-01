@@ -60,6 +60,7 @@ shell/sed-in-place
 traceability/citations
 traceability/coverage
 traceability/criteria
+traceability/named-tests
 traceability/sensor-tests
 workflows/width
 

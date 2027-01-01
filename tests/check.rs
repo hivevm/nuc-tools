@@ -2319,6 +2319,248 @@ fn cited_commits_reports_nothing_where_nuc_toml_does_not_name_it() {
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
 }
 
+/// The configuration that turns `traceability/named-tests` on.
+const NAMED_TESTS_ON: &str = "minimum = \"0.0.0\"\nrules = [\"traceability/named-tests\"]\n";
+
+/// The text of a case of the two tables of named tests with each identifier spelt whole: a colon
+/// after two to five capital letters, not preceded by a letter, a digit, or `_`, and before a
+/// letter or a digit, reads as a hyphen; `%mark` reads as the marker word and its colon.
+fn spelt(text: &str) -> String {
+    let text = text.replace("%mark", &format!("{}:", "Verifies"));
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    for (i, c) in text.char_indices() {
+        let capitals = bytes[..i]
+            .iter()
+            .rev()
+            .take_while(|b| b.is_ascii_uppercase())
+            .count();
+        let before = i
+            .checked_sub(capitals + 1)
+            .map(|at| bytes[at])
+            .filter(|b| b.is_ascii_alphanumeric() || *b == b'_');
+        let after = bytes.get(i + 1).filter(|b| b.is_ascii_alphanumeric());
+        if c == ':' && (2..=5).contains(&capitals) && before.is_none() && after.is_some() {
+            out.push('-');
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The status line of a step `adr` of the tables of named tests.
+fn named_tests_status(status: &str) -> String {
+    match status {
+        "accepted" => "🟢 accepted".to_owned(),
+        "proposed" => "🟡 proposed".to_owned(),
+        "rejected" => "🔴 rejected".to_owned(),
+        _ => match status.strip_prefix("superseded:") {
+            Some(by) => format!("⚫ superseded by {by}"),
+            None => panic!("no status '{status}'"),
+        },
+    }
+}
+
+/// Whether the line of the output holds each subject, in order, none beside an ASCII letter, a
+/// digit, a hyphen, or an underscore; a subject `<file>:<line>` may be the place the line opens
+/// with, wherever it stands among them.
+fn holds_subjects(line: &str, subjects: &[&str]) -> bool {
+    let mut rest = line;
+    for subject in subjects {
+        if line.starts_with(&format!("{subject}: ")) {
+            continue;
+        }
+        let word =
+            |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || "-_".contains(c));
+        let Some(at) = rest.match_indices(subject).map(|(at, _)| at).find(|&at| {
+            !word(rest[..at].chars().next_back())
+                && !word(rest[at + subject.len()..].chars().next())
+        }) else {
+            return false;
+        };
+        rest = &rest[at + subject.len()..];
+    }
+    true
+}
+
+/// Each case of a table of named tests that `nuc check` does not hold, on a fixture of its tree
+/// whose `nuc.toml` names the rule; a case is decided by the lines that end in one of `keys`, and
+/// an `adr` step names tests by the words it lists where `listed` says so, else by its lines.
+fn named_tests_disagreements(table: &str, keys: &[&str], listed: bool) -> Vec<String> {
+    let mut found = Vec::new();
+    for case in table
+        .lines()
+        .filter(|l| l.starts_with("pass") || l.starts_with("fail"))
+    {
+        let case = spelt(case);
+        let fields: Vec<&str> = case.splitn(4, " | ").collect();
+        let [outcome, holds, name, tree] = fields[..] else {
+            panic!("a case of four fields: {case}");
+        };
+        let fixture = Fixture::project("named-tests-case", NAMED_TESTS_ON, README);
+        for step in tree.split(" ;; ") {
+            let (kind, rest) = step.split_once(' ').expect("a step and its text");
+            match kind {
+                "adr" => {
+                    let mut words = rest.splitn(3, ' ');
+                    let (id, status) = (
+                        words.next().expect("an id"),
+                        words.next().expect("a status"),
+                    );
+                    let text = words.next().unwrap_or("");
+                    let enforcement = if listed {
+                        text.split_whitespace()
+                            .map(|t| format!("- `{t}`\n"))
+                            .collect()
+                    } else {
+                        format!("{}\n", text.replace(" ⏎ ", "\n"))
+                    };
+                    fixture.write(
+                        &format!("docs/adr/{id}.md"),
+                        &format!(
+                            "# {id}: decision\n\n- **Status:** {}\n\n## Decision\n\nWe will.\n\n\
+                             ## Enforcement\n\n{enforcement}",
+                            named_tests_status(status)
+                        ),
+                    );
+                }
+                "text" => {
+                    let (file, lines) = rest.split_once(' ').unwrap_or((rest, ""));
+                    fixture.write(file, &format!("{}\n", lines.replace(" ⏎ ", "\n")));
+                }
+                _ => panic!("no step '{kind}'"),
+            }
+        }
+        fixture.git(&["add", "-A"]);
+        let output = fixture.nuc(&["check"]);
+        let out = stdout(&output);
+        let lines: Vec<&str> = out
+            .lines()
+            .filter(|l| keys.iter().any(|k| l.ends_with(&format!("[{k}]"))))
+            .collect();
+        let decided = code(&output) == Some(if out.is_empty() { 0 } else { 1 });
+        let holds = match (outcome, holds) {
+            ("pass", "-") => lines.is_empty(),
+            ("fail", holds) => {
+                let mut subjects: Vec<&str> = holds.split(" @ ").collect();
+                let key = subjects
+                    .remove(0)
+                    .replace("named-test-markers:", "named-tests:");
+                matches!(lines[..], [line] if line.ends_with(&format!("[{key}]"))
+                    && holds_subjects(line, &subjects))
+            }
+            _ => panic!("no outcome '{outcome}' with '{holds}'"),
+        };
+        if !decided || !holds {
+            found.push(format!("{name}: {out}{}", stderr(&output)));
+        }
+    }
+    found
+}
+
+/// `traceability/named-tests` holds every case of the table of mbrigl/opamp-fleet's
+/// `check-named-tests.sh`: a named test and a named field that a file defines pass; one only a
+/// comment, a Markdown file, or an ignored file defines fails `undefined` at the ADR's line; one
+/// the text places in a file, by ` in `, a run joined by `and`, `(`, or a path and a colon, fails
+/// `elsewhere` where that file does not define it; a shorter name, and the names of a proposed,
+/// superseded, or rejected ADR, are not read.
+/// Verifies: API-named-tests-exist-and-cite
+#[test]
+fn named_tests_holds_each_case_of_the_table_of_named_tests() {
+    let found = named_tests_disagreements(
+        include_str!("check.named-tests"),
+        &[
+            "traceability/named-tests:undefined",
+            "traceability/named-tests:elsewhere",
+        ],
+        false,
+    );
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// `traceability/named-tests` holds every case of the table of mbrigl/opamp-fleet's
+/// `check-named-test-markers.sh`: a Rust test a named name defines carries the ADR's marker in the
+/// comments and attributes directly above it, or fails `unmarked` at its line; a function that is
+/// no test is not held, and a helper a macro of its file turns into tests is.
+/// Verifies: API-named-tests-exist-and-cite
+#[test]
+fn named_tests_holds_each_case_of_the_table_of_markers() {
+    let found = named_tests_disagreements(
+        include_str!("check.named-test-markers"),
+        &["traceability/named-tests:unmarked"],
+        true,
+    );
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// A tree whose accepted ADR names a test no file defines, one in a file that does not define
+/// it, and a Rust test without the ADR's marker.
+fn named_tests_fixture(name: &str, config: &str) -> (Fixture, String) {
+    let adr = cat_id("SEC", "a-rule");
+    let fixture = Fixture::project(name, config, README);
+    fixture
+        .write(
+            &format!("docs/adr/{adr}.md"),
+            &format!(
+                "# {adr}: decision\n\n- **Status:** 🟢 accepted\n\n## Decision\n\nWe will.\n\n\
+                 ## Enforcement\n\n`one_two_three_four` decides it.\n\
+                 `five_six_seven_eight` in `tests/c.rs` decides it.\n\
+                 `nine_ten_eleven_twelve` decides it.\n"
+            ),
+        )
+        .write(
+            "src/lib.rs",
+            "fn five_six_seven_eight() {}\n#[test]\nfn nine_ten_eleven_twelve() {}\n",
+        )
+        .write("tests/c.rs", "fn other() {}\n");
+    (fixture, adr)
+}
+
+/// `traceability/named-tests`, where `nuc.toml` names it, fails a named test no file defines and
+/// one the text places in a file that does not define it at the ADR's line, and a named Rust test
+/// without the ADR's marker at the test's line, each message naming what it found.
+/// Verifies: API-named-tests-exist-and-cite
+#[test]
+fn named_tests_fails_a_test_undefined_elsewhere_or_unmarked() {
+    let (fixture, adr) = named_tests_fixture("named-tests", NAMED_TESTS_ON);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "docs/adr/{adr}.md:11: traceability/named-tests: its Enforcement names \
+             'one_two_three_four', which no file defines — name the test that holds the decision \
+             [traceability/named-tests:undefined]\n\
+             docs/adr/{adr}.md:12: traceability/named-tests: its Enforcement names \
+             'five_six_seven_eight' in 'tests/c.rs', which does not define it; src/lib.rs does — \
+             name the file that does [traceability/named-tests:elsewhere]\n\
+             src/lib.rs:3: traceability/named-tests: {adr} names 'nine_ten_eleven_twelve' in its \
+             Enforcement, and this test carries no marker that cites it — add one to the comments \
+             above the test [traceability/named-tests:unmarked]\n"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+}
+
+/// `traceability/named-tests` ships off: on the same tree, a `nuc.toml` that does not name it
+/// gives no finding of it, and `nuc explain` prints its text, which says so and names its ADR.
+/// Verifies: API-named-tests-exist-and-cite
+#[test]
+fn named_tests_reports_nothing_where_nuc_toml_does_not_name_it() {
+    let (fixture, _) = named_tests_fixture("named-tests-off", CONFIG);
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(stdout(&output), "");
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let output = fixture.nuc(&["explain", "traceability/named-tests"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let text = stdout(&output);
+    assert!(text.starts_with("traceability/named-tests: "), "{text}");
+    assert!(text.contains("API-named-tests-exist-and-cite"), "{text}");
+    assert!(text.contains("ships off"), "{text}");
+}
+
 /// `docs/adr-refs` passes a mention of a `NUC-` ADR moved whole, with or without a clause, in a
 /// Markdown file and in a source file, where the tree holds the file of its own `OPS-` home; a twin
 /// without that file fails each mention `unmatched` as before, also where the tree holds the home

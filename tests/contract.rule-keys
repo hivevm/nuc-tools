@@ -367,6 +367,9 @@ traceability/criteria:absent
 traceability/criteria:section
 traceability/criteria:twice
 traceability/criteria:unnamed
+traceability/named-tests:elsewhere
+traceability/named-tests:undefined
+traceability/named-tests:unmarked
 traceability/sensor-tests:absent
 traceability/sensor-tests:adr
 traceability/sensor-tests:uncited

@@ -92,7 +92,9 @@ golden path and the test pattern an agent copies from are named here.
   `wc -w` and the budget check count, are in `src/bash.rs`, and the structural test holds that the
   names it lists stand nowhere else. The rules of the area `traceability` share one reading of the
   criteria of the specification and of the identifiers the `Verifies:` markers cite in
-  `src/traceability.rs`, beside `src/adr.rs`, so that no rule module calls another. The shell
+  `src/traceability.rs`, beside `src/adr.rs`, so that no rule module calls another;
+  `traceability/named-tests`, off until `nuc.toml` names it, reads the markers of a named test
+  there too ([API-named-tests-exist-and-cite](adr/API-named-tests-exist-and-cite.md)). The shell
   matches path patterns as bash's pathname expansion does through `src/glob.rs`. Every rule checks
   each release from v0.16.0, the earliest `nuc` decides, alike
   (API-floor-at-v0-16-0); `github/check-lists` alone reads the release, for the list `nuc`
