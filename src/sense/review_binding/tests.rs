@@ -498,8 +498,8 @@ fn a_hand_off_commit_without_a_parent_changes_files() {
 
 /// From v0.16.0 on, the template's correction changes its lines of the budget at
 /// `docs/budget.txt`, in a commit held to the list `nuc` carries, and mixes nothing: its README
-/// names `unreleased` or v0.16.0, and it has no runner. With the runner, or on v0.15.2, that path
-/// is one beside the record, as before.
+/// names `unreleased` or v0.19.0, and it has no runner. With the runner, or on v0.18.0 or v0.15.2,
+/// that path is one beside the record, as before.
 /// Verifies: API-check-lists-hold-all-gates
 #[test]
 fn a_correction_with_its_lines_of_the_moved_budget_is_not_listed() {
@@ -534,12 +534,14 @@ fn a_correction_with_its_lines_of_the_moved_budget_is_not_listed() {
         );
     };
     assert!(listed(&mut fake), "without a README");
-    for release in ["unreleased", "v0.16.0"] {
+    for release in ["unreleased", "v0.19.0"] {
         readme(&mut fake, release);
         assert!(!listed(&mut fake), "{release}");
     }
-    readme(&mut fake, "v0.15.2");
-    assert!(listed(&mut fake), "v0.15.2");
+    for release in ["v0.18.0", "v0.15.2"] {
+        readme(&mut fake, release);
+        assert!(listed(&mut fake), "{release}");
+    }
     readme(&mut fake, "unreleased");
     fake.objects.insert(format!("{MID}:scripts/check-all.sh"));
     assert!(listed(&mut fake));

@@ -59,7 +59,7 @@ enum Input {
     Update,
 }
 
-/// The checkout as it is built: on `main`, pushed, on a tree of v0.16.0, where `nuc check` reads
+/// The checkout as it is built: on `main`, pushed, on a tree of v0.19.0, where `nuc check` reads
 /// the bait and reports on it.
 fn on_main(_: &Bait) {}
 
@@ -247,26 +247,26 @@ fn remappable(bait: &Bait) {
     );
 }
 
-/// The files of v0.16.0 of a template taken up on a branch of its own, both tags of the template
-/// fetched: the state `nuc upgrade` takes v0.17.0 up in.
+/// The files of v0.19.0 of a template taken up on a branch of its own, both tags of the template
+/// fetched: the state `nuc upgrade` takes v0.20.0 up in.
 fn upgradable(bait: &Bait) {
     use support::upgrade::{fetch_release, two_releases};
     let template = two_releases();
     bait.checkout
         .write(
             "README.md",
-            "# Project\n\n- **Template release:** v0.16.0\n",
+            "# Project\n\n- **Template release:** v0.19.0\n",
         )
-        .write("AGENTS.md", "# Agents v0.16.0\n")
-        .write("docs/adr/NUC.blobs", "blobs v0.16.0\n")
+        .write("AGENTS.md", "# Agents v0.19.0\n")
+        .write("docs/adr/NUC.blobs", "blobs v0.19.0\n")
         .write("docs/adr/NUC-kept.md", "# NUC-kept\n")
-        .write("docs/adr/NUC-changed.md", "# NUC-changed v0.16.0\n")
+        .write("docs/adr/NUC-changed.md", "# NUC-changed v0.19.0\n")
         .write("docs/adr/NUC-gone.md", "# NUC-gone\n")
-        .write("scripts/check-docs.sh", "echo v0.16.0\n")
-        .commit("Take up v0.16.0");
+        .write("scripts/check-docs.sh", "echo v0.19.0\n")
+        .commit("Take up v0.19.0");
     bait.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&bait.checkout, &template, "v0.16.0");
-    fetch_release(&bait.checkout, &template, "v0.17.0");
+    fetch_release(&bait.checkout, &template, "v0.19.0");
+    fetch_release(&bait.checkout, &template, "v0.20.0");
 }
 
 /// [`on_branch`] on a tree of the release given, from which a sensor reports.
@@ -312,9 +312,9 @@ fn closable(bait: &Bait) {
     signed_commit(bait);
 }
 
-/// [`on_release`] v0.16.0, from which every sensor reports.
+/// [`on_release`] v0.19.0, from which every sensor reports.
 fn on_floor(bait: &Bait) {
-    on_release(bait, "v0.16.0");
+    on_release(bait, "v0.19.0");
 }
 
 /// [`diverged`], and `origin/main` adds a directory `d/` where the branch adds a file `d`: the
@@ -1030,14 +1030,14 @@ const ROWS: &[Row] = &[
         "fatal: 'baz' does not appear to be a git repository",
     ),
     row(
-        &["upgrade", "v0.17.0"],
+        &["upgrade", "v0.20.0"],
         upgradable,
         &[],
         2,
         "[upgrade/run:changed]",
     ),
     row(
-        &["upgrade", "v0.17.0"],
+        &["upgrade", "v0.20.0"],
         upgradable,
         &["submodule", "attributes"],
         1,
@@ -1046,7 +1046,7 @@ const ROWS: &[Row] = &[
     Row {
         environment: true,
         ..row(
-            &["upgrade", "v0.17.0"],
+            &["upgrade", "v0.20.0"],
             upgradable,
             &["submodule", "attributes"],
             2,
@@ -1063,7 +1063,7 @@ const ROWS: &[Row] = &[
         "remap: nothing to move",
     ),
     // `nuc blobs` hashes the base through git, refusing a file under the bait's filter, and runs
-    // nothing of it (API-blob-lists-written-and-pinned).
+    // nothing of it (API-blob-lists-pinned-at-floor).
     row(
         &["blobs", "docs/adr/NUC.blobs"],
         based,
@@ -1599,7 +1599,7 @@ fn the_network_blocked_changes_nothing() {
     assert_eq!(bait.ran(), Vec::<String>::new(), "nuc check ran a bait");
 }
 
-/// Verifies: API-upgrade-names-what-it-leaves, Q-8
+/// Verifies: API-upgrade-takes-up-from-floor, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
@@ -1607,15 +1607,15 @@ fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
     let template = two_releases();
     let outside = support::Fixture::new("upgrade-outside");
     outside.write("adr/keep.md", "outside\n");
-    let readme = "# Project\n\n- **Template release:** v0.16.0\n";
+    let readme = "# Project\n\n- **Template release:** v0.19.0\n";
     let project = support::Fixture::project("upgrade-link", UPGRADE_TOML, readme);
     project.write(".gitignore", "/docs\n").commit("Ignore docs");
     std::os::unix::fs::symlink(outside.root(), project.root().join("docs")).expect("linked");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.16.0");
-    fetch_release(&project, &template, "v0.17.0");
+    fetch_release(&project, &template, "v0.19.0");
+    fetch_release(&project, &template, "v0.20.0");
     let before = support::snapshot(outside.root());
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
     assert!(
         stderr(&output).trim_end().ends_with("[upgrade/run:path]"),
@@ -1626,11 +1626,11 @@ fn upgrade_refuses_a_symbolic_link_above_a_path_it_writes() {
     assert!(!project.root().join("AGENTS.md").exists());
 }
 
-/// Verifies: API-upgrade-names-what-it-leaves, Q-8
+/// Verifies: API-upgrade-takes-up-from-floor, Q-8
 #[test]
 fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree() {
     use support::upgrade::{derived, fetch_release, two_releases};
-    // Trees git would not build from a working tree: v0.17.0 with an entry `<name>/config`, where a
+    // Trees git would not build from a working tree: v0.20.0 with an entry `<name>/config`, where a
     // file system reads the name as `.git` or a way out of the tree.
     for name in [".git", "GIT~1", "..", "a\\b"] {
         let template = two_releases();
@@ -1642,23 +1642,23 @@ fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree()
             &["mktree"],
             format!("100644 blob {}\tconfig\n", blob.trim()).as_bytes(),
         ));
-        let mut listing = support::stdout(&template.git(&["ls-tree", "v0.17.0^{tree}"]));
+        let mut listing = support::stdout(&template.git(&["ls-tree", "v0.20.0^{tree}"]));
         listing.push_str(&format!("040000 tree {}\t{name}\n", inner.trim()));
         let tree = support::stdout(&template.git_with_input(&["mktree"], listing.as_bytes()));
         let commit = support::stdout(&template.git(&[
             "commit-tree",
             tree.trim(),
             "-p",
-            "v0.17.0^{commit}",
+            "v0.20.0^{commit}",
             "-m",
-            "v0.17.1",
+            "v0.20.1",
         ]));
-        template.git(&["tag", "-a", "-m", "NUC v0.17.1", "v0.17.1", commit.trim()]);
+        template.git(&["tag", "-a", "-m", "NUC v0.20.1", "v0.20.1", commit.trim()]);
         let project = derived(&template);
-        fetch_release(&project, &template, "v0.17.1");
+        fetch_release(&project, &template, "v0.20.1");
         let config = std::fs::read(project.root().join(".git/config")).expect("read");
         let status = stdout(&project.git(&["status", "--porcelain"]));
-        let output = project.nuc(&["upgrade", "v0.17.1"]);
+        let output = project.nuc(&["upgrade", "v0.20.1"]);
         assert_eq!(output.status.code(), Some(2), "{name}: {}", stderr(&output));
         assert!(
             stderr(&output).trim_end().ends_with("[upgrade/run:path]"),
@@ -1673,7 +1673,7 @@ fn upgrade_refuses_a_template_tree_entry_that_names_dot_git_or_leaves_the_tree()
     }
 }
 
-/// Verifies: API-upgrade-names-what-it-leaves, Q-8
+/// Verifies: API-upgrade-takes-up-from-floor, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
@@ -1681,66 +1681,60 @@ fn upgrade_writes_no_byte_through_a_hard_link_to_a_file_outside() {
     let template = two_releases();
     let project = derived(&template);
     let outside = support::Fixture::new("upgrade-hard-link");
-    outside.write("agents.md", "# Agents v0.16.0\n");
+    outside.write("agents.md", "# Agents v0.19.0\n");
     let agents = project.root().join("AGENTS.md");
     std::fs::remove_file(&agents).expect("removed");
     std::fs::hard_link(outside.root().join("agents.md"), &agents).expect("linked");
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(
         std::fs::read_to_string(outside.root().join("agents.md")).expect("read"),
-        "# Agents v0.16.0\n"
+        "# Agents v0.19.0\n"
     );
     assert_eq!(
         std::fs::read_to_string(&agents).expect("read"),
-        "# Agents v0.17.0\n"
+        "# Agents v0.20.0\n"
     );
 }
 
-/// The deletion of the budget list from a project without `TEMPLATE-SETUP.md`, at a take-up of a
-/// release without the budget ADR, removes the entry in the working tree alone: a hard link there
+/// The deletion of the budget list from a project without `TEMPLATE-SETUP.md` at a take-up
+/// removes the entry in the working tree alone: a hard link there
 /// to a file outside the repository goes, and the file outside keeps its bytes.
-/// Verifies: API-upgrade-names-what-it-leaves, Q-8
+/// Verifies: API-upgrade-takes-up-from-floor, Q-8
 #[cfg(unix)]
 #[test]
 fn upgrade_deletes_the_budget_list_and_nothing_outside() {
     use support::upgrade::{UPGRADE_TOML, fetch_release, template};
-    let adr = format!(
-        "docs/adr/{}.md",
-        support::cat_id("NUC", "rule-text-is-budgeted")
-    );
-    let readme = "# NUC\n\n- **Template release:** v0.18.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.21.0 — this release.\n";
     let template = template(&[
         (
-            "v0.18.0",
+            "v0.21.0",
             &[
                 ("README.md", Some(readme)),
-                (adr.as_str(), Some("# The budget\n")),
                 ("docs/budget.txt", Some("AGENTS.md 1\n")),
             ],
         ),
-        ("v0.19.0", &[(adr.as_str(), None)]),
+        ("v0.22.0", &[("AGENTS.md", Some("# Agents v0.22.0\n"))]),
     ]);
     let outside = support::Fixture::new("upgrade-budget-outside");
     outside.write("budget.txt", "AGENTS.md 1\n");
     let project = support::Fixture::project(
         "upgrade-budget-hard-link",
         UPGRADE_TOML,
-        "# Project\n\n- **Template release:** v0.18.0\n",
+        "# Project\n\n- **Template release:** v0.21.0\n",
     );
-    project.write(&adr, "# The budget\n");
     std::fs::create_dir_all(project.root().join("docs")).expect("the directory");
     std::fs::hard_link(
         outside.root().join("budget.txt"),
         project.root().join("docs/budget.txt"),
     )
     .expect("linked");
-    project.commit("Take up v0.18.0");
+    project.commit("Take up v0.21.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.18.0");
-    fetch_release(&project, &template, "v0.19.0");
+    fetch_release(&project, &template, "v0.21.0");
+    fetch_release(&project, &template, "v0.22.0");
     let before = support::snapshot(outside.root());
-    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    let output = project.nuc(&["upgrade", "v0.22.0"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert!(!project.root().join("docs/budget.txt").exists());
     assert_eq!(support::snapshot(outside.root()), before);
@@ -1750,7 +1744,7 @@ fn upgrade_deletes_the_budget_list_and_nothing_outside() {
     );
 }
 
-/// Verifies: API-upgrade-names-what-it-leaves, Q-9
+/// Verifies: API-upgrade-takes-up-from-floor, Q-9
 #[test]
 fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     use support::upgrade::{derived, two_releases};
@@ -1782,7 +1776,7 @@ fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
             "'core.hooksPath'='/nonexistent-decoy-hooks'",
         ),
     ];
-    let output = project.nuc_with(&vars, &["upgrade", "v0.17.0"]);
+    let output = project.nuc_with(&vars, &["upgrade", "v0.20.0"]);
     let after = support::snapshot(decoy.root());
     assert!(
         after == before,
@@ -1792,11 +1786,11 @@ fn upgrade_leaves_a_decoy_in_the_environment_untouched() {
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(
         std::fs::read_to_string(project.root().join("AGENTS.md")).expect("read"),
-        "# Agents v0.17.0\n"
+        "# Agents v0.20.0\n"
     );
 }
 
-/// Verifies: API-upgrade-names-what-it-leaves, Q-10
+/// Verifies: API-upgrade-takes-up-from-floor, Q-10
 #[test]
 fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     use support::upgrade::{derived, two_releases};
@@ -1818,7 +1812,7 @@ fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
         ("GH_TOKEN", TOKEN),
         ("NUC_TOKEN", TOKEN),
     ];
-    let output = project.nuc_with(&vars, &["upgrade", "v0.17.0"]);
+    let output = project.nuc_with(&vars, &["upgrade", "v0.20.0"]);
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert!(
         stdout(&output).contains("scripts/check-docs.sh"),
@@ -1845,7 +1839,7 @@ fn upgrade_shows_a_canary_token_in_no_output_and_no_file() {
     }
 }
 
-/// Verifies: API-upgrade-names-what-it-leaves, Q-12
+/// Verifies: API-upgrade-takes-up-from-floor, Q-12
 #[cfg(unix)]
 #[test]
 fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
@@ -1854,7 +1848,7 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
     // Read, either would let the take-up go on: a README naming the release the project carries,
     // a nuc.toml asking for a nuc newer than this one.
     outside
-        .write("README.md", "- **Template release:** v0.16.0\n")
+        .write("README.md", "- **Template release:** v0.19.0\n")
         .write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n");
     for path in ["README.md", "nuc.toml"] {
         let template = two_releases();
@@ -1864,7 +1858,7 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
             .expect("linked");
         project.commit("Link out");
         let status = stdout(&project.git(&["status", "--porcelain"]));
-        let output = project.nuc(&["upgrade", "v0.17.0"]);
+        let output = project.nuc(&["upgrade", "v0.20.0"]);
         assert_eq!(output.status.code(), Some(2), "{path}: {}", stderr(&output));
         assert!(
             stderr(&output).contains(path),
@@ -1879,13 +1873,13 @@ fn upgrade_reads_no_readme_or_nuc_toml_that_links_out_of_the_repository() {
         assert_eq!(stdout(&project.git(&["status", "--porcelain"])), status);
         assert_eq!(
             std::fs::read_to_string(project.root().join("AGENTS.md")).expect("read"),
-            "# Agents v0.16.0\n",
+            "# Agents v0.19.0\n",
             "{path}"
         );
     }
 }
 
-/// Verifies: API-upgrade-names-what-it-leaves, Q-11
+/// Verifies: API-upgrade-takes-up-from-floor, Q-11
 #[cfg(target_os = "linux")]
 #[test]
 fn upgrade_without_the_network_writes_and_lists_what_it_does_with_it() {
@@ -1898,8 +1892,8 @@ fn upgrade_without_the_network_writes_and_lists_what_it_does_with_it() {
             .write("scripts/check-docs.sh", "echo the project's\n")
             .commit("Own check");
     }
-    let with = online.nuc(&["upgrade", "v0.17.0"]);
-    let without = offline(&blocked, &["upgrade", "v0.17.0"]);
+    let with = online.nuc(&["upgrade", "v0.20.0"]);
+    let without = offline(&blocked, &["upgrade", "v0.20.0"]);
     assert_eq!(with.status.code(), Some(1), "{}", stderr(&with));
     assert_eq!(
         without.status.code(),

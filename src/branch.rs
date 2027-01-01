@@ -38,7 +38,7 @@ pub const ALL: &[Command] = &[
 /// not.
 pub const RELEASE: &str = "release";
 
-/// The reason every subcommand refuses a tree below the floor with (API-floor-at-v0-16-0 §1).
+/// The reason every subcommand refuses a tree below the floor with (API-floor-at-v0-19-0 §1).
 pub const FLOOR: &str = placement::FLOOR;
 
 /// The reason a subcommand refuses with where an active filter covers a path it would write.
@@ -118,7 +118,7 @@ pub fn find(name: &str) -> Option<&'static Command> {
 
 /// The release a subcommand acts as, where `placement::acted_as` places the tree, `runner` where
 /// `scripts/check-all.sh` is a file in it; refused below the floor, a tree with the runner
-/// included (API-floor-at-v0-16-0 §1).
+/// included (API-floor-at-v0-19-0 §1).
 pub fn release(command: &Command, placed: &Placed, runner: bool) -> Result<Version, Refusal> {
     if let Some(message) = placement::below_floor(placed, runner) {
         return Err(Refusal {
@@ -144,18 +144,21 @@ mod tests {
     use super::*;
 
     /// Every subcommand refuses a tree below the floor, one with the runner included, with the
-    /// reason `floor` and naming `nuc` 0.15.0; a tree that names no release acts as the newest.
-    /// Verifies: API-floor-at-v0-16-0
+    /// reason `floor` and naming `nuc` 0.16.15; a tree that names no release acts as the newest.
+    /// Verifies: API-floor-at-v0-19-0
     #[test]
     fn a_release_before_the_floor_is_refused_and_none_acts_as_the_newest() {
         for command in ALL {
             for (placed, runner) in [
+                (Placed::Before(Version(0, 18, 0)), false),
                 (Placed::Before(Version(0, 15, 2)), false),
                 (Placed::At(crate::rules::EARLIEST), true),
             ] {
                 let refusal = release(command, &placed, runner).expect_err("below the floor");
                 assert!(
-                    refusal.message.contains("nuc 0.15.0 takes the tree up"),
+                    refusal
+                        .message
+                        .contains("nuc 0.16.15 takes the tree up to v0.19.0"),
                     "{refusal}"
                 );
                 assert_eq!(refusal.reason, placement::FLOOR);

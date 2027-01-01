@@ -1,4 +1,4 @@
-//! `nuc blobs <list>`: the shell of the writer of a blob list (API-blob-lists-written-and-pinned).
+//! `nuc blobs <list>`: the shell of the writer of a blob list (API-blob-lists-pinned-at-floor).
 //! It
 //! finds the root of the working tree, reads the list and the files it names, has git alone hash
 //! them as `docs/base-blobs` and `hooks/pin` do, refusing a file under a filter (Q-7), and writes

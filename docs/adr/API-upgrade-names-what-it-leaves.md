@@ -1,6 +1,6 @@
 # API-upgrade-names-what-it-leaves: `nuc upgrade <tag>` takes up a template release from v0.16.0 on into the working tree, from the old release, the new release, and the project's `HEAD`, writing what three trees decide, deleting the template's budget list from a derived tree once the new release has no budget ADR, dropping a check table the release drops and the project kept, and listing every other change as a finding, the merge command of a file both sides changed, an Action pin below the minimum, a kept library no table lints, and each line that names a deleted path among them
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-upgrade-takes-up-from-floor
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the `nuc upgrade` command, its source in the shell and in the core, the template tags it reads, the files it writes and deletes, the `rules` array and the `minimum` of `nuc.toml` it merges, the `[[check]]` tables of `nuc.toml` it edits, drops, or moves to its end, the hooks' blob list it writes, its `upgrade/` rules and keys, and its refusals, the paths of the template's own plan and backlog it leaves out, the setup parts it leaves out of a tree without `TEMPLATE-SETUP.md`, the budget list `docs/budget.txt` it deletes from such a tree, the merge command its judgment of a file both sides changed names, the pins of `hivevm/nuc-tools` it reads under `.github/workflows/`, and the lines of the project it reads for a path the release deletes

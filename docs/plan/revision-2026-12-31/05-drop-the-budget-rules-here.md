@@ -27,7 +27,7 @@ runs, so it stays. The rules stay in `nuc`, which runs them on the template's tr
 ## Read first
 
 - Touches: `nuc.toml`
-- ADRs: API-budget-silent-on-derived-trees, API-gate-runs-lists-per-release,
+- ADRs: API-budget-silent-on-derived-trees, API-gate-runs-lists-at-floor,
   API-toml-minimum-rules-workflows, OPS-template-rule-text-is-budgeted.
 
 ## Blocked by

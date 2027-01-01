@@ -216,7 +216,7 @@ fn checked(root: std::path::PathBuf, only: impl Fn(&str) -> bool) -> Result<Chec
 fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, String> {
     // Where the README places the tree, read once, for every use of it. The floor is asked first,
     // before `nuc.toml`, so that a tree below it is refused naming the nuc that takes it up
-    // whatever its `nuc.toml` says, or without one (API-floor-at-v0-16-0 §1).
+    // whatever its `nuc.toml` says, or without one (API-floor-at-v0-19-0 §1).
     let readme = tree.read_checked(&tree.root.join("README.md"))?;
     let placed = placement::of(readme.as_deref());
     // A test of existence, which reads nothing (Q-12): a runner is a release before the floor.
@@ -244,7 +244,7 @@ fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, Strin
     let mut unspelled = std::collections::BTreeSet::new();
     // The tree is placed nowhere without a README, for a tag nuc cannot place, or for a line that
     // names no release unless the Template release rule fails the run on it, whatever rules are
-    // turned on (API-floor-at-v0-16-0 §5).
+    // turned on (API-floor-at-v0-19-0 §5).
     let reported = selected
         .iter()
         .any(|rule| rule.id == rules::docs_template_release::RULE_ID);
@@ -308,7 +308,7 @@ fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, Strin
     if needs(Input::Identity) && !inputs.setup_file {
         inputs.identity = tree.read_identity()?;
     }
-    let (findings, notes) = cited(tree, run_rules(&selected, &inputs, unplaced))?;
+    let (findings, notes) = run_rules(&selected, &inputs, unplaced)?;
     if let Some(finding) = findings.iter().find(|f| unspelled.contains(&f.file)) {
         return Err(format!(
             "{}: a finding names a path that is no UTF-8, which nuc cannot spell as the bash does — not decided",
@@ -321,43 +321,6 @@ fn checked_in(tree: &Tree, only: impl Fn(&str) -> bool) -> Result<Checked, Strin
         notes,
         without_adapter: !tree.has_adapter(),
     })
-}
-
-/// The findings and the refusal of a run with each citation of a moved clause moved to its `OPS-`
-/// home where the tree holds the base list and not the clause, then each citation of an old ADR
-/// moved to its successor where the tree holds the successor's file, by a test of existence
-/// (API-citations-name-the-clause-home §7). A `NUC-` ADR of a moved clause is read through the
-/// tree, inside it (Q-12), only for a message that cites it, and once per run; a file that cannot
-/// be read counts as holding the clause. A file outside the tree counts as held too; today the
-/// budget rules refuse such a file before a citation is moved.
-fn cited(
-    tree: &Tree,
-    run: Result<(Vec<Finding>, Vec<String>), String>,
-) -> Result<(Vec<Finding>, Vec<String>), String> {
-    let root = &tree.root;
-    let present = |id: &str| root.join("docs/adr").join(format!("{id}.md")).is_file();
-    let base_list = tree.is_file(&root.join(crate::blobs::BASE));
-    let mut read: std::collections::BTreeMap<&str, Result<Option<Vec<u8>>, String>> =
-        std::collections::BTreeMap::new();
-    let mut cite = |text: &str| {
-        let holds = |row: &crate::explain::Moved| {
-            let file = read.entry(row.adr).or_insert_with(|| {
-                tree.read_bytes(&root.join("docs/adr").join(format!("{}.md", row.adr)))
-            });
-            match file {
-                Ok(Some(text)) => crate::explain::holds_clause(text, row),
-                Ok(None) => false,
-                Err(_) => true,
-            }
-        };
-        let moved = crate::explain::cite_moved(text, base_list, holds);
-        crate::explain::cite_in_force(&moved, present)
-    };
-    let (mut findings, notes) = run.map_err(|refusal| cite(&refusal))?;
-    for finding in &mut findings {
-        finding.message = cite(&finding.message);
-    }
-    Ok((findings, notes))
 }
 
 /// The outcome of every rule turned on, carried out alike: the first refusal ends the run not
@@ -476,7 +439,7 @@ fn placed(root: &Path) -> Result<Placed, String> {
 }
 
 /// The release `nuc check` hands the rules for a tree placed as `checked`: the one `nuc` compares
-/// it at, the latest it knows at or before the tree's (API-floor-at-v0-16-0 §2, §3); none for
+/// it at, the latest it knows at or before the tree's (API-floor-at-v0-19-0 §2, §3); none for
 /// `unreleased` and for a README that names no release.
 fn release_for_rules(checked: placement::Checked) -> Option<Version> {
     match checked {
@@ -874,7 +837,7 @@ mod tests {
                 message: message.to_owned(),
             };
             // A rule whose messages change at the later of two releases.
-            let named = inputs.release >= Some(Version(0, 17, 0));
+            let named = inputs.release >= Some(Version(0, 20, 0));
             let (cited, other) = if named {
                 (
                     format!("({} \u{a7}6)", cat_id("NUC", "x-y")),
@@ -901,7 +864,7 @@ mod tests {
             since: rules::EARLIEST,
             check,
         };
-        let releases = [rules::EARLIEST, Version(0, 17, 0)];
+        let releases = [rules::EARLIEST, Version(0, 20, 0)];
         let kept: Vec<String> = on_each(&rule, &Inputs::default(), &releases)
             .findings
             .into_iter()

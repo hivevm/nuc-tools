@@ -37,7 +37,7 @@ sense/review-binding:file | the hand-off file read before v0.14.2; --hand-off is
 
 # Reasons of the runner and of a release before v0.15.0: from v0.15.0 on no release ships
 # scripts/check-all.sh, and every command refuses a tree that has it or that names an earlier
-# release (API-floor-at-v0-16-0), so no run reaches them; each key stays since a key is
+# release (API-floor-at-v0-19-0), so no run reaches them; each key stays since a key is
 # stable once listed.
 docs/check-lists:absent | reported only on a tree with the runner, which nuc refuses from v0.15.0 on
 docs/check-lists:orphan | reported only on a tree with the runner, which nuc refuses from v0.15.0 on

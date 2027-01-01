@@ -24,7 +24,7 @@ The merge runs on blobs and writes nothing, as the printed command does. For `RE
 as the plan leaves it carries the new release line. A merge with a conflict, and one whose result
 differs, stay judgments, as today.
 
-This changes the item *Output* of API-upgrade-names-what-it-leaves. It also changes its sentence
+This changes the item *Output* of API-upgrade-takes-up-from-floor. It also changes its sentence
 "`nuc upgrade` merges nothing itself", and the line of its *Out of scope* that keeps a three-way
 merge by `nuc` a later candidate: the merge that decides the listing takes up part of that
 candidate, though it writes nothing. A change of its clause is a supersession
@@ -42,14 +42,14 @@ leaving it out.
 - [ ] Given a file both sides changed on the same line in two ways, when `nuc upgrade` runs, then
       it lists `upgrade/file:both` with the merge command, as today.
 - [ ] Given the change, when it lands, then an accepted successor of
-      API-upgrade-names-what-it-leaves decides it, and the contract tests of `nuc upgrade` that
+      API-upgrade-takes-up-from-floor decides it, and the contract tests of `nuc upgrade` that
       change each carry their reason.
 
 ## Read first
 
 - Touches: `src/upgrade.rs`, `src/shell/upgrade.rs`, `tests/contract/upgrade_leaves.rs`,
   `tests/contract.rs`
-- ADRs: API-upgrade-names-what-it-leaves, DEV-own-clauses-change-by-supersession (proposed),
+- ADRs: API-upgrade-takes-up-from-floor, DEV-own-clauses-change-by-supersession (proposed),
   SEC-git-transport-on-users-route.
 - Conventions: *A git command a port adds is tried against the repository's own commands*.
 - Skill: `propose-adr` for the successor.

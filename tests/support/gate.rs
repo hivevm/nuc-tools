@@ -1,4 +1,4 @@
-//! The fixtures of `nuc gate`: a tree of v0.16.0 every `docs/` rule passes, held to the list `nuc`
+//! The fixtures of `nuc gate`: a tree of v0.19.0 every `docs/` rule passes, held to the list `nuc`
 //! carries, and the stubs and copies the tests of the gate write.
 
 use super::Fixture;
@@ -19,7 +19,15 @@ pub fn docs_rules() -> Vec<&'static str> {
     table_rules("scripts/check-docs.sh")
 }
 
-/// A tree of v0.16.0 without the runner, held to the list `nuc` carries, that every `docs/` rule
+/// The rules the entry `Documentation consistency` of the list of v0.19.0 runs: those of the
+/// documentation check but `docs/check-lists` (API-gate-runs-lists-at-floor §8).
+pub fn listed_docs_rules() -> Vec<&'static str> {
+    let mut rules = docs_rules();
+    rules.retain(|id| *id != "docs/check-lists");
+    rules
+}
+
+/// A tree of v0.19.0 without the runner, held to the list `nuc` carries, that every `docs/` rule
 /// passes, with the overview the revision-due sensor reads, whose `nuc.toml` turns on the `docs/`
 /// rules but `off`, committed.
 pub fn gate_fixture(name: &str, off: &str) -> Fixture {
@@ -55,7 +63,7 @@ pub fn gate_fixture(name: &str, off: &str) -> Fixture {
         )
         .write(
             "README.md",
-            "# Fixture\n\n## Template\n\n- **Template release:** v0.16.0\n",
+            "# Fixture\n\n## Template\n\n- **Template release:** v0.19.0\n",
         )
         .write(
             "CONTRIBUTING.md",

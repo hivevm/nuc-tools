@@ -532,7 +532,7 @@ fn a_rule_module_without_exactly_one_well_formed_id_is_found() {
     }
 }
 
-/// Verifies: API-upgrade-names-what-it-leaves
+/// Verifies: API-upgrade-takes-up-from-floor
 /// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn the_core_names_no_effect() {
@@ -958,7 +958,7 @@ fn the_shell_reads_only_through_the_guard() {
     );
 }
 
-/// Verifies: Q-8, API-upgrade-names-what-it-leaves
+/// Verifies: Q-8, API-upgrade-takes-up-from-floor
 /// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn the_shell_writes_only_where_its_list_says() {
@@ -1028,7 +1028,7 @@ fn allowed_to(allowed: &str, call: &str) -> Vec<String> {
 /// and `nuc setup --close` share it, so that no second writer follows a link standing beside the
 /// file out of the repository (Q-8). `hook.rs record_pending` renames in the git directory; the
 /// lock of `nuc gate` opens its file there. A second function that renames is found by its name.
-/// Verifies: Q-8, API-blob-lists-written-and-pinned, API-budget-silent-on-derived-trees
+/// Verifies: Q-8, API-blob-lists-pinned-at-floor, API-budget-silent-on-derived-trees
 /// Verifies: API-setup-close-removes-budget-list
 #[test]
 fn one_function_alone_renames_a_file_beside_another_over_it() {
@@ -1333,7 +1333,7 @@ fn spawns(source: &str) -> Vec<String> {
 /// - `Command` stands only in a `use` or as `Command::new(`;
 /// - each start takes a name bound to what `resolve(&<name>.program)` returned, the program of a
 ///   check `nuc.toml` declares; it starts no bash, since no tree it decides has the runner whose
-///   scripts it ran (API-floor-at-v0-16-0);
+///   scripts it ran (API-floor-at-v0-19-0);
 /// - no string literal is a shell's command option, such as `-c`, `-ec`, or `/c`.
 ///
 /// In the module of `gh` it decides the same, but that its one start takes a name bound to what

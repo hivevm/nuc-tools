@@ -150,19 +150,12 @@ pub fn cited_by_nuc(base: &super::docs_base_blobs::Base) -> Vec<String> {
         return Vec::new();
     };
     let listed = crate::adr::base_list(list);
-    // The old ADR of a successor counts by the successor's markers, which carry its clauses
-    // (API-citations-name-the-clause-home).
-    let counts = |id: &str| {
-        CITED_BY_NUC.contains(&id)
-            || crate::explain::SUCCESSORS
-                .iter()
-                .any(|(old, new, _)| *old == id && CITED_BY_NUC.contains(new))
-    };
+    // No ADR counts by the markers of another (API-citations-name-homes-in-force §10).
     blobs
         .iter()
         .filter(|(name, blob)| listed.get(name) == Some(blob))
         .filter_map(|(name, _)| name.strip_suffix(".md"))
-        .filter(|id| counts(id))
+        .filter(|id| CITED_BY_NUC.contains(id))
         .map(str::to_owned)
         .collect()
 }
@@ -445,13 +438,13 @@ mod tests {
         assert_eq!(tree("b0"), [uncited(cited), uncited(&other)]);
     }
 
-    /// The old ADR of a successor the set holds counts as cited on a tree that lacks the
-    /// successor, as a tree of v0.16.0 or v0.17.0 does.
-    /// Verifies: API-citations-name-the-clause-home
+    /// The old ADR of the hooks counts by no marker of its successor: on a tree that holds it as a
+    /// listed blob, it is uncited, though the set holds the successor.
+    /// Verifies: API-citations-name-homes-in-force §10
     #[test]
-    fn the_old_adr_of_a_successor_counts_by_the_successor() {
-        let (old, new, _) = crate::explain::SUCCESSORS[0];
-        assert!(CITED_BY_NUC.contains(&new));
+    fn the_old_adr_of_the_hooks_counts_by_no_marker_of_its_successor() {
+        let old = cat_id("NUC", "hooks-run-nuc");
+        assert!(CITED_BY_NUC.contains(&"NUC-hooks-and-index-run-nuc"));
         let mut inputs = inputs(SPEC, &[], "");
         inputs.adr = [(
             format!("{old}.md"),
@@ -467,7 +460,13 @@ mod tests {
             blobs: Ok(vec![(format!("{old}.md"), "b1".to_owned())]),
             list: Some(format!("b1 {old}.md\n").into_bytes()),
         };
-        assert_eq!(messages(&inputs), Vec::<String>::new());
+        assert_eq!(
+            messages(&inputs),
+            [format!(
+                "docs/adr/{old}.md: {old} is accepted but no test cites it — add a 'Verifies' \
+                 marker or declare it not mechanically decidable in its Enforcement section"
+            )]
+        );
     }
 
     /// The ADR on the checks counts by the tests of `nuc` where its file is the listed blob, on

@@ -2,7 +2,7 @@
 //! the bash hook of the release does (API-pre-push-names-uncommitted-paths). The shell reads the
 //! state; these functions decide on it, and the reference shim runs the project's check where they
 //! say it runs. The rules decide every tree alike and read no release; the shell refuses a tree
-//! below the floor before any of them decides (API-floor-at-v0-16-0 §1).
+//! below the floor before any of them decides (API-floor-at-v0-19-0 §1).
 
 use crate::branch::ready::is_fixup;
 use crate::finding::Finding;

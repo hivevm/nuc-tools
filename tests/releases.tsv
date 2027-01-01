@@ -2,7 +2,7 @@
 # the tests of src/gate. One row per rule of nuc, four or six fields separated by tabs: the rule
 # ID; the script of the template that holds its bash check, in the last runner of v0.15.0; the
 # function of that script, or "-" for the whole script; the template releases at which that check
-# changed, v0.15.0 left out, the release of the copies, which the floor v0.16.0 checks as,
+# changed, v0.15.0 left out, the release of the copies, which the floor v0.19.0 checks as,
 # separated by commas, or "-" for none, or "gone" for a check the template dropped before the
 # floor; and, for a rule that checks some or every release alike although its check changed, the
 # releases the reason covers, separated by commas, or "-" for every release of the row, and the
@@ -11,7 +11,7 @@
 # and so is a reason whose first word reads as a release and is not one release followed by a
 # word. A script that moved between releases names its paths separated by commas, the first a tree
 # has being its own. tests/releases.rs fails on a rule whose check changed at a release no reason
-# covers and that does not read the release the tree carries (API-floor-at-v0-16-0), and on a
+# covers and that does not read the release the tree carries (API-floor-at-v0-19-0), and on a
 # unit test of a rule or a sensor that sets a release its row does not name as a change no reason
 # covers, the release just before such a change, or the floor. A row 'sense/<name>' is a sensor's,
 # its check the whole script of the sensor and each library under scripts/lib/ the script sources,

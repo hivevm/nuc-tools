@@ -13,7 +13,7 @@
 //!
 //! The trees of the record and the GitHub tables are built without the runner
 //! `scripts/check-all.sh` their headers name, which `nuc` refuses on any tree
-//! (API-floor-at-v0-16-0), and a step that removes it removes nothing; a case whose steps write the
+//! (API-floor-at-v0-19-0), and a step that removes it removes nothing; a case whose steps write the
 //! runner stands in the list as decided by that ADR, and must still exit 2 with the key
 //! `check/run:floor`. Beside what the tables describe, a case's tree gets what `nuc` needs and the
 //! bash does not: a `nuc.toml`, which `.git/info/exclude` keeps from git's list of files as the
@@ -548,7 +548,7 @@ struct Step<'a> {
 const INDEX: &str = "docs/adr/README.md";
 
 /// The runner of the template before v0.15.0, which the tables' trees hold and `nuc` refuses on
-/// any tree (API-floor-at-v0-16-0): the trees are built without it.
+/// any tree (API-floor-at-v0-19-0): the trees are built without it.
 const RUNNER: &str = "scripts/check-all.sh";
 
 /// One step of the record table, as `step` of the template's self-test; the short hash of the
@@ -1227,7 +1227,7 @@ fn plain_rules_case(fixture: &Fixture, case: &Case) -> Run {
 /// and the release the list names: one the table of `hooks/pin` carries, whose shims the base
 /// writes as the hooks and whose `hook/` rules these are, so that its pin passes that rule; and one
 /// older than the running `nuc`, so that a case's newer minimum is not above it, which `nuc`
-/// refuses (API-blob-lists-written-and-pinned §16).
+/// refuses (API-blob-lists-pinned-at-floor §16).
 const HOOKS_RELEASE: &str = support::SHIMS_RELEASE;
 const HOOK_RULES: [&str; 11] = [
     "hook/commit-docs",
@@ -1521,7 +1521,7 @@ fn boundary_case(fixture: &Fixture, case: &Case) -> Run {
 
 /// The case of the GitHub adapter's table: the base its header describes, its gate step `nuc gate
 /// --ci` in place of the runner's call, since no tree from v0.15.0 on has the runner
-/// (API-floor-at-v0-16-0 §1), its steps, which are steps of the record table too, and the
+/// (API-floor-at-v0-19-0 §1), its steps, which are steps of the record table too, and the
 /// stand-in README, all staged. A case that writes the runner's call itself stays decided.
 fn github_tree(fixture: &Fixture, steps: &[String]) {
     fixture
@@ -1810,7 +1810,7 @@ fn decided_refusal(status: Option<&str>, code: Option<i32>, err: &str) -> Option
 
 /// The ADR by which `nuc` refuses a tree that holds the runner, with exit 2 and the key
 /// `check/run:floor` on the standard error.
-const FLOOR: &str = "API-floor-at-v0-16-0";
+const FLOOR: &str = "API-floor-at-v0-19-0";
 
 /// The key of that refusal.
 const FLOOR_KEY: &str = "[check/run:floor]";
@@ -1837,7 +1837,7 @@ const NOT_PORTED: [&str; 2] = ["shell/bash-floor", "shell/root"];
 /// Each case of the copies agrees with `nuc` or stands in `tests/tables.cases`, and each case
 /// decided otherwise names an ADR in force with its reason. The cases of `check-hooks.txt` run on a
 /// base whose pin passes `hooks/pin`, so that none moves for the base.
-/// Verifies: DEV-checks-change-here-against-copies, API-blob-lists-written-and-pinned
+/// Verifies: DEV-checks-change-here-against-copies, API-blob-lists-pinned-at-floor
 #[cfg(unix)]
 #[test]
 fn every_case_agrees_or_is_listed() {

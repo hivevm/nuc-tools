@@ -1,6 +1,6 @@
 //! The unit tests held to the cases of the template's bash self-tests that keep them inline.
 //!
-//! Verifies: API-floor-at-v0-16-0
+//! Verifies: API-floor-at-v0-19-0
 //!
 //! The copies of the template's fixture tables hold the rules to the template's cases
 //! (`tests/tables.rs`). A self-test that keeps its cases inline, without a table, has none, so a
@@ -43,7 +43,7 @@ const COPIED: Version = Version(0, 15, 0);
 
 /// What keeps each file of [`FROZEN`], given by its name, from being a list this test may hold: a
 /// name that does not end in its release, `.v<major>-<minor>-<patch>`, or a release before
-/// [`COPIED`], the release of the copies (API-floor-at-v0-16-0).
+/// [`COPIED`], the release of the copies (API-floor-at-v0-19-0).
 fn frozen_too_early(names: &[String]) -> Vec<String> {
     let floor = COPIED;
     let mut found = Vec::new();

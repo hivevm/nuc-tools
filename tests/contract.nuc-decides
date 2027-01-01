@@ -5,5 +5,5 @@ NUC-template-learns-from-projects docs/template-identity named by Applies to alo
 NUC-adrs-are-named-by-category docs/adr-numbering reports nothing on every release nuc decides; kept only as a known ID
 NUC-container-hides-host-daemon devcontainer/nuc named by the prefix in Applies to alone; it holds clauses of NUC-hooks-and-index-run-nuc
 NUC-decisions-cite-tests traceability/sensor-tests named by the prefix in Applies to alone; it holds the self-test of the checks ADR's sensors
-NUC-hooks-and-index-run-nuc devcontainer/git-settings clause 8, which API-citations-name-the-clause-home leaves out of scope; it decides by NUC-container-hides-host-daemon §6
+NUC-hooks-and-index-run-nuc devcontainer/git-settings clause 8, which API-citations-name-homes-in-force leaves out of scope; it decides by NUC-container-hides-host-daemon §6
 NUC-adrs-are-named-by-category docs/adr-applies-paths named by the prefix in Enforcement alone; it holds API-applies-paths-stand-in-backticks, which no clause of the template's decides

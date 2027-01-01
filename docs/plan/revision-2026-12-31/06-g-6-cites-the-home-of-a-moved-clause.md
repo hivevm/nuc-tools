@@ -7,7 +7,7 @@ successor of a `NUC-` ADR the output cites with a clause, the output cites the s
 place."
 
 Since 0.16.10, `nuc` also cites the `OPS-` home of a moved clause where the tree's `NUC-` ADR no
-longer holds that clause (API-citations-name-the-clause-home §5, §6). Since 0.16.11, `nuc budget
+longer holds that clause (API-citations-name-homes-in-force §5, §6). Since 0.16.11, `nuc budget
 --lower` does so too, on the template's tree of v0.19.0 (ticket 03 of take-up-v0-19-0). That home
 stands in this repository, not in the tree. The work moved past the criterion.
 
@@ -17,17 +17,17 @@ A draft for the human, who lands it (NUC-documents-are-fixed §2):
 > output cites the successor in its place. Where the tree's `NUC-` ADR no longer holds a clause the
 > output cites, the output cites the clause's home in nuc-tools.
 
-No accepted ADR moves: API-citations-name-the-clause-home already decides the second sentence.
+No accepted ADR moves: API-citations-name-homes-in-force already decides the second sentence.
 
 ## Acceptance criteria
 
 - [ ] Given the human's decision, when the change lands, then G-6 says what the tests of
-      API-citations-name-the-clause-home decide, or the human records why it stays.
+      API-citations-name-homes-in-force decide, or the human records why it stays.
 
 ## Read first
 
 - Touches: `docs/SPECIFICATION.md`
-- ADRs: API-citations-name-the-clause-home, NUC-documents-are-fixed.
+- ADRs: API-citations-name-homes-in-force, NUC-documents-are-fixed.
 
 ## Blocked by
 

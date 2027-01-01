@@ -17,10 +17,10 @@ pub const PINNED_HOOKS: [&str; 5] = [
     "reference-transaction",
 ];
 
-/// The `hook/` rules from release v0.11.0 to v0.16.15 of nuc-tools, which kept them unchanged, and
+/// The `hook/` rules from release v0.11.0 to v0.19.0 of nuc-tools, which kept them unchanged, and
 /// which a pin of each of those releases lists, each once. A row once released never changes, so a
 /// later release that changes the rules names a list of its own, as [`SHIMS_0_11`] is for the blobs
-/// (API-blob-lists-written-and-pinned §10).
+/// (API-blob-lists-pinned-at-floor §10).
 pub const HOOK_RULES_0_11: [&str; 11] = [
     "hook/commit-docs",
     "hook/commit-on-main",
@@ -64,11 +64,11 @@ const SHIMS_0_11: [&str; 5] = [
     "4555ddccb7b113b3ad6afbf5f33fb4db463c00d7",
 ];
 
-/// Each release of nuc-tools from v0.11.0 on, the release the hooks of template release v0.16.0
-/// come from, the earliest `nuc` decides (API-blob-lists-written-and-pinned §10). A release adds
-/// its
-/// row in the change that releases it, and a row once released never changes; a test holds the row
-/// of the release being built to the files under `shims/` and to the `hook/` rules of the code.
+/// Each release of nuc-tools from v0.11.0 on, the earliest whose hooks a template release pins;
+/// the hooks of template release v0.19.0, the earliest `nuc` decides, come from v0.16.2
+/// (API-blob-lists-pinned-at-floor §10). A release adds its row in the change that releases it,
+/// and a row once released never changes; a test holds the row of the release being built to the
+/// files under `shims/` and to the `hook/` rules of the code.
 pub const SHIMS: &[Shims] = &[
     Shims {
         release: "0.11.0",
@@ -277,6 +277,17 @@ pub const SHIMS: &[Shims] = &[
         ],
         rules: &HOOK_RULES_0_11,
     },
+    Shims {
+        release: "0.19.0",
+        blobs: [
+            "8753049952d75e5bee3683dbedc485ea5b0db084",
+            "855cb761f543ef561a759be723f19d895a32f216",
+            "b91bcd0a6c42d145dcdfa856f923a52308a4976a",
+            "7ae3a3fdfba82c00dc59b134f22f11d479c9e28e",
+            "785079dd1941182d57ce1a1c3a693b7fa8921ba5",
+        ],
+        rules: &HOOK_RULES_0_11,
+    },
 ];
 
 /// The row of the release, as a pin's `release` line names it without its `v`; none for a release
@@ -401,6 +412,16 @@ fn release_word(word: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The table starts at v0.11.0, the earliest release whose hooks a template release pins, and
+    /// holds v0.16.2, the release of the hooks of template release v0.19.0, the earliest `nuc`
+    /// decides.
+    /// Verifies: API-blob-lists-pinned-at-floor §10
+    #[test]
+    fn the_table_starts_at_v0_11_0_and_holds_the_hooks_of_the_floor() {
+        assert_eq!(SHIMS.first().map(|row| row.release), Some("0.11.0"));
+        assert!(shims("0.16.2").is_some());
+    }
 
     #[test]
     fn the_blob_list_pins_a_hook_of_the_five_by_a_blob_and_nothing_else() {

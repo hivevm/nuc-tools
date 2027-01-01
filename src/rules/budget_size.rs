@@ -6,7 +6,8 @@
 //! (API-budget-silent-on-derived-trees).
 
 use super::{Input, Inputs, Outcome, Rule};
-use crate::budget::{ADR, Line, item, lines, no_items, words};
+use crate::budget::{Line, item, lines, no_items, words};
+use crate::explain::BUDGET_HOME;
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "budget/size";
@@ -25,10 +26,7 @@ pub const RULE: Rule = Rule {
               reports every finding; on a derived project's tree, without it, the rule reports \
               nothing and counts no item, since the project does not own the text the list \
               counts.",
-    decides: &[
-        "NUC-rule-text-is-budgeted §1",
-        "OPS-template-rule-text-is-budgeted §1",
-    ],
+    decides: &["OPS-template-rule-text-is-budgeted §1"],
     reads: &[Input::Budget, Input::SetupFile],
     // The list and its items come with the check of the list, from the same release.
     since: super::budget_list::RULE.since,
@@ -88,7 +86,7 @@ fn check(inputs: &Inputs) -> Outcome {
                 name,
                 format!(
                     "{got} words over its line of {want} — a rise is the human's to accept: raise \
-                     the line in {at} and name it in the hand-off ({ADR})"
+                     the line in {at} and name it in the hand-off ({BUDGET_HOME})"
                 ),
             ));
         } else if got_value < value {
@@ -151,11 +149,11 @@ mod tests {
             [
                 format!(
                     ".agents/skills/a/ over 5 words over its line of 4 — a rise is the human's to \
-                     accept: raise the line in docs/budget.txt and name it in the hand-off ({ADR})"
+                     accept: raise the line in docs/budget.txt and name it in the hand-off ({BUDGET_HOME})"
                 ),
                 format!(
                     "docs/adr/NUC-x.md over 4 words over its line of 3 — a rise is the human's to \
-                     accept: raise the line in docs/budget.txt and name it in the hand-off ({ADR})"
+                     accept: raise the line in docs/budget.txt and name it in the hand-off ({BUDGET_HOME})"
                 ),
             ]
         );

@@ -65,11 +65,11 @@ pub const NUC: &str = env!("CARGO_BIN_EXE_nuc");
 pub const CONFIG: &str = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
 
 /// A README whose Template release line names a release.
-pub const README: &str = "# Fixture\n\n- **Template release:** v0.16.0\n";
+pub const README: &str = "# Fixture\n\n- **Template release:** v0.19.0\n";
 
 /// The release of nuc-tools whose shims [`SHIMS`] copies: one the table of `hooks/pin` carries,
 /// and older than the running `nuc`, so that a minimum a little newer than it is not above `nuc`
-/// (API-blob-lists-written-and-pinned §16).
+/// (API-blob-lists-pinned-at-floor §16).
 pub const SHIMS_RELEASE: &str = "0.15.0";
 
 /// The shims of [`SHIMS_RELEASE`], each with the hook it is, copied from the release's tag.
@@ -470,20 +470,6 @@ pub fn id(key: &str) -> String {
 pub fn cat_id(category: &str, slug: &str) -> String {
     format!("{category}-{slug}")
 }
-
-/// The copies of template release v0.18.0 of the `NUC-` ADRs whose clauses the table of moved
-/// clauses names, each by its identifier, as the tag holds them
-/// (API-citations-name-the-clause-home §12).
-pub const TEMPLATE_COPIES: [(&str, &str); 2] = [
-    (
-        "NUC-rule-text-is-budgeted",
-        include_str!("NUC-rule-text-is-budgeted.v0-18-0"),
-    ),
-    (
-        "NUC-releases-are-semver-tags",
-        include_str!("NUC-releases-are-semver-tags.v0-18-0"),
-    ),
-];
 
 /// A line of a marker that cites the identifiers, assembled for the same reason.
 pub fn mark(ids: &str) -> String {

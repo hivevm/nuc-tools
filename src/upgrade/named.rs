@@ -1,5 +1,5 @@
 //! The lines of the project that name a path the release deletes, each a judgment
-//! `upgrade/path:named` at its `file:line` (API-upgrade-names-what-it-leaves).
+//! `upgrade/path:named` at its `file:line` (API-upgrade-takes-up-from-floor).
 
 use std::collections::{BTreeMap, BTreeSet};
 

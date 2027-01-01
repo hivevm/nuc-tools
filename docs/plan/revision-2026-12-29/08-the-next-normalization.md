@@ -12,14 +12,16 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   release v0.18.0 deleted that library, and the script reads `.githooks/nuc.blobs` itself
   (ad65cd21, *Could not confirm*).
 - **API-pre-push-names-uncommitted-paths**, lines 47 and 50, and
-  **API-blob-lists-written-and-pinned**, line 176: sentences of history that the ADR map of the
+  **`API-blob-lists-written-and-pinned`**, line 176 (now API-blob-lists-pinned-at-floor, line
+  196): sentences of history that the ADR map of the
   take-up moved to `NUC-hooks-and-index-run-nuc` where the old ADR was meant, such as "carries
   NUC-hooks-and-index-run-nuc as of v0.13.3"; v0.13.3 carried the old ADR. The maintainer left
   them for the normalization on 2026-12-29.
 - Lines left short in the middle of a paragraph where the take-up split a line the longer identifier
   pushed past the width (ticket 03): **`SEC-gates-run-a-released-nuc`** lines 32, 40, 64, 128, and
   137, now SEC-gates-never-run-their-build lines 33, 41, 74, 138, and 147;
-  **API-blob-lists-written-and-pinned** line 14; **API-hook-fixups-v0-14-2** line 38;
+  **`API-blob-lists-written-and-pinned`** line 14, now API-blob-lists-pinned-at-floor line 15;
+  **API-hook-fixups-v0-14-2** line 38;
   **API-pre-push-names-uncommitted-paths** lines 48 and 57.
 
 - **`API-sensors-ported-settings-read-inside`** (now `API-sensors-ported-pass-take-ups`, now
@@ -39,10 +41,12 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   take-up of v0.19.0 moved by the map, so its history names NUC-hooks-and-index-run-nuc where the
   old ADR of the hooks stood (#318, *Unsure*). The successor proposed as
   API-remap-moves-accepted-citations (now API-remap-lists-what-it-leaves) restates it right.
-- **API-citations-name-the-clause-home** lines 63 and 258,
+- **`API-citations-name-the-clause-home`** lines 63 and 258 (now API-citations-name-homes-in-force,
+  which names the file no longer),
   **API-adrs-moved-whole-stay-named** (now API-adr-refs-reads-qualified-homes) lines 49 and 110,
   **API-setup-close-removes-budget-list** lines 88 and 289, and
-  **API-upgrade-drops-unchanged-template-tables** (now API-upgrade-names-what-it-leaves) lines 128
+  **`API-upgrade-drops-unchanged-template-tables`** (now `API-upgrade-names-what-it-leaves`, now
+  API-upgrade-takes-up-from-floor) lines 128
   and 683 name
   `docs/plan/take-up-v0-19-0/spec.md`, which its design revision deleted on 2026-12-31. The fix
   reads "The plan was …, closed by its design revision".
@@ -58,7 +62,8 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   **API-review-binding-passes-take-ups** lines 71 and 214,
   **API-sensors-ported-pass-take-ups** lines 68 and 391 (now API-sensors-join-by-own-adrs 68 and
   437), and
-  **API-upgrade-names-what-it-leaves** lines 187 and 854 (at 76c96d7d) name
+  **`API-upgrade-names-what-it-leaves`** lines 187 and 854 (at 76c96d7d), now
+  API-upgrade-takes-up-from-floor lines 187 and 885, name
   `docs/plan/take-up-findings-v0-19-0/spec.md`, which its design revision deleted on 2027-01-01.
   The fix reads "The plan was …, closed by its design revision".
 - The lines the take-up of v0.19.0 left, listed under *Lines left for the next normalization* in

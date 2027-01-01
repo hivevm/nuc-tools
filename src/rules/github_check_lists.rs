@@ -7,7 +7,7 @@
 //! (API-toml-minimum-rules-workflows), while each script it runs is one a `run` of a `[[check]]`
 //! table names or an entry of the list ports, and any other is the finding `unrun` at `nuc.toml`
 //! (API-check-lists-hold-all-gates). Every tree the floor keeps is held to the list
-//! (API-floor-at-v0-16-0 §1).
+//! (API-floor-at-v0-19-0 §1).
 //!
 //! The walk of the jobs, their matrices, and their steps' scripts, and the reading of the required
 //! checks stand in `src/check_lists.rs`; the rule decides from them what its bash decided.
@@ -223,9 +223,9 @@ fn held_to_jobs(inputs: &Inputs, workflows: &Workflows, found: &mut Vec<Finding>
 }
 
 /// The scripts an entry of the list of `release` ports, each by the script the entry names; none
-/// for a release without a list. The entry of the documentation rules of v0.17.0 names
+/// for a release without a list. The entry of the documentation rules of v0.19.0 names
 /// `scripts/check-docs.sh`, whose rules it runs but `docs/check-lists`
-/// (API-gate-runs-lists-per-release §8); an entry that runs a few rules of another script names
+/// (API-gate-runs-lists-at-floor §8); an entry that runs a few rules of another script names
 /// none of it.
 fn ported_by(release: Version) -> Vec<&'static [u8]> {
     crate::gate::lists::list_for(release).map_or_else(Vec::new, |list| {
@@ -559,12 +559,12 @@ mod tests {
     use super::*;
     use crate::check_lists::CheckLists;
 
-    /// The scripts a list ports are those its entries name: the documentation check on every list,
-    /// though the list of v0.17.0 runs it without `docs/check-lists`, and no script of the shell
-    /// lint, whose rules an entry of their own runs.
+    /// The scripts a list ports are those its entries name: the documentation check, though the
+    /// list of v0.19.0 runs it without `docs/check-lists`, and no script of the shell lint, whose
+    /// rules an entry of their own runs.
     #[test]
     fn a_list_ports_the_scripts_its_entries_name() {
-        for at in [EARLIEST, crate::config::Version(0, 17, 0)] {
+        for at in [EARLIEST, crate::placement::newest()] {
             let ported = ported_by(at);
             assert!(ported.contains(&&b"scripts/check-docs.sh"[..]), "{at:?}");
             assert!(ported.contains(&&b"scripts/check-hooks.sh"[..]), "{at:?}");
@@ -701,7 +701,7 @@ mod tests {
     /// A job that runs a script beside the list, the runner's step among them, a job that does
     /// not run the list, and a matrix job named by its bare name, in the words of the bash of
     /// v0.15.0; a `checks.yml` without jobs stops the rule before the required checks.
-    /// Verifies: API-floor-at-v0-16-0 API-check-lists-hold-all-gates
+    /// Verifies: API-floor-at-v0-19-0 API-check-lists-hold-all-gates
     #[test]
     fn a_direct_script_an_inline_job_and_a_bare_matrix_name_fail_as_the_bash_words_them() {
         let gate = "      - run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
@@ -713,8 +713,8 @@ mod tests {
         assert_eq!(
             tree.messages(),
             [
-                ".github/workflows/checks.yml: job 'docs' runs scripts/check-all.sh itself — a gate job runs the list of template release v0.16.0 on a one-line 'run: nuc gate --ci' step [github/check-lists:direct]",
-                ".github/workflows/checks.yml: job 'build' does not run the list of template release v0.16.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]",
+                ".github/workflows/checks.yml: job 'docs' runs scripts/check-all.sh itself — a gate job runs the list of template release v0.19.0 on a one-line 'run: nuc gate --ci' step [github/check-lists:direct]",
+                ".github/workflows/checks.yml: job 'build' does not run the list of template release v0.19.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]",
                 "CONTRIBUTING.md: required check 'test' is a job with a matrix, which reports as 'test (<values>)' — name each check run [github/check-lists:matrix]",
             ]
         );
@@ -733,7 +733,7 @@ mod tests {
     /// A gate step's own `if:` or `continue-on-error:` and its job's `if:`,
     /// `continue-on-error:`, or `needs:` are `optional`, its own `shell:` or `working-directory:`
     /// is `shell`, each once per key, in the words of the bash of v0.15.0.
-    /// Verifies: API-floor-at-v0-16-0
+    /// Verifies: API-floor-at-v0-19-0
     #[test]
     fn a_gate_step_or_job_that_may_be_skipped_is_optional() {
         let checks = "jobs:\n  docs:\n    needs: build\n    if: always()\n    continue-on-error: true\n    steps:\n      - uses: actions/checkout@v4\n      - if: always()\n        continue-on-error: true\n        shell: bash\n        working-directory: x\n        run: nuc gate --ci \"$A\" \"$B\" \"$C\"\n";
@@ -770,7 +770,7 @@ mod tests {
 
     /// A `shell:` under `defaults:` of the job or of the workflow is no key of the step, nor a
     /// key of a step that does not run the list, and a deeper item is no step.
-    /// Verifies: API-floor-at-v0-16-0
+    /// Verifies: API-floor-at-v0-19-0
     #[test]
     fn a_shell_of_the_defaults_or_another_step_passes() {
         let mut tree = Tree::new();
@@ -783,7 +783,7 @@ mod tests {
 
     /// A run of the list whose value goes on on a deeper line is `operator`; a comment or a
     /// blank line between waits for the next line, and one no deeper than the `run:` passes.
-    /// Verifies: API-floor-at-v0-16-0
+    /// Verifies: API-floor-at-v0-19-0
     #[test]
     fn a_run_of_the_list_that_goes_on_on_a_deeper_line_fails() {
         let mut tree = Tree::new();
@@ -802,7 +802,7 @@ mod tests {
     /// A tree of `unreleased` is held to the newest list, as `nuc gate` runs it, a patch release
     /// to the list of its minor release, and a tree without `checks.yml` or the guide reports
     /// `absent`.
-    /// Verifies: API-check-lists-hold-all-gates API-floor-at-v0-16-0
+    /// Verifies: API-check-lists-hold-all-gates API-floor-at-v0-19-0
     #[test]
     fn every_tree_is_held_to_the_list_nuc_carries() {
         let mut tree = Tree::new();
@@ -968,7 +968,7 @@ mod tests {
         let publish = "jobs:\n  publish:\n    steps:\n      - run: cargo publish\n";
         let mut tree = Tree::new();
         tree.workflows = vec![(release.to_owned(), publish.to_owned())];
-        let inline = ".github/workflows/release.yml: job 'publish' does not run the list of template release v0.16.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]";
+        let inline = ".github/workflows/release.yml: job 'publish' does not run the list of template release v0.19.0 on a one-line 'run: nuc gate --ci' step — the local gate cannot run what it does [github/check-lists:inline]";
         assert_eq!(tree.messages(), [inline]);
         tree.not_gates = Some(Vec::new());
         assert_eq!(tree.messages(), [inline]);
@@ -1002,7 +1002,7 @@ mod tests {
     /// A script a workflow under `not_gates` runs is held to a `run` of a `[[check]]` table or
     /// to an entry of the list by the script it ports, and one that neither holds fails at
     /// `nuc.toml`.
-    /// Verifies: API-check-lists-hold-all-gates, API-gate-runs-lists-per-release
+    /// Verifies: API-check-lists-hold-all-gates, API-gate-runs-lists-at-floor
     #[test]
     fn a_script_a_workflow_under_not_gates_runs_is_held_to_a_table_or_the_list_nuc_carries() {
         let release = ".github/workflows/release.yml";
@@ -1014,7 +1014,7 @@ mod tests {
         assert_eq!(
             tree.messages(),
             [
-                "nuc.toml: no [[check]] runs 'scripts/release.sh' and no entry of template release v0.16.0 ports it, though a workflow under 'not_gates' runs it — CI and the local gate disagree [github/check-lists:unrun]"
+                "nuc.toml: no [[check]] runs 'scripts/release.sh' and no entry of template release v0.19.0 ports it, though a workflow under 'not_gates' runs it — CI and the local gate disagree [github/check-lists:unrun]"
             ]
         );
         let table = |program: &str, args: &[&str]| crate::config::Declared {
@@ -1033,9 +1033,9 @@ mod tests {
         tree.declared = vec![table("bash", &["scripts/other.sh"])];
         assert_eq!(tree.messages().len(), 1);
         tree.declared = Vec::new();
-        // The entry of the documentation rules ports its script on v0.17.0 as well, where it
-        // runs them without `docs/check-lists` (API-gate-runs-lists-per-release §8).
-        for at in [EARLIEST, crate::config::Version(0, 17, 0)] {
+        // The entry of the documentation rules ports its script, though it runs its rules without
+        // `docs/check-lists` (API-gate-runs-lists-at-floor §8).
+        for at in [EARLIEST, crate::placement::newest()] {
             tree.release = Some(at);
             for script in [
                 "scripts/check-docs.sh",

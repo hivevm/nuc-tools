@@ -7,7 +7,6 @@
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::config::Version;
-use crate::explain::HOOKS_RUN_NUC;
 use crate::finding::Finding;
 
 pub const RULE_ID: &str = "hooks/toml";
@@ -20,7 +19,7 @@ pub const RULE: Rule = Rule {
               hook/ rule the list names: a nuc older than its shims decides what no release \
               tested, and with a nuc.toml its list governs which rules run, so no project removes \
               a hook/ rule. A rule only in a comment is not named.",
-    decides: &[concat!(crate::explain::hooks_run_nuc!(), " §3")],
+    decides: &["NUC-hooks-and-index-run-nuc §3"],
     reads: &[Input::HookList, Input::Toml],
     since: EARLIEST,
     check,
@@ -48,10 +47,9 @@ fn check(inputs: &Inputs) -> Outcome {
     let Some(config) = &inputs.toml else {
         return vec![finding(
             "absent",
-            format!(
-                "not found — it names the minimum nuc and the hook/ rules the hooks run \
-                 ({HOOKS_RUN_NUC} §3)"
-            ),
+            "not found — it names the minimum nuc and the hook/ rules the hooks run \
+                 (NUC-hooks-and-index-run-nuc §3)"
+                .to_owned(),
         )]
         .into();
     };
@@ -75,7 +73,7 @@ fn check(inputs: &Inputs) -> Outcome {
                 format!(
                     "its minimum {} is older than nuc-tools v{release}, the release of the hooks \
                      — a nuc older than its shims decides what no release tested \
-                     ({HOOKS_RUN_NUC} §3)",
+                     (NUC-hooks-and-index-run-nuc §3)",
                     config.minimum_text
                 ),
             ));
@@ -87,7 +85,8 @@ fn check(inputs: &Inputs) -> Outcome {
                 "rule",
                 format!(
                     "its rules do not name '{rule}' — with a nuc.toml its list governs which \
-                     rules run, and no project removes a hook/ rule ({HOOKS_RUN_NUC} §3)"
+                     rules run, and no project removes a hook/ rule \
+                     (NUC-hooks-and-index-run-nuc §3)"
                 ),
             ));
         }
@@ -148,10 +147,11 @@ mod tests {
     fn no_nuc_toml_is_absent() {
         assert_eq!(
             keys("0.2.2", None),
-            [format!(
+            [
                 "nuc.toml: not found — it names the minimum nuc and the hook/ rules the hooks run \
-                 ({HOOKS_RUN_NUC} §3) [hooks/toml:absent]"
-            )]
+                 (NUC-hooks-and-index-run-nuc §3) [hooks/toml:absent]"
+                    .to_owned()
+            ]
         );
     }
 
@@ -162,11 +162,12 @@ mod tests {
                 "0.2.2",
                 Some(&toml("0.01.0", &format!("rules = [{RULES}]")))
             ),
-            [format!(
+            [
                 "nuc.toml: its minimum 0.01.0 is older than nuc-tools v0.2.2, the release of the \
                  hooks — a nuc older than its shims decides what no release tested \
-                 ({HOOKS_RUN_NUC} §3) [hooks/toml:minimum]"
-            )]
+                 (NUC-hooks-and-index-run-nuc §3) [hooks/toml:minimum]"
+                    .to_owned()
+            ]
         );
         assert_eq!(
             keys("10.0.0", Some(&toml("9.99.99", "rules = []"))).len(),
@@ -188,11 +189,12 @@ mod tests {
         let lacking = "rules = [\"hook/commit-on-main\", \"hook/main-moves\"]";
         assert_eq!(
             keys("0.2.2", Some(&toml("0.2.2", lacking))),
-            [format!(
+            [
                 "nuc.toml: its rules do not name 'hook/push-checks' — with a nuc.toml its list \
                  governs which rules run, and no project removes a hook/ rule \
-                 ({HOOKS_RUN_NUC} §3) [hooks/toml:rule]"
-            )]
+                 (NUC-hooks-and-index-run-nuc §3) [hooks/toml:rule]"
+                    .to_owned()
+            ]
         );
     }
 

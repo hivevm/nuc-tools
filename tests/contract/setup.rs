@@ -35,7 +35,7 @@ const SETUP_TOML: &str = "minimum = \"0.0.0\"\nrules = [\n  \"docs/template-rele
                           \"shell/mode\",\n]\n";
 
 /// A README with a link to the setup file, a broken link, and the scaffold's commands.
-const SETUP_README: &str = "# Fixture\n\n- **Template release:** v0.16.0\n\nSet up by [the \
+const SETUP_README: &str = "# Fixture\n\n- **Template release:** v0.19.0\n\nSet up by [the \
                             setup](TEMPLATE-SETUP.md); see [the missing page](docs/missing.md).\n\n\
                             - **Build:** TODO: the command the toolchain ADR chose.\n\
                             - **Test:** TODO: the command the toolchain ADR chose.\n\
@@ -477,7 +477,7 @@ fn step_6_closes_by_a_step_before_a_long_one() {
         "jobs:\n  checks:\n    steps:\n      - run: make deps\n      - name: z{pad}\n        \
          run: nuc gate --verbose\n"
     );
-    let readme = "# Fixture\n\n- **Template release:** v0.16.0\n\n- **Build:** make\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.19.0\n\n- **Build:** make\n";
     assert!(!step_6_open("setup-step-6-long", readme, &workflow));
 }
 
@@ -577,7 +577,7 @@ fn open_refuses_a_file_of_its_own_that_leads_outside_the_repository() {
 /// first setup, both as the template words them, and a note of the project's own.
 const CLOSE_README: &str = "# Fixture
 
-- **Template release:** v0.18.0
+- **Template release:** v0.19.0
 
 > [!NOTE]
 > **This project still carries its template setup.** The one-time steps that turn the scaffold
@@ -599,7 +599,7 @@ Run it.
 /// [`CLOSE_README`] as the close leaves it.
 const CLOSED_README: &str = "# Fixture
 
-- **Template release:** v0.18.0
+- **Template release:** v0.19.0
 
 ## Getting Started
 
