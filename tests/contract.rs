@@ -2284,7 +2284,9 @@ fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
 /// A `feat/` branch merged into main that deletes the ticket files of s1 in commits of `docs/plan/`
 /// alone, whose messages name no ticket: once a later commit closes s1, none of its changes counts
 /// but the one whose message names a ticket of the open spec s2. A `feat/` branch that deletes no
-/// ticket file of s1 counts its changes.
+/// ticket file of s1 counts its changes, and so does one that deletes only its `spec.md`, since
+/// that is no ticket file. A merge of main into a topic branch, off HEAD's first-parent line, is
+/// not read, though it brings in the deletion of a ticket file.
 /// Verifies: API-revision-due-reads-ticket-merges, API-sensors-revision-due-departs
 #[test]
 fn revision_due_leaves_out_a_merge_that_deletes_a_ticket_file() {
@@ -2311,6 +2313,39 @@ fn revision_due_leaves_out_a_merge_that_deletes_a_ticket_file() {
             "{release}"
         );
     }
+    let closing = planned("sense-revision-spec-only", 9, &["s1"]);
+    closing.git(&["switch", "-q", "-c", "feat/x"]);
+    change(&closing, "survey", &["src/a.rs"]);
+    change(&closing, "close", &["-docs/plan/s1/spec.md"]);
+    merge(&closing, "feat/x", "Merge pull request #3 from o/feat/x");
+    change(&closing, "other", &["tools/t"]);
+    assert_eq!(
+        revision_due_at(&closing, "v0.19.0"),
+        (Some(0), not_due(2, 9))
+    );
+    let synced = planned("sense-revision-synced", 9, &["s1"]);
+    synced.git(&["switch", "-q", "-c", "topic"]);
+    change(&synced, "topic work", &["src/t.rs"]);
+    synced.git(&["switch", "-q", "main"]);
+    change(&synced, "main work", &["src/m.rs"]);
+    change(&synced, "drop a ticket", &["-docs/plan/s1/01-a.md"]);
+    synced.git(&["switch", "-q", "topic"]);
+    let output = synced.git(&[
+        "merge",
+        "-q",
+        "--no-ff",
+        "-m",
+        "Merge branch 'main' into topic",
+        "main",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    merge(&synced, "topic", "Merge pull request #5 from o/topic");
+    change(&synced, "close", &["-docs/plan/s1/spec.md"]);
+    change(&synced, "other", &["tools/t"]);
+    assert_eq!(
+        revision_due_at(&synced, "v0.19.0"),
+        (Some(0), not_due(3, 9))
+    );
 }
 
 /// A spec covers changes up to the oldest commit of HEAD's first-parent line that holds its closing
