@@ -195,8 +195,9 @@ v0.17.0, move `NUC-` citations in accepted ADRs too, list what it leaves, and na
      - A line whose old identifier is of another category moves as before. Its map is the
        project's own, whose new ADRs the project writes.
      - A criterion has no file, so a line of a criterion moves as before.
-   - A section line keeps each citation of its section, in every file. Each is listed as left.
-     The other citations of the ADR move by the line that moves it whole.
+   - A section line keeps each citation of its section, in every file. Each is listed as left
+     where the line that moves its ADR whole would otherwise move it. The other citations of the
+     ADR move by that line.
    - A citation of a section is an occurrence of an ADR identifier without a clause after it. Its
      line must hold the name of a section as a word. A link whose target ends in
      `<CAT>-<slug>.md#<section>` is one too. Its identifier in the text and the one in the target
@@ -206,6 +207,8 @@ v0.17.0, move `NUC-` citations in accepted ADRs too, list what it leaves, and na
        `Consequences`, and `Enforcement`, in that case.
      - A name read on the line stands for its anchor of clause 3.
      - A citation with a clause after it, such as `<CAT>-<slug> §4`, is no citation of a section.
+       The one exception is the text of a link whose target ends in `<CAT>-<slug>.md#<section>`.
+       It stands for that section alone, so the link stays or moves whole.
      - A citation stands for each section named on its line. It stays where any of them is marked.
        It is listed as left once per section named on its line, and under no heading of sections
        to read.
@@ -501,7 +504,7 @@ this ADR by its identifier in a `Verifies:` marker.
 - Unit tests of the map reader assert three refusals of a section line. One names an ADR no line
   moves whole, one has another `NEW`, and one names another section.
 - A unit test asserts that a link whose target ends in `<old>.md#<section>` keeps its bytes where
-  the map marks that section. Its text need not hold the identifier.
+  the map marks that section. Its text need not hold the identifier, and it may cite a clause.
 - A contract test asserts the closing line after a run that moves citations in two files, and
   `remap: nothing to move` after a run that moves none. Stdout keeps its paths, and `--check`
   prints no closing line.
