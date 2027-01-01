@@ -519,7 +519,14 @@ impl Line<'_> {
                 let get = |old: &[u8]| map.lookup(old, kinds.adr);
                 if let Some((to, lacking)) = get(&key).filter(|_| !clause.is_empty()) {
                     let r = if lacking {
-                        self.lacks(&tok, &clause_moved(to));
+                        // A clause mapped to a whole ADR is listed as the map names it, not
+                        // by awk's quirk of a move.
+                        let new = if has_sign(to) {
+                            clause_moved(to)
+                        } else {
+                            to.clone()
+                        };
+                        self.lacks(&tok, &new);
                         tok.clone()
                     } else {
                         self.resolve(&tok, to)
@@ -761,6 +768,26 @@ mod tests {
         // awk's substr past an index of 0 starts at the second byte.
         let two = id("two");
         assert_eq!(out.bytes, format!("{two} §{}\n", &two[1..]).into_bytes());
+    }
+
+    /// Verifies: API-remap-lists-what-it-leaves
+    #[test]
+    fn a_clause_mapped_to_an_adr_without_a_file_is_listed_as_the_map_names_it() {
+        let old = format!("{}-rule-old", "NUC");
+        let map = read_map(format!("{old}§3 {}\n", id("two")).as_bytes())
+            .expect("valid")
+            .holding(|_| false);
+        let line = format!("{old} §3\n");
+        let out = rewrite(&map, b"a.md", line.as_bytes());
+        assert_eq!(out.bytes, line.as_bytes());
+        assert_eq!(
+            out.left,
+            [format!(
+                "a.md:1: {old} §3 -> {}, whose file the tree lacks",
+                id("two")
+            )
+            .into_bytes()]
+        );
     }
 
     #[test]

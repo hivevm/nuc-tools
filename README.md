@@ -548,7 +548,8 @@ risky = [".github/", "src/core/**"]
   a reference it leaves for the hand follows the line `remap: references left to rewrite by hand:`
   on the standard error, one whose new home the tree lacks as
   `file:line: OLD -> NEW, whose file the tree lacks`. Without `--check`, the standard error ends in
-  `remap: moved <n> citations in <m> files`, or `remap: nothing to move`. It exits 0 where every
+  `remap: moved <n> citation<s> in <m> file<s>`, `<s>` dropped where a count is 1, or
+  `remap: nothing to move`. It exits 0 where every
   reference moved, 2 where references are left, and 1 on a refusal, each a `remap: ` line on the
   standard error, and with `--check` where a reference would move. It reads no `nuc.toml`, takes
   `--repo <path>`, which the script does not, and a panic exits 101; `nuc gate` never runs it.
