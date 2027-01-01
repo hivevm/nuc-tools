@@ -50,6 +50,11 @@ bound at the head of a range that holds a commit.
    - the hand-off commit changes files;
    - no commit since the base has the reviewed tree;
    - a commit changes the tree after the newest commit with the reviewed tree.
+
+   With `--require`, the sensor exits 1 too where no base is given and the head has no merge base
+   with `origin/main` or `main`, as where neither exists. The report then says that there is
+   nothing to compare. The sensor cannot tell that the review binds the head, and a check that
+   cannot decide never passes (Q-1).
 3. **When it passes.** With `--require`, the sensor exits 0 where the review binds the head, and
    where the range holds no commit.
    - A merge between the base and the head fails nothing by itself.
@@ -122,6 +127,7 @@ The unit tests in `src/sense/review_binding/tests.rs` and the contract tests in
 - With `--require`, a range whose hand-off trailer names no hash, and one whose hand-off commit
   changes files, each exit 1.
 - With `--require`, a range without a commit exits 0.
+- With `--require`, a run without a base, in a repository without `main` or `origin/main`, exits 1.
 - With `--require`, a binding review with a merge or a mixed commit in the range exits 0.
 - `--require` after the base exits 2 as a usage error.
 
