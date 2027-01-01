@@ -6,7 +6,9 @@
 //! `linguist-generated` is not read, nor a hook the blob list of the hooks pins. An identifier no
 //! file matches fails at most once a line too.
 //! From v0.14.4, a sentence of a proposed ADR that cites another ADR and holds the word proposed or
-//! accepted fails as well.
+//! accepted fails as well. A reference no file matches passes where it names a `NUC-` ADR moved
+//! whole whose `OPS-` home the tree holds, or where ` of hivevm/nuc-tools` qualifies it
+//! (API-adr-refs-reads-qualified-homes).
 
 use super::{EARLIEST, Input, Inputs, Rule};
 use crate::adr::{self, show};
@@ -19,19 +21,18 @@ pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["unmatched", "unlisted", "inactive", "status"],
     explain: "Every '<CAT>-<slug>' reference of a record category in a text file names an ADR file \
-              that exists in docs/adr/; a missing follow-up is named by topic. A reference has no \
-              letter, digit, '-', or '_' beside it, and a Markdown code span is not read. The \
-              template and superseded or rejected ADRs are not read. Each rule key of \
-              scripts/check-docs.sh the Applies to of an ADR in force names is one the script's \
-              header lists, an old key included; a tree without the script has no header. A \
-              citation of a superseded or rejected ADR outside docs/adr/ names on its line, \
-              outside a code span, the successor its status names; a rejected ADR has none, so its \
-              citation fails. docs/SPECIFICATION.md is no exception; only a human lands its \
-              change. A file .gitattributes marks 'linguist-generated' is not read, nor a pinned \
-              hook. Each identifier \
-              fails at most once a line. A proposed ADR fails a sentence that cites \
-              another ADR and holds 'proposed' or 'accepted'. A NUC- ADR moved whole passes \
-              where docs/adr/ holds its OPS- home.",
+              in docs/adr/. A reference has no letter, digit, '-', or '_' beside it, and a \
+              Markdown code span is not read. The template and superseded or rejected ADRs are not \
+              read. Each rule key of scripts/check-docs.sh the Applies to of an ADR in force names \
+              is one the script's header lists, an old key included; a tree without the script \
+              has no header. A citation of a superseded or rejected ADR outside docs/adr/ names \
+              on its line, outside a code span, the successor its status names; a rejected ADR \
+              has none, so its citation fails. docs/SPECIFICATION.md is no exception; only a \
+              human lands its change. A file .gitattributes marks 'linguist-generated' is not \
+              read, nor a pinned hook. Each identifier fails at most once a line. A proposed ADR \
+              fails a sentence that cites another ADR and holds 'proposed' or 'accepted'. A NUC- \
+              ADR moved whole passes where docs/adr/ holds its OPS- home. A reference followed \
+              by ' of hivevm/nuc-tools' passes.",
     decides: &[
         "NUC-adrs-are-named-by-category §6",
         "API-adrs-moved-whole-stay-named",
@@ -132,10 +133,14 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
             };
             // Each inactive ADR fails once a line, and each unmatched one.
             let mut seen: Vec<String> = Vec::new();
-            for reference in adr::named_references(&line, &categories) {
-                let reference = show(reference);
+            for named in adr::named_references(&line, &categories) {
+                let reference = show(named);
                 if !known.contains(reference.as_str()) {
-                    if seen.contains(&reference) || moved_home_held(&reference, &known) {
+                    let end = named.as_ptr() as usize - line.as_ptr() as usize + named.len();
+                    if seen.contains(&reference)
+                        || moved_home_held(&reference, &known)
+                        || qualified(&line[end..])
+                    {
                         continue;
                     }
                     seen.push(reference.clone());
@@ -199,11 +204,33 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
 }
 
 /// Whether `reference` names an ADR moved whole whose `OPS-` home is an ADR file of the tree, so
-/// that a mention of it names that file (API-adrs-moved-whole-stay-named §1, §3).
+/// that a mention of it names that file (API-adr-refs-reads-qualified-homes §1, §3).
 fn moved_home_held(reference: &str, known: &std::collections::BTreeSet<&str>) -> bool {
     crate::explain::MOVED_WHOLE
         .iter()
         .any(|(adr, home)| *adr == reference && known.contains(home))
+}
+
+/// The qualifier that names this repository as the home of a reference
+/// (API-adr-refs-reads-qualified-homes §3).
+const QUALIFIER: &[u8] = b" of hivevm/nuc-tools";
+
+/// Whether the bytes after a reference qualify it: its clause ` §<digits>` where it has one, one
+/// backtick where a code span ends, then [`QUALIFIER`], and after it none of a letter, a digit,
+/// `_`, `-`, and `/` (API-adr-refs-reads-qualified-homes §3).
+fn qualified(after: &[u8]) -> bool {
+    let mut rest = after;
+    if let Some(clause) = rest.strip_prefix(" §".as_bytes()) {
+        let digits = clause.iter().take_while(|b| b.is_ascii_digit()).count();
+        if digits > 0 {
+            rest = &clause[digits..];
+        }
+    }
+    rest = rest.strip_prefix(b"`").unwrap_or(rest);
+    rest.strip_prefix(QUALIFIER).is_some_and(|tail| {
+        tail.first()
+            .is_none_or(|&b| !(b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'/')))
+    })
 }
 
 /// Each sentence below the header of a proposed ADR that cites another ADR and holds the word

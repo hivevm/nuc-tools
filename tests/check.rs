@@ -1868,7 +1868,7 @@ fn adr_clauses_reports_nothing_where_nuc_toml_does_not_name_it() {
 /// without that file fails each mention `unmatched` as before, also where the tree holds the home
 /// of another ADR moved whole, and a missing ADR outside the list still fails where the home is a
 /// file.
-/// Verifies: API-adrs-moved-whole-stay-named
+/// Verifies: API-adrs-moved-whole-stay-named, API-adr-refs-reads-qualified-homes
 #[test]
 fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/adr-refs\"]\n";
@@ -1931,7 +1931,8 @@ fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
             assert_eq!(code(&output), Some(1), "{home} ({held})");
         }
     }
-    // The rule decides by this ADR, and its explain text names the pass.
+    // The rule decides by an accepted ADR, the predecessor until the successor is accepted, and
+    // its explain text names the pass.
     let fixture = references("moved-whole-explain");
     let output = fixture.nuc(&["explain", "docs/adr-refs"]);
     let out = stdout(&output);
@@ -1944,6 +1945,92 @@ fn adr_refs_passes_an_adr_moved_whole_where_the_tree_holds_its_home() {
     );
     assert!(
         out.contains("A NUC- ADR moved whole passes where docs/adr/ holds its OPS- home."),
+        "{out}"
+    );
+}
+
+/// `docs/adr-refs` passes a reference that matches no ADR file where the bytes
+/// ` of hivevm/nuc-tools` follow it, its clause or one backtick between, and no letter, digit,
+/// `_`, `-`, or `/` after them: on a derived tree without `OPS-` files, in a shell comment and in a
+/// Markdown file outside a code span. The same reference unqualified, or qualified by another
+/// repository, fails `unmatched` as before, and a qualified reference to a superseded ADR file
+/// fails `inactive` as before.
+/// Verifies: API-adr-refs-reads-qualified-homes
+#[test]
+fn adr_refs_passes_a_reference_qualified_of_hivevm_nuc_tools() {
+    let home = cat_id("OPS", "template-corrects-in-place");
+    let unmatched = |file: &str, line: usize, id: &str| {
+        format!(
+            "{file}:{line}: docs/adr-refs: reference '{id}' matches no ADR file in docs/adr/ \
+             [docs/adr-refs:unmatched]\n"
+        )
+    };
+    let fixture = references("qualified-home");
+    fixture
+        .write(
+            "scripts/take-up.sh",
+            &format!(
+                "#!/bin/sh\n# {home} §2 of hivevm/nuc-tools\n# {home} of hivevm/nuc-tools\n\
+                 # See `{home} §2` of hivevm/nuc-tools.\n# As {home} §2 of hivevm/nuc-tools.\n\
+                 # ({home} of hivevm/nuc-tools), and {home} of hivevm/nuc-tools, too\n"
+            ),
+        )
+        .write(
+            "notes.md",
+            &format!("# N\n\nSee {home} §2 of hivevm/nuc-tools.\n"),
+        );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(stdout(&output), "", "{}", stderr(&output));
+    assert_eq!(code(&output), Some(0));
+    // Unqualified, or qualified by another repository, the reference fails as before.
+    fixture.write(
+        "scripts/take-up.sh",
+        &format!(
+            "#!/bin/sh\n# {home} §2\n# {home} §2 of hivevm/other\n\
+             # {home} §2 of hivevm/nuc-tools-x\n# {home} §2 of hivevm/nuc-tools/x\n\
+             # {home} §2 of hivevm/nuc-toolsx\n# {home} §2  of hivevm/nuc-tools\n\
+             # {home} §2 of  hivevm/nuc-tools\n# {home} §2 of hivevm/NUC-tools\n\
+             # {home}§2 of hivevm/nuc-tools\n# {home} §2 §3 of hivevm/nuc-tools\n\
+             # `{home} §2`` of hivevm/nuc-tools\n"
+        ),
+    );
+    let output = fixture.nuc(&["check"]);
+    let want: String = (2..=12)
+        .map(|line| unmatched("scripts/take-up.sh", line, &home))
+        .collect();
+    assert_eq!(stdout(&output), want, "{}", stderr(&output));
+    assert_eq!(code(&output), Some(1));
+    // A qualified reference that matches an ADR file decides as before.
+    let (old, new) = (cat_id("SEC", "old-rule"), cat_id("SEC", "new-rule"));
+    let fixture = references("qualified-superseded");
+    fixture
+        .write(
+            &format!("docs/adr/{old}.md"),
+            &format!("# {old}: x\n\n- **Status:** ⚪ superseded by [{new}]({new}.md)\n"),
+        )
+        .write(
+            &format!("docs/adr/{new}.md"),
+            &format!("# {new}: x\n\n- **Status:** 🟢 accepted\n"),
+        )
+        .write(
+            "notes.md",
+            &format!("# N\n\nSee {old} of hivevm/nuc-tools.\n"),
+        );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "notes.md:3: docs/adr-refs: cites '{old}', which is superseded by {new} — cite the \
+             successor on this line (NUC-adrs-are-named-by-category §6) [docs/adr-refs:inactive]\n"
+        ),
+        "{}",
+        stderr(&output)
+    );
+    // The explain text names the qualified pass.
+    let output = fixture.nuc(&["explain", "docs/adr-refs"]);
+    let out = stdout(&output);
+    assert!(
+        out.contains("A reference followed by ' of hivevm/nuc-tools' passes"),
         "{out}"
     );
 }
