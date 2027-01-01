@@ -18,7 +18,8 @@ combined marker, the map left two markers that name the successor:
 
 The predecessor markers stood beside the successor's because `decides` of a rule may name only an
 accepted ADR (fd91fe42). The gate passed. The review of the whole branch found three such tests,
-and be2c31ae fixed them. Three more stand on `main` at 76c96d7d, in `tests/contract.rs`, at the
+and be2c31ae fixed them. Three more stand on `main` at 76c96d7d, in `tests/contract.rs`. Two came
+from that acceptance, and one from the batch acceptance of 2026-12-28 (8ab72340). They are the
 tests `the_usage_names_gate_as_gate_names_itself`,
 `upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line`, and
 `upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged`.
@@ -36,6 +37,10 @@ supersede API-citations-refuse-a-repeated-identifier, or add a reason of its own
       at the second marker's line, with a reason the ADR names.
 - [ ] Given two tests in one file that each cite `A` once, when `nuc check` runs, then it passes,
       as today.
+- [ ] Given one comment block with `Verifies: A §2` and `Verifies: A §4`, when `nuc check` runs,
+      then the ADR decides whether it passes. Two such blocks stand at 76c96d7d:
+      `src/rules/docs_adr_clauses.rs` lines 137 and 138, and `tests/contract.rs` lines 13458 and
+      13459. Where the ADR fails them, the ticket rewrites both.
 - [ ] Given the three tests of `tests/contract.rs` named above, when the ticket lands, then each
       names every identifier once, and `nuc gate` passes from the repository root.
 - [ ] Given the change, when it lands, then an accepted ADR of this repository decides it, and the

@@ -6,11 +6,14 @@
 three marks: the ticket files it deletes, the merge of a branch `ticket/<spec>/…`, and a message
 such as `ticket 03 of <spec>`.
 
-The tickets of take-up-findings-v0-19-0 gathered on `feat/nuc-0-16-14` (#324). Of its 24 commits
-that touch a path outside `docs/`, one names its ticket in that form. The ticket files went in
-commits of `docs/plan/` alone, and the branch is no `ticket/` branch. So the commit that closes the
-spec moved the count from 106 to 104 of 150. About 23 changes that this revision surveyed still
-count, and the next revision comes due that much early.
+The tickets of take-up-findings-v0-19-0 gathered on `feat/nuc-0-16-14` (#324). Of its 23 commits
+that touch a path outside `docs/`, one (acda3d3f) names its ticket in that form. The ticket files
+went in commits of `docs/plan/` alone, and the branch is no `ticket/` branch. The other change the
+close left out is 4ea3d371 of #329, whose message names ticket 12. So the commit that closes the
+spec moved the count from 106 to 104 of 150. 22 changes of #324 that this revision surveyed still
+count, and the next revision comes due that much early. The release chain's 5b6d23f8 and 80085f2f
+(tickets 10 and 11) still count too, since their branches delete no ticket file and their messages
+name no ticket. The session names what the chosen way does with them.
 
 Step 7 of *Integration branches* in `CONTRIBUTING.md` asks each topic's message to name its tickets
 in that form. The branch merged without that rebuild. No check held it.

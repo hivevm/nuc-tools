@@ -46,11 +46,11 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   `docs/plan/take-up-v0-19-0/spec.md`, which its design revision deleted on 2026-12-31. The fix
   reads "The plan was …, closed by its design revision".
 - **API-release-notes-sum-the-budget** sets aside the item *Standard output* of
-  API-sensors-ported-settings-read-inside (now API-sensors-ported-pass-take-ups) for one sensor,
-  which DEV-own-clauses-change-by-supersession (proposed) says no later ADR does. The successor
-  superseded that ADR on 2027-01-01 and restated the item. The normalization folds the set-aside
-  into the ADR in force that holds the item. The design revision of take-up-findings-v0-19-0 added
-  this entry.
+  API-sensors-ported-settings-read-inside (now API-sensors-ported-pass-take-ups) for one sensor, a
+  set-aside that DEV-own-clauses-change-by-supersession (proposed) says no later ADR makes. The
+  successor superseded that ADR on 2027-01-01 and restated the item. The normalization folds the
+  set-aside into the ADR in force that holds the item. The design revision of
+  take-up-findings-v0-19-0 added this entry.
 - **API-remap-lists-what-it-leaves** lines 128 and 430,
   **API-adr-refs-reads-qualified-homes** lines 70 and 170,
   **API-review-binding-passes-take-ups** lines 71 and 214,

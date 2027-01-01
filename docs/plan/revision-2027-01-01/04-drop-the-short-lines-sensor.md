@@ -9,17 +9,19 @@ rule added since the last design revision, so it names the mistake it prevents o
 
 Since then it prevented nothing that could be found:
 
-- On the branch of nuc 0.16.14 (#324) it named 500 added lines. Its hand-off judged them prose
-  wraps for the session.
+- On the branch of nuc 0.16.14 (#324) it named 500 added lines. Its hand-off called them prose
+  wraps "for the session to judge", and no commit rewrapped one.
 - On the take-up of v0.20.0 (#329) it named 11 lines, all in skills copied from the tag, which
   the project must not rewrap.
 - The uneven lines that a rename left in nuc 0.16.12 were found by the review, not through the
   sensor (a0db2194).
 
-Drop the sensor, its self-test, its fixture, and its two tables, by an ADR that retires
-OPS-short-lines-sensor-in-toml. The human may instead narrow it, for example to a line of one or
-two words left in the middle of a paragraph, the case the review of 0.16.12 met. The ADR records
-that choice.
+Drop the sensor, its self-test, its fixture, and its two tables, by an ADR that supersedes
+OPS-short-lines-sensor-in-toml. A check an ADR cites stays (NUC-design-is-revised §7,
+NUC-decisions-cite-tests §2). This one qualifies all the same: the only ADR that cites it is its
+own, which the drop supersedes, and no criterion cites it. The human may instead narrow it, for
+example to a line of one or two words left in the middle of a paragraph, the case the review of
+0.16.12 met. The ADR records that choice.
 
 ## Acceptance criteria
 

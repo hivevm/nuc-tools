@@ -24,10 +24,13 @@ The merge runs on blobs and writes nothing, as the printed command does. For `RE
 as the plan leaves it carries the new release line. A merge with a conflict, and one whose result
 differs, stay judgments, as today.
 
-This changes the item *Output* of API-upgrade-names-what-it-leaves. A change of its clause is a
-supersession (DEV-own-clauses-change-by-supersession), so a successor ADR decides it first. The
-successor also weighs its alternative: listing such a file under a reason of its own, such as
-`taken`, in place of leaving it out.
+This changes the item *Output* of API-upgrade-names-what-it-leaves. It also changes its sentence
+"`nuc upgrade` merges nothing itself", and the line of its *Out of scope* that keeps a three-way
+merge by `nuc` a later candidate: the merge that decides the listing takes up part of that
+candidate, though it writes nothing. A change of its clause is a supersession
+(DEV-own-clauses-change-by-supersession), so a successor ADR decides it first. The successor also
+weighs its alternative: listing such a file under a reason of its own, such as `taken`, in place of
+leaving it out.
 
 ## Acceptance criteria
 

@@ -43,8 +43,9 @@ none. Few entries that hold beat many that are skimmed; which go is
   the tree for its old wording and corrects it in the same change. A link check sees an anchor,
   and `tests/adr_citations.rs` a citation of a superseded or rejected ADR; neither sees a sentence
   that restates the rule.
-- **A rewrite of a citation is tried on each form of a link first** — a change that moves, keeps,
-  or lists a citation in Markdown tests each of these forms before its review:
+- **A rewrite of a citation is tried on each form of a link first** — a session that changes how
+  a command moves, keeps, or lists a citation in Markdown tests each of these forms before its
+  review:
   - the identifier in the text of a link and in its target;
   - a text that cites a clause while the target names a section, such as `OLD §2` in the text of
     a link to `OLD.md#decision`;

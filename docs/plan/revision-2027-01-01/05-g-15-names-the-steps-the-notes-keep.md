@@ -34,7 +34,8 @@ The human may choose the other way instead: keep G-15 and make each such step a 
 ## Acceptance criteria
 
 - [ ] Given the human's choice, when the commit lands, then G-15 says what the notes of v0.20.0
-      do, or an ADR makes the stale comment a judgment.
+      do. Under the other way, an ADR makes the stale comment a judgment, and G-15 still names
+      the update of `nuc` of G-14 as the one step the notes keep.
 - [ ] Given the commit, when `nuc gate` runs from the repository root, then it passes. No
       `Verifies:` marker cites G-15 today, so no test moves.
 
