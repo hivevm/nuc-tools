@@ -113,9 +113,12 @@ changes. That change of the count is no option of `nuc`'s own. It changes the re
 wrote, which the item *Standard output* of API-sensors-join-by-own-adrs keeps byte for byte.
 
 This ADR restates API-sensors-join-by-own-adrs whole, as DEV-own-clauses-change-by-supersession §1
-asks. It changes one part alone, with the *Consequences* and the *Enforcement* it touches: the item
-*Standard output* names the count of `revision-due` that API-revision-due-reads-ticket-merges
-decides.
+asks. It changes two parts alone, with the *Consequences* and the *Enforcement* they touch:
+
+- the item *Standard output* names the count of `revision-due` that
+  API-revision-due-reads-ticket-merges decides;
+- a sensor or an option of `nuc`'s own joins by an ADR that names this ADR, or an ADR it
+  supersedes. So the ADRs that joined by API-sensors-join-by-own-adrs stay joined.
 
 Every item keeps its name and its place.
 
