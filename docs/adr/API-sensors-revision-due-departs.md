@@ -95,8 +95,8 @@ successor of that long record, or all four one successor together.
 
 The maintainer decided on 2027-01-01, in `docs/plan/nuc-0-16-15/spec.md`, that the four ship in
 `nuc` 0.16.15. The decisions of the plan give each check an ADR of its own. This ADR lets each of
-them join by naming this ADR in its *Decision*. A later sensor or option of `nuc`'s own then
-needs no further successor of this record.
+them join by naming this ADR, or an ADR it supersedes, in its *Decision*. A later sensor or option
+of `nuc`'s own then needs no further successor of this record.
 
 API-sensors-join-by-own-adrs restated API-sensors-ported-pass-take-ups whole. It changed three
 parts alone:
@@ -194,8 +194,9 @@ beside sensors of `nuc`'s own.
 - **Arguments:** `nuc sense` must take the arguments the bash sensor takes, `--require` and
   `--since` among them, with the same meaning. It must take `--repo <path>` in place of
   `--root <dir>`, as every `nuc` command does, and must refuse `--root`.
-  - An option of `nuc`'s own on a ported sensor joins only by an ADR of its own that names this
-    ADR in its *Decision*. That ADR names the option, its syntax, and what it changes.
+  - An option of `nuc`'s own on a ported sensor joins only by an ADR of its own. That ADR names
+    this ADR, or an ADR it supersedes, in its *Decision*. It names the option, its syntax, and what
+    it changes.
   - Without such an option, the sensor reports and exits as without the ADR.
 - **Standard output:** `nuc sense` must write the report on the standard output, byte for byte as
   the bash sensor wrote it there.
@@ -267,9 +268,9 @@ beside sensors of `nuc`'s own.
     `[sense/<name>:release]`.
   - The clauses *Arguments*, *Standard output*, *Core*, *Configuration*, and *Exit codes and keys*
     hold for it as for a ported sensor, but for what the bash does. Its report has no bash to equal.
-  - A further sensor of `nuc`'s own joins only by an ADR of its own that names this ADR in its
-    *Decision*. That ADR names the sensor, its arguments, its report, and its `--require`, where it
-    takes one.
+  - A further sensor of `nuc`'s own joins only by an ADR of its own. That ADR names this ADR, or an
+    ADR it supersedes, in its *Decision*. It names the sensor, its arguments, its report, and its
+    `--require`, where it takes one.
 - **The citations sensor:** `nuc sense citations` writes one line for each accepted ADR of the
   tree.
   - The line names the ADR and each file whose `Verifies:` markers cite it. It reads the markers
@@ -498,7 +499,8 @@ one question, a trait for several.
 - Positive: a further sensor or option of `nuc`'s own needs an ADR of its own, and no successor of
   this record.
 - Negative: a reader of this ADR does not see the sensors and options of `nuc`'s own that later
-  ADRs add. Each of them names this ADR in its *Decision*, where a search of the record finds it.
+  ADRs add. Each of them names this ADR, or an ADR it supersedes, in its *Decision*, where a
+  search of the record finds it.
 - Positive: the item *Standard output* names the departure of `review-binding` itself. A reader
   of this ADR sees it without the ADR that decides the pass.
 - Positive: the item *Standard output* names the departure of the count of `revision-due`. A
@@ -571,8 +573,8 @@ implemented only in `src/shell/` or in the core's test code.
   test does not search.
 - A trait the test tells only by its name. One implemented under a renamed import escapes it.
   One of the same name declared elsewhere is held as the core's.
-- Whether each sensor and option of `nuc`'s own stands in an ADR that names this one in its
-  *Decision*.
+- Whether each sensor and option of `nuc`'s own stands in an ADR that names this one, or an ADR
+  it supersedes, in its *Decision*.
 
 The reviewer of the change decides each against the bash sensor, and the maintainer who merges it
 confirms.
