@@ -207,8 +207,8 @@ v0.17.0, move `NUC-` citations in accepted ADRs too, list what it leaves, and na
        `Consequences`, and `Enforcement`, in that case.
      - A name read on the line stands for its anchor of clause 3.
      - A citation with a clause after it, such as `<CAT>-<slug> §4`, is no citation of a section.
-       The one exception is the text of a link whose target ends in `<CAT>-<slug>.md#<section>`.
-       It stands for that section alone, so the link stays or moves whole.
+       It stays all the same where its line names a section the map marks. So every citation of
+       an ADR on such a line stays, and a link keeps its text and its target together.
      - A citation stands for each section named on its line. It stays where any of them is marked.
        It is listed as left once per section named on its line, and under no heading of sections
        to read.
@@ -505,6 +505,7 @@ this ADR by its identifier in a `Verifies:` marker.
   moves whole, one has another `NEW`, and one names another section.
 - A unit test asserts that a link whose target ends in `<old>.md#<section>` keeps its bytes where
   the map marks that section. Its text need not hold the identifier, and it may cite a clause.
+  A citation of a clause on a line that names a marked section stays too.
 - A contract test asserts the closing line after a run that moves citations in two files, and
   `remap: nothing to move` after a run that moves none. Stdout keeps its paths, and `--check`
   prints no closing line.
