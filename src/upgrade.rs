@@ -406,23 +406,30 @@ fn template_work(
 
 /// The file whose presence in the project's `HEAD` makes it take up the setup parts as every
 /// other path (API-upgrade-leaves-clean-merges).
-pub const TEMPLATE_SETUP: &str = "TEMPLATE-SETUP.md";
+pub const TEMPLATE_SETUP: &str = crate::setup::SETUP_FILE;
 
 /// The template's budget list, which a take-up deletes from a project without
 /// `TEMPLATE-SETUP.md` (API-upgrade-leaves-clean-merges).
 pub const BUDGET_LIST: &str = crate::budget::LIST;
 
-/// Whether the path is a setup part: `TEMPLATE-SETUP.md`, the setup skill, the setup scripts, and
-/// the issue form of a template finding (API-upgrade-leaves-clean-merges). The setup
-/// tables of `nuc.toml` are parts too, which `upgrade::toml` decides.
+/// Whether the path is a setup part: [`TEMPLATE_SETUP`], each path under the setup skill, its
+/// pointer and each path under it, the adapter's setup script and its self-test, and the issue
+/// form of a template finding, each as `nuc setup` names it (API-upgrade-leaves-clean-merges). The
+/// setup tables of `nuc.toml` are parts too, which `upgrade::toml` decides.
 pub fn is_setup_part(path: &str) -> bool {
+    use crate::setup::{close::SKILL, github};
+    let [skill, pointer] = SKILL;
+    let under = |dir: &str| {
+        path.strip_prefix(dir)
+            .is_some_and(|rest| rest.starts_with('/'))
+    };
     path == TEMPLATE_SETUP
-        || path.starts_with(".agents/skills/setup-project/")
-        || path == ".claude/skills/setup-project"
-        || path.starts_with(".claude/skills/setup-project/")
-        || path == ".github/scripts/setup.sh"
-        || path == ".github/scripts/test-setup.sh"
-        || path == ".github/ISSUE_TEMPLATE/template-finding.md"
+        || under(skill)
+        || path == pointer
+        || under(pointer)
+        || path == github::SCRIPT
+        || path == github::SELF_TEST
+        || path == github::FINDING_FORM
 }
 
 /// The judgment `setup` on a setup part that the release `to` adds or changes, in a project

@@ -597,6 +597,63 @@ fn the_core_of_setup_has_no_effect_and_its_core_s_part_names_no_host() {
     assert!(uncommented(&adapter).contains(".github/scripts/setup.sh"));
 }
 
+/// Each setup part is named once, by `nuc setup`: no source under `src/` writes its path as a
+/// whole string literal a second time, and `upgrade::is_setup_part` holds every path
+/// `nuc setup --close` removes of the setup parts or refuses, the issue form of a template finding
+/// included. The scan reads the unit tests under `src/` too, so a unit test takes an expected path
+/// from the constant. The budget list and the template's plan and backlog, which the close removes
+/// too, are no setup parts, so the plan is taken where they stay.
+/// Verifies: API-upgrade-leaves-clean-merges, API-setup-close-removes-budget-list
+#[test]
+fn each_setup_part_is_named_once_and_upgrade_leaves_out_what_setup_removes() {
+    use nuc::setup::{self, close, github};
+    let [skill, pointer] = close::SKILL;
+    let parts = [
+        setup::SETUP_FILE,
+        setup::SCRIPT,
+        skill,
+        pointer,
+        github::SCRIPT,
+        github::SELF_TEST,
+        github::FINDING_FORM,
+    ];
+    let sources: Vec<String> = rust_files(&root().join("src"), None)
+        .iter()
+        .map(|file| uncommented(&fs::read_to_string(file).expect("a source is readable")))
+        .collect();
+    for part in parts {
+        let literal = format!("\"{part}\"");
+        let count: usize = sources.iter().map(|s| s.matches(&literal).count()).sum();
+        assert_eq!(count, 1, "{part} is written {count} times under src/");
+    }
+
+    let core = close::plan(&close::Inputs {
+        added: Some(&[]),
+        budget_adr: true,
+        ..close::Inputs::default()
+    })
+    .expect("planned");
+    let mut removed: Vec<String> = github::SCRIPTS.map(str::to_owned).to_vec();
+    for step in core.steps.iter().chain(&github::close().steps) {
+        match step {
+            close::Step::Remove(path) => removed.push(path.clone()),
+            close::Step::RemoveTree(dir) => removed.push(format!("{dir}/SKILL.md")),
+            other => panic!("a step the test does not map: {other:?}"),
+        }
+    }
+    removed.push(pointer.to_owned());
+    assert!(removed.contains(&github::FINDING_FORM.to_owned()));
+    // The adapter's self-test is neither removed nor refused by `nuc setup`; it is a setup part
+    // only for `nuc upgrade` (API-upgrade-leaves-clean-merges).
+    removed.push(github::SELF_TEST.to_owned());
+    for path in removed {
+        assert!(
+            nuc::upgrade::is_setup_part(&path),
+            "{path} is no setup part"
+        );
+    }
+}
+
 /// The names of the traits the code declares, `trait <name>`.
 fn declared_traits(code: &str) -> Vec<String> {
     let chars: Vec<char> = code.chars().collect();

@@ -1665,16 +1665,24 @@ fn a_unit_test_sets_only_a_release_its_code_reads() {
 /// Every release from the earliest on that the corpus pins a template tree of, the rules change
 /// at, the table names, and a sensor reports by is one of [`template`], no release of the template
 /// known when the check was written drops from it, and each sensor has a release before its first
-/// or reports from the earliest.
+/// or reports from the earliest. Each release the template cut and `nuc` took up is placed and
+/// held to a list `nuc` carries. This is the part of G-14 a test here decides: `nuc` knows the
+/// release. The list is the latest at or before it, so any placed release has one. Migrations and
+/// take-up rest on the upgrade contract tests on made-up releases (G-4).
+/// Verifies: G-14
 #[test]
 fn the_template_releases_hold_every_release_the_crate_names() {
     let template = template();
     // Each release of the template from the floor on known when this check was written, or taken
-    // up since: none drops from the list (API-floor-at-v0-19-0 §3).
+    // up since: none drops from the list (API-floor-at-v0-19-0 §3), and each has a list.
     for known in [Version(0, 19, 0), Version(0, 20, 0)] {
         assert!(
             template.contains(&known),
             "placement::KNOWN names no v{known}"
+        );
+        assert!(
+            nuc::gate::lists::list_for(known).is_some(),
+            "nuc carries no list for v{known}"
         );
     }
     let mut named: Vec<Version> = rules::RELEASES.to_vec();

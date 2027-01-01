@@ -15,6 +15,16 @@ use super::close::{Plan, Step};
 /// The adapter's setup script, which a tree `nuc setup` runs on no longer ships.
 pub const SCRIPT: &str = ".github/scripts/setup.sh";
 
+/// The setup scripts whose presence refuses a tree, the core's and the adapter's
+/// (API-setup-close-removes-budget-list §2). The list stands here, as the core's part names no
+/// path of the host (NUC-host-is-an-adapter §5).
+pub const SCRIPTS: [&str; 2] = [super::SCRIPT, SCRIPT];
+
+/// The self-test of the adapter's setup script, a setup part `nuc upgrade` leaves out of a tree
+/// without the setup file (API-upgrade-leaves-clean-merges); `nuc setup` neither removes nor
+/// refuses it.
+pub const SELF_TEST: &str = ".github/scripts/test-setup.sh";
+
 /// The workflow whose jobs step 6 reads.
 pub const WORKFLOW: &str = ".github/workflows/checks.yml";
 

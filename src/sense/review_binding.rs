@@ -238,7 +238,7 @@ fn is_correction(
     texts: &[Vec<u8>],
     budget: &str,
 ) -> Result<bool, Refusal> {
-    if !repo.exists(&format!("{commit}:TEMPLATE-SETUP.md"))? {
+    if !repo.exists(&format!("{commit}:{}", crate::setup::SETUP_FILE))? {
         return Ok(false);
     }
     let mut theirs: Vec<&[u8]> = Vec::new();
@@ -353,7 +353,7 @@ fn is_take_up(repo: &mut dyn Repo, commit: &str, texts: &[Vec<u8>]) -> Result<bo
     let base = texts
         .iter()
         .all(|path| std::str::from_utf8(path).is_ok_and(is_plain_nuc_adr));
-    if base && !repo.exists(&format!("{commit}:TEMPLATE-SETUP.md"))? {
+    if base && !repo.exists(&format!("{commit}:{}", crate::setup::SETUP_FILE))? {
         return Ok(true);
     }
     let message = repo.log(commit, "%B")?;
