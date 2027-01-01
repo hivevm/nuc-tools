@@ -215,6 +215,7 @@ fn the_repository_is_found_from_a_subdirectory_and_by_repo() {
 }
 
 /// Verifies: Q-1
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn a_missing_nuc_toml_refuses() {
     let fixture = Fixture::new("missing");
@@ -234,6 +235,7 @@ fn a_missing_nuc_toml_refuses() {
 }
 
 /// Verifies: Q-1
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn an_unreadable_nuc_toml_refuses() {
     for (name, config) in [
@@ -271,6 +273,7 @@ fn a_nuc_toml_that_is_no_utf8_refuses() {
     assert!(stderr(&output).contains("not UTF-8"), "{}", stderr(&output));
 }
 
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn a_higher_minimum_refuses_and_names_how_to_update() {
     let config = "minimum = \"99.0.0\"\nrules = [\"docs/template-release\"]\n";
@@ -290,6 +293,7 @@ fn a_higher_minimum_refuses_and_names_how_to_update() {
 }
 
 /// Verifies: Q-1
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn an_unknown_rule_id_refuses_and_names_how_to_update() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\", \"docs/unknown\"]\n";
@@ -308,6 +312,7 @@ fn an_unknown_rule_id_refuses_and_names_how_to_update() {
     );
 }
 
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn a_known_rule_that_is_not_listed_reports_nothing() {
     let config = "minimum = \"0.0.0\"\nrules = []\n";
@@ -487,6 +492,7 @@ fn budget_reports_an_item_over_and_one_under_its_line() {
 
 /// A line that names no item: the template reports it, a derived project, without
 /// `TEMPLATE-SETUP.md`, does not.
+/// Verifies: API-budget-silent-on-derived-trees
 #[test]
 fn budget_reports_a_line_that_names_no_item_in_the_template_alone() {
     let list = "3 AGENTS.md\n4 .agents/skills/setup-project/\n4 docs/adr/NUC-gone.md\n";

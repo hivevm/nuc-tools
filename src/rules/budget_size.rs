@@ -246,6 +246,7 @@ mod tests {
     /// setup removes it: a skill of the template it changed counts in full, on a tree held to the
     /// list too. A pin.
     /// Verifies: API-check-lists-hold-all-gates
+    /// Verifies: API-budget-silent-on-derived-trees
     #[test]
     fn a_project_in_its_setup_counts_every_line() {
         let items = [

@@ -5449,6 +5449,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
 }
 
 /// Verifies: API-upgrade-names-what-it-leaves, G-5
+/// Verifies: ARCH-rules-hooks-plans-with-findings
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
