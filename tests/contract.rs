@@ -2281,6 +2281,38 @@ fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
     }
 }
 
+/// A `feat/` branch merged into main that deletes the ticket files of s1 in commits of `docs/plan/`
+/// alone, whose messages name no ticket: once a later commit closes s1, none of its changes counts
+/// but the one whose message names a ticket of the open spec s2. A `feat/` branch that deletes no
+/// ticket file of s1 counts its changes.
+/// Verifies: API-revision-due-reads-ticket-merges, API-sensors-revision-due-departs
+#[test]
+fn revision_due_leaves_out_a_merge_that_deletes_a_ticket_file() {
+    let fixture = planned("sense-revision-ticket-merge", 9, &["s1", "s2"]);
+    fixture.git(&["switch", "-q", "-c", "feat/x"]);
+    change(&fixture, "work", &["src/a.rs"]);
+    change(
+        &fixture,
+        "drop the tickets",
+        &["-docs/plan/s1/01-a.md", "-docs/plan/s1/02-b.md"],
+    );
+    change(&fixture, "more work", &["lib/b.rs"]);
+    change(&fixture, "ticket 01 of s2", &["src/s2.rs"]);
+    merge(&fixture, "feat/x", "Merge pull request #3 from o/feat/x");
+    fixture.git(&["switch", "-q", "-c", "feat/y"]);
+    change(&fixture, "release", &["Cargo.toml"]);
+    merge(&fixture, "feat/y", "Merge pull request #4 from o/feat/y");
+    change(&fixture, "close", &["-docs/plan/s1/spec.md"]);
+    change(&fixture, "other", &["tools/t"]);
+    for release in ["v0.19.0", "unreleased"] {
+        assert_eq!(
+            revision_due_at(&fixture, release),
+            (Some(0), format!("{}{}", not_due(3, 9), left_line(2, "s1"))),
+            "{release}"
+        );
+    }
+}
+
 /// A spec covers changes up to the oldest commit of HEAD's first-parent line that holds its closing
 /// commit, so a later change that names it counts; and a change two closed specs cover stays with
 /// the spec that took it first, the one closed last, which alone is named.

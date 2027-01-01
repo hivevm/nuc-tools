@@ -280,6 +280,7 @@ pub fn left_out(
     let log = history.log(&["--no-merges", "--format=%H %s"], range, &OUTSIDE_DOCS)?;
     out.fixups = fixups(&log);
     let first_parent = history.rev_list(&["--first-parent"], "HEAD", &[])?;
+    let on_first_parent: HashSet<&String> = first_parent.iter().collect();
     let all_specs =
         spec_names(&history.log(&["--format=", "--name-only"], "HEAD", &[SPEC_FILES])?);
     let closers = closers(&history.log(
@@ -315,18 +316,36 @@ pub fn left_out(
         let span = format!("{from}{bound}");
         let mut of_spec: HashSet<String> = HashSet::new();
         let dir = format!("docs/plan/{}/", utf8(&spec)?);
-        of_spec.extend(words(&history.log(
-            &["--diff-filter=D", "--format=%H"],
+        // The commits of the span that delete a file of the spec's directory, and those of them
+        // that delete a ticket file, any file there but its `spec.md`
+        // (API-revision-due-reads-ticket-merges).
+        let (deletions, ticket_deletions) = deletions(&history.log(
+            &["--diff-filter=D", "--format=%x01%H", "--name-only"],
             &span,
             &[&dir],
-        )?));
+        )?);
+        of_spec.extend(deletions);
         let mut ticket = b"ticket/".to_vec();
         ticket.extend_from_slice(&spec);
         ticket.push(b'/');
+        let mut deleting_merges = Vec::new();
         for (merge, subject) in merges(&history.log(&["--merges", "--format=%H %s"], &span, &[])?) {
+            let brought_in = format!("{merge}^1..{merge}");
             if merged_branch(&subject).starts_with(&ticket) {
-                of_spec.extend(history.rev_list(&[], &format!("{merge}^1..{merge}"), &[])?);
+                of_spec.extend(history.rev_list(&[], &brought_in, &[])?);
+            } else if !ticket_deletions.is_empty() && on_first_parent.contains(&merge) {
+                let branch = history.rev_list(&[], &brought_in, &[])?;
+                if branch
+                    .iter()
+                    .any(|commit| ticket_deletions.contains(commit))
+                {
+                    deleting_merges.push((brought_in, branch));
+                }
             }
+        }
+        for (brought_in, branch) in deleting_merges {
+            let others = elsewhere(&brought_in, &spec, &all_specs, history)?;
+            of_spec.extend(branch.into_iter().filter(|commit| !others.contains(commit)));
         }
         of_spec.extend(closing_commits(&closer, bound, &spec, &all_specs, history)?);
         of_spec.extend(named_commits(&span, &spec, history)?);
@@ -430,14 +449,6 @@ fn utf8(spec: &[u8]) -> Result<&str, Refusal> {
     })
 }
 
-/// The lines of the output, each as `while read -r c` reads it.
-fn words(out: &[u8]) -> Vec<String> {
-    bash::read_lines(out)
-        .into_iter()
-        .map(|line| String::from_utf8_lossy(bash::read_pair(line).0.as_slice()).into_owned())
-        .collect()
-}
-
 /// The merges of `git log --merges --format='%H %s'`, each as `read -r m subject` reads it.
 fn merges(out: &[u8]) -> Vec<(String, Vec<u8>)> {
     bash::read_lines(out)
@@ -447,6 +458,24 @@ fn merges(out: &[u8]) -> Vec<(String, Vec<u8>)> {
             (String::from_utf8_lossy(&merge).into_owned(), subject)
         })
         .collect()
+}
+
+/// The commits of `git log --diff-filter=D --format=%x01%H --name-only -- docs/plan/<spec>/`, and
+/// those of them that delete a ticket file: a path other than the directory's `spec.md`.
+fn deletions(out: &[u8]) -> (Vec<String>, HashSet<String>) {
+    let mut all = Vec::new();
+    let mut tickets = HashSet::new();
+    for line in bash::awk_lines(out) {
+        if let Some(rest) = line.strip_prefix(b"\x01") {
+            all.push(String::from_utf8_lossy(rest).into_owned());
+        } else if !line.is_empty()
+            && spec_of(line).is_none()
+            && let Some(commit) = all.last()
+        {
+            tickets.insert(commit.clone());
+        }
+    }
+    (all, tickets)
 }
 
 /// The closing commit and the spec of each `spec.md` the output of
