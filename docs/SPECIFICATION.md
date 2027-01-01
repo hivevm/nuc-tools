@@ -50,7 +50,7 @@ in the template up to v0.15.0, which ships the list `nuc` carries in their place
 no release ships bash: the harness is retired, and the copies of the fixture tables of the last
 runner of v0.15.0 are the record of the bash. A script `nuc` did not port left with them, the
 shell lint among them; a project that wants one keeps its copy or declares the check in
-`nuc.toml`. The hooks run `nuc` for every check of a release from v0.16.0 on. Each later
+`nuc.toml`. The hooks run `nuc` for every check of a release from v0.19.0 on. Each later
 template release is taken up into `nuc`, as a release of `nuc` that knows it, before a derived
 project takes it up.
 
@@ -63,13 +63,13 @@ that test exists the criterion is pending work, and the traceability check lists
 Only a normalization renumbers them
 ([NUC-decisions-cite-tests §1](adr/NUC-decisions-cite-tests.md)).
 
-1. **G-1** — When a derived project runs `nuc check` on a tree of template release v0.16.0 or
+1. **G-1** — When a derived project runs `nuc check` on a tree of template release v0.19.0 or
    later, it reports the findings the bash checks of the last runner of v0.15.0 report on the same
    tree, as Q-2 holds them, or refuses a tree the bash would read otherwise than by its bytes, or a
    tree of an earlier release (Q-1).
 2. **G-2** — When git runs a hook, the shim in `.githooks/` hands over to `nuc hook <name>`,
    which refuses or passes exactly as the bash hook of the last runner of v0.15.0 does, and
-   refuses a tree of an earlier release than v0.16.0; a `hook/` rule that ports no bash hook
+   refuses a tree of an earlier release than v0.19.0; a `hook/` rule that ports no bash hook
    refuses only where `nuc.toml` lists it, as its ADR decides; a hook runs its check through
    `nuc gate`.
 3. **G-3** — When git merges `docs/adr/README.md`, `nuc` writes the index both sides imply, or
@@ -92,7 +92,7 @@ Only a normalization renumbers them
    sessions on that branch read and wrote, each request counted toward the branch its message
    names, or stops with exit 2 where it cannot read them.
 9. **G-9** — When a project runs `nuc sense <name>` for a sensor of the template that needs only
-   git, on a tree of template release v0.16.0 or later, it prints the report its contract test
+   git, on a tree of template release v0.19.0 or later, it prints the report its contract test
    expects, which the bash sensor of the last runner of v0.15.0 printed on a twin of that tree, or
    stops with exit 2 where it cannot decide or the release is earlier, configuration of the
    caller's environment that names no command aside.
@@ -244,7 +244,7 @@ rediscovered as a rejected alternative in an ADR.
 - **Consumer:** the NUC template (`hivevm/nuc`) and the projects derived from it, coupled to
   `nuc` by a minimum version in their `nuc.toml`.
 - **Migration:** done with v0.16.0, the first release that ships no bash. `nuc` runs each check of
-  a release from v0.16.0 on in-process, where `nuc.toml` turns on its rules; a project declares in
+  a release from v0.19.0 on in-process, where `nuc.toml` turns on its rules; a project declares in
   `nuc.toml` each check it keeps that `nuc` does not port, the shell lint among them.
 - **Team:** one maintainer; agents work the tickets, and the maintainer reviews and decides.
 
@@ -292,10 +292,11 @@ maintained.
 
 - The fixture tables of the last runner of v0.15.0 record what the bash decided, and no later
   release changes them: the template ships no bash from v0.16.0 on.
-- Projects run the checks, sensors, and hooks of `nuc` from template release v0.16.0 on. A
-  project on an earlier release takes up v0.16.0 with `nuc` 0.15.0 first, or pins `nuc` 0.15.0
-  until it does; `nuc upgrade` takes up a project from v0.16.0 on. `nuc check`, `nuc sense`, and
-  `nuc branch` decide a tree of v0.16.0 or later and refuse an earlier one (Q-1).
+- Projects run the checks, sensors, and hooks of `nuc` from template release v0.19.0 on. A
+  project on an earlier release takes up v0.19.0 with `nuc` 0.16.15 first, a project before
+  v0.16.0 with `nuc` 0.15.0 before that, or pins `nuc` 0.16.15 until it does; `nuc upgrade` takes
+  up a project from v0.19.0 on. `nuc check`, `nuc sense`, and `nuc branch` decide a tree of
+  v0.19.0 or later and refuse an earlier one (Q-1).
 - A git CLI is present wherever `nuc` runs, and its output is stable across the versions in use;
   a git before 2.45.0 does not decide a partial clone (SEC-git-transport-on-users-route).
 - `nuc` reads the template release a project carries from the `Template release` line of its
