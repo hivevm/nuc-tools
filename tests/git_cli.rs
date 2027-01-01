@@ -1105,7 +1105,6 @@ mod stand_in {
     /// `docs/budget.txt`: no mixed commit is listed, the first headline counts no finding for it,
     /// and the sensor exits 0. A removal beside the correction of another ADR that keeps the
     /// removed ADR's line is listed.
-    /// Verifies: API-review-binding-passes-take-ups
     /// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
     #[test]
     fn review_binding_passes_the_template_s_removal_of_an_accepted_adr() {
