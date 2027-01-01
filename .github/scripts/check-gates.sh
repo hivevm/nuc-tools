@@ -55,11 +55,10 @@
 # Two scripts are not read: this check and its self-test, which write the patterns above into
 # fixtures and run none of them. No other script is skipped by its name; the tables of nuc.toml
 # that lint, build, and test run cargo itself and are read as every table is. A command quoted
-# after a shell's '-c' in a
-# script is not seen, and a '-c' of another tool before a word 'nuc', as 'grep -c nuc', is reported;
-# both are review. Full-line comments are dropped, so a gate may explain itself; a trailing comment
-# is read as content. The files are read line by line, so a command assembled from variables is not
-# seen; that is review.
+# after a shell's '-c' in a script is not seen, and a '-c' of another tool before a word 'nuc', as
+# 'grep -c nuc', is reported; both are review. Full-line comments are dropped, so a gate may
+# explain itself; a trailing comment is read as content. The files are read line by line, so a
+# command assembled from variables is not seen; that is review.
 #
 # Pure bash + coreutils/grep. Usage:
 #     .github/scripts/check-gates.sh [--root <dir>]

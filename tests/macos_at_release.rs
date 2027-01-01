@@ -199,7 +199,8 @@ fn a_pull_request_that_moves_only_the_gate_pin_runs_no_release_test() {
 }
 
 /// The build job of a fixture: a checkout, then the commands `a` and `b` as the steps `runs`
-/// list, each only on macOS, then the build of the binary.
+/// list, each only on macOS, then the build of the binary. A step `b-everywhere` runs `b` without
+/// its `if:`, and a step `b-goes-on` runs it on macOS with `continue-on-error: true`.
 fn fixture(runs: &[&str]) -> Vec<Vec<&'static str>> {
     let mut job = vec![
         "  build:",
@@ -211,7 +212,13 @@ fn fixture(runs: &[&str]) -> Vec<Vec<&'static str>> {
         "      # a comment",
     ];
     for run in runs {
-        job.extend(["      - name: Test", "        if: runner.os == 'macOS'"]);
+        job.push("      - name: Test");
+        if *run != "b-everywhere" {
+            job.push("        if: runner.os == 'macOS'");
+        }
+        if *run == "b-goes-on" {
+            job.push("        continue-on-error: true");
+        }
         job.push(match *run {
             "a" => "        run: cargo a --locked",
             _ => "        run: cargo b --locked",
@@ -242,6 +249,16 @@ fn each_command_of_the_tables_runs_in_a_step_of_its_own_in_their_order() {
         held(&fixture(&["a", "b"]), &commands, everywhere),
         Err("no step runs 'cargo a --locked'".to_owned()),
         "a step behind an if in the job 'portability'"
+    );
+    assert_eq!(
+        held(&fixture(&["a", "b-everywhere"]), &commands, on_macos),
+        Err("no step runs 'cargo b --locked'".to_owned()),
+        "a step of the release build that runs on every runner"
+    );
+    assert_eq!(
+        held(&fixture(&["a", "b-goes-on"]), &commands, on_macos),
+        Err("no step runs 'cargo b --locked'".to_owned()),
+        "a macOS step that goes on after it fails"
     );
 }
 
