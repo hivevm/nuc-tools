@@ -598,10 +598,11 @@ fn the_core_of_setup_has_no_effect_and_its_core_s_part_names_no_host() {
 }
 
 /// Each setup part is named once, by `nuc setup`: no source under `src/` writes its path as a
-/// string literal a second time, and `upgrade::is_setup_part` holds every path `nuc setup --close`
-/// removes of the setup parts or refuses, the issue form of a template finding included. The
-/// budget list and the template's plan and backlog, which the close removes too, are no setup
-/// parts, so the plan is taken where they stay.
+/// whole string literal a second time, and `upgrade::is_setup_part` holds every path
+/// `nuc setup --close` removes of the setup parts or refuses, the issue form of a template finding
+/// included. The scan reads the unit tests under `src/` too, so a unit test takes an expected path
+/// from the constant. The budget list and the template's plan and backlog, which the close removes
+/// too, are no setup parts, so the plan is taken where they stay.
 /// Verifies: API-upgrade-leaves-clean-merges, API-setup-close-removes-budget-list
 #[test]
 fn each_setup_part_is_named_once_and_upgrade_leaves_out_what_setup_removes() {
@@ -632,20 +633,19 @@ fn each_setup_part_is_named_once_and_upgrade_leaves_out_what_setup_removes() {
         ..close::Inputs::default()
     })
     .expect("planned");
-    let mut removed = vec![
-        setup::SCRIPT.to_owned(),
-        github::SCRIPT.to_owned(),
-        github::SELF_TEST.to_owned(),
-    ];
+    let mut removed: Vec<String> = github::SCRIPTS.map(str::to_owned).to_vec();
     for step in core.steps.iter().chain(&github::close().steps) {
         match step {
             close::Step::Remove(path) => removed.push(path.clone()),
             close::Step::RemoveTree(dir) => removed.push(format!("{dir}/SKILL.md")),
-            other => panic!("no step of a setup part: {other:?}"),
+            other => panic!("a step the test does not map: {other:?}"),
         }
     }
     removed.push(pointer.to_owned());
     assert!(removed.contains(&github::FINDING_FORM.to_owned()));
+    // The adapter's self-test is neither removed nor refused by `nuc setup`; it is a setup part
+    // only for `nuc upgrade` (API-upgrade-leaves-clean-merges).
+    removed.push(github::SELF_TEST.to_owned());
     for path in removed {
         assert!(
             nuc::upgrade::is_setup_part(&path),
