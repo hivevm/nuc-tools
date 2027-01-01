@@ -77,30 +77,48 @@ pub struct Map {
     /// ADR and its row of the index: each of the category `NUC-` whose every new identifier has
     /// its file in the tree.
     held: HashSet<Vec<u8>>,
+    /// The old identifiers and clauses left for the hand in every file: each of the category
+    /// `NUC-` whose one new identifier has no file in the tree (API-remap-lists-what-it-leaves §4).
+    lacking: HashSet<Vec<u8>>,
     /// The identifiers of the accepted project ADRs, in whose files and rows of the index the
     /// held lines move.
     accepted: HashSet<Vec<u8>>,
 }
 
 impl Map {
-    /// The map with the lines that move under `docs/adr/` too: each whose old identifier is of
-    /// the category `NUC-` and whose every new identifier `has_file` finds as
-    /// `docs/adr/<ID>.md` (API-remap-moves-accepted-citations §4). A line `-` names no new one.
+    /// The map with the lines that move under `docs/adr/` too, and those that move nowhere: each
+    /// whose old identifier is of the category `NUC-` is held where `has_file` finds every new
+    /// identifier as `docs/adr/<ID>.md`, and lacking where it finds not its one new identifier
+    /// (API-remap-lists-what-it-leaves §4). A line `-` names no new one, and a split is left
+    /// already.
     #[must_use]
     pub fn holding(mut self, has_file: impl Fn(&[u8]) -> bool) -> Self {
-        self.held = self
-            .adr
-            .iter()
-            .filter(|(old, new)| {
-                old.starts_with(b"NUC-")
-                    && awk_fields(new)
-                        .iter()
-                        .filter(|&&target| target != b"-")
-                        .all(|target| has_file(&[b"docs/adr/", word(target), b".md"].concat()))
-            })
-            .map(|(old, _)| old.clone())
-            .collect();
+        for (old, new) in &self.adr {
+            if !old.starts_with(b"NUC-") {
+                continue;
+            }
+            let targets = awk_fields(new);
+            let moved = |target: &&[u8]| {
+                *target == b"-" || has_file(&[b"docs/adr/", word(target), b".md"].concat())
+            };
+            if targets.iter().all(moved) {
+                self.held.insert(old.clone());
+            } else if targets.len() == 1 {
+                self.lacking.insert(old.clone());
+            }
+        }
         self
+    }
+
+    /// What the old identifier or clause maps to in a file or row where `adr` lets lines move, and
+    /// whether its new file is lacking. A lacking line is read wherever the line would otherwise
+    /// move, to be listed as left (API-remap-lists-what-it-leaves §4).
+    fn lookup(&self, old: &[u8], adr: Adr) -> Option<(&Vec<u8>, bool)> {
+        let lacking = self.lacking.contains(old);
+        self.adr
+            .get(old)
+            .filter(|_| adr == Adr::All || lacking || self.held.contains(old))
+            .map(|to| (to, lacking))
     }
 
     /// The map with the identifiers of the accepted project ADRs, in whose files and rows of the
@@ -338,8 +356,8 @@ pub struct Kinds {
     pub all_crit: bool,
 }
 
-/// A file rewritten: its new bytes, and the lines of `--check`'s moves and of the references left,
-/// each `file:line: …`.
+/// A file rewritten: its new bytes, and the lines of the moves `--check` prints and of the
+/// references left, each `file:line: …`.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Rewritten {
     pub bytes: Vec<u8>,
@@ -409,7 +427,6 @@ struct Line<'a> {
     number: usize,
     orig: &'a [u8],
     marker: bool,
-    check: bool,
     moves: &'a mut Vec<Vec<u8>>,
     left: &'a mut Vec<Vec<u8>>,
 }
@@ -438,6 +455,17 @@ impl Line<'_> {
             s = &s[at + id.len()..];
         }
         false
+    }
+
+    /// Lists `tok` as left, since the file of `new`, what it would move to, is not in the tree
+    /// (API-remap-lists-what-it-leaves §5).
+    fn lacks(&mut self, tok: &[u8], new: &[u8]) {
+        let mut line = self.at();
+        line.extend(tok);
+        line.extend(b" -> ");
+        line.extend(new);
+        line.extend(b", whose file the tree lacks");
+        self.left.push(line);
     }
 
     /// The replacement of `tok` mapped to `to`: itself where it is left for the hand, and listed;
@@ -488,35 +516,34 @@ impl Line<'_> {
                     None => (tok.clone(), Vec::new()),
                 };
                 let key = [id.as_slice(), SIGN, clause.as_slice()].concat();
-                let get = |old: &[u8]| {
-                    map.adr
-                        .get(old)
-                        .filter(|_| kinds.adr == Adr::All || map.held.contains(old))
-                };
-                if let Some(to) = get(&key).filter(|_| !clause.is_empty()) {
-                    let r = self.resolve(&tok, to);
+                let get = |old: &[u8]| map.lookup(old, kinds.adr);
+                if let Some((to, lacking)) = get(&key).filter(|_| !clause.is_empty()) {
+                    let r = if lacking {
+                        self.lacks(&tok, &clause_moved(to));
+                        tok.clone()
+                    } else {
+                        self.resolve(&tok, to)
+                    };
                     if r != tok {
                         rep = if r.is_empty() {
                             Vec::new()
                         } else {
-                            // awk's `substr(r, index(r, "§") + 2)`: past the sign, or from the
-                            // second byte where there is none.
-                            let start = find(&r, SIGN).map_or(1, |at| at + SIGN.len());
-                            [word(&r), b" ", SIGN, from(&r, start)].concat()
+                            clause_moved(&r)
                         };
                         // The file of a link whose text is this citation moves with it.
                         if !r.is_empty() {
                             line = moved_link(&line, at + len, &id, word(&r));
                         }
                     }
-                } else if let Some(to) = get(&id) {
-                    let r = self.resolve(&id, to);
+                } else if let Some((to, lacking)) = get(&id) {
+                    let r = if lacking {
+                        self.lacks(&tok, &with_clause(to, &clause));
+                        id.clone()
+                    } else {
+                        self.resolve(&id, to)
+                    };
                     if r != id {
-                        rep = if r.is_empty() || clause.is_empty() {
-                            r
-                        } else {
-                            [r.as_slice(), b" ", SIGN, clause.as_slice()].concat()
-                        };
+                        rep = with_clause(&r, &clause);
                     }
                 } else if !clause.is_empty() {
                     // only the identifier is a match; the clause after it is text
@@ -548,15 +575,13 @@ impl Line<'_> {
                     pre.truncate(pre.len() - strip);
                 }
                 line = [pre, post].concat();
-                if self.check {
-                    let mut moved = self.at();
-                    moved.extend(&tok);
-                    moved.extend(b" -> (dropped, its successor is named)");
-                    self.moves.push(moved);
-                }
+                let mut moved = self.at();
+                moved.extend(&tok);
+                moved.extend(b" -> (dropped, its successor is named)");
+                self.moves.push(moved);
                 continue;
             }
-            if rep != tok && self.check {
+            if rep != tok {
                 let mut moved = self.at();
                 moved.extend(&tok);
                 moved.extend(b" -> ");
@@ -570,6 +595,22 @@ impl Line<'_> {
         out.extend(line);
         out
     }
+}
+
+/// The identifier `r` with the clause of its citation, where it has one and `r` is not dropped.
+fn with_clause(r: &[u8], clause: &[u8]) -> Vec<u8> {
+    if r.is_empty() || clause.is_empty() {
+        r.to_vec()
+    } else {
+        [r, b" ", SIGN, clause].concat()
+    }
+}
+
+/// The citation a clause line moves to, from its target: awk's `substr(r, index(r, "§") + 2)`,
+/// past the sign, or from the second byte where there is none.
+fn clause_moved(r: &[u8]) -> Vec<u8> {
+    let start = find(r, SIGN).map_or(1, |at| at + SIGN.len());
+    [word(r), b" ", SIGN, from(r, start)].concat()
 }
 
 /// The line with the file of the link after `end` moved from `id` to `to`: where the bytes from
@@ -596,8 +637,8 @@ fn moved_link(line: &[u8], end: usize, id: &[u8], to: &[u8]) -> Vec<u8> {
 }
 
 /// The bytes of the file at `path` rewritten by the map, as the script's awk writes them: each
-/// line as awk reads it, a missing final newline kept. With `check`, the moves are listed.
-pub fn rewrite(map: &Map, path: &[u8], bytes: &[u8], check: bool) -> Rewritten {
+/// line as awk reads it, a missing final newline kept, with the moves `--check` prints.
+pub fn rewrite(map: &Map, path: &[u8], bytes: &[u8]) -> Rewritten {
     let place = Place::of(path);
     let held = |accepted: bool| if accepted { Adr::Held } else { Adr::None };
     let file_adr = match place {
@@ -627,7 +668,6 @@ pub fn rewrite(map: &Map, path: &[u8], bytes: &[u8], check: bool) -> Rewritten {
                 number: n + 1,
                 orig,
                 marker: contains(orig, b"Verifies:"),
-                check,
                 moves: &mut moves,
                 left: &mut left,
             }
@@ -649,6 +689,21 @@ pub fn rewrite(map: &Map, path: &[u8], bytes: &[u8], check: bool) -> Rewritten {
 /// empty, nor of newlines alone, nor holds a NUL byte.
 pub fn is_text(bytes: &[u8]) -> bool {
     !bytes.contains(&0) && bytes.iter().any(|&b| b != b'\n')
+}
+
+/// The line that ends the standard error of a run without `--check`: how many citations moved in
+/// how many files, or that nothing moved (API-remap-lists-what-it-leaves §5).
+pub fn closing(citations: usize, files: usize) -> String {
+    let s = |n: usize| if n == 1 { "" } else { "s" };
+    if citations == 0 {
+        format!("{PREFIX}nothing to move")
+    } else {
+        format!(
+            "{PREFIX}moved {citations} citation{} in {files} file{}",
+            s(citations),
+            s(files)
+        )
+    }
 }
 
 /// How a run ends, by the script's exit: 1 where `--check` found a move, 2 where references are
@@ -702,7 +757,7 @@ mod tests {
     fn a_clause_mapped_to_an_identifier_reads_as_the_awk_reads_it() {
         let map = read_map(format!("{}§3 {}\n", id("one"), id("two")).as_bytes()).expect("valid");
         let line = format!("{} §3\n", id("one"));
-        let out = rewrite(&map, b"a.md", line.as_bytes(), false);
+        let out = rewrite(&map, b"a.md", line.as_bytes());
         // awk's substr past an index of 0 starts at the second byte.
         let two = id("two");
         assert_eq!(out.bytes, format!("{two} §{}\n", &two[1..]).into_bytes());
@@ -737,7 +792,7 @@ mod tests {
             one = id("one"),
             two = id("two")
         );
-        let out = rewrite(&map, b"t.sh", line.as_bytes(), true);
+        let out = rewrite(&map, b"t.sh", line.as_bytes());
         assert_eq!(
             out.bytes,
             format!(
@@ -761,7 +816,7 @@ mod tests {
     fn a_link_to_another_file_keeps_its_file_when_its_clause_moves() {
         let map = read_map(format!("{}§3 {}§1\n", id("one"), id("two")).as_bytes()).expect("valid");
         let line = format!("[{} §3](other.md)\n", id("one"));
-        let out = rewrite(&map, b"a.md", line.as_bytes(), false);
+        let out = rewrite(&map, b"a.md", line.as_bytes());
         assert_eq!(
             out.bytes,
             format!("[{} §1](other.md)\n", id("two")).into_bytes()
@@ -772,7 +827,7 @@ mod tests {
     fn a_clause_without_successor_is_left_and_listed() {
         let map = read_map(format!("{}§3 -\n", id("one")).as_bytes()).expect("valid");
         let line = format!("{} §3\n", id("one"));
-        let out = rewrite(&map, b"a.md", line.as_bytes(), false);
+        let out = rewrite(&map, b"a.md", line.as_bytes());
         assert_eq!(out.bytes, line.as_bytes());
         assert_eq!(
             out.left,
@@ -790,11 +845,19 @@ mod tests {
             number: 1,
             orig: b"text",
             marker: false,
-            check: false,
             moves: &mut moves,
             left: &mut left,
         };
         assert!(!line.has(b""));
+    }
+
+    /// Verifies: API-remap-lists-what-it-leaves
+    #[test]
+    fn the_closing_line_counts_in_the_singular_and_the_plural() {
+        assert_eq!(closing(0, 0), "remap: nothing to move");
+        assert_eq!(closing(1, 1), "remap: moved 1 citation in 1 file");
+        assert_eq!(closing(2, 1), "remap: moved 2 citations in 1 file");
+        assert_eq!(closing(3, 2), "remap: moved 3 citations in 2 files");
     }
 
     #[test]

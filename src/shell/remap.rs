@@ -103,7 +103,7 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<Vec<u8>>> {
         bytes,
     } in read
     {
-        let rewritten = remap::rewrite(&map, &raw, &bytes, check);
+        let rewritten = remap::rewrite(&map, &raw, &bytes);
         moves.extend(rewritten.moves);
         left.extend(rewritten.left);
         if rewritten.bytes != bytes {
@@ -132,12 +132,17 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<Vec<u8>>> {
         }
     }
     let _ = out.flush();
+    let mut err = io::stderr().lock();
     if !left.is_empty() {
-        let mut err = io::stderr().lock();
         let _ = writeln!(err, "{}", remap::LEFT_HEADING);
         for line in &left {
             let _ = err.write_all(&[line.as_slice(), b"\n"].concat());
         }
+    }
+    // The closing line counts the moves `--check` would print and the paths printed
+    // (API-remap-lists-what-it-leaves §5).
+    if !check {
+        let _ = writeln!(err, "{}", remap::closing(moves.len(), written.len()));
     }
     Ok(remap::exit(check, changed, !left.is_empty()))
 }

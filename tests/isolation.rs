@@ -1046,8 +1046,15 @@ const ROWS: &[Row] = &[
             "[upgrade/run:changed]",
         )
     },
-    // `nuc remap` lists and reads the tree through git and runs nothing of it.
-    row(&["remap", "remap.map"], remappable, &[], 0, ""),
+    // `nuc remap` lists and reads the tree through git and runs nothing of it. Its map moves
+    // nothing, which its closing line says (API-remap-lists-what-it-leaves §5).
+    row(
+        &["remap", "remap.map"],
+        remappable,
+        &[],
+        0,
+        "remap: nothing to move",
+    ),
     // `nuc blobs` hashes the base through git, refusing a file under the bait's filter, and runs
     // nothing of it (API-blob-lists-written-and-pinned).
     row(
