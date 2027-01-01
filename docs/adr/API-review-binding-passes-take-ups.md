@@ -40,11 +40,12 @@ the furthest correction of an ADR: its text goes whole. The budget line of the r
 line, as the clause names them. No derived project edits a `NUC-` file (clause 1 of
 NUC-base-is-fixed).
 
-The item *Standard output* of API-sensors-ported-settings-read-inside keeps each report byte for
+The item *Standard output* of API-sensors-ported-settings-read-inside kept each report byte for
 byte as the bash wrote it. A change of what a sensor reports is this repository's to make, by an
-ADR (clause 2 of DEV-checks-change-here-against-copies). This ADR sets that item aside for
-`review-binding` alone, on a commit that removes a `NUC-` ADR. API-release-notes-sum-the-budget
-narrowed the same item for `release-notes`, as API-tests-kept-skips-the-plan did before it.
+ADR (clause 2 of DEV-checks-change-here-against-copies). API-review-binding-passes-adr-removal set
+that item aside for `review-binding` alone, on a commit that removes a `NUC-` ADR.
+API-release-notes-sum-the-budget narrowed the same item for `release-notes`, as
+API-tests-kept-skips-the-plan did before it.
 
 The `Narrows:` field names a clause of a `NUC-` ADR alone (clause 1 of NUC-base-is-fixed). So
 API-review-binding-passes-adr-removal carried none, and its Context named the item it set aside.
@@ -90,9 +91,13 @@ sensor then no longer lists either. 6129b9cb here is such an acceptance.
 
 This ADR restates API-review-binding-passes-adr-removal whole, as
 DEV-own-clauses-change-by-supersession §1 asks. It keeps the pass of a removal and adds the pass
-of a take-up. So it changes clause 4 and its *Out of scope*, and adds clause 6. It sets the item
-*Standard output* of API-sensors-ported-settings-read-inside aside for this sensor, as its
-predecessor did. Every clause keeps its number.
+of a take-up. So it changes clause 4 and its *Out of scope*, and adds clause 6. Every clause keeps
+its number.
+
+This ADR sets aside no item of another ADR. DEV-own-clauses-change-by-supersession holds the
+maintainer's ruling of 2026-12-31 that no later ADR does so. The item *Standard output* of
+API-sensors-ported-pass-take-ups names the report of this sensor for each commit this ADR passes.
+That successor restates API-sensors-ported-settings-read-inside whole.
 
 ## Decision
 
@@ -145,7 +150,8 @@ together with its line of the budget list, and pass a take-up.
 - a removal whose commit leaves the budget list unchanged, which lists nothing beside the record;
 - the blob list `docs/adr/NUC.blobs`, which lies inside the record and the sensor does not read;
 - the other findings of the sensor, the hand-off and the merges among them;
-- every other sensor, which the item *Standard output* still holds;
+- every other sensor, which the item *Standard output* of API-sensors-ported-pass-take-ups still
+  holds;
 - what a take-up writes, which `nuc upgrade` decides, and how its commit is reviewed, which the
   normalize skill describes;
 - a line `ADR map:` with text after it on the same line, or with leading blanks, which passes
@@ -163,9 +169,10 @@ None.
 - **Keep the report, and name it in each hand-off that holds a removal.** The sensor fails
   nothing. But the folding of the `NUC-` ADRs, which the backlog plans, would meet the report
   again. Each hand-off would explain a known false finding.
-- **Supersede API-sensors-ported-settings-read-inside.** Its successor would restate a long record
-  to change one sensor. Clause 2 of DEV-checks-change-here-against-copies lets an ADR of this
-  repository change a sensor's report.
+- **Set aside the item *Standard output* of the sensors' ADR here, as the predecessor did** — no
+  second successor. But no later ADR sets aside an item of another, by the maintainer's ruling of
+  2026-12-31 in DEV-own-clauses-change-by-supersession. So API-sensors-ported-pass-take-ups names
+  the case in that item.
 - **Pass any deleted `NUC-` file, without the budget line.** A removal that leaves its budget line
   behind leaves the list naming a missing file. The correction would be incomplete, and the
   sensor should still show it.
@@ -215,9 +222,8 @@ None.
   finding to explain.
 - Negative / trade-offs: the sensor departs from the bash's `is_correction`, which no release
   from the floor on ships.
-- Negative / trade-offs: API-sensors-ported-settings-read-inside reads as if `review-binding`
-  printed the bash's report. The next normalization folds this exception into its item *Standard
-  output*.
+- Neutral: the item *Standard output* of API-sensors-ported-pass-take-ups names this sensor's
+  report for the commits this ADR passes. The two ADRs are accepted together.
 - Negative / trade-offs: the sensor asks git for the deleted file at the parent, as it asks for a
   kept one. A removal costs no git call beyond those of a correction.
 - Positive: a take-up commits in one commit without a finding of the sensor (hivevm/nuc#215).
@@ -236,7 +242,8 @@ None.
 ## Enforcement
 
 The unit tests of the core in `src/sense/review_binding/tests.rs` must cite this ADR with
-`Verifies: API-review-binding-passes-take-ups`. On the fake repository they check:
+`Verifies: API-review-binding-passes-take-ups` and `API-sensors-ported-pass-take-ups`. On the
+fake repository they check:
 
 - a removed `NUC-` ADR whose Status line holds 🟢 at the parent, with its budget line deleted, is
   not listed;
