@@ -160,8 +160,7 @@ beside sensors of `nuc`'s own.
   - For such a commit, the report changes only as that ADR's clause 4 says. Its entry goes, and
     the headline of mixed commits counts one fewer. Where no mixed commit remains, that headline
     goes, and the first headline counts one finding fewer.
-  - Every other line of that report keeps the bash's bytes. So does the report of every other
-    sensor but `release-notes`, whose budget lines API-release-notes-sum-the-budget decides.
+  - Every other line of that report keeps the bash's bytes.
 - **Core:** each sensor must be a function of the library outside `src/shell/`. It takes the
   values the shell gathered, or asks the shell where the next item allows. It returns its report
   or a refusal. The shell prints the report or the refusal and exits. A sensor reads no file and
@@ -251,8 +250,9 @@ one question, a trait for several.
 - **The item *Standard output* set aside by API-review-binding-passes-take-ups, as its
   predecessor did** — no restatement of this long record. But the maintainer ruled on 2026-12-31
   that no later ADR sets aside an item of another.
-- **The case of `release-notes` folded into the item too** — one item for every departure. But
-  API-release-notes-sum-the-budget stands as it is until the next normalization, which folds it.
+- **The cases of `release-notes` and `tests-kept` folded into the item too** — one item for every
+  departure. But API-release-notes-sum-the-budget and API-tests-kept-skips-the-plan keep deciding
+  those reports until the next normalization, which folds them.
 - **`repo-settings` left unported** — what this record decided up to `nuc` 0.16.6. No second
   process. But every project keeps bash and `.agents/lib/` for one sensor, and the template can
   remove neither (NUC-template-bash-moves-into-nuc).
