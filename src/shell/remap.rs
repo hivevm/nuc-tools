@@ -96,6 +96,7 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<Vec<u8>>> {
     let mut changed = false;
     let mut moves = Vec::new();
     let mut left = Vec::new();
+    let mut sections = Vec::new();
     let mut written = Vec::new();
     for Entry {
         listed: raw,
@@ -106,6 +107,7 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<Vec<u8>>> {
         let rewritten = remap::rewrite(&map, &raw, &bytes);
         moves.extend(rewritten.moves);
         left.extend(rewritten.left);
+        sections.extend(rewritten.sections);
         if rewritten.bytes != bytes {
             changed = true;
             if !check {
@@ -133,18 +135,24 @@ fn remapped(args: &[&str]) -> Result<u8, Vec<Vec<u8>>> {
     }
     let _ = out.flush();
     let mut err = io::stderr().lock();
-    if !left.is_empty() {
-        let _ = writeln!(err, "{}", remap::LEFT_HEADING);
-        for line in &left {
-            let _ = err.write_all(&[line.as_slice(), b"\n"].concat());
-        }
-    }
+    list(&mut err, remap::LEFT_HEADING, &left);
+    list(&mut err, remap::SECTIONS_HEADING, &sections);
     // The closing line counts the moves `--check` would print and the paths printed
     // (API-remap-lists-what-it-leaves §5).
     if !check {
         let _ = writeln!(err, "{}", remap::closing(moves.len(), written.len()));
     }
     Ok(remap::exit(check, changed, !left.is_empty()))
+}
+
+/// The lines of a list on the standard error after its heading, nothing where it is empty.
+fn list(err: &mut impl Write, heading: &str, lines: &[Vec<u8>]) {
+    if !lines.is_empty() {
+        let _ = writeln!(err, "{heading}");
+        for line in lines {
+            let _ = err.write_all(&[line.as_slice(), b"\n"].concat());
+        }
+    }
 }
 
 /// Each listed file the run reads, as the script reads it: its path as git lists it, where it

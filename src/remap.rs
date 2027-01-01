@@ -20,6 +20,21 @@ pub const PREFIX: &str = "remap: ";
 /// The line before the references left for the hand, on the standard error.
 pub const LEFT_HEADING: &str = "remap: references left to rewrite by hand:";
 
+/// The line before the citations of a section of an ADR moved whole, on the standard error.
+pub const SECTIONS_HEADING: &str = "remap: citations of a section to read:";
+
+/// The sections of an ADR without a number: the name of each heading of `docs/adr/template.md`
+/// as a line reads it, and its anchor (API-remap-lists-what-it-leaves §3, §4).
+const SECTIONS: [(&str, &str); 7] = [
+    ("Context", "context"),
+    ("Decision", "decision"),
+    ("Latitude", "latitude"),
+    ("Alternatives considered", "alternatives-considered"),
+    ("Sources", "sources--prior-art"),
+    ("Consequences", "consequences"),
+    ("Enforcement", "enforcement"),
+];
+
 /// The arguments of a run, as the script's loop reads them.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Arguments<'a> {
@@ -83,6 +98,9 @@ pub struct Map {
     /// The identifiers of the accepted project ADRs, in whose files and rows of the index the
     /// held lines move.
     accepted: HashSet<Vec<u8>>,
+    /// The sections a section line marks, each `<ID>#<anchor>`: their citations stay
+    /// (API-remap-lists-what-it-leaves §3).
+    marked: HashSet<Vec<u8>>,
 }
 
 impl Map {
@@ -194,6 +212,35 @@ fn word(target: &[u8]) -> &[u8] {
     find(target, SIGN).map_or(target, |at| &target[..at])
 }
 
+/// The identifier and the anchor of a section line's old field, `<CAT>-<slug>#<section>`, where
+/// the bytes before the first `#` are an identifier without a clause.
+fn section_of(old: &[u8]) -> Option<(&[u8], &[u8])> {
+    let at = old.iter().position(|&b| b == b'#')?;
+    let id = &old[..at];
+    (is_identifier_or_clause(id) && !has_sign(id)).then(|| (id, &old[at + 1..]))
+}
+
+/// The refusal of a section line by its anchor and its new field, where either is not one a
+/// section line takes (API-remap-lists-what-it-leaves §3).
+fn section_line(old: &[u8], anchor: &[u8], new: &[u8]) -> Result<(), Vec<u8>> {
+    if !SECTIONS.iter().any(|(_, a)| a.as_bytes() == anchor) {
+        Err(refusal(&[b"'", anchor, b"' is no section of an ADR"]))
+    } else if new != b"-" {
+        Err(refusal(&[
+            b"'",
+            old,
+            b"' maps a section, which only '-' follows",
+        ]))
+    } else {
+        Ok(())
+    }
+}
+
+/// Whether a line's new field moves an ADR whole: one identifier, no `-` and no split.
+fn moves_whole(to: &[u8]) -> bool {
+    to != b"-" && !to.contains(&b' ')
+}
+
 /// The line of a refusal from its parts, each the bytes the script prints, so that a byte no
 /// character encodes passes through as it was.
 fn refusal(parts: &[&[u8]]) -> Vec<u8> {
@@ -208,6 +255,8 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<Vec<u8>>> {
     let mut seen: Vec<Vec<u8>> = Vec::new();
     let mut olds: Vec<Vec<u8>> = Vec::new();
     let mut news: Vec<Vec<u8>> = Vec::new();
+    // Each section line read: its number, its identifier, and its old field.
+    let mut sections: Vec<(usize, Vec<u8>, Vec<u8>)> = Vec::new();
     let mut map = Map::default();
     for (n, line) in awk_lines(bytes).into_iter().enumerate() {
         let n = n + 1;
@@ -231,7 +280,13 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<Vec<u8>>> {
             err(b"expected 'OLD NEW'");
             continue;
         }
-        if is_criterion(&old) {
+        if let Some((id, anchor)) = section_of(&old) {
+            match section_line(&old, anchor, &new) {
+                Ok(()) => sections.push((n, id.to_vec(), old.clone())),
+                Err(why) => err(&why),
+            }
+            map.marked.insert(old.clone());
+        } else if is_criterion(&old) {
             let single = targets.len() == 1
                 && (new == b"-" || (is_criterion(&new) && new.first() == old.first()));
             if !single {
@@ -281,9 +336,42 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<Vec<u8>>> {
         }
         seen.push(old);
     }
-    // A successor that is itself mapped, whole or by a clause, would move again on the next run.
-    for t in &news {
-        for o in &olds {
+    errors.extend(unmoved_sections(&map.adr, &sections));
+    errors.extend(chained(&news, &olds));
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    if seen.is_empty() {
+        return Err(vec![refusal(&[PREFIX.as_bytes(), b"the map is empty"])]);
+    }
+    Ok(map)
+}
+
+/// The refusal of each section line, by its number, identifier, and old field, whose ADR no line
+/// of the map moves whole to one identifier (API-remap-lists-what-it-leaves §3).
+fn unmoved_sections(
+    adr: &HashMap<Vec<u8>, Vec<u8>>,
+    sections: &[(usize, Vec<u8>, Vec<u8>)],
+) -> Vec<Vec<u8>> {
+    sections
+        .iter()
+        .filter(|(_, id, _)| !adr.get(id).is_some_and(|to| moves_whole(to)))
+        .map(|(n, _, old)| {
+            refusal(&[
+                format!("{PREFIX}map line {n}: '").as_bytes(),
+                old,
+                b"' marks a section of an ADR no line moves whole",
+            ])
+        })
+        .collect()
+}
+
+/// The refusal of each successor that is itself mapped, whole or by a clause, which would move
+/// again on the next run.
+fn chained(news: &[Vec<u8>], olds: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    let mut errors = Vec::new();
+    for t in news {
+        for o in olds {
             if t == o || word(t) == o.as_slice() || (!has_sign(t) && word(o) == t.as_slice()) {
                 errors.push(refusal(&[
                     PREFIX.as_bytes(),
@@ -294,13 +382,7 @@ pub fn read_map(bytes: &[u8]) -> Result<Map, Vec<Vec<u8>>> {
             }
         }
     }
-    if !errors.is_empty() {
-        return Err(errors);
-    }
-    if seen.is_empty() {
-        return Err(vec![refusal(&[PREFIX.as_bytes(), b"the map is empty"])]);
-    }
-    Ok(map)
+    errors
 }
 
 /// Which ADR identifiers and clauses a file may have rewritten, by its path.
@@ -356,13 +438,15 @@ pub struct Kinds {
     pub all_crit: bool,
 }
 
-/// A file rewritten: its new bytes, and the lines of the moves `--check` prints and of the
-/// references left, each `file:line: …`.
+/// A file rewritten: its new bytes, and the lines of the moves `--check` prints, of the
+/// references left, and of the citations of a section to read, each `file:line: …`.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Rewritten {
     pub bytes: Vec<u8>,
     pub moves: Vec<Vec<u8>>,
     pub left: Vec<Vec<u8>>,
+    /// The citations of a section of an ADR moved whole, each `file:line: OLD#<section> -> NEW`.
+    pub sections: Vec<Vec<u8>>,
 }
 
 /// Whether the byte makes a match part of a longer word, `[A-Za-z0-9_-]`.
@@ -429,6 +513,7 @@ struct Line<'a> {
     marker: bool,
     moves: &'a mut Vec<Vec<u8>>,
     left: &'a mut Vec<Vec<u8>>,
+    sections: &'a mut Vec<Vec<u8>>,
 }
 
 impl Line<'_> {
@@ -455,6 +540,77 @@ impl Line<'_> {
             s = &s[at + id.len()..];
         }
         false
+    }
+
+    /// The anchors of the sections the original line names for the identifier, in the order of
+    /// the template: each whose name stands on the line as a word, and each a link's target
+    /// `<ID>.md#<anchor>` names (API-remap-lists-what-it-leaves §4).
+    fn sections_of(&self, id: &[u8]) -> Vec<&'static str> {
+        let file = [id, b".md#"].concat();
+        SECTIONS
+            .iter()
+            .filter(|(name, anchor)| {
+                self.has(name.as_bytes())
+                    || self.has(&[file.as_slice(), anchor.as_bytes()].concat())
+            })
+            .map(|(_, anchor)| *anchor)
+            .collect()
+    }
+
+    /// The replacement of the identifier of `tok`, with its clause, by a line that maps the
+    /// identifier: itself where its new file is lacking, and listed; a citation of a section by
+    /// [`Self::whole`] where no clause follows it; else resolved.
+    fn by_id(&mut self, tok: &[u8], id: &[u8], clause: &[u8], to: &[u8], lacking: bool) -> Vec<u8> {
+        if lacking {
+            self.lacks(tok, &with_clause(to, clause));
+            id.to_vec()
+        } else if clause.is_empty() {
+            self.whole(id, to)
+        } else {
+            self.resolve(id, to)
+        }
+    }
+
+    /// The identifier, a citation of a section of it where the line names one, moved whole to
+    /// `to`: kept and listed as left where the map marks any section the line names, else moved,
+    /// each section listed to read, once per line (API-remap-lists-what-it-leaves §4, §5).
+    fn whole(&mut self, id: &[u8], to: &[u8]) -> Vec<u8> {
+        let sections = if moves_whole(to) {
+            self.sections_of(id)
+        } else {
+            Vec::new()
+        };
+        let cited = |anchor: &str| [id, b"#", anchor.as_bytes()].concat();
+        let kept = sections
+            .iter()
+            .any(|anchor| self.map.marked.contains(&cited(anchor)));
+        let r = if kept {
+            id.to_vec()
+        } else {
+            self.resolve(id, to)
+        };
+        if r.is_empty() {
+            return r;
+        }
+        for anchor in sections {
+            let mut line = self.at();
+            line.extend(cited(anchor));
+            if kept {
+                line.extend(b" has no successor");
+            } else {
+                line.extend(b" -> ");
+                line.extend(to);
+            }
+            let list = if kept {
+                &mut *self.left
+            } else {
+                &mut *self.sections
+            };
+            if !list.contains(&line) {
+                list.push(line);
+            }
+        }
+        r
     }
 
     /// Lists `tok` as left, since the file of `new`, what it would move to, is not in the tree
@@ -543,12 +699,7 @@ impl Line<'_> {
                         }
                     }
                 } else if let Some((to, lacking)) = get(&id) {
-                    let r = if lacking {
-                        self.lacks(&tok, &with_clause(to, &clause));
-                        id.clone()
-                    } else {
-                        self.resolve(&id, to)
-                    };
+                    let r = self.by_id(&tok, &id, &clause, to, lacking);
                     if r != id {
                         rep = with_clause(&r, &clause);
                     }
@@ -665,6 +816,7 @@ pub fn rewrite(map: &Map, path: &[u8], bytes: &[u8]) -> Rewritten {
     };
     let mut moves = Vec::new();
     let mut left = Vec::new();
+    let mut sections = Vec::new();
     let lines: Vec<Vec<u8>> = awk_lines(bytes)
         .into_iter()
         .enumerate()
@@ -677,6 +829,7 @@ pub fn rewrite(map: &Map, path: &[u8], bytes: &[u8]) -> Rewritten {
                 marker: contains(orig, b"Verifies:"),
                 moves: &mut moves,
                 left: &mut left,
+                sections: &mut sections,
             }
             .rewrite(kinds(orig))
         })
@@ -689,6 +842,7 @@ pub fn rewrite(map: &Map, path: &[u8], bytes: &[u8]) -> Rewritten {
         bytes: out,
         moves,
         left,
+        sections,
     }
 }
 
@@ -865,7 +1019,7 @@ mod tests {
     #[test]
     fn an_empty_identifier_is_named_nowhere() {
         let map = Map::default();
-        let (mut moves, mut left) = (Vec::new(), Vec::new());
+        let (mut moves, mut left, mut sections) = (Vec::new(), Vec::new(), Vec::new());
         let line = Line {
             map: &map,
             path: b"a.md",
@@ -874,6 +1028,7 @@ mod tests {
             marker: false,
             moves: &mut moves,
             left: &mut left,
+            sections: &mut sections,
         };
         assert!(!line.has(b""));
     }
@@ -885,6 +1040,108 @@ mod tests {
         assert_eq!(closing(1, 1), "remap: moved 1 citation in 1 file");
         assert_eq!(closing(2, 1), "remap: moved 2 citations in 1 file");
         assert_eq!(closing(3, 2), "remap: moved 3 citations in 2 files");
+    }
+
+    /// Verifies: API-remap-lists-what-it-leaves
+    #[test]
+    fn a_section_line_is_refused_without_a_whole_move_with_another_new_or_section() {
+        let (one, two) = (id("one"), id("two"));
+        let refused = |map: String| read_map(map.as_bytes()).expect_err("refused");
+        assert_eq!(
+            refused(format!("{one}#latitude -\n")),
+            [format!(
+                "remap: map line 1: '{one}#latitude' marks a section of an ADR no line moves whole"
+            )
+            .into_bytes()]
+        );
+        // A line `-` and a split move no ADR whole.
+        for whole in [format!("{one} -"), format!("{one} {two} {}", id("three"))] {
+            assert_eq!(
+                refused(format!("{whole}\n{one}#decision -\n")),
+                [format!(
+                    "remap: map line 2: '{one}#decision' marks a section of an ADR no line moves whole"
+                )
+                .into_bytes()],
+                "{whole}"
+            );
+        }
+        assert_eq!(
+            refused(format!("{one} {two}\n{one}#latitude {two}\n")),
+            [
+                format!(
+                    "remap: map line 2: '{one}#latitude' maps a section, which only '-' follows"
+                )
+                .into_bytes()
+            ]
+        );
+        assert_eq!(
+            refused(format!("{one} {two}\n{one}#motivation -\n")),
+            [b"remap: map line 2: 'motivation' is no section of an ADR".to_vec()]
+        );
+    }
+
+    /// Verifies: API-remap-lists-what-it-leaves
+    #[test]
+    fn a_section_line_beside_a_whole_move_keeps_a_line_naming_its_section() {
+        let (one, two) = (id("one"), id("two"));
+        let text = format!(
+            "The Decision and the Latitude of {one}.\nThe Alternatives considered of {one}.\nThe Latitudes of {one} and {one} {S}3.\n",
+            S = "§"
+        );
+        let map = read_map(format!("{one} {two}\n").as_bytes()).expect("valid");
+        let out = rewrite(&map, b"a.md", text.as_bytes());
+        assert_eq!(
+            out.sections,
+            [
+                format!("a.md:1: {one}#decision -> {two}").into_bytes(),
+                format!("a.md:1: {one}#latitude -> {two}").into_bytes(),
+                format!("a.md:2: {one}#alternatives-considered -> {two}").into_bytes(),
+            ],
+            "each section named as a word, once per line; a clause and a longer word are none"
+        );
+        assert_eq!(out.left, Vec::<Vec<u8>>::new());
+        let map = read_map(format!("{one} {two}\n{one}#latitude -\n").as_bytes()).expect("valid");
+        let out = rewrite(&map, b"a.md", text.as_bytes());
+        assert_eq!(
+            out.left,
+            [
+                format!("a.md:1: {one}#decision has no successor").into_bytes(),
+                format!("a.md:1: {one}#latitude has no successor").into_bytes(),
+            ],
+            "a line naming a marked section stays, listed once per section it names"
+        );
+        assert_eq!(
+            out.sections,
+            [format!("a.md:2: {one}#alternatives-considered -> {two}").into_bytes()]
+        );
+        let lines: Vec<&str> = std::str::from_utf8(&out.bytes)
+            .expect("UTF-8")
+            .lines()
+            .collect();
+        assert_eq!(lines[0], format!("The Decision and the Latitude of {one}."));
+        assert_eq!(lines[2], format!("The Latitudes of {two} and {two} §3."));
+    }
+
+    /// Verifies: API-remap-lists-what-it-leaves
+    #[test]
+    fn a_link_to_a_section_is_a_citation_of_it_by_its_text_and_its_target() {
+        let (one, two) = (id("one"), id("two"));
+        let map = read_map(format!("{one} {two}\n{one}#sources--prior-art -\n").as_bytes())
+            .expect("valid");
+        let text = format!("[here]({one}.md#sources--prior-art), [{one}]({one}.md#enforcement)\n");
+        let out = rewrite(&map, b"a.md", text.as_bytes());
+        assert_eq!(
+            out.bytes,
+            text.as_bytes(),
+            "the line names a marked section"
+        );
+        assert_eq!(
+            out.left,
+            [
+                format!("a.md:1: {one}#sources--prior-art has no successor").into_bytes(),
+                format!("a.md:1: {one}#enforcement has no successor").into_bytes(),
+            ]
+        );
     }
 
     #[test]

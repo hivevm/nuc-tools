@@ -1783,3 +1783,159 @@ fn a_base_line_without_successor_or_split_lists_a_citation_under_docs_adr() {
         }
     }
 }
+
+/// A derived tree whose base ADR moved whole, with the successor's file: an accepted project ADR
+/// cites a clause of the old ADR on its fifth line and links its *Latitude* on its sixth, and a
+/// guide names the *Latitude* of the old ADR in prose, as in hivevm/nuc#216.
+fn moved_section(name: &str) -> Fixture {
+    let d = repo(name);
+    d.write(
+        &format!("docs/adr/{}.md", base("new")),
+        &format!("# {}: n\n", base("new")),
+    )
+    .write(
+        &format!("docs/adr/{}.md", id("own")),
+        &format!(
+            "# {}: o\n\n- **Status:** 🟢 accepted\n\nRests on {old} {S}2.\nSee [{old}]({old}.md#latitude).\n",
+            id("own"),
+            old = base("old")
+        ),
+    )
+    .write(
+        "docs/guide.md",
+        &format!("The Latitude of {} holds.\n", base("old")),
+    );
+    d
+}
+
+/// A line that moves an ADR whole moves each citation of its *Latitude*, as a link with the
+/// fragment and in prose, and lists each under `remap: citations of a section to read:`, with
+/// `--check` and without; the list changes no exit.
+/// Verifies: API-remap-lists-what-it-leaves
+#[test]
+fn a_citation_of_a_section_of_a_moved_adr_moves_and_is_listed_to_read() {
+    let d = moved_section("section-read");
+    let maps = Outside::new(&d);
+    let own = format!("docs/adr/{}.md", id("own"));
+    let map = maps.map(
+        "map-section",
+        &[&format!("{} {}", base("old"), base("new"))],
+    );
+    let listed = format!(
+        "remap: citations of a section to read:\n{own}:6: {old}#latitude -> {new}\ndocs/guide.md:1: {old}#latitude -> {new}\n",
+        old = base("old"),
+        new = base("new")
+    );
+    let output = d.nuc(&["remap", "--check", &map]);
+    assert_eq!(code(&output), Some(1), "{}", both(&output));
+    assert_eq!(stdout(&output).lines().count(), 4, "{}", both(&output));
+    assert_eq!(stderr(&output), listed, "--check lists what would move");
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(0), "{}", both(&output));
+    assert_eq!(stdout(&output), format!("{own}\ndocs/guide.md\n"));
+    assert_eq!(
+        stderr(&output),
+        format!("{listed}remap: moved 4 citations in 2 files\n"),
+        "the citations of a section, then the closing line"
+    );
+    assert!(
+        read(&d, &own).ends_with(&format!(
+            "Rests on {new} {S}2.\nSee [{new}]({new}.md#latitude).\n",
+            new = base("new")
+        )),
+        "the clause and the link with its fragment move: {}",
+        read(&d, &own)
+    );
+    assert_eq!(
+        read(&d, "docs/guide.md"),
+        format!("The Latitude of {} holds.\n", base("new")),
+        "the prose citation moves"
+    );
+}
+
+/// A section line `<old>#latitude -` keeps each citation of the *Latitude* byte for byte and lists
+/// it as left, and the run exits 2; a citation of a clause of the same ADR on another line moves.
+/// Verifies: API-remap-lists-what-it-leaves
+#[test]
+fn a_section_line_keeps_the_citations_of_its_section_and_lists_them_as_left() {
+    let d = moved_section("section-kept");
+    let maps = Outside::new(&d);
+    let own = format!("docs/adr/{}.md", id("own"));
+    let guide = bytes(&d, "docs/guide.md");
+    let map = maps.map(
+        "map-section",
+        &[
+            &format!("{} {}", base("old"), base("new")),
+            &format!("{}#latitude -", base("old")),
+        ],
+    );
+    let listed = format!(
+        "remap: references left to rewrite by hand:\n{own}:6: {old}#latitude has no successor\ndocs/guide.md:1: {old}#latitude has no successor\n",
+        old = base("old")
+    );
+    let output = d.nuc(&["remap", "--check", &map]);
+    assert_eq!(code(&output), Some(1), "{}", both(&output));
+    assert_eq!(
+        stdout(&output),
+        format!("{own}:5: {} {S}2 -> {} {S}2\n", base("old"), base("new")),
+        "--check prints the clause alone"
+    );
+    assert_eq!(stderr(&output), listed);
+    let output = d.nuc(&["remap", &map]);
+    assert_eq!(code(&output), Some(2), "{}", both(&output));
+    assert_eq!(stdout(&output), format!("{own}\n"));
+    assert_eq!(
+        stderr(&output),
+        format!("{listed}remap: moved 1 citation in 1 file\n")
+    );
+    assert!(
+        read(&d, &own).ends_with(&format!(
+            "Rests on {new} {S}2.\nSee [{old}]({old}.md#latitude).\n",
+            new = base("new"),
+            old = base("old")
+        )),
+        "the clause moves, the link of the Latitude keeps its bytes: {}",
+        read(&d, &own)
+    );
+    assert_eq!(
+        bytes(&d, "docs/guide.md"),
+        guide,
+        "the guide keeps its bytes"
+    );
+}
+
+/// A section line whose ADR no other line moves whole is refused, as is one after a line `-`;
+/// nothing changes and the run exits 1.
+/// Verifies: API-remap-lists-what-it-leaves
+#[test]
+fn a_section_line_of_an_adr_no_line_moves_whole_is_refused() {
+    let d = moved_section("section-alone");
+    let maps = Outside::new(&d);
+    let guide = bytes(&d, "docs/guide.md");
+    for (name, lines) in [
+        ("alone", vec![format!("{}#latitude -", base("old"))]),
+        (
+            "none",
+            vec![
+                format!("{} -", base("old")),
+                format!("{}#latitude -", base("old")),
+            ],
+        ),
+    ] {
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let map = maps.map(&format!("map-{name}"), &lines);
+        let output = d.nuc(&["remap", &map]);
+        assert_eq!(code(&output), Some(1), "{name}: {}", both(&output));
+        assert_eq!(stdout(&output), "", "{name}");
+        assert_eq!(
+            stderr(&output),
+            format!(
+                "remap: map line {}: '{}#latitude' marks a section of an ADR no line moves whole\n",
+                lines.len(),
+                base("old")
+            ),
+            "{name}"
+        );
+        assert_eq!(bytes(&d, "docs/guide.md"), guide, "{name}: nothing changes");
+    }
+}
