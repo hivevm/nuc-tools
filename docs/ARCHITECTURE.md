@@ -6,7 +6,7 @@
 > is updated in the same change as the structure it describes
 > ([NUC-documents-are-fixed](adr/NUC-documents-are-fixed.md)).
 >
-> **Last design revision:** 2026-12-28 (2), due after 150 changes. The number is this project's to
+> **Last design revision:** 2027-01-01, due after 150 changes. The number is this project's to
 > set ([NUC-design-is-revised §4](adr/NUC-design-is-revised.md)).
 
 ## Context
