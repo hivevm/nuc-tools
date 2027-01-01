@@ -557,7 +557,9 @@ risky = [".github/", "src/core/**"]
   `upgrade/pin`, or `upgrade/path`: a file both sides changed, with the `git diff` to merge it by,
   and, but for `README.md` and `nuc.toml`, the `git merge-file` command that merges it three ways,
   the old release's as its base, which needs git 2.43.0 or later
-  ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)), a citation
+  ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)); a file whose
+  merge by that command is clean and leaves it as the take-up leaves it is not listed
+  ([API-upgrade-leaves-clean-merges](docs/adr/API-upgrade-leaves-clean-merges.md)); a citation
   of a `NUC-` ADR the old release has and the new one lacks, but none in a hook the blob list of
   the release or of the plan pins
   ([API-upgrade-takes-up-from-floor](docs/adr/API-upgrade-takes-up-from-floor.md)),

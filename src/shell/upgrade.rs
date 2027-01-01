@@ -88,7 +88,7 @@ pub(super) fn run(args: &[&str]) -> Result<u8, String> {
     let left = toml_after(toml.as_deref(), merged.as_ref(), &plan, &head, &blobs);
     let trees = [&was, &now, &head];
     judgments.extend(handed(&root, &mut plan, &kept, trees, &blobs, (left, new))?);
-    let readme = upgrade::readme(&plan, readme, &blobs, (old, new)).map_err(|r| r.to_string())?;
+    let readme = leave_clean(&root, &mut plan, trees, &blobs, (readme, (old, new)))?;
     let mut spliced: Vec<(&str, &[u8])> = Vec::new();
     if let Some(readme) = readme.as_deref() {
         spliced.push(("README.md", readme));
@@ -274,6 +274,40 @@ fn handed(
     let deleted = upgrade::named::deleted(was, now, plan, head);
     found.extend(upgrade::named::named(&files, &deleted, [was, now], new));
     Ok(found)
+}
+
+/// The README to write, its release line moved from the project's `readme`, as `upgrade::readme`
+/// returns it; and each judgment `both` left out whose three-way merge is clean and leaves the file
+/// as the plan leaves it: the README with its line moved for `README.md`, `HEAD`'s blob otherwise
+/// (API-upgrade-leaves-clean-merges). The merge is the command the judgment names, run on the
+/// three blobs by `--object-id`; it writes nothing, and its output is read from git's standard
+/// output alone. An exit other than 0, as a conflict, a binary file, or a git before 2.43.0, keeps
+/// the judgment.
+fn leave_clean(
+    root: &Path,
+    plan: &mut Plan,
+    trees: [&Tree; 3],
+    blobs: &Blobs,
+    (project, releases): (Vec<u8>, (config::Version, config::Version)),
+) -> Result<Option<Vec<u8>>, String> {
+    let moved =
+        upgrade::readme(plan, project.clone(), blobs, releases).map_err(|r| r.to_string())?;
+    let readme = moved.as_deref().unwrap_or(&project);
+    // A path the plan keeps is among the files `read_and_cite` read, a `both` path with them.
+    for merge in upgrade::merges(plan, trees) {
+        let [ours, base, theirs] = &merge.objects;
+        let left = match merge.path.as_str() {
+            "README.md" => Some(readme),
+            _ => blobs.get(ours).map(Vec::as_slice),
+        };
+        let Some(left) = left else { continue };
+        let (code, merged) = git::status_and_output(
+            root,
+            &["merge-file", "-q", "-p", "--object-id", ours, base, theirs],
+        )?;
+        upgrade::leave_clean(plan, &merge.path, (code, &merged), left);
+    }
+    Ok(moved)
 }
 
 /// The bytes of `nuc.toml` the take-up leaves: `written`, where it writes them, else the merged

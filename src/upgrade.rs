@@ -97,7 +97,9 @@ pub const FILE: Rule = Rule {
               the maintainer to take up by hand, and leaves its bytes as they are \
               (API-upgrade-takes-up-from-floor), naming for a file both sides \
               changed but README.md and nuc.toml the git merge-file command that merges it three \
-              ways, the old release's as its base (API-upgrade-takes-up-from-floor).",
+              ways, the old release's as its base (API-upgrade-takes-up-from-floor). It lists no \
+              such file but nuc.toml where that merge, run on the blobs, is clean and leaves the \
+              file as the take-up leaves it (API-upgrade-leaves-clean-merges).",
     decides: &[],
 };
 
@@ -1266,6 +1268,47 @@ pub fn readme(
     Ok((readme != moved).then_some(moved))
 }
 
+/// A judgment `both` whose three-way merge decides whether it is listed: its path and the
+/// objects of `HEAD`, the old release, and the new release, in the order `git merge-file` takes
+/// them, the old release's as its base (API-upgrade-leaves-clean-merges).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Merge {
+    pub path: String,
+    pub objects: [String; 3],
+}
+
+/// Each judgment `both` of the plan on a path, without a line, where `HEAD`, the old release, and
+/// the new release each hold a regular file; never one on `nuc.toml`, which the plan writes with
+/// the merged `rules` and `minimum` (API-upgrade-leaves-clean-merges).
+pub fn merges(plan: &Plan, [was, now, head]: [&Tree; 3]) -> Vec<Merge> {
+    plan.judgments
+        .iter()
+        .filter(|j| j.rule == FILE.id && j.reason == BOTH && j.line.is_none())
+        .filter(|j| j.file != checks::TOML)
+        .filter_map(|j| {
+            let object = |tree: &Tree| {
+                tree.get(&j.file)
+                    .filter(|entry| entry.kind.regular())
+                    .map(|entry| entry.object.clone())
+            };
+            Some(Merge {
+                path: j.file.clone(),
+                objects: [object(head)?, object(was)?, object(now)?],
+            })
+        })
+        .collect()
+}
+
+/// The judgment `both` on `path` left out of the plan where git exited 0 with `merged`, equal byte
+/// for byte to `left`, the file as the plan leaves it: a clean merge that changes nothing in it. A
+/// conflict, another exit, and another output keep it (API-upgrade-leaves-clean-merges).
+pub fn leave_clean(plan: &mut Plan, path: &str, (code, merged): (i32, &[u8]), left: &[u8]) {
+    if code == 0 && merged == left {
+        plan.judgments
+            .retain(|j| !(j.rule == FILE.id && j.reason == BOTH && j.file == path));
+    }
+}
+
 /// What the summary of a take-up counts.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Summary {
@@ -1671,6 +1714,35 @@ mod tests {
              refs/template/v0.9.0:docs/guide.md refs/template/v0.10.0:docs/guide.md > \
              docs/guide.md; it exits with the count of conflicts, at most 127"
         ));
+    }
+
+    /// Each judgment `both` on a regular file but `nuc.toml` is merged, `HEAD`'s object first and
+    /// the old release's as its base; it is left out only where the merge exits 0 with the file as
+    /// the plan leaves it.
+    /// Verifies: API-upgrade-leaves-clean-merges
+    #[test]
+    fn a_both_file_is_left_out_only_where_its_clean_merge_changes_nothing() {
+        let paths = ["docs/guide.md", "README.md", "nuc.toml"];
+        let trees: Vec<Tree> = ["1", "2", "3"]
+            .iter()
+            .map(|n| tree(&paths.map(|path| (path, file(&format!("{path}{n}"))))))
+            .collect();
+        let mut plan = plan(&trees[0], &trees[1], &trees[2], R, true);
+        let found = merges(&plan, [&trees[0], &trees[1], &trees[2]]);
+        let objects = |path: &str| [3, 1, 2].map(|n| format!("{path}{n}"));
+        assert_eq!(
+            found,
+            ["README.md", "docs/guide.md"].map(|path| Merge {
+                path: path.to_owned(),
+                objects: objects(path),
+            })
+        );
+        leave_clean(&mut plan, "README.md", (1, b"x"), b"x");
+        leave_clean(&mut plan, "README.md", (0, b"y"), b"x");
+        assert_eq!(plan.judgments.len(), 3);
+        leave_clean(&mut plan, "docs/guide.md", (0, b"x"), b"x");
+        let left: Vec<&str> = plan.judgments.iter().map(|j| j.file.as_str()).collect();
+        assert_eq!(left, ["README.md", "nuc.toml"]);
     }
 
     #[test]
