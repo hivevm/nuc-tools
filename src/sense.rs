@@ -145,9 +145,9 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
 /// Whether `nuc sense <name>` takes these arguments, which its shell reads alike: an optional
 /// `--require` and `major-tag` or `sha` and the options of `nuc`'s own for `action-refs`, an
 /// optional `--require` and the positional arguments for `adr-text` and `plain-rules`, the own
-/// options of `binding-adrs` and `review-binding`, its `--require` among them, the positional
-/// arguments for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none for the
-/// rest, `rule-load` among them.
+/// options of `binding-adrs` and of `review-binding`, whose `--require` stands first, the
+/// positional arguments for `tests-kept`, an optional `--since <tag>` for `release-notes`, and
+/// none for the rest, `rule-load` among them.
 /// `nuc gate` runs a sensor in-process only where it does (API-gate-runs-lists-per-release §1);
 /// `--root`, which the bash takes, is no such argument.
 pub fn takes(name: &str, args: &[&str]) -> bool {

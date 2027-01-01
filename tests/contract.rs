@@ -5179,13 +5179,13 @@ fn review_binding_require_fails_where_the_review_does_not_bind_the_head() {
         "merge and mixed"
     );
 
-    // Without main, nothing is compared, and no commit fails.
+    // Without main, nothing is compared, and `--require` cannot tell that the review binds.
     fixture.git(&["branch", "-q", "-m", "main", "trunk"]);
     let (_, report) = review_binding_with(&fixture, &[]);
     assert!(report.contains("nothing to compare"), "{report}");
     assert_eq!(
         required_review_binding(&fixture),
-        Some(0),
+        Some(1),
         "nothing to compare"
     );
 }

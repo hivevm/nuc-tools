@@ -707,6 +707,7 @@ fn no_gh_on_the_path_or_no_repository_exits_two_with_its_key() {
 
 /// A tree without `.github/` asks nothing and reports nothing, and says so on the standard
 /// error; `--require`, which the script does not take, is a usage error.
+/// Verifies: API-repo-settings-reads-dependabot
 #[test]
 fn a_tree_without_the_adapter_reports_nothing_and_require_is_refused() {
     let fixture = repo("repo-settings-no-adapter");

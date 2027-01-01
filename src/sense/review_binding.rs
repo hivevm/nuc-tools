@@ -38,8 +38,9 @@ pub const SENSOR: Sensor = Sensor {
                   before the base and the head, it exits 1 where the range holds a commit and no \
                   hand-off commit binds the review at the head: none, one whose trailer names no \
                   hash or that changes files, or one after whose reviewed tree a commit changes \
-                  the tree. A merge or a mixed commit fails nothing by itself. The report is the \
-                  same with `--require` or without it.",
+                  the tree. It exits 1 too where no base is given and no main is there to \
+                  compare with. A merge or a mixed commit fails nothing by itself. The report is \
+                  the same with `--require` or without it.",
     decides: &[
         "NUC-decisions-are-proposed-then-accepted §4",
         "OPS-template-corrects-in-place §1",

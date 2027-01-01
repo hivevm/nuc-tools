@@ -1266,11 +1266,12 @@ fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Sensed, Re
         args.head,
     )? {
         Ok(change) => change,
-        // Nothing to compare holds no commit, which `--require` passes.
+        // With nothing to compare, the sensor cannot tell that the review binds the head, and
+        // `--require` fails: a check that cannot decide never passes (Q-1).
         Err(report) => {
             return Ok(Sensed {
                 report,
-                failed: None,
+                failed: args.require.then(Vec::new),
             });
         }
     };

@@ -394,13 +394,20 @@ risky = [".github/", "src/core/**"]
   `--first-party <owner>[,<owner>]` holds those owners on a major tag, `--version-comment` asks a
   comment `# v<version>` beside each SHA, and `--dependabot` asks the `github-actions` entry
   ([API-action-refs-forms-and-owners](docs/adr/API-action-refs-forms-and-owners.md)).
+  `review-binding` takes `--require` of `nuc`'s own, before the base and the head, and then exits 1
+  where the head holds a commit and no hand-off commit binds the review at the head; the report
+  keeps its bytes
+  ([API-review-binding-fails-unbound](docs/adr/API-review-binding-fails-unbound.md)).
   `repo-settings`,
   run on a maintainer's instruction alone, reports each setting of the host's repository that
   differs from *Repository settings* of `CONTRIBUTING.md`, as the template's
   `.github/scripts/sensor-repo-settings.sh` of v0.18.0 does: it asks `gh`, found on the `PATH` alone
   and run from the root without git's repository variables, the script's calls with their
-  expressions for `--jq`, and exits 0 whatever differs, 2 where the `PATH` holds no `gh` or `gh`
-  resolves no repository; a tree without `.github/` asks nothing and reports nothing
+  expressions for `--jq`, then Dependabot alerts and Dependabot security updates, reported after
+  the script's points and each expected on
+  ([API-repo-settings-reads-dependabot](docs/adr/API-repo-settings-reads-dependabot.md)),
+  and exits 0 whatever differs, 2 where the `PATH` holds no `gh` or `gh` resolves no repository; a
+  tree without `.github/` asks nothing and reports nothing
   ([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)).
   `citations` is a sensor of `nuc`'s own: one line for each accepted ADR with the files whose
   `Verifies:` markers cite it, `(1 file)` where one file alone does, and the ADRs not mechanically
