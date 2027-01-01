@@ -29,8 +29,8 @@ pub const RULE: Rule = Rule {
               beyond its end from a commit no branch holds: the rule needs a clone that is not \
               shallow, such as a checkout with a fetch depth of 0. An untracked file, a file \
               outside docs/, and a file that is no Markdown are not read. The rule ships off: it \
-              runs only where the rules of nuc.toml name it, and no template release up to \
-              v0.19.0 names it (API-cited-commits-reachable).",
+              runs only where the rules of nuc.toml name it, and no template release names \
+              it (API-cited-commits-reachable).",
     // The ADR joins once it is accepted: an entry of `decides` names an accepted ADR.
     decides: &[],
     reads: &[Input::CitedCommits],

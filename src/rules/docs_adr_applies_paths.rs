@@ -27,7 +27,7 @@ pub const RULE: Rule = Rule {
               deny.toml, or names a file the tree tracks, such as Makefile; single letters \
               between dots, such as e.g., are an abbreviation. Each path fails at its line, each \
               time it stands. An accepted ADR is not read. The rule ships off: it runs only where \
-              the rules of nuc.toml name it, and no template release up to v0.19.0 names it \
+              the rules of nuc.toml name it, and no template release names it \
               (API-applies-paths-stand-in-backticks).",
     // The ADR joins once it is accepted: an entry of `decides` names an accepted ADR.
     decides: &[],
@@ -81,7 +81,15 @@ struct Byte {
 /// continuation line after it, a newline between them, each byte with its line.
 fn value(text: &[u8]) -> Vec<Byte> {
     let lines = bash::awk_lines(text);
-    let Some(first) = lines.iter().position(|line| line.starts_with(FIELD)) else {
+    // The header ends at the first `## ` heading, as `src/adr.rs` reads a header field.
+    let header = lines
+        .iter()
+        .position(|line| line.starts_with(b"## "))
+        .unwrap_or(lines.len());
+    let Some(first) = lines[..header]
+        .iter()
+        .position(|line| line.starts_with(FIELD))
+    else {
         return Vec::new();
     };
     let mut value = Vec::new();

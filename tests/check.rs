@@ -1933,6 +1933,13 @@ fn adr_applies_paths_fixture(name: &str, config: &str) -> Fixture {
             &format!("docs/adr/old/{}.md", cat_id("API", "old-one")),
             "# t\n\n- **Status:** 🟡 proposed\n- **Applies to:** deny.toml\n",
         );
+    let body = cat_id("API", "body-only");
+    fixture.write(
+        &format!("docs/adr/{body}.md"),
+        &format!(
+            "# {body}: t\n\n- **Status:** {proposed}\n\n## Context\n\n- **Applies to:** deny.toml\n"
+        ),
+    );
     fixture.commit("the ADRs");
     let (path, text) = adr("untracked", proposed, "notes.md");
     fixture.write(&path, &text);
@@ -1945,7 +1952,7 @@ fn adr_applies_paths_fixture(name: &str, config: &str) -> Fixture {
 /// brackets and in emphasis, once for each time it stands, on a continuation line, and in an ADR
 /// git does not track yet. A path in backticks, a code span that holds `and`, an abbreviation, a
 /// version, and a word that names no tracked file pass; so do an accepted ADR, a `NUC-` ADR, the
-/// template, and a file below `docs/adr/`.
+/// template, a file below `docs/adr/`, and a line of the field below the header.
 /// Verifies: API-applies-paths-stand-in-backticks
 #[test]
 fn adr_applies_paths_fails_a_bare_path_of_a_proposed_adr() {
@@ -2135,7 +2142,8 @@ fn cited_commits_fails_a_commit_head_does_not_reach() {
 
 /// In a shallow clone, `docs/cited-commits` fails an ancestor beyond the clone's end and a commit
 /// `HEAD` does not hold alike, as `shallow`, since git cannot tell them apart; an ancestor within
-/// the clone passes.
+/// the clone passes. The repository still holds the objects beyond its end, as the project's
+/// table builds it; a clone by `--depth` lacks them, and a word of no object passes.
 /// Verifies: API-cited-commits-reachable
 #[test]
 fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
