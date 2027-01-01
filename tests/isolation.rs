@@ -697,6 +697,13 @@ const ROWS: &[Row] = &[
         "Release notes sensor: no tag v* is reachable",
     ),
     row(
+        &["sense", "adr-text", "main", "feat/work"],
+        on_branch,
+        &[],
+        0,
+        "ADR text sensor (",
+    ),
+    row(
         &["sense", "review-binding", "main", "feat/work"],
         on_branch,
         &[],

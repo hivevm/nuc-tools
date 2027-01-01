@@ -135,25 +135,58 @@ fn branch() -> Fake {
 }
 
 fn run(fake: &mut Fake) -> String {
-    let report = report(fake, BASE, "HEAD").expect("a report");
-    String::from_utf8(report).expect("UTF-8")
+    let outcome = report(fake, BASE, "HEAD").expect("a report");
+    String::from_utf8(outcome.report).expect("UTF-8")
+}
+
+/// Whether `--require` fails on the range of the fake: the review does not bind its head.
+fn unbound(fake: &mut Fake) -> bool {
+    report(fake, BASE, "HEAD").expect("a report").unbound
 }
 
 #[test]
 fn the_arguments_read_as_the_bash_reads_them() {
-    let args = |base, head| Some(Args { base, head });
+    let args = |base, head| {
+        Some(Args {
+            require: false,
+            base,
+            head,
+        })
+    };
     assert_eq!(parse(&[]), args(None, None));
     assert_eq!(parse(&["main", "work"]), args(Some("main"), Some("work")));
     // `--hand-off` is an argument the bash does not read.
     assert_eq!(parse(&["--hand-off", "h.md", "main", "work"]), None);
     assert_eq!(parse(&["--hand-off"]), None);
-    // `--root` anywhere, as API-sensors-ported-pass-take-ups refuses it.
+    // `--root` anywhere, as API-sensors-join-by-own-adrs refuses it.
     assert_eq!(parse(&["--root"]), None);
     assert_eq!(parse(&["main", "work", "--root"]), None);
     // A third positional argument is refused.
     assert_eq!(parse(&["main", "work", "x"]), None);
     // An argument that reads as an option is refused, wherever it stands.
     assert_eq!(parse(&["main", "work", "--x"]), None);
+}
+
+/// `--require` stands before the base and the head, and is refused after the base.
+/// Verifies: API-review-binding-fails-unbound
+#[test]
+fn require_stands_before_the_base_and_the_head() {
+    let required = |base, head| {
+        Some(Args {
+            require: true,
+            base,
+            head,
+        })
+    };
+    assert_eq!(parse(&["--require"]), required(None, None));
+    assert_eq!(
+        parse(&["--require", "main", "work"]),
+        required(Some("main"), Some("work"))
+    );
+    assert_eq!(parse(&["main", "--require"]), None);
+    assert_eq!(parse(&["main", "work", "--require"]), None);
+    assert_eq!(parse(&["--require", "--require"]), None);
+    assert_eq!(parse(&["--require", "--root"]), None);
 }
 
 #[test]
@@ -286,7 +319,7 @@ fn a_commit_mixing_adr_text_with_other_paths_is_listed_under_its_own_headline() 
 /// The template's correction of its own accepted ADRs with their lines of the budget mixes
 /// nothing; each condition that fails leaves the commit listed. On a project's tree, the same
 /// commit changes the base alone, a take-up, and mixes nothing either.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_correction_of_the_template_s_adrs_with_their_budget_lines_is_not_listed() {
     const ADR: &str = "docs/adr/NUC-a.md";
@@ -315,7 +348,7 @@ fn a_correction_of_the_template_s_adrs_with_their_budget_lines_is_not_listed() {
         fake
     };
     let listed = |fake: &mut Fake| {
-        let out = report(fake, BASE, "HEAD").expect("a report");
+        let out = report(fake, BASE, "HEAD").expect("a report").report;
         String::from_utf8(out)
             .expect("a report is text")
             .contains("mixing ADR text")
@@ -489,7 +522,7 @@ fn a_correction_with_its_lines_of_the_moved_budget_is_not_listed() {
             .insert((rev, ADR.to_owned()), ACCEPTED.to_owned());
     }
     let listed = |fake: &mut Fake| {
-        let out = report(fake, BASE, "HEAD").expect("a report");
+        let out = report(fake, BASE, "HEAD").expect("a report").report;
         String::from_utf8(out)
             .expect("a report is text")
             .contains("mixing ADR text")
@@ -577,7 +610,7 @@ fn mixed_listed(fake: &mut Fake) -> bool {
 /// The template's removal of an accepted `NUC-` ADR with its line of the budget is a correction,
 /// alone or beside the correction of a kept `NUC-` ADR, and mixes nothing: its report is the one of
 /// a branch without the commit.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn the_template_s_removal_of_an_accepted_nuc_adr_with_its_budget_line_is_not_listed() {
     assert_eq!(
@@ -605,7 +638,7 @@ fn the_template_s_removal_of_an_accepted_nuc_adr_with_its_budget_line_is_not_lis
 /// A removal that is no correction stays listed, as before: each condition that fails leaves the
 /// commit listed. On a project's tree, the removal changes the base alone, a take-up, and is not
 /// listed.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_removal_that_is_no_correction_is_listed() {
     const GONE: &str = "docs/adr/NUC-r.md";
@@ -682,7 +715,7 @@ fn a_removal_that_is_no_correction_is_listed() {
 /// Of two mixed commits, the one a removal that passes leaves the list: `<n>` falls by one, and
 /// the first headline's `<k>` keeps its value, since a mixed commit is still listed. Where the
 /// removal is the last, the headline of the mixed commits goes and `<k>` falls with it.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_passed_removal_lowers_the_count_of_mixed_commits_and_keeps_the_findings_below() {
     let mut fake = removal();
@@ -754,7 +787,7 @@ fn own_adr_with_code(message: &str) -> Fake {
 /// nothing: its report is the one of a branch without the commit. On the template's tree, the
 /// same commit is listed, since clauses 1 to 3 do not pass it; so is one that changes an own ADR
 /// beside the base.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_take_up_that_changes_only_the_base_is_not_listed() {
     assert_eq!(
@@ -779,7 +812,7 @@ fn a_take_up_that_changes_only_the_base_is_not_listed() {
 
 /// A commit that carries the line `ADR map:` alone in its message mixes nothing, whatever ADRs it
 /// changes; without that line, or with the line in another form, it is listed as before.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_commit_whose_message_holds_the_line_adr_map_is_not_listed() {
     let listed = format!(
@@ -818,7 +851,7 @@ fn a_commit_whose_message_holds_the_line_adr_map_is_not_listed() {
 }
 
 /// The message is read only of a commit that would be listed as mixed.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn the_message_is_read_only_of_a_commit_that_would_be_listed() {
     let mut fake = removal();
@@ -839,7 +872,7 @@ fn the_message_is_read_only_of_a_commit_that_would_be_listed() {
 
 /// Of two mixed commits, the one a take-up leaves the list: `<n>` falls by one, and the first
 /// headline's `<k>` keeps its value, since a mixed commit is still listed.
-/// Verifies: API-review-binding-passes-take-ups, API-sensors-ported-pass-take-ups
+/// Verifies: API-review-binding-passes-take-ups, API-sensors-join-by-own-adrs
 #[test]
 fn a_passed_take_up_lowers_the_count_of_mixed_commits() {
     let mut fake = take_up();
@@ -859,4 +892,103 @@ fn a_passed_take_up_lowers_the_count_of_mixed_commits() {
          NUC-decisions-are-proposed-then-accepted §4 keeps in commits apart:\n  - ccccccc \
          implement: changes the text of docs/adr/FIX-a.md together with x.py\n"
     );
+}
+
+/// `--require` fails where the range holds a commit, a merge among them, and the review does not
+/// bind its head: no hand-off commit, a trailer that names no hash, a hand-off commit that changes
+/// files, no commit with the reviewed tree, or a commit that changes the tree after it.
+/// Verifies: API-review-binding-fails-unbound
+#[test]
+fn require_fails_where_the_review_does_not_bind_the_head() {
+    assert!(unbound(&mut branch()), "no hand-off commit");
+    let mut merge_alone = Fake::default();
+    merge_alone.lists.insert(
+        format!("--merges --reverse {BASE}..HEAD"),
+        vec![MID.to_owned()],
+    );
+    merge_alone
+        .counts
+        .insert(format!("--no-merges {BASE}..HEAD"), 0);
+    assert!(unbound(&mut merge_alone), "a merge alone, no hand-off");
+    let mut no_hash = committed();
+    no_hash.logs.insert(
+        (HEAD.to_owned(), change::trailer_format("Reviewed-base")),
+        "none\n".to_owned(),
+    );
+    assert!(unbound(&mut no_hash), "a trailer that names no hash");
+    let mut other_base = committed();
+    other_base.logs.insert(
+        (HEAD.to_owned(), change::trailer_format("Reviewed-base")),
+        format!("{MID}\n"),
+    );
+    let text = run(&mut other_base);
+    assert!(
+        text.contains("with no hand-off commit of their own"),
+        "{text}"
+    );
+    assert!(
+        unbound(&mut other_base),
+        "a hand-off reviewed against another base"
+    );
+    let mut changes_files = committed();
+    changes_files.named.clear();
+    assert!(
+        unbound(&mut changes_files),
+        "a hand-off commit that changes files"
+    );
+    let mut moved = committed();
+    moved.trees.insert("HEAD^{tree}".to_owned(), MID.to_owned());
+    assert!(unbound(&mut moved), "no commit with the reviewed tree");
+    moved
+        .lists
+        .insert(format!(" {BASE}..HEAD"), vec![MID.to_owned()]);
+    moved
+        .trees
+        .insert(format!("{MID}^{{tree}}"), TREE.to_owned());
+    let text = run(&mut moved);
+    assert!(
+        text.contains("change the tree after it, unreviewed"),
+        "{text}"
+    );
+    assert!(unbound(&mut moved), "a commit after the reviewed one");
+}
+
+/// `--require` passes where the review binds the head, whatever merges and mixed commits the
+/// report lists beside it, and where the range holds no commit.
+/// Verifies: API-review-binding-fails-unbound
+#[test]
+fn require_passes_a_binding_review_and_an_empty_range() {
+    assert!(!unbound(&mut committed()), "a binding review");
+    let mut with_merge = committed();
+    with_merge.lists.insert(
+        format!("--merges --reverse {BASE}..HEAD"),
+        vec!["dddddddddddddddddddddddddddddddddddddddd".to_owned()],
+    );
+    let text = run(&mut with_merge);
+    assert!(text.contains("binds the review at the head"), "{text}");
+    assert!(
+        text.contains("1 merge between the base and the head"),
+        "{text}"
+    );
+    assert!(!unbound(&mut with_merge), "a merge beside a binding review");
+    let mut with_mixed = committed();
+    with_mixed.patches.insert(
+        MID.to_owned(),
+        "diff --git a/docs/adr/FIX-a.md b/docs/adr/FIX-a.md\n@@ -9 +9 @@\n-old\n+new\n".to_owned(),
+    );
+    with_mixed
+        .outside
+        .insert(MID.to_owned(), vec!["a.py".to_owned()]);
+    let text = run(&mut with_mixed);
+    assert!(text.contains("binds the review at the head"), "{text}");
+    assert!(text.contains("mixing ADR text"), "{text}");
+    assert!(
+        !unbound(&mut with_mixed),
+        "a mixed commit beside a binding review"
+    );
+    let mut empty = Fake {
+        counts: BTreeMap::from([(format!("--no-merges {BASE}..HEAD"), 0)]),
+        ..Fake::default()
+    };
+    assert!(!unbound(&mut empty), "no commit");
 }

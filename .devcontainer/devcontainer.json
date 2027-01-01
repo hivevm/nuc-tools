@@ -72,7 +72,7 @@
     // nuc, released and checksum-verified, the binary the git hooks under .githooks/ hand their
     // work to; without it they run no check and only guard main
     // (NUC-hooks-and-index-run-nuc §4, §7). The lock pins the release; no gate runs a build of this
-    // tree (SEC-gates-run-a-released-nuc).
+    // tree (SEC-gates-never-run-their-build).
     "ghcr.io/hivevm/features/nuc:0": {}
   },
 

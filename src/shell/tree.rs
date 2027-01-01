@@ -677,6 +677,11 @@ impl Tree {
         self.listed(Listing::Lines, Files::TrackedAndNew)
     }
 
+    /// Every path git tracks, as `git ls-files --cached -z` lists it, so that no path is quoted.
+    pub(super) fn tracked(&self) -> Result<Vec<Vec<u8>>, String> {
+        self.listed(Listing::Nul, Files::Tracked)
+    }
+
     /// Every path git lists, the tracked ones and with `files` the new ones it does not ignore,
     /// as a bash script asks for them: separated by NUL bytes with `-z`, so that no path is
     /// quoted, or by lines, so that a path git quotes stays quoted and names no file.

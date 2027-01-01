@@ -2,13 +2,17 @@
 //! the names it knows and refuses, `nuc.toml` judged first, `--repo` in place of the bash's
 //! `--root`, the release a sensor reports as, and the exits and keys of its refusals. The reports
 //! themselves are those the bash sensors printed on twins of the fixtures.
-//! Verifies: API-command-line-explains-clauses, API-sensors-ported-pass-take-ups, G-9
+//! Verifies: API-command-line-explains-clauses, API-sensors-join-by-own-adrs, G-9
 
 mod support;
 
-/// `nuc sense repo-settings` against a stand-in of `gh` (API-sensors-ported-pass-take-ups).
+/// `nuc sense repo-settings` against a stand-in of `gh` (API-sensors-join-by-own-adrs).
 #[path = "contract/repo_settings.rs"]
 mod repo_settings;
+
+/// `nuc sense adr-text` on fixture repositories (API-adr-text-holds-accepted-text).
+#[path = "contract/adr_text.rs"]
+mod adr_text;
 
 /// `nuc setup` on fixture repositories (API-setup-close-removes-budget-list).
 #[path = "contract/setup.rs"]
@@ -305,7 +309,6 @@ fn a_command_a_newer_nuc_may_know_refuses_with_the_install_hint() {
 
 /// The usage of `nuc` names `nuc gate` with every option `nuc gate` names in its own usage.
 /// Verifies: API-pre-push-names-uncommitted-paths, API-gate-runs-lists-per-release
-/// Verifies: API-gate-runs-lists-per-release
 #[test]
 fn the_usage_names_gate_as_gate_names_itself() {
     let fixture = Fixture::project("contract-usage-gate", CONFIG, README);
@@ -572,7 +575,7 @@ fn branch_keys() -> Vec<(String, String)> {
 }
 
 /// Verifies: API-command-line-explains-clauses, API-pre-push-names-uncommitted-paths, G-6
-/// Verifies: API-toml-minimum-rules-workflows, API-sensors-ported-pass-take-ups
+/// Verifies: API-toml-minimum-rules-workflows, API-sensors-join-by-own-adrs
 /// Verifies: API-upgrade-names-what-it-leaves, API-floor-at-v0-16-0
 /// Verifies: API-setup-close-removes-budget-list
 #[test]
@@ -1044,7 +1047,7 @@ fn rule_load_refused(result: Result<String, String>, key: &str) -> String {
 /// drops of a proposed successor and the prose of an ADR in force among it; the skills follow,
 /// largest first, a hidden one, one without `SKILL.md`, and one whose `SKILL.md` is a directory
 /// left out.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s() {
     let fixture = rule_load_fixture("rule-load-report");
@@ -1087,7 +1090,7 @@ fn rule_load_reports_as_the_bash_where_the_binding_adrs_sensor_is_the_template_s
     );
 }
 
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     let fixture = rule_load_fixture("rule-load-bare");
@@ -1103,7 +1106,7 @@ fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
 /// On a tree of v0.16.0 or later, or of `unreleased`, the sensor compares no blob and runs no
 /// script of the tree: it reports with `nuc`'s port, whether the binding ADRs sensor is another
 /// file or none. A tree with the runner is refused at the floor, and runs nothing either.
-/// Verifies: API-sensors-ported-pass-take-ups, API-floor-at-v0-16-0, Q-7
+/// Verifies: API-sensors-join-by-own-adrs, API-floor-at-v0-16-0, Q-7
 #[test]
 fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
     let fixture = rule_load_fixture("rule-load-list");
@@ -1142,7 +1145,7 @@ fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
 
 /// The bash reports 56 words on both trees, its binding ADRs sensor 53; `nuc`'s port refuses each,
 /// and the sensor exits 2 with its own key, the port's in its message.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
     for (name, file, text, key) in [
@@ -1173,7 +1176,7 @@ fn rule_load_refuses_a_tree_the_binding_adrs_port_refuses() {
 }
 
 /// The bash's awk prints `a` of a skill named `a b`.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn rule_load_refuses_a_skill_whose_name_awk_splits() {
     let fixture = rule_load_fixture("rule-load-skill-name");
@@ -1183,7 +1186,7 @@ fn rule_load_refuses_a_skill_whose_name_awk_splits() {
 
 /// What the bash reads through a link outside the repository, or as 0 words since it cannot read
 /// it, is not decided.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[cfg(unix)]
 #[test]
 fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
@@ -1228,7 +1231,7 @@ fn rule_load_refuses_a_file_outside_the_repository_or_one_it_cannot_read() {
 
 /// A skill's name that is no UTF-8 is not decided. On Linux alone, whose file systems take such a
 /// name, where APFS refuses it.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[cfg(target_os = "linux")]
 #[test]
 fn rule_load_refuses_a_skill_whose_name_is_no_utf_8() {
@@ -1257,7 +1260,7 @@ fn sensor_refused(fixture: &Fixture, key: &str, args: &[&str]) -> String {
 
 /// A base that resolves to no commit is not decided by a sensor that reads a change, where the
 /// bash exits 2.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn a_base_that_resolves_to_no_commit_is_not_decided() {
     let fixture = project("sense-ref", RELEASE_LINE, LINE);
@@ -1278,7 +1281,7 @@ fn a_base_that_resolves_to_no_commit_is_not_decided() {
 /// A file a sensor reads that holds a NUL byte, which the bash's awk and grep do not read as they
 /// read the other bytes, is not decided: the overview of `revision-due`, a ticket of
 /// `plan-frontier`, and a file of rules of `plain-rules` that the working tree adds.
-/// Verifies: API-sensors-ported-pass-take-ups, Q-1
+/// Verifies: API-sensors-join-by-own-adrs, Q-1
 #[test]
 fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
     let fixture = project("sense-nul-overview", RELEASE_LINE, "\0");
@@ -1294,7 +1297,7 @@ fn a_file_a_sensor_reads_with_a_nul_byte_is_not_decided() {
 
 /// The directory of the workflows that resolves outside the repository is not listed, and
 /// `action-refs` is not decided.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[cfg(unix)]
 #[test]
 fn action_refs_refuses_workflows_outside_the_repository() {
@@ -1310,7 +1313,7 @@ fn action_refs_refuses_workflows_outside_the_repository() {
 /// A name git gives that is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// the sensor would read by it: a branch `backlog` reads the entries of, and a file of rules. On
 /// Linux alone, whose file systems take such a name.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[cfg(target_os = "linux")]
 #[test]
 fn a_path_git_names_that_is_no_utf_8_is_not_decided() {
@@ -1537,7 +1540,7 @@ tokens 120 + 3400 cached
 /// as the bash of v0.15.0, the repeats and the tokens of each merge, and alike where the README
 /// says `unreleased`; twice or as many repeats as rounds read as unknown. The hours are the same
 /// under two time zones, since git gives the times in seconds since the epoch.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn work_measures_reports_the_merges_as_the_bash() {
     for release in ["v0.16.0", "unreleased"] {
@@ -1560,7 +1563,7 @@ fn work_measures_reports_the_merges_as_the_bash() {
 /// tag is the one `--since` names, else the tag `v*` of the highest version, not the newest;
 /// `--since` a name that is no tag exits 2. With every tag on `main`, the last release is the tag
 /// 0.16.9 named.
-/// Verifies: API-sensors-ported-pass-take-ups, API-release-notes-sum-the-budget
+/// Verifies: API-sensors-join-by-own-adrs, API-release-notes-sum-the-budget
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
     let fixture = merges_fixture("sense-notes", "v0.16.0");
@@ -1609,7 +1612,7 @@ fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
 /// A tag whose name is no UTF-8, which `nuc` cannot hand back to git, is not decided where
 /// release-notes would read the merges since it: exit 2 with `[sense/release-notes:name]`, where
 /// the bash reports.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[cfg(unix)]
 #[test]
 fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
@@ -1652,7 +1655,7 @@ fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
 /// The hand-off commit of review-binding is no merge: a merge with a
 /// `Reviewed-tree:` trailer between the base and the head binds nothing, as the bash's
 /// `git rev-list --no-merges` leaves it out.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn review_binding_reads_no_merge_as_the_hand_off_commit() {
     let fixture = Fixture::project("sense-rb-merge", CONFIG, RELEASE_LINE);
@@ -1685,7 +1688,7 @@ fn review_binding_reads_no_merge_as_the_hand_off_commit() {
 
 /// Without main, `nuc sense work-measures` reads no merge, and without a tag `v*` that `HEAD`
 /// holds, `nuc sense release-notes` reads none, as their bash says.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
     let fixture = merges_fixture("sense-nothing", "v0.16.0");
@@ -2530,6 +2533,318 @@ fn a_failed_require_exits_one_and_one_that_holds_exits_zero() {
             .ends_with("[sense/action-refs:require]"),
         "{}",
         stderr(&output)
+    );
+}
+
+/// A SHA of an action, forty hexadecimal digits.
+const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// A project whose release workflow stands on SHAs and whose other workflow on major tags, with a
+/// `github-actions` entry, committed so that git lists the workflows.
+fn two_forms(name: &str) -> Fixture {
+    let fixture = Fixture::project(name, CONFIG, README);
+    fixture
+        .write(
+            ".github/workflows/release.yml",
+            &format!("jobs:\n  x:\n    steps:\n      - uses: actions/checkout@{SHA} # v4.2.2\n"),
+        )
+        .write(
+            ".github/workflows/ci.yml",
+            "jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n",
+        )
+        .write(
+            ".github/dependabot.yml",
+            "updates:\n  - package-ecosystem: github-actions\n",
+        )
+        .commit("workflows");
+    fixture
+}
+
+/// The run of `nuc sense action-refs` with `args`: its exit, standard output, and standard error.
+fn action_refs(fixture: &Fixture, args: &[&str]) -> (Option<i32>, String, String) {
+    let output = fixture.nuc(&[&["sense", "action-refs"][..], args].concat());
+    (code(&output), stdout(&output), stderr(&output))
+}
+
+/// `--files` reads only the workflows its pathspecs list, so a form per workflow is two declared
+/// checks, one with the pathspec of the workflow and one with its exclusion `:!`; without it, one
+/// form for every workflow fails.
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+#[test]
+fn a_form_per_workflow_is_two_runs_split_by_files() {
+    let fixture = two_forms("sense-action-refs-files");
+    let release = ".github/workflows/release.yml";
+    let rest = format!(":!{release}");
+    let (exit, out, err) = action_refs(&fixture, &["--require", "sha", "--files", release]);
+    assert_eq!(exit, Some(0), "{err}");
+    assert_eq!(
+        out,
+        "Action references check (sha): 0 on a major tag, 0 on a full version tag, 1 on a commit \
+         SHA — every reference is in the decided form.\n"
+    );
+    let (exit, out, err) = action_refs(&fixture, &["--files", &rest, "--require", "major-tag"]);
+    assert_eq!(exit, Some(0), "{err}");
+    assert_eq!(
+        out,
+        "Action references check (major-tag): 1 on a major tag, 0 on a full version tag, 0 on a \
+         commit SHA — every reference is in the decided form.\n"
+    );
+    let (exit, _, err) = action_refs(&fixture, &["--require", "sha"]);
+    assert_eq!(exit, Some(1), "{err}");
+    assert!(
+        err.contains("ci.yml:4: 'actions/checkout@v4' is on a major tag"),
+        "{err}"
+    );
+    // A pathspec that lists no workflow leaves the tree without one, and a repeated `--files`
+    // reads what each lists.
+    let (exit, out, _) = action_refs(&fixture, &["--require", "sha", "--files", "docs"]);
+    assert_eq!(exit, Some(0));
+    assert_eq!(
+        out,
+        "Action references sensor: no workflow under .github/workflows — nothing to report.\n"
+    );
+    let (exit, _, err) = action_refs(
+        &fixture,
+        &[
+            "--require",
+            "sha",
+            "--files",
+            "docs",
+            "--files",
+            ".github/workflows/ci.yml",
+        ],
+    );
+    assert_eq!(exit, Some(1), "{err}");
+    assert!(err.contains("(sha): 1 reference(s) outside"), "{err}");
+    // A pathspec git cannot read ends the run not decided, with git's reason.
+    let (exit, out, err) = action_refs(&fixture, &["--files", ":(nomagic)x"]);
+    assert_eq!(exit, Some(2), "{out}");
+    assert!(err.trim_end().ends_with("[sense/action-refs:git]"), "{err}");
+}
+
+/// `--owners` fails a reference of an owner it does not name, under either form, naming the
+/// reference; a local action and an image name no owner.
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+#[test]
+fn an_owner_outside_the_list_fails() {
+    let fixture = Fixture::project("sense-action-refs-owners", CONFIG, README);
+    fixture
+        .write(
+            ".github/workflows/ci.yml",
+            "jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n      - uses: \
+             hivevm/setup@v1\n      - uses: ./local\n      - uses: docker://alpine:3\n",
+        )
+        .write(
+            ".github/dependabot.yml",
+            "updates:\n  - package-ecosystem: github-actions\n",
+        )
+        .commit("workflow");
+    let (exit, out, err) = action_refs(
+        &fixture,
+        &["--require", "major-tag", "--owners", "actions,hivevm"],
+    );
+    assert_eq!(exit, Some(0), "{err}");
+    assert!(
+        out.ends_with("every reference is in the decided form.\n"),
+        "{out}"
+    );
+    let (exit, out, err) =
+        action_refs(&fixture, &["--require", "major-tag", "--owners", "actions"]);
+    assert_eq!(exit, Some(1), "{out}");
+    assert_eq!(out, "");
+    assert_eq!(
+        err,
+        "Action references check (major-tag): 1 reference(s) outside the decided form:\n  - \
+         .github/workflows/ci.yml:5: 'hivevm/setup@v1' is of the owner 'hivevm', which --owners \
+         does not name\n"
+    );
+    let (exit, _, err) = action_refs(&fixture, &["--owners", "actions", "--require", "sha"]);
+    assert_eq!(exit, Some(1));
+    assert!(
+        err.contains("'hivevm/setup@v1' is of the owner 'hivevm'"),
+        "{err}"
+    );
+    assert!(err.contains("(sha): 3 reference(s)"), "{err}");
+}
+
+/// `--first-party` holds its owners' actions on a major tag under `--require sha`, and every other
+/// owner on a SHA.
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+#[test]
+fn a_first_party_stands_on_a_major_tag_and_the_rest_on_a_sha() {
+    let fixture = Fixture::project("sense-action-refs-first-party", CONFIG, README);
+    let workflow = |third: &str| {
+        format!(
+            "jobs:\n  x:\n    steps:\n      - uses: actions/checkout@v4\n      - uses: \
+             other/tool@{third}\n"
+        )
+    };
+    fixture
+        .write(".github/workflows/ci.yml", &workflow(SHA))
+        .commit("on a SHA");
+    let args = ["--require", "sha", "--first-party", "actions"];
+    let (exit, out, err) = action_refs(&fixture, &args);
+    assert_eq!(exit, Some(0), "{err}");
+    assert_eq!(
+        out,
+        "Action references check (sha): 1 on a major tag, 0 on a full version tag, 1 on a commit \
+         SHA — every reference is in the decided form.\n"
+    );
+    fixture
+        .write(".github/workflows/ci.yml", &workflow("v2"))
+        .commit("on a tag");
+    let (exit, _, err) = action_refs(&fixture, &args);
+    assert_eq!(exit, Some(1));
+    assert!(
+        err.contains("ci.yml:5: 'other/tool@v2' is on a major tag, not on a commit SHA"),
+        "{err}"
+    );
+    fixture
+        .write(
+            ".github/workflows/ci.yml",
+            &format!("jobs:\n  x:\n    steps:\n      - uses: actions/checkout@{SHA}\n"),
+        )
+        .commit("first party on a SHA");
+    let (exit, _, err) = action_refs(&fixture, &args);
+    assert_eq!(exit, Some(1));
+    assert!(err.contains("--first-party"), "{err}");
+}
+
+/// `--version-comment` fails a SHA without a comment that names a version.
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+#[test]
+fn a_sha_without_a_version_comment_fails() {
+    let fixture = Fixture::project("sense-action-refs-comment", CONFIG, README);
+    fixture
+        .write(
+            ".github/workflows/ci.yml",
+            &format!(
+                "jobs:\n  x:\n    steps:\n      - uses: a/b@{SHA} # v4.2.2\n      - uses: \
+                 c/d@{SHA}\n"
+            ),
+        )
+        .commit("workflow");
+    let (exit, out, err) = action_refs(&fixture, &["--require", "sha", "--version-comment"]);
+    assert_eq!(exit, Some(1), "{out}");
+    assert_eq!(
+        err,
+        format!(
+            "Action references check (sha): 1 reference(s) outside the decided form:\n  - \
+             .github/workflows/ci.yml:5: 'c/d@{SHA}' is on a commit SHA without a comment \
+             '# v<version>', which --version-comment asks for\n"
+        )
+    );
+    let (exit, _, err) = action_refs(&fixture, &["--require", "sha"]);
+    assert_eq!(exit, Some(0), "{err}");
+}
+
+/// `--dependabot` fails a tree without a `github-actions` entry under `--require sha`.
+/// Verifies: API-action-refs-forms-and-owners, API-sensors-join-by-own-adrs
+#[test]
+fn a_sha_without_the_dependabot_entry_fails_under_the_option() {
+    let fixture = Fixture::project("sense-action-refs-dependabot", CONFIG, README);
+    fixture
+        .write(
+            ".github/workflows/ci.yml",
+            &format!("jobs:\n  x:\n    steps:\n      - uses: a/b@{SHA}\n"),
+        )
+        .commit("workflow");
+    let (exit, _, err) = action_refs(&fixture, &["--require", "sha"]);
+    assert_eq!(exit, Some(0), "{err}");
+    let (exit, out, err) = action_refs(&fixture, &["--require", "sha", "--dependabot"]);
+    assert_eq!(exit, Some(1), "{out}");
+    assert_eq!(
+        err,
+        "Action references check (sha): 1 reference(s) outside the decided form:\n  - \
+         .github/dependabot.yml: no 'github-actions' entry, which --dependabot asks for\n"
+    );
+    fixture
+        .write(
+            ".github/dependabot.yml",
+            "updates:\n  - package-ecosystem: github-actions\n",
+        )
+        .commit("entry");
+    let (exit, _, err) = action_refs(&fixture, &["--require", "sha", "--dependabot"]);
+    assert_eq!(exit, Some(0), "{err}");
+}
+
+/// Each usage error of the options exits 2: an option without the `--require` it needs or with
+/// the other form, one given twice, an empty list or owner, and `--files` without a value.
+/// Verifies: API-action-refs-forms-and-owners
+#[test]
+fn the_options_of_action_refs_refuse_their_usage_errors() {
+    let fixture = two_forms("sense-action-refs-usage");
+    for args in [
+        &["--owners", "actions"][..],
+        &["--first-party", "actions"],
+        &["--require", "major-tag", "--first-party", "actions"],
+        &["--version-comment"],
+        &["--require", "major-tag", "--version-comment"],
+        &["--dependabot"],
+        &["--require", "major-tag", "--dependabot"],
+        &["--require", "sha", "--owners", "a", "--owners", "b"],
+        &[
+            "--require",
+            "sha",
+            "--first-party",
+            "a",
+            "--first-party",
+            "a",
+        ],
+        &["--require", "sha", "--version-comment", "--version-comment"],
+        &["--require", "sha", "--dependabot", "--dependabot"],
+        &["--require", "sha", "--owners", ""],
+        &["--require", "sha", "--owners", "a,,b"],
+        &["--require", "sha", "--first-party", "a,"],
+        &["--files"],
+        &["--files", ""],
+        &["--require", "sha", "--require", "sha"],
+        &["--root", "."],
+    ] {
+        let (exit, out, err) = action_refs(&fixture, args);
+        assert_eq!(exit, Some(2), "{args:?}: {out}");
+        assert!(err.contains("usage:"), "{args:?}: {err}");
+    }
+    // A usage error is refused before the repository is read, as an option was before the
+    // options of `nuc`'s own.
+    let outside = Fixture::new("sense-action-refs-usage-outside");
+    let repo = outside.root().join("none");
+    std::fs::create_dir_all(&repo).unwrap();
+    let repo = repo.to_str().unwrap();
+    for args in [&["-x"][..], &["--dependabot"]] {
+        let output = fixture.nuc(&[&["sense", "action-refs", "--repo", repo][..], args].concat());
+        assert_eq!(code(&output), Some(2), "{args:?}");
+        assert!(
+            stderr(&output).contains("usage:"),
+            "{args:?}: {}",
+            stderr(&output)
+        );
+    }
+}
+
+/// `nuc explain action-refs` names each option of `nuc`'s own, and `nuc explain` with the ADR
+/// lists the sensor.
+/// Verifies: API-action-refs-forms-and-owners
+#[test]
+fn nuc_explain_names_the_options_of_action_refs() {
+    let fixture = Fixture::new("contract-explain-action-refs");
+    let output = fixture.nuc(&["explain", "action-refs"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    for option in [
+        "--files",
+        "--owners",
+        "--first-party",
+        "--version-comment",
+        "--dependabot",
+    ] {
+        assert!(stdout(&output).contains(option), "{option}");
+    }
+    let output = fixture.nuc(&["explain", "API-action-refs-forms-and-owners"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).lines().any(|line| line == "action-refs"),
+        "{}",
+        stdout(&output)
     );
 }
 
@@ -3799,6 +4114,7 @@ fn a_driver_of_the_caller_s_environment_is_not_decided() {
     let late = Fixture::project("sense-environment-late", CONFIG, RELEASE_LINE);
     for (fixture, key) in [
         (&fixture, "[sense/action-refs:environment]"),
+        (&fixture, "[sense/adr-text:environment]"),
         (&fixture, "[sense/backlog:environment]"),
         (&fixture, "[sense/binding-adrs:environment]"),
         (&fixture, "[sense/citations:environment]"),
@@ -4352,7 +4668,7 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
     );
 }
 
-/// The twelve sensors API-sensors-ported-pass-take-ups ports, and `citations`, its sensor of
+/// The twelve sensors API-sensors-join-by-own-adrs ports, and `citations`, its sensor of
 /// `nuc`'s own, are known to `nuc sense`: none is refused as unknown, and the one it leaves to the
 /// bash is refused as unknown by
 /// `the_sensor_left_to_the_bash_and_an_unknown_name_exit_two_with_their_key`.
@@ -4360,6 +4676,7 @@ fn binding_adrs_refuses_a_path_it_cannot_hand_to_git() {
 fn every_sensor_the_adr_ports_is_known() {
     let ported = [
         "action-refs",
+        "adr-text",
         "backlog",
         "binding-adrs",
         "citations",
@@ -4384,7 +4701,7 @@ fn every_sensor_the_adr_ports_is_known() {
             stderr(&output)
         );
         // The repository settings sensor reports nothing on a tree without `.github/`, as this
-        // one is, and says so (API-sensors-ported-pass-take-ups).
+        // one is, and says so (API-sensors-join-by-own-adrs).
         if name == "repo-settings" {
             assert!(
                 stderr(&output).contains("the tree has no .github/"),
@@ -4785,6 +5102,108 @@ fn review_binding_passes_over_a_ticket_s_hand_off_on_a_feat_branch() {
     );
 }
 
+/// `review-binding --require` on the fixture: its exit, and whether its report equals the one
+/// without `--require`, byte for byte, with nothing on the standard error.
+fn required_review_binding(fixture: &Fixture) -> Option<i32> {
+    let (exit, report) = review_binding_with(fixture, &[]);
+    assert_eq!(exit, Some(0), "{report}");
+    let output = fixture.nuc(&["sense", "review-binding", "--require"]);
+    assert_eq!(stdout(&output), report, "the report keeps its bytes");
+    assert_eq!(stderr(&output), "", "nothing on the standard error");
+    code(&output)
+}
+
+/// `--require` exits 1 where the range holds a commit and the review does not bind its head, and
+/// 0 where it binds or the range holds none; a merge or a mixed commit beside a binding review
+/// fails nothing. The report is the one without `--require`, and `--require` after the base is a
+/// usage error. `nuc explain` with the ADR lists the sensor.
+/// Verifies: API-review-binding-fails-unbound
+#[test]
+fn review_binding_require_fails_where_the_review_does_not_bind_the_head() {
+    let fixture = review_project("sense-review-require");
+    assert_eq!(required_review_binding(&fixture), Some(0), "no commit");
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("reviewed");
+    assert_eq!(required_review_binding(&fixture), Some(1), "no hand-off");
+    let trailers = reviewed(&fixture, "HEAD");
+    hand_off_commit(&fixture, "docs(handoff): the hand-off", &trailers);
+    assert_eq!(required_review_binding(&fixture), Some(0), "bound");
+    fixture.write("src/b.py", "b\n");
+    fixture.commit("after the hand-off");
+    assert_eq!(required_review_binding(&fixture), Some(1), "a commit after");
+    fixture.git(&["reset", "-q", "--hard", "HEAD~2"]);
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): no base",
+        &[trailers[0].clone(), "Reviewed-base: none".to_owned()],
+    );
+    assert_eq!(required_review_binding(&fixture), Some(1), "no hash");
+    fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    fixture.write("src/b.py", "b\n");
+    fixture.git(&["add", "-A"]);
+    hand_off_commit(&fixture, "docs(handoff): with a change", &trailers);
+    assert_eq!(required_review_binding(&fixture), Some(1), "changes files");
+    let output = fixture.nuc(&["sense", "review-binding", "main", "--require"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    let explained = stdout(&fixture.nuc(&["explain", "review-binding"]));
+    assert!(
+        explained.contains(
+            "With `--require`, which stands before the base and the head, it \
+             exits 1 where the range holds a commit and no hand-off commit binds the review at \
+             the head"
+        ),
+        "{explained}"
+    );
+    let output = fixture.nuc(&["explain", "API-review-binding-fails-unbound"]);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    let listed = stdout(&output);
+    assert!(
+        listed.lines().any(|line| line == "review-binding"),
+        "{listed}"
+    );
+
+    // A merge and a mixed commit beside a binding review.
+    fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    fixture.git(&["switch", "-q", "-c", "side", "main"]);
+    fixture.write("src/side.py", "side\n");
+    fixture.commit("side");
+    fixture.git(&["switch", "-q", "feature"]);
+    fixture.git(&["merge", "-q", "--no-ff", "--no-edit", "side"]);
+    fixture.write("docs/adr/FIX-a-rule.md", "# FIX-a-rule: X\n\nText.\n");
+    fixture.write("src/c.py", "c\n");
+    fixture.commit("narrow and implement");
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): reviewed",
+        &reviewed(&fixture, "HEAD"),
+    );
+    let (_, report) = review_binding_with(&fixture, &[]);
+    assert!(report.contains("binds the review at the head"), "{report}");
+    assert!(
+        report.contains("1 merge between the base and the head"),
+        "{report}"
+    );
+    assert!(
+        report.contains("mixing ADR text with other paths"),
+        "{report}"
+    );
+    assert_eq!(
+        required_review_binding(&fixture),
+        Some(0),
+        "merge and mixed"
+    );
+
+    // Without main, nothing is compared, and `--require` cannot tell that the review binds.
+    fixture.git(&["branch", "-q", "-m", "main", "trunk"]);
+    let (_, report) = review_binding_with(&fixture, &[]);
+    assert!(report.contains("nothing to compare"), "{report}");
+    assert_eq!(
+        required_review_binding(&fixture),
+        Some(1),
+        "nothing to compare"
+    );
+}
+
 /// A commit the review did not see is listed where its parent is none, as the root of a history
 /// merged in: its tree differs from no tree, as the bash reports it.
 /// Verifies: API-toml-minimum-rules-workflows
@@ -4926,7 +5345,7 @@ fn review_binding_finds_an_abbreviated_tree_and_diffs_to_the_head_given() {
 
 /// `--hand-off <file>` is an argument the sensor does not read, and `nuc sense` exits 2 before it
 /// tests the file, as the bash does.
-/// Verifies: API-sensors-ported-pass-take-ups, Q-12
+/// Verifies: API-sensors-join-by-own-adrs, Q-12
 #[test]
 fn review_binding_refuses_a_hand_off_file() {
     let fixture = review_project("sense-review-commit-file");
@@ -5072,7 +5491,6 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 /// release keeps is no judgment. The file without `.sh` that names the deleted library is a named
 /// path (API-upgrade-names-what-it-leaves).
 /// Verifies: API-upgrade-names-what-it-leaves, G-4
-/// Verifies: API-upgrade-names-what-it-leaves
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     let project = support::upgrade::sourced_project();
@@ -5443,6 +5861,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
 }
 
 /// Verifies: API-upgrade-names-what-it-leaves, G-5
+/// Verifies: ARCH-rules-hooks-plans-with-findings
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
@@ -5779,7 +6198,6 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
 /// The blob list of the hooks both sides changed is judged with its key, and its message names the
 /// hooks it pins the plan writes, whose lines it has to take up. A hook the new release's list
 /// pins is read for no citation, though the list as the plan leaves it does not pin it.
-/// Verifies: API-upgrade-names-what-it-leaves
 /// Verifies: API-upgrade-names-what-it-leaves
 #[test]
 fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
@@ -6500,6 +6918,7 @@ fn every_command_refuses_a_tree_below_the_floor() {
         }
         let keys = [
             "[sense/action-refs:floor]",
+            "[sense/adr-text:floor]",
             "[sense/backlog:floor]",
             "[sense/binding-adrs:floor]",
             "[sense/citations:floor]",
@@ -9845,7 +10264,7 @@ fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
 /// exactly the arguments `nuc sense` takes: for each sensor and each shape of arguments,
 /// `nuc sense` exits 2 where `takes` refuses them, and otherwise decides. `--repo`, which
 /// `nuc sense` takes for every command and no runner's line passes, is left out.
-/// Verifies: API-gate-runs-lists-per-release, API-sensors-ported-pass-take-ups
+/// Verifies: API-gate-runs-lists-per-release, API-sensors-join-by-own-adrs
 #[test]
 fn sense_takes_exactly_the_arguments_nuc_sense_takes() {
     let fixture = project("sense-takes", README, LINE);
@@ -12781,7 +13200,7 @@ fn accepted_adr(fixture: &Fixture, id: &str, enforcement: &str) {
 /// one file marked `(1 file)`, and no file that mentions the ADR without a marker. An exempt ADR is
 /// shown as not mechanically decidable, and one no file cites still has its line; it exits 0 and
 /// writes nothing but the report on the standard output.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn nuc_sense_citations_names_the_files_that_cite_each_accepted_adr() {
     let fixture = Fixture::project("sense-citations", CONFIG, RELEASE_LINE);
@@ -12831,7 +13250,7 @@ fn nuc_sense_citations_names_the_files_that_cite_each_accepted_adr() {
 /// On a derived tree, a `NUC-` ADR that traceability/coverage counts as cited by the tests of nuc,
 /// whose file is the blob `docs/adr/NUC.blobs` lists, is shown as cited by nuc, though no file of
 /// the tree cites it; markers nuc cannot read refuse the run with their key.
-/// Verifies: API-sensors-ported-pass-take-ups
+/// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn nuc_sense_citations_shows_an_adr_cited_by_nuc_and_refuses_unread_markers() {
     let fixture = Fixture::project("sense-citations-nuc", CONFIG, RELEASE_LINE);

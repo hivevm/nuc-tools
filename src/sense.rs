@@ -1,10 +1,11 @@
-//! The sensors `nuc sense` ports from the template (API-sensors-ported-pass-take-ups): each
+//! The sensors `nuc sense` ports from the template (API-sensors-join-by-own-adrs): each
 //! a function of the values the shell gathered, or of the answers to a trait only the shell
 //! implements where its bash reads by each answer, which returns its report, the bytes the bash
 //! sensor of the tree's release writes on the standard output, or a refusal. A sensor reads no file
 //! and runs no process; the shell reads, prints, and exits (API-command-line-explains-clauses).
 
 pub mod action_refs;
+pub mod adr_text;
 pub mod backlog;
 pub mod binding_adrs;
 pub mod change;
@@ -27,7 +28,7 @@ use crate::placement::{self, Placed};
 /// A sensor `nuc sense` knows: its name, the part of the script's name after `sensor-` and before
 /// `.sh`; the release it reports from, the earliest release `nuc` decides on (API-floor-at-v0-16-0
 /// §1), or a later one where the bash before it needs more than git
-/// (API-sensors-ported-pass-take-ups); the releases after the first from which it reports as
+/// (API-sensors-join-by-own-adrs); the releases after the first from which it reports as
 /// their bash does and the one before did not, which `tests/releases.tsv` names; and the reasons of
 /// its refusals, each the end of a key `sense/<name>:<reason>`. Its `explain` is what
 /// `nuc explain <name>` writes: what the sensor reads and what it reports, and what its `--require`
@@ -45,9 +46,10 @@ pub struct Sensor {
 
 /// Every sensor `nuc sense` knows. Of the template's sensors that need a process other than git,
 /// or the network, only the repository settings sensor is one of them, which asks `gh`
-/// (API-sensors-ported-pass-take-ups).
+/// (API-sensors-join-by-own-adrs).
 pub const ALL: &[Sensor] = &[
     action_refs::SENSOR,
+    adr_text::SENSOR,
     backlog::SENSOR,
     binding_adrs::SENSOR,
     citations::SENSOR,
@@ -64,8 +66,8 @@ pub const ALL: &[Sensor] = &[
 
 /// The sensors of `nuc`'s own, which no template release ships: they run no bash, have no parity
 /// row, report from the floor on, and have no key `[sense/<name>:release]`
-/// (API-sensors-ported-pass-take-ups).
-pub const OWN: &[&str] = &[citations::SENSOR.name];
+/// (API-sensors-join-by-own-adrs).
+pub const OWN: &[&str] = &[adr_text::SENSOR.name, citations::SENSOR.name];
 
 /// The key of a name `nuc sense` does not know.
 pub const UNKNOWN: &str = "sense/unknown:name";
@@ -114,7 +116,7 @@ pub fn floor(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<(), Refus
 /// The release a sensor reports as, where `placement::acted_as` places the tree, `runner` where
 /// `scripts/check-all.sh` is a file in it; refused below the floor, a tree with the runner
 /// included (API-floor-at-v0-16-0 §1), and below the sensor's first release
-/// (API-sensors-ported-pass-take-ups).
+/// (API-sensors-join-by-own-adrs).
 pub fn release(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<Version, Refusal> {
     floor(sensor, placed, runner)?;
     let since = sensor.since;
@@ -132,7 +134,7 @@ pub fn release(sensor: &Sensor, placed: &Placed, runner: bool) -> Result<Version
 /// The positional arguments a sensor reads, at most `most` of those left once it read its own
 /// options, or none where `nuc sense` refuses them: one rule for every sensor that takes a base and
 /// a head refuses an argument that reads as an option, wherever it stands, and an argument past
-/// `most`, as the bash refuses them (API-sensors-ported-pass-take-ups).
+/// `most`, as the bash refuses them (API-sensors-join-by-own-adrs).
 pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a str]> {
     if rest.iter().any(|arg| arg.starts_with('-')) || rest.len() > most {
         return None;
@@ -140,21 +142,18 @@ pub fn positional<'a, 'b>(rest: &'b [&'a str], most: usize) -> Option<&'b [&'a s
     Some(rest)
 }
 
-/// Whether `nuc sense <name>` takes these arguments, which its shell reads alike: `--require` and
-/// `major-tag` or `sha` for `action-refs`, an optional `--require` and the positional arguments for
-/// `plain-rules`, the own options of `binding-adrs` and `review-binding`, the positional arguments
-/// for `tests-kept`, an optional `--since <tag>` for `release-notes`, and none for the rest,
-/// `rule-load` among them.
+/// Whether `nuc sense <name>` takes these arguments, which its shell reads alike: an optional
+/// `--require` and `major-tag` or `sha` and the options of `nuc`'s own for `action-refs`, an
+/// optional `--require` and the positional arguments for `adr-text` and `plain-rules`, the own
+/// options of `binding-adrs` and of `review-binding`, whose `--require` stands first, the
+/// positional arguments for `tests-kept`, an optional `--since <tag>` for `release-notes`, and
+/// none for the rest, `rule-load` among them.
 /// `nuc gate` runs a sensor in-process only where it does (API-gate-runs-lists-per-release §1);
 /// `--root`, which the bash takes, is no such argument.
 pub fn takes(name: &str, args: &[&str]) -> bool {
     match name {
-        "action-refs" => match args {
-            [] => true,
-            ["--require", value] => action_refs::Form::parse(value).is_some(),
-            _ => false,
-        },
-        "plain-rules" => {
+        "action-refs" => action_refs::parse(args).is_ok(),
+        "adr-text" | "plain-rules" => {
             let rest = args.strip_prefix(&["--require"][..]).unwrap_or(args);
             positional(rest, 2).is_some()
         }
@@ -300,7 +299,7 @@ mod tests {
                 sensor.name
             );
             // The repository settings sensor reads no diff of git, so the environment refuses
-            // nothing of it (API-sensors-ported-pass-take-ups).
+            // nothing of it (API-sensors-join-by-own-adrs).
             let diffs = sensor.name != repo_settings::SENSOR.name;
             assert_eq!(
                 sensor.reasons.contains(&ENVIRONMENT),
@@ -333,6 +332,13 @@ mod tests {
             ("action-refs", &["--require", "-x"], false),
             ("action-refs", &["--require", "tag"], false),
             ("action-refs", &["--require"], false),
+            ("adr-text", &["--require", "main", "HEAD"], true),
+            ("adr-text", &["main", "--require"], false),
+            ("adr-text", &["a", "b", "c"], false),
+            ("adr-text", &["--root", "."], false),
+            ("action-refs", &["--files", "a", "--require", "sha"], true),
+            ("action-refs", &["--require", "sha", "--dependabot"], true),
+            ("action-refs", &["--dependabot"], false),
             ("plain-rules", &["--require"], true),
             ("plain-rules", &["--require", "main", "HEAD"], true),
             ("plain-rules", &["main", "--require"], false),
@@ -340,6 +346,8 @@ mod tests {
             ("review-binding", &[], true),
             ("review-binding", &["--root", "."], false),
             ("review-binding", &["--hand-off"], false),
+            ("review-binding", &["--require", "main", "HEAD"], true),
+            ("review-binding", &["main", "--require"], false),
             ("tests-kept", &["main", "HEAD"], true),
             ("tests-kept", &["a", "b", "c"], false),
             ("backlog", &[], true),

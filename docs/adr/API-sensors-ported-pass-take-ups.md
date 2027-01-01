@@ -1,6 +1,6 @@
 # API-sensors-ported-pass-take-ups: `nuc sense <name>` ports each template sensor that needs only git, red-commits aside, and repo-settings through `gh`, prints its report as the bash did but for the commits review-binding passes, lets a sensor's core ask the shell only where values gathered up front would read more, and runs sensors of `nuc`'s own, the citations sensor first
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-sensors-join-by-own-adrs
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** which sensors of the template `nuc` ports, the `nuc sense` command, its source in the shell and in the core, the names of the sensors it knows, its exit codes against the bash's, the traits and callbacks through which a sensor's core asks the shell, the sensors of `nuc`'s own, the citations sensor and its report, and the repository settings sensor, what it asks `gh`, and its report, and the report of the review-binding sensor where it passes a removal of a `NUC-` ADR or a take-up

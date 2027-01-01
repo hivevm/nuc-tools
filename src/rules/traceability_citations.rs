@@ -1,9 +1,9 @@
 //! Part 3 of the template's `scripts/check-traceability.sh`: every identifier a `Verifies:`
 //! marker cites names an ADR of `docs/adr/` that is in force, or a criterion of
 //! `docs/SPECIFICATION.md` (ADR-0002). `and` joins the identifiers of a marker, and a marker split
-//! over two lines fails (NUC-decisions-cite-tests §2). From v0.15.0, on a tree held to the list
-//! `nuc` carries, a marker that names one identifier twice fails
-//! (API-citations-refuse-a-repeated-identifier).
+//! over two lines fails (NUC-decisions-cite-tests §2). A marker, or a block of markers on lines
+//! next to each other that a marker opens, that names one identifier twice with a clause in
+//! common, or twice without a clause, fails (API-citations-refuse-repeats-per-block).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::adr;
@@ -32,8 +32,9 @@ pub const RULE: Rule = Rule {
               word of another form is malformed. A marker joins its identifiers by spaces, commas, or 'and', and stands on one line: one that \
               ends in a comma or 'and', with a line of identifiers only after it, behind a comment \
               mark or none, fails as split, since that line cites nothing. The rest of a line \
-              after its last marker is read for the split. A marker that names one identifier twice fails as repeated: the repeat is \
-              the trace of a move of citations nobody finished reading.",
+              after its last marker is read for the split. A marker, or markers that open lines next to each other, fail as repeated where \
+              they name one identifier twice with a clause in common, or twice without a \
+              clause: the trace of a move of citations nobody finished reading.",
     decides: &["NUC-decisions-cite-tests §2", "NUC-decisions-cite-tests §6"],
     reads: &[Input::Markers, Input::Adr, Input::Specification],
     since: EARLIEST,
@@ -75,8 +76,8 @@ fn check(inputs: &Inputs) -> Vec<Finding> {
                 file: citation.file,
                 line: Some(citation.line),
                 message: format!(
-                    "names '{}' twice in one marker — cite it once \
-                     (API-citations-refuse-a-repeated-identifier)",
+                    "names '{}' twice in one marker or in one block of markers — cite it once \
+                     (API-citations-refuse-repeats-per-block)",
                     citation.id
                 ),
             }),
@@ -423,7 +424,15 @@ mod tests {
             .collect()
     }
 
-    // Verifies: API-citations-refuse-a-repeated-identifier
+    /// The message of a finding `repeated` on `name` at `file:line`, with its key.
+    fn repeat(at: &str, name: &str) -> String {
+        format!(
+            "{at}: names '{name}' twice in one marker or in one block of markers — cite it once \
+             (API-citations-refuse-repeats-per-block) [traceability/citations:repeated]"
+        )
+    }
+
+    // Verifies: API-citations-refuse-repeats-per-block
     #[test]
     fn a_marker_that_names_one_identifier_twice_fails_once_per_identifier() {
         let text = format!(
@@ -431,14 +440,11 @@ mod tests {
             mark(&format!("G-1, {}, G-1 and {} G-1", id(1), id(1))),
             mark("G-1")
         );
-        let why = |name: &str| {
-            format!(
-                "t.rs:1: names '{name}' twice in one marker — cite it once \
-                 (API-citations-refuse-a-repeated-identifier) [traceability/citations:repeated]"
-            )
-        };
-        assert_eq!(repeated(&[("t.rs", &text)]), [why("G-1"), why(&id(1))]);
-        // Two markers that each name G-1 once pass, on one line and on two, in one file or two.
+        assert_eq!(
+            repeated(&[("t.rs", &text)]),
+            [repeat("t.rs:1", "G-1"), repeat("t.rs:1", &id(1))]
+        );
+        // Two markers that each name G-1 once pass on one line, and in two files.
         let twice = format!("{} {}", mark("G-1").trim_end(), mark("G-1"));
         let files = [
             ("a.rs", twice.as_str()),
@@ -447,10 +453,110 @@ mod tests {
         assert_eq!(repeated(&files), Vec::<String>::new());
     }
 
+    /// Markers on lines next to each other, each opening its line behind a comment mark, are one
+    /// block, and an identifier the block names twice fails at the first marker that repeats it.
+    // Verifies: API-citations-refuse-repeats-per-block
+    #[test]
+    fn markers_on_lines_next_to_each_other_name_an_identifier_once() {
+        let text = format!(
+            "/// A test.\n/// {}/// {}#[test]\n",
+            mark("G-1"),
+            mark("G-1, Q-1")
+        );
+        assert_eq!(repeated(&[("t.rs", &text)]), [repeat("t.rs:3", "G-1")]);
+        // Each comment mark of one to three characters, or none, opens a line.
+        for lead in ["", "  ", "// ", "# ", "-- ", "\t%%% "] {
+            let text = format!("{lead}{}{lead}{}", mark("G-1"), mark("Q-1 G-1"));
+            assert_eq!(
+                repeated(&[("t.rs", &text)]),
+                [repeat("t.rs:2", "G-1")],
+                "{lead:?}"
+            );
+        }
+        // One finding for each identifier the block repeats, however often.
+        let text = format!(
+            "# {}# {}# {}",
+            mark(&format!("G-1 {}", id(1))),
+            mark("G-1"),
+            mark(&format!("{} G-1", id(1)))
+        );
+        assert_eq!(
+            repeated(&[("t.sh", &text)]),
+            [repeat("t.sh:2", "G-1"), repeat("t.sh:3", &id(1))]
+        );
+    }
+
+    /// One identifier with two different clauses, or with a clause and without one, is no
+    /// repeat; with a clause in common it is, in one block as in one marker.
+    // Verifies: API-citations-refuse-repeats-per-block
+    #[test]
+    fn a_repeat_names_one_identifier_with_a_clause_in_common_or_without_a_clause() {
+        let a = id(1);
+        let pass = [
+            format!(
+                "/// {}/// {}",
+                mark(&format!("{a} \u{a7}2")),
+                mark(&format!("{a} \u{a7}4"))
+            ),
+            format!("/// {}/// {}", mark(&a), mark(&format!("{a} \u{a7}2"))),
+            mark(&format!("{a} \u{a7}2, {a} \u{a7}4")),
+            mark(&format!("G-1, {a} \u{a7}2, \u{a7}5")),
+        ];
+        for text in pass {
+            assert_eq!(repeated(&[("t.rs", &text)]), Vec::<String>::new(), "{text}");
+        }
+        for (first, second) in [
+            (format!("{a} \u{a7}2, \u{a7}4"), format!("{a} \u{a7}4")),
+            (format!("{a} \u{a7}4"), format!("G-1 {a} \u{a7}1, \u{a7}4")),
+            (a.clone(), a.clone()),
+        ] {
+            let text = format!("/// {}/// {}", mark(&first), mark(&second));
+            assert_eq!(
+                repeated(&[("t.rs", &text)]),
+                [repeat("t.rs:2", &a)],
+                "{first} / {second}"
+            );
+        }
+    }
+
+    /// A line that no marker opens ends the block and joins none: two markers that each name G-1
+    /// once pass in two blocks, and lines whose markers stand after other text, as the lines of a
+    /// fixture table, pass.
+    // Verifies: API-citations-refuse-repeats-per-block
+    #[test]
+    fn markers_in_two_blocks_or_after_other_text_pass() {
+        for text in [
+            format!("// {}//\n// {}", mark("G-1"), mark("G-1")),
+            format!("// {}#[test]\n// {}", mark("G-1"), mark("G-1")),
+            format!("fail | x | {}fail | y | {}", mark("G-1"), mark("G-1")),
+            format!("// {}x {}", mark("G-1"), mark("G-1")),
+            format!("// {}// x {}", mark("G-1"), mark("G-1")),
+            format!("// {}abcd {}", mark("G-1"), mark("G-1")),
+            format!("// {}//// {}", mark("G-1"), mark("G-1")),
+        ] {
+            assert_eq!(repeated(&[("t.rs", &text)]), Vec::<String>::new(), "{text}");
+        }
+        // A further marker on a line a marker opens is read on its own, as one marker.
+        let text = format!(
+            "// {}// {} {}",
+            mark("G-1"),
+            mark("Q-1").trim_end(),
+            mark("G-1, G-1")
+        );
+        assert_eq!(repeated(&[("t.rs", &text)]), [repeat("t.rs:2", "G-1")]);
+        let text = format!(
+            "// {}// {} {}",
+            mark("G-1"),
+            mark("Q-1").trim_end(),
+            mark("G-1")
+        );
+        assert_eq!(repeated(&[("t.rs", &text)]), Vec::<String>::new());
+    }
+
     /// A marker reads one line: an identifier repeated on the comment line after a split marker
     /// fails as `split`, at the marker's line, and not as `repeated`
-    /// (API-citations-refuse-a-repeated-identifier §2).
-    // Verifies: API-citations-refuse-a-repeated-identifier
+    /// (API-citations-refuse-repeats-per-block §2).
+    // Verifies: API-citations-refuse-repeats-per-block
     #[test]
     fn a_repeat_on_the_line_after_a_split_marker_fails_as_split_alone() {
         let text = format!("# {}# G-1\n", mark("G-1,"));

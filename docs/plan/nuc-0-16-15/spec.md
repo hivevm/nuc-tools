@@ -68,21 +68,25 @@ is its gate, the new sensor replaces its ADR-text check.
   rule off by default runs only where the `rules` array of `nuc.toml` names it. No template release
   names it, so no case of the copied tables moves. `docs/adr-clauses` is the prior art; its tests
   in the check suite pin that form. The key list beside the contract test holds every key.
-- **`traceability/citations`** (API-citations-refuse-a-repeated-identifier). It fails a marker
-  that names one identifier twice on its own line, as `repeated`. It passes two markers of one test
-  that each name an identifier once. Its tests in the check suite and the copied traceability table
-  pin this.
-- **The ported sensors** (API-sensors-ported-pass-take-ups). `action-refs` takes
-  `--require sha` or `--require major-tag` and reads every workflow. `review-binding` takes no
-  `--require`. `repo-settings` asks `gh` the script's four calls and reports its three points. A
-  further sensor of `nuc`'s own joins only by an ADR that supersedes that ADR. Their contract
-  tests and unit tests pin every line, and every default report keeps its bytes.
-- **The gate of this repository** runs a released `nuc` (SEC-gates-run-a-released-nuc). So this
-  tree can name a new rule or sensor only once the release that carries it is pinned.
+- **`traceability/citations`**
+  (API-citations-refuse-a-repeated-identifier, now API-citations-refuse-repeats-per-block). It fails
+  a marker that names one identifier twice on its own line, as `repeated`. It passes two markers of
+  one test that each name an identifier once. Its tests in the check suite and the copied
+  traceability table pin this.
+- **The ported sensors** (API-sensors-ported-pass-take-ups, now API-sensors-join-by-own-adrs).
+  `action-refs` takes `--require sha` or `--require major-tag` and reads every workflow.
+  `review-binding` takes no `--require`. `repo-settings` asks `gh` the script's four calls and
+  reports its three points. A further sensor of `nuc`'s own joins only by an ADR that supersedes
+  that ADR. Their contract tests and unit tests pin every line, and every default report keeps its
+  bytes.
+- **The gate of this repository** runs a released `nuc`
+  (SEC-gates-run-a-released-nuc, now SEC-gates-never-run-their-build). So this tree can name a new
+  rule or sensor only once the release that carries it is pinned.
 - **This repository's own bash.**
-  - The build script runs format, lint, build, and tests (OPS-toolchain-checks-held-without-parity).
-    The gate, the portability job on Linux arm64 and Windows, and the macOS build of a release and
-    of its test run it. Its test of the macOS step pins that.
+  - The build script runs format, lint, build, and tests
+    (OPS-toolchain-checks-held-without-parity, now OPS-toolchain-checks-held-as-tables). The gate,
+    the portability job on Linux arm64 and Windows, and the macOS build of a release and of its test
+    run it. Its test of the macOS step pins that.
   - The ADR-text check and its self-test with a fixture table hold accepted ADR text and the
     status words of added lines. `docs/CONVENTIONS.md` and the overview name it.
   - The sensors of unrun lines, surviving mutants, and short lines, each with a self-test.
@@ -263,17 +267,19 @@ New ADRs, drafted in ticket 01 (working titles):
 
 Successors, each restating its old ADR whole with `Supersedes:`:
 
-- of API-sensors-ported-pass-take-ups, drafted in ticket 01. It lets a sensor of `nuc`'s own and
-  an option of `nuc`'s own join by an ADR that extends it. It drops the Dependabot settings from
-  its *Out of scope*, and names the two points in the report of `repo-settings`.
-- of API-citations-refuse-a-repeated-identifier, drafted in ticket 02. It changes clause 4: two
-  markers of one comment block that name one identifier fail.
-- of OPS-short-lines-sensor-in-toml, drafted in ticket 02. It drops the sensor. The only test that
-  cites the old ADR goes with it.
-- of OPS-toolchain-checks-held-without-parity, drafted in ticket 02. Clauses 2, 5, 6, and 7 name
-  the tables and the steps in place of the build script.
-- of SEC-gates-run-a-released-nuc, drafted in ticket 02. Clause 5 and the *Enforcement* name the
-  build tables in place of the build script.
+- of API-sensors-ported-pass-take-ups (now API-sensors-join-by-own-adrs), drafted in ticket 01. It
+  lets a sensor of `nuc`'s own and an option of `nuc`'s own join by an ADR that extends it. It drops
+  the Dependabot settings from its *Out of scope*, and names the two points in the report of
+  `repo-settings`.
+- of API-citations-refuse-a-repeated-identifier (now API-citations-refuse-repeats-per-block),
+  drafted in ticket 02. It changes clause 4: two markers of one comment block that name one
+  identifier fail.
+- of OPS-short-lines-sensor-in-toml (now OPS-short-lines-sensor-dropped), drafted in ticket 02. It
+  drops the sensor. The only test that cites the old ADR goes with it.
+- of OPS-toolchain-checks-held-without-parity (now OPS-toolchain-checks-held-as-tables), drafted in
+  ticket 02. Clauses 2, 5, 6, and 7 name the tables and the steps in place of the build script.
+- of SEC-gates-run-a-released-nuc (now SEC-gates-never-run-their-build), drafted in ticket 02.
+  Clause 5 and the *Enforcement* name the build tables in place of the build script.
 
 The ADR-text check of this repository goes in the release chain. No ADR names it in its
 *Enforcement*. Its self-test cites NUC-decisions-are-proposed-then-accepted, so the sensor's tests

@@ -92,7 +92,9 @@ golden path and the test pattern an agent copies from are named here.
   `wc -w` and the budget check count, are in `src/bash.rs`, and the structural test holds that the
   names it lists stand nowhere else. The rules of the area `traceability` share one reading of the
   criteria of the specification and of the identifiers the `Verifies:` markers cite in
-  `src/traceability.rs`, beside `src/adr.rs`, so that no rule module calls another. The shell
+  `src/traceability.rs`, beside `src/adr.rs`, so that no rule module calls another;
+  `traceability/named-tests`, off until `nuc.toml` names it, reads the markers of a named test
+  there too ([API-named-tests-exist-and-cite](adr/API-named-tests-exist-and-cite.md)). The shell
   matches path patterns as bash's pathname expansion does through `src/glob.rs`. Every rule checks
   each release from v0.16.0, the earliest `nuc` decides, alike
   (API-floor-at-v0-16-0); `github/check-lists` alone reads the release, for the list `nuc`
@@ -305,7 +307,11 @@ golden path and the test pattern an agent copies from are named here.
   sensor are then not decided, and `nuc hook pre-push` runs the checks.
   Its `Tree`, in `shell::tree`, reads every file and lists every directory the rules need, each
   resolved through one function that refuses a path outside the repository, and refuses as well, as
-  not decided, one the bash would read differently from its bytes alone. `shell::hook` reads
+  not decided, one the bash would read differently from its bytes alone. `shell::cited` lists the
+  paths git tracks for `docs/adr-applies-paths`, and for `docs/cited-commits` reads the tracked
+  documents under `docs/` and asks git which object each word names, whether `HEAD` reaches each
+  commit, and whether the clone is shallow; the rule takes the answers as values
+  ([API-cited-commits-reachable](adr/API-cited-commits-reachable.md)). `shell::hook` reads
   `nuc.toml` and the README through the `Tree` as well; the two files of the green-tree record and
   the sides of a merge, at the paths git gives, it reads in the two functions
   `tests/functional_core.guarded` names for them. It writes, renames, creates, and removes only in
@@ -330,11 +336,14 @@ golden path and the test pattern an agent copies from are named here.
   tree's release writes on the standard output, byte for byte, or a refusal keyed
   `sense/<name>:<reason>`. `src/sense/repo_settings.rs` takes as values what `gh` answered to the
   script's calls and the text of `CONTRIBUTING.md`, and reads no JSON; `shell::sense` asks `gh`
-  through `shell::gh`, and no list of `nuc gate` runs it. Beside them stands citations, a sensor of
-  `nuc`'s own that `sense::OWN` names: no bash, no parity row, and from the floor on;
+  through `shell::gh`, and no list of `nuc gate` runs it. Beside them stand the sensors of
+  `nuc`'s own that `sense::OWN` names: no bash, no parity row, and from the floor on.
   `sense::citations::report` takes the markers, the record, and the base as values, and reads them
   as traceability/coverage does
-  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)). Six
+  ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)).
+  `sense::adr_text::report` asks git through `adr_text::Repo`, since the files it reads depend on
+  the changes of each commit of the range
+  ([API-adr-text-holds-accepted-text](adr/API-adr-text-holds-accepted-text.md)). Six
   of the ported take only the values the shell gathered: binding-adrs takes the file and the diff of
   each path `binding_adrs::checked_paths` names, and the file of each ADR `binding_adrs::superseded`
   names, which the shell reads before the report, and for its own `--adr` the files of the ADRs
@@ -346,7 +355,8 @@ golden path and the test pattern an agent copies from are named here.
   `revision_due::History` for the history of the closed specs, which its bash reads spec by spec,
   each read named by the answer before, and work-measures and release-notes through
   `work_measures::History` and `release_notes::History`, which extend `change::Merges`, since they
-  find the hand-off commit of each merge's branch commit by commit; their cores read no file and run
+  find the hand-off commit of each merge's branch commit by commit, and adr-text through
+  `adr_text::Repo`; their cores read no file and run
   no process. `shell::sense` answers each of these traits with one adapter, `SensorGit`. It holds
   the tree and the name of the sensor it refuses for, and the inputs only some sensors need: the
   change for plain-rules and the hand-off for review-binding. It keeps one helper for each way a
@@ -357,7 +367,7 @@ golden path and the test pattern an agent copies from are named here.
   the last release beside `main`, and reads `docs/budget.txt` at it and at `HEAD` through git, a
   regular file alone, for the release sum its core prints after the merges
   ([API-release-notes-sum-the-budget](adr/API-release-notes-sum-the-budget.md)). The *Core* of
-  [API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md) allows
+  [API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md) allows
   that where gathering up front would read more than the bash and no value of the core can tell the
   shell what to read; `tests/functional_core.rs` holds that only the shell implements a trait of the
   sensors' core. The sensors that read a change share one resolution of it, as the bash's share
@@ -393,11 +403,11 @@ golden path and the test pattern an agent copies from are named here.
   reports alike from the floor on ([API-floor-at-v0-16-0](adr/API-floor-at-v0-16-0.md)). For
   rule-load, `rule_load::report` takes the report of `nuc`'s port of binding-adrs as a value, and
   the shell runs no script of the tree and compares no blob. It exits 2 where the port refuses
-  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)). The
+  ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)). The
   one ported sensor that needs a process other than git, and the network with it, is
   repo-settings, through `shell::gh`; red-commits, which runs the checks of each commit, is not
   ported
-  ([API-sensors-ported-pass-take-ups](adr/API-sensors-ported-pass-take-ups.md)).
+  ([API-sensors-join-by-own-adrs](adr/API-sensors-join-by-own-adrs.md)).
 - **Upgrade** — `src/upgrade.rs` decides the take-up of a template release
   ([API-upgrade-names-what-it-leaves](adr/API-upgrade-names-what-it-leaves.md)):
   from the README the old and the new release, or a refusal keyed `upgrade/run:<reason>`; from the
@@ -625,26 +635,27 @@ golden path and the test pattern an agent copies from are named here.
 - **Gates** — this repository's own gates are `nuc gate` and the hooks under `.githooks/`. The
   hooks are the reference shims of the release that `.githooks/nuc.blobs` pins, and the rule
   `hooks/pin` fails on a hook that differs from its blob. The hooks run a released `nuc`, never the
-  one being built ([SEC-gates-run-a-released-nuc](adr/SEC-gates-run-a-released-nuc.md)), and
+  one being built ([SEC-gates-never-run-their-build](adr/SEC-gates-never-run-their-build.md)), and
   without one they only guard `main`. They run `nuc gate`, which runs the list `nuc` carries for
   the template release the README names: the rules `nuc.toml` turns on, in-process, and the checks
   its `[[check]]` tables declare, each a program with its arguments and no shell. The tables hold
   this project's own checks, the list carrying the template's, each under the label its line of
   the runner had
-  ([OPS-toolchain-checks-held-without-parity](adr/OPS-toolchain-checks-held-without-parity.md)). CI
+  ([OPS-toolchain-checks-held-as-tables](adr/OPS-toolchain-checks-held-as-tables.md)). CI
   runs `nuc gate --verbose --ci` in the one job `checks` of `checks.yml`, where a declared check
   counts by that step. That job installs `nuc` by `release/install-nuc.sh` from the `SHA256SUMS`
   and `VERSION` of one release committed under `release/gate/`. The Dev Container installs it by
   the Feature `ghcr.io/hivevm/features/nuc`, which its lock pins. The four workflows that are no
   gate stand under `not_gates` of `nuc.toml`. One of them, `parity-and-platforms.yml`, its name
   kept from the parity harness it ran, runs beside the job what does not fit one job on Linux:
-  `scripts/check-build.sh` on Linux arm64 and Windows. Each of its check runs is a required check.
-  On macOS, the build job of
-  the release workflow and of `release-test.yml` runs `scripts/check-build.sh` before it builds
-  the binary. Two libraries of the template stay at v0.14.5 under `scripts/lib/`, `check.sh` and
-  `git.sh`, since the own scripts source them; the others come from `.agents/lib/`, which
-  template release v0.19.0 deleted and this project keeps as its own.
-  Besides `scripts/check-build.sh`, these checks are this project's own:
+  the commands of the four tables of `nuc.toml` whose program is `cargo`, the format, the lint,
+  the build, and the tests, each a step of its own on Linux arm64 and Windows. Each of its check
+  runs is a required check. On macOS, the build job of the release workflow and of
+  `release-test.yml` runs the same steps before it builds the binary. Two libraries of the
+  template stay at v0.14.5 under `scripts/lib/`, `check.sh` and `git.sh`, since the own scripts
+  source them; the others come from `.agents/lib/`, which template release v0.19.0 deleted and
+  this project keeps as its own.
+  Besides those four tables, these checks are this project's own:
   `scripts/check-compose.sh`, the development stacks under `.devcontainer/`;
   `scripts/check-git-settings.sh`, the four git settings of the Dev Container in one command;
   `scripts/check-deps.sh`, cargo-deny and cargo-audit; the table `Own ShellCheck`, ShellCheck
@@ -673,7 +684,7 @@ golden path and the test pattern an agent copies from are named here.
 
     The `NUC-` ADRs are left to `docs/adr/NUC.blobs`.
 
-  Three sensors are this project's own too. `scripts/sensor-unrun-lines.sh` runs the suite under
+  Two sensors are this project's own too. `scripts/sensor-unrun-lines.sh` runs the suite under
   cargo-llvm-cov and names each line a change adds under `src/` that no test runs, and fails on none
   of them ([OPS-unrun-lines-sensor-in-toml](adr/OPS-unrun-lines-sensor-in-toml.md)). The Dev
   Container and the job `checks` install the cargo-llvm-cov it runs by
@@ -683,10 +694,7 @@ golden path and the test pattern an agent copies from are named here.
   ([DEV-mutants-sensor-runs-on-instruction](adr/DEV-mutants-sensor-runs-on-instruction.md)).
   It costs a run of the tests per mutant, so the `review` skill names it as a step, and no gate
   runs it. Its copies, build, and output stand under `target/mutants/`. The Dev Container alone
-  installs its tool, by `.devcontainer/install-cargo-mutants.sh`. `scripts/sensor-short-lines.sh`
-  names each line a change adds that ends before a word that would fit, in prose and in comments,
-  and fails on none of them
-  ([OPS-short-lines-sensor-in-toml](adr/OPS-short-lines-sensor-in-toml.md)).
+  installs its tool, by `.devcontainer/install-cargo-mutants.sh`.
 - **The golden path** — the rule `docs/template-release` of the template's `check-docs.sh`, and
   the pieces it takes through every layer. A new rule copies it:
   1. a module under `src/rules/` with its `RULE_ID`, an `area/name`, and its `RULE`, listed in
@@ -746,7 +754,7 @@ golden path and the test pattern an agent copies from are named here.
   `tests/declared_steps.rs` holds that each declared check that runs cargo names no toolchain and
   that the step `nuc gate` of the job `checks` of `checks.yml`, which runs it, stays at the root on
   the pinned toolchain
-  ([OPS-toolchain-checks-held-without-parity](adr/OPS-toolchain-checks-held-without-parity.md));
+  ([OPS-toolchain-checks-held-as-tables](adr/OPS-toolchain-checks-held-as-tables.md));
   it reads the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.

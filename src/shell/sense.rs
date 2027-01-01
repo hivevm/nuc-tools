@@ -1,5 +1,5 @@
 //! `nuc sense <name>`: the report of a sensor of the template, as the bash sensor of the tree's
-//! release writes it (API-sensors-ported-pass-take-ups). The shell reads `nuc.toml` as `nuc
+//! release writes it (API-sensors-join-by-own-adrs). The shell reads `nuc.toml` as `nuc
 //! check` does, the README's release line, and what the sensor needs from the tree and from git;
 //! the sensor decides; the shell writes the report on the standard output and exits 0, or ends the
 //! run not decided with the sensor's key (API-command-line-explains-clauses).
@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 
 use crate::config;
 use crate::sense::{
-    self, Refusal, action_refs, backlog, binding_adrs, change, plain_rules, plan_frontier,
-    release_notes, repo_settings, review_binding, revision_due, rule_load, tests_kept,
-    work_measures,
+    self, Refusal, action_refs, adr_text, backlog, binding_adrs, change, plain_rules,
+    plan_frontier, release_notes, repo_settings, review_binding, revision_due, rule_load,
+    tests_kept, work_measures,
 };
 
 use super::gh::Gh;
@@ -29,22 +29,31 @@ pub(super) fn run(name: &str, options: &[&str]) -> Result<u8, String> {
         rest => (None, rest),
     };
     // `--repo` names the repository, as for every command; the bash's `--root` is refused, and so
-    // is every other argument that reads as an option but the `--require` of `action-refs` and
-    // `plain-rules`, as the bash refuses them. `binding-adrs` and `review-binding`
-    // read their own options first, and refuse the rest by `sense::positional`, as the dispatch
-    // below does for `tests-kept` and `plain-rules`; `release-notes` reads its `--since` and
-    // refuses the rest.
-    let takes_require = [action_refs::SENSOR.name, plain_rules::SENSOR.name].contains(&name);
+    // is every other argument that reads as an option but the `--require` of `adr-text` and
+    // `plain-rules`, as the bash refuses them. `binding-adrs` and `review-binding` read their own
+    // options first, and refuse the rest by `sense::positional`, as the dispatch below does for
+    // `tests-kept`, `adr-text`, and `plain-rules`; `release-notes` reads its `--since` and refuses
+    // the rest; `action-refs` reads its `--require` and its options of nuc's own, and refuses the
+    // rest (API-action-refs-forms-and-owners §7).
+    let takes_require = [adr_text::SENSOR.name, plain_rules::SENSOR.name].contains(&name);
     let flag = |(at, arg): (usize, &&str)| {
         arg.starts_with('-') && !(takes_require && at == 0 && *arg == "--require")
     };
     let own_options = [
+        action_refs::SENSOR.name,
         binding_adrs::SENSOR.name,
         review_binding::SENSOR.name,
         release_notes::SENSOR.name,
     ]
     .contains(&name);
     if !own_options && args.iter().enumerate().any(flag) {
+        return Err(super::usage());
+    }
+    // A usage error of `action-refs` is refused before the repository is read, as the check above
+    // refused an option the bash does not take.
+    if name == action_refs::SENSOR.name
+        && action_refs::parse(args).err() == Some(action_refs::Refused::Usage)
+    {
         return Err(super::usage());
     }
     let start = match repo {
@@ -113,19 +122,16 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     }
     refuse_environment(sensor.name, &tree.root)?;
     if sensor.name == action_refs::SENSOR.name {
-        let require = match args {
-            [] => None,
-            ["--require", value] => Some(action_refs::Form::parse(value).ok_or_else(|| {
-                Refusal {
-                    sensor: sensor.name,
-                    reason: "require",
-                    message: format!("'--require' takes 'major-tag' or 'sha', not '{value}'"),
-                }
-                .to_string()
-            })?),
-            _ => return Err(super::usage()),
-        };
-        let outcome = action_refs(&tree, require).map_err(|refusal| refusal.to_string())?;
+        let (require, own) = action_refs::parse(args).map_err(|refused| match refused {
+            action_refs::Refused::Usage => super::usage(),
+            action_refs::Refused::Require(value) => Refusal {
+                sensor: sensor.name,
+                reason: "require",
+                message: format!("'--require' takes 'major-tag' or 'sha', not '{value}'"),
+            }
+            .to_string(),
+        })?;
+        let outcome = action_refs(&tree, require, own).map_err(|refusal| refusal.to_string())?;
         return Ok(Sensed {
             report: outcome.report,
             failed: outcome.failed,
@@ -141,20 +147,10 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     }
     if sensor.name == review_binding::SENSOR.name {
         let parsed = review_binding::parse(args).ok_or_else(super::usage)?;
-        let report = review_binding(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
-        return Ok(passed(report));
+        return review_binding(&tree, &parsed).map_err(|refusal| refusal.to_string());
     }
-    if sensor.name == plain_rules::SENSOR.name {
-        let (flag, rest) = args.split_at(usize::from(args.first() == Some(&"--require")));
-        let positional = sense::positional(rest, 2).ok_or_else(super::usage)?;
-        let args = [flag, positional].concat();
-        let outcome = plain_rules(&tree, &args).map_err(|refusal| refusal.to_string())?;
-        // A failed `--require` writes its report on the standard output, as the bash does, and
-        // nothing on the standard error.
-        return Ok(Sensed {
-            report: outcome.report,
-            failed: outcome.failed.then(Vec::new),
-        });
+    if [plain_rules::SENSOR.name, adr_text::SENSOR.name].contains(&sensor.name) {
+        return required(&tree, sensor.name, args);
     }
     if sensor.name == release_notes::SENSOR.name {
         let since = release_notes::parse(args).ok_or_else(super::usage)?;
@@ -181,6 +177,27 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     }
     .map_err(|refusal| refusal.to_string())?;
     Ok(passed(report))
+}
+
+/// The report of `plain-rules` or `adr-text`, each of which takes an optional `--require` before
+/// its base and head. A failed `--require` writes the report on the standard output, as the bash
+/// of `plain-rules` does, and nothing on the standard error (API-adr-text-holds-accepted-text §8).
+fn required(tree: &Tree, name: &str, args: &[&str]) -> Result<Sensed, String> {
+    let (flag, rest) = args.split_at(usize::from(args.first() == Some(&"--require")));
+    let change = sense::positional(rest, 2).ok_or_else(super::usage)?;
+    let (report, failed) = if name == adr_text::SENSOR.name {
+        let outcome =
+            adr_text(tree, !flag.is_empty(), change).map_err(|refusal| refusal.to_string())?;
+        (outcome.report, outcome.failed)
+    } else {
+        let args = [flag, change].concat();
+        let outcome = plain_rules(tree, &args).map_err(|refusal| refusal.to_string())?;
+        (outcome.report, outcome.failed)
+    };
+    Ok(Sensed {
+        report,
+        failed: failed.then(Vec::new),
+    })
 }
 
 /// Not decided, `:environment`, where the caller's environment names a command git would run that
@@ -211,9 +228,12 @@ fn write_report(report: &[u8]) -> Result<(), String> {
 /// What `action-refs` needs: the workflows as the bash's globs list them, `*.yml` and then
 /// `*.yaml`, each in the order of its bytes, with their texts; and `.github/dependabot.yml` where
 /// it is a file. An entry the glob lists that is no file, such as a directory, has no line to read.
+/// With `--files`, only the workflows `git ls-files -- <pathspec>…` lists are read
+/// (API-action-refs-forms-and-owners §1).
 fn action_refs(
     tree: &Tree,
     require: Option<action_refs::Form>,
+    own: action_refs::Own,
 ) -> Result<action_refs::Outcome, Refusal> {
     let sensor = action_refs::SENSOR.name;
     let refuse = |message: String| Refusal {
@@ -231,6 +251,20 @@ fn action_refs(
             }
         }
     }
+    if !own.files.is_empty() {
+        let mut args = vec!["ls-files", "-z", "--"];
+        args.extend(own.files.iter().map(String::as_str));
+        let listed = git::run_bytes(&tree.root, &args).map_err(|why| Refusal {
+            sensor,
+            reason: "git",
+            message: unwrapped(format!("git cannot list the workflows of --files: {why}")),
+        })?;
+        let listed: Vec<&[u8]> = listed.split(|&b| b == 0).collect();
+        workflows.retain(|name| {
+            let relative = format!("{}/{name}", action_refs::WORKFLOWS);
+            listed.contains(&relative.as_bytes())
+        });
+    }
     if workflows.is_empty() {
         return Ok(action_refs::Outcome {
             report: action_refs::no_workflow(),
@@ -240,7 +274,7 @@ fn action_refs(
     // The bytes as grep reads them; a file with a NUL byte, which grep reads as binary, is not
     // decided.
     let read = |relative: &str| tree.read_file(relative).map_err(refuse);
-    let mut count = action_refs::Count::default();
+    let mut count = action_refs::Count::new(own);
     for name in &workflows {
         let relative = format!("{}/{name}", action_refs::WORKFLOWS);
         if let Some(text) = read(&relative)? {
@@ -1220,8 +1254,9 @@ fn output_lines(out: &[u8]) -> Vec<Vec<u8>> {
 }
 
 /// What `review-binding` needs: git asked as the bash asks it, in its order, through
-/// [`SensorGit`].
-fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, Refusal> {
+/// [`SensorGit`]. A failed `--require` writes its report on the standard output, as `plain-rules`
+/// does, and nothing on the standard error (API-review-binding-fails-unbound §4).
+fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Sensed, Refusal> {
     let sensor = review_binding::SENSOR.name;
     let change = match resolve_change(
         &tree.root,
@@ -1231,14 +1266,43 @@ fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, R
         args.head,
     )? {
         Ok(change) => change,
-        Err(report) => return Ok(report),
+        // With nothing to compare, the sensor cannot tell that the review binds the head, and
+        // `--require` fails: a check that cannot decide never passes (Q-1).
+        Err(report) => {
+            return Ok(Sensed {
+                report,
+                failed: args.require.then(Vec::new),
+            });
+        }
     };
     let mut repo = SensorGit::new(tree, sensor);
-    review_binding::report(&mut repo, &change.base, &change.head)
+    let outcome = review_binding::report(&mut repo, &change.base, &change.head)?;
+    Ok(Sensed {
+        report: outcome.report,
+        failed: (args.require && outcome.unbound).then(Vec::new),
+    })
+}
+
+/// What `adr-text` needs: the change, resolved as the other sensors of a range resolve it; the
+/// core asks git the rest through `adr_text::Repo` (API-adr-text-holds-accepted-text).
+fn adr_text(tree: &Tree, require: bool, change: &[&str]) -> Result<adr_text::Outcome, Refusal> {
+    let sensor = adr_text::SENSOR.name;
+    let (base, head) = (change.first().copied(), change.get(1).copied());
+    let change = match resolve_change(&tree.root, sensor, adr_text::LABEL, base, head)? {
+        Ok(change) => change,
+        Err(report) => {
+            return Ok(adr_text::Outcome {
+                report,
+                failed: false,
+            });
+        }
+    };
+    let mut repo = SensorGit::new(tree, sensor);
+    adr_text::report(&mut repo, &change.base, &change.head, require)
 }
 
 /// git as the core of a sensor asks it, as the bash of that sensor asks it, for every core that
-/// asks (API-sensors-ported-pass-take-ups), each refusal keyed `git` for the sensor it
+/// asks (API-sensors-join-by-own-adrs), each refusal keyed `git` for the sensor it
 /// answers. Its diffs never run a textconv driver or an external diff of the repository (Q-7); they
 /// compare commits and read no working tree, so no filter runs. The diffstat keeps the colour the
 /// repository's configuration gives it, since review-binding shows it as the bash's git writes it.
@@ -1517,6 +1581,68 @@ impl review_binding::Repo for SensorGit<'_> {
     }
 }
 
+impl adr_text::Repo for SensorGit<'_> {
+    fn commits(&mut self, range: &str) -> Result<Vec<String>, Refusal> {
+        self.lines(&["rev-list", "--reverse", "--no-merges", range])?
+            .into_iter()
+            .map(|line| {
+                String::from_utf8(line)
+                    .map_err(|_| self.refusal()(format!("git rev-list {range} wrote no UTF-8")))
+            })
+            .collect()
+    }
+
+    fn message(&mut self, commit: &str) -> Result<Vec<u8>, Refusal> {
+        self.output(&["log", "-1", "--format=%B", commit])
+    }
+
+    fn short(&mut self, rev: &str) -> Result<String, Refusal> {
+        self.text(&["rev-parse", "--short", rev])
+    }
+
+    fn changes(&mut self, commit: &str) -> Result<Vec<u8>, Refusal> {
+        self.diff(
+            git::Diff::DiffTree,
+            &[
+                "-z",
+                "--no-commit-id",
+                "--no-renames",
+                "-r",
+                "--name-status",
+                commit,
+            ],
+        )
+    }
+
+    fn file(&mut self, rev: &str, path: &str) -> Result<Option<Vec<u8>>, Refusal> {
+        if !self.succeeds(&["cat-file", "-e", &format!("{rev}:{path}")])? {
+            return Ok(None);
+        }
+        git::blob_at(&self.tree.root, rev, path).map_err(self.refusal())
+    }
+
+    fn patch(&mut self, commit: &str, path: &str) -> Result<Vec<u8>, Refusal> {
+        let literal = format!(":(literal){path}");
+        self.diff(
+            git::Diff::DiffTree,
+            &[
+                "-r",
+                "--no-commit-id",
+                "-p",
+                "-U0",
+                "--no-color",
+                commit,
+                "--",
+                &literal,
+            ],
+        )
+    }
+
+    fn record(&mut self, rev: &str) -> Result<Vec<u8>, Refusal> {
+        self.output(&["ls-tree", "-z", "--name-only", rev, "docs/adr/"])
+    }
+}
+
 impl change::Log for SensorGit<'_> {
     fn log(&mut self, commit: &str, format: &str) -> Result<Vec<u8>, Refusal> {
         self.output(&["log", "-1", &format!("--format={format}"), commit])
@@ -1619,7 +1745,7 @@ impl release_notes::History for SensorGit<'_> {
 
 /// What `citations` needs: the markers of the tree, as `traceability/coverage` reads them, the
 /// record, and the base, whose blob list tells the `NUC-` ADRs the tests of `nuc` cite
-/// (API-sensors-ported-pass-take-ups).
+/// (API-sensors-join-by-own-adrs).
 fn citations(tree: &Tree) -> Result<Vec<u8>, Refusal> {
     let refused = |reason: &'static str| {
         move |message: String| Refusal {
@@ -1643,7 +1769,7 @@ fn citations(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 /// the standard error, on a tree without `.github/`; otherwise the script's calls of `gh`, the
 /// repository first, and the text of `CONTRIBUTING.md`, handed to the core. It asks gh, not git's
 /// diffs, so the caller's environment that names a command git would run on a diff refuses
-/// nothing of it, as the script reported under it (API-sensors-ported-pass-take-ups).
+/// nothing of it, as the script reported under it (API-sensors-join-by-own-adrs).
 fn repo_settings(tree: &Tree, args: &[&str]) -> Result<Vec<u8>, String> {
     if !args.is_empty() {
         return Err(super::usage());
@@ -1683,11 +1809,13 @@ fn reported_settings(tree: &Tree) -> Result<Vec<u8>, Refusal> {
         None
     };
     let expected = repo_settings::expected(contributing.as_deref());
-    let [rules, push, pvr] = repo_settings::calls(&repo).map(|call| {
+    let [rules, push, pvr, alerts, updates] = repo_settings::calls(&repo).map(|call| {
         let args: Vec<&str> = call.iter().map(String::as_str).collect();
         gh.ask(&args).unwrap_or_default()
     });
-    Ok(repo_settings::report(&repo, &expected, &rules, &push, &pvr))
+    Ok(repo_settings::report(
+        &repo, &expected, &rules, &push, &pvr, &alerts, &updates,
+    ))
 }
 
 /// What `backlog` needs: main, the first of the candidates that names a commit; the entries of
@@ -1858,12 +1986,12 @@ fn plan_frontier(tree: &Tree) -> Result<Vec<u8>, Refusal> {
 }
 
 /// What `rule-load` needs, on a tree whose list `nuc` carries, without a comparison of any script
-/// of the tree (API-sensors-ported-pass-take-ups, API-floor-at-v0-16-0 §7): `AGENTS.md`
+/// of the tree (API-sensors-join-by-own-adrs, API-floor-at-v0-16-0 §7): `AGENTS.md`
 /// where it is a file, as `-f` finds it; the report of `nuc`'s port of the binding ADRs sensor,
 /// given the bash's arguments; and each skill the glob `.agents/skills/*/SKILL.md` finds, a name
 /// that starts with no `.`, whose `SKILL.md` is a file as `-f` finds it, a link followed. Where
 /// the port refuses, the sensor exits 2 with its own key; it runs no script of the tree
-/// (API-sensors-ported-pass-take-ups). A file the bash counts as 0 words since it cannot
+/// (API-sensors-join-by-own-adrs). A file the bash counts as 0 words since it cannot
 /// read it, one that resolves outside the repository, and a skill whose name is no UTF-8 are not
 /// decided.
 fn rule_load(tree: &Tree) -> Result<Vec<u8>, Refusal> {

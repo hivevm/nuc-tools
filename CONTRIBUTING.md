@@ -76,8 +76,9 @@ nuc.toml              # the minimum nuc the hooks need, the rules it runs: the h
                       # of the template release, and checks/declared; the workflows that are no
                       # gate; the checks the list does not carry and the project's own
 .github/workflows/    # checks.yml: one job that runs the checks by nuc gate --ci;
-                      # parity-and-platforms.yml builds on the other platforms of Q-4, its name
-                      # kept from the parity harness it ran; release.yml publishes a release,
+                      # parity-and-platforms.yml runs the four cargo tables of nuc.toml as steps
+                      # on the other platforms of Q-4, its name kept from the parity harness it
+                      # ran; release.yml publishes a release, on macOS after those steps,
                       # release-test.yml tests what it runs; benchmark.yml measures Q-5 on a
                       # schedule
 .github/              # Dependabot, issue & pull request templates, code owners, and the GitHub
@@ -299,7 +300,7 @@ tables of this project declare its own checks, ShellCheck on the library under `
 by `Own ShellCheck` among them. The Dev Container installs `nuc` by its Feature. CI installs it
 by `release/install-nuc.sh` from the `SHA256SUMS` and `VERSION` committed under `release/gate/`,
 not by this repository's Action, whose SHA pin would move to a source commit
-([SEC-gates-run-a-released-nuc](docs/adr/SEC-gates-run-a-released-nuc.md)).
+([SEC-gates-never-run-their-build](docs/adr/SEC-gates-never-run-their-build.md)).
 Outside the Dev Container, install a release from the
 [releases](https://github.com/hivevm/nuc-tools/releases), never a build of this tree. A hook runs
 the `nuc` that comes first on the `PATH`.
@@ -494,7 +495,7 @@ for the settings of its own host:
   check runs of the **Parity and platforms** workflow: `portability (ubuntu-24.04-arm)` and
   `portability (windows-latest)`, which no check compares with its matrices. macOS is no
   required check: it runs in the build of a release and of its test
-  ([OPS-toolchain-checks-held-without-parity](docs/adr/OPS-toolchain-checks-held-without-parity.md));
+  ([OPS-toolchain-checks-held-as-tables](docs/adr/OPS-toolchain-checks-held-as-tables.md));
   requires
   a branch up to date
   with `main` before it merges, so that the checks see what the merge produces, such as two ADRs
@@ -507,7 +508,9 @@ for the settings of its own host:
   to carry a real handle or team for the requirement to mean anything;
 - enable **secret scanning with push protection**, the only mechanical backstop behind the secrets
   rule ([`AGENTS.md` §7](AGENTS.md#7-secrets)), which is otherwise carried by review alone;
-- enable **private vulnerability reporting** (see [`SECURITY.md`](SECURITY.md)).
+- enable **private vulnerability reporting** (see [`SECURITY.md`](SECURITY.md));
+- enable **Dependabot alerts**;
+- enable **Dependabot security updates**.
 
 `nuc sense repo-settings`
 reads these settings through `gh` and reports each one that differs from this list. It runs on a

@@ -3,7 +3,7 @@
 //! binding ADRs sensor prints with `--sections` for a path no ADR names, then the words of each
 //! skill's `SKILL.md`. A word is what `wc -w` counts ([`bash::wc_words`]). The core takes the
 //! report of the binding ADRs sensor as a value, which the shell computes with `nuc`'s own port of
-//! that sensor; it runs no script of the tree (API-sensors-ported-pass-take-ups).
+//! that sensor; it runs no script of the tree (API-sensors-join-by-own-adrs).
 
 use super::{Refusal, Sensor};
 use crate::bash;
@@ -14,7 +14,7 @@ pub const SENSOR: Sensor = Sensor {
     explain: "It reads `AGENTS.md`, what the binding ADRs sensor prints with `--sections` for \
                   a path no ADR names, and each skill's `SKILL.md`. It reports the words of rule \
                   text a session reads before it works, as `wc -w` counts them.",
-    decides: &["API-sensors-ported-pass-take-ups"],
+    decides: &["API-sensors-join-by-own-adrs"],
     since: crate::rules::EARLIEST,
     changes: &[],
     reasons: &[

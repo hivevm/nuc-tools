@@ -271,6 +271,7 @@ mod tests {
     /// setup removes it, as its bash reads it: its own skill without a line is missing, with the
     /// list at docs/budget.txt too, since the rule reads no release. A pin.
     /// Verifies: API-check-lists-hold-all-gates
+    /// Verifies: API-budget-silent-on-derived-trees
     #[test]
     fn a_project_in_its_setup_is_read_as_the_template() {
         let tree = budget(

@@ -5,6 +5,7 @@
 mod blobs;
 mod branch;
 mod budget;
+mod cited;
 mod gate;
 mod gh;
 pub mod git;
@@ -681,6 +682,12 @@ fn read_by_git(
     }
     if needs(Input::IndexModes) {
         inputs.index_modes = read_index_modes(&tree.root)?;
+    }
+    if needs(Input::Tracked) {
+        inputs.tracked = cited::read_tracked(tree)?;
+    }
+    if needs(Input::CitedCommits) {
+        inputs.cited = cited::read_cited(tree)?;
     }
     if needs(Input::HookList) {
         inputs.hooks.list = tree.read_hook_list()?;

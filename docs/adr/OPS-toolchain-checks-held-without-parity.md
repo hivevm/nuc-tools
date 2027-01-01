@@ -1,6 +1,6 @@
 # OPS-toolchain-checks-held-without-parity: Rust stable pinned and run behind `scripts/check-build.sh` and `scripts/check-deps.sh` as checks `nuc.toml` declares, in `nuc gate --ci` of the one job of `checks.yml`, Linux arm64 and Windows as required jobs of a second workflow, macOS in the build of a release, the scripts of the workflows that are no gate held to a declared check, and no parity harness
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by OPS-toolchain-checks-held-as-tables
 - **Date:** 2026-12-26
 - **Deciders:** Markus Brigl
 - **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-build.sh`, `scripts/check-deps.sh`, their tables `[[check]]` in `nuc.toml`, `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, the macOS step of the build job of the release workflow and of `.github/workflows/release-test.yml`, the `not_gates` of `nuc.toml`, any parity check `nuc.toml` declares and its self-test, any stamp of a comparison under `.scratch/`, the checks `nuc.toml` declares whose program is `cargo` and the step of `.github/workflows/checks.yml` that runs them, the benchmark workflow, the Build, Test & Run section of `README.md`, the required checks of `CONTRIBUTING.md`, and the ruleset on `main`

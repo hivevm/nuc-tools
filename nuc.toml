@@ -8,7 +8,7 @@
 # leaves and lists one whose home the tree lacks (API-remap-lists-what-it-leaves), places a tree
 # of template release v0.20.0 at v0.20.0 (API-floor-at-v0-16-0), reads no path of the plan or the
 # backlog as a test's (API-tests-kept-skips-the-plan), reports the repository settings through gh
-# and passes a take-up in review-binding (API-sensors-ported-pass-take-ups,
+# and passes a take-up in review-binding (API-sensors-join-by-own-adrs,
 # API-review-binding-passes-take-ups), does the template setup's two scripted acts and removes the
 # budget list after the cut (API-setup-close-removes-budget-list), deletes that list, drops the
 # unchanged template tables, and names what it leaves at a take-up
@@ -78,7 +78,7 @@ rules = [
 ]
 
 # The workflows that are no gate: their jobs run their scripts themselves, and github/check-lists
-# holds them to no list (OPS-toolchain-checks-held-without-parity §9).
+# holds them to no list (OPS-toolchain-checks-held-as-tables §9).
 not_gates = [
   ".github/workflows/benchmark.yml",
   ".github/workflows/parity-and-platforms.yml",
@@ -104,12 +104,25 @@ risky = [
   "shims/",
 ]
 
-# The project's own checks, each a line of scripts/check-all.sh up to template release v0.14.5,
-# under the label it had there. The format of the code comes first, the example of a declared
-# check whose program is cargo (OPS-toolchain-checks-held-without-parity §5).
+# The project's own checks, most of them a line of scripts/check-all.sh up to template release
+# v0.14.5, under the label it had there. First the format, the lint, the build, and the tests, the
+# only tables whose program is cargo; the portability job and the macOS build of a release run
+# each as a step of its own, in this order (OPS-toolchain-checks-held-as-tables §2).
 [[check]]
 label = "Rust formatting"
 run = ["cargo", "fmt", "--all", "--check"]
+
+[[check]]
+label = "Rust lint"
+run = ["cargo", "clippy", "--all-targets", "--locked", "--", "-D", "warnings"]
+
+[[check]]
+label = "Rust build"
+run = ["cargo", "build", "--locked"]
+
+[[check]]
+label = "Rust tests"
+run = ["cargo", "test", "--locked"]
 
 [[check]]
 label = "Accepted ADR text self-test"
@@ -152,16 +165,8 @@ label = "cargo-mutants install self-test"
 run = ["bash", "scripts/test-install-cargo-mutants.sh"]
 
 [[check]]
-label = "Build, test, and lint"
-run = ["bash", "scripts/check-build.sh"]
-
-[[check]]
 label = "Unrun lines sensor self-test"
 run = ["bash", "scripts/test-sensor-unrun-lines.sh"]
-
-[[check]]
-label = "Short lines sensor self-test"
-run = ["bash", "scripts/test-sensor-short-lines.sh"]
 
 [[check]]
 label = "Dependency audit"
@@ -175,7 +180,7 @@ run = ["bash", "scripts/test-bench-hook-latency.sh"]
 label = "Release tooling self-test"
 run = ["bash", "scripts/test-release.sh"]
 
-# The three checks that read the range of a change take no argument: run takes no variable, so each
+# The two checks that read the range of a change take no argument: run takes no variable, so each
 # reads its default, the merge base with origin/main.
 [[check]]
 label = "Accepted ADR text"
@@ -184,11 +189,6 @@ run = ["bash", "scripts/check-adr-text.sh"]
 [[check]]
 label = "Unrun lines sensor"
 run = ["bash", "scripts/sensor-unrun-lines.sh"]
-sensor = true
-
-[[check]]
-label = "Short lines sensor"
-run = ["bash", "scripts/sensor-short-lines.sh"]
 sensor = true
 
 # The host checks of the GitHub adapter: first the action references, which nuc's own sensor

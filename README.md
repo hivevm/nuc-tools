@@ -69,12 +69,13 @@ findings to hivevm/nuc, through its [issue form](https://github.com/hivevm/nuc/i
 
 - **Build:** `cargo build --locked`
 - **Test:** `cargo test --locked`
-- **Lint:** `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings`
+- **Lint:** `cargo fmt --all --check` and `cargo clippy --all-targets --locked -- -D warnings`
 - **Run:** `cargo run --locked -- <command>`, such as `cargo run --locked -- check`; for
   development only, since the gates never run the build
-  ([SEC-gates-run-a-released-nuc](docs/adr/SEC-gates-run-a-released-nuc.md))
+  ([SEC-gates-never-run-their-build](docs/adr/SEC-gates-never-run-their-build.md))
 
-[`scripts/check-build.sh`](scripts/check-build.sh) runs the lint, the build, and the tests;
+[`nuc.toml`](nuc.toml) declares the format, the lint, the build, and the tests as four tables
+`[[check]]`, which `nuc gate` runs;
 [`scripts/check-deps.sh`](scripts/check-deps.sh) audits the dependencies.
 
 ## Usage
@@ -371,12 +372,12 @@ risky = [".github/", "src/core/**"]
 - `nuc hook <name>` decides a git hook; the shims below call it.
 - `nuc sense <name> [--repo <path>] [<argument>...]` prints the report the template's sensor
   `sensor-<name>.sh` of the tree's release prints, byte for byte, with the same exit
-  ([API-sensors-ported-pass-take-ups](docs/adr/API-sensors-ported-pass-take-ups.md)):
+  ([API-sensors-join-by-own-adrs](docs/adr/API-sensors-join-by-own-adrs.md)):
   `action-refs`, `backlog`, `binding-adrs`, `plain-rules`, `plan-frontier`, `release-notes`,
   `review-binding`, `revision-due`, `tests-kept`, `work-measures`, and `rule-load`, which counts the
   words a session starts from through `nuc`'s port of `binding-adrs` where the tree's script and its
   libraries are the template's
-  ([API-sensors-ported-pass-take-ups](docs/adr/API-sensors-ported-pass-take-ups.md)).
+  ([API-sensors-join-by-own-adrs](docs/adr/API-sensors-join-by-own-adrs.md)).
   `binding-adrs` takes two options of `nuc`'s own, which no bash parity holds: `--compact`, in place
   of `--sections`, prints each ADR that names a path as its `We will` sentence and the headings of
   its clauses, and each ADR of prose as its title; `--adr <ID>`, repeatable and alone, prints the
@@ -387,17 +388,38 @@ risky = [".github/", "src/core/**"]
   `ADR map:` alone, or one of a tree without `TEMPLATE-SETUP.md` that changes no ADR text but the
   base's `NUC-` ADRs
   ([API-review-binding-passes-take-ups](docs/adr/API-review-binding-passes-take-ups.md)).
+  `action-refs` takes five options of `nuc`'s own, each changing nothing unless given:
+  `--files <pathspec>`, repeatable, reads only the workflows `git ls-files` lists for the
+  pathspecs, so that a form per workflow is two declared checks; `--owners <owner>[,<owner>]`, with
+  either `--require`, fails a reference of another owner; with `--require sha`,
+  `--first-party <owner>[,<owner>]` holds those owners on a major tag, `--version-comment` asks a
+  comment `# v<version>` beside each SHA, and `--dependabot` asks the `github-actions` entry
+  ([API-action-refs-forms-and-owners](docs/adr/API-action-refs-forms-and-owners.md)).
+  `review-binding` takes `--require` of `nuc`'s own, before the base and the head, and then exits 1
+  where the head holds a commit and no hand-off commit binds the review at the head; the report
+  keeps its bytes
+  ([API-review-binding-fails-unbound](docs/adr/API-review-binding-fails-unbound.md)).
   `repo-settings`,
   run on a maintainer's instruction alone, reports each setting of the host's repository that
   differs from *Repository settings* of `CONTRIBUTING.md`, as the template's
   `.github/scripts/sensor-repo-settings.sh` of v0.18.0 does: it asks `gh`, found on the `PATH` alone
   and run from the root without git's repository variables, the script's calls with their
-  expressions for `--jq`, and exits 0 whatever differs, 2 where the `PATH` holds no `gh` or `gh`
-  resolves no repository; a tree without `.github/` asks nothing and reports nothing
+  expressions for `--jq`, then Dependabot alerts and Dependabot security updates, reported after
+  the script's points and each expected on
+  ([API-repo-settings-reads-dependabot](docs/adr/API-repo-settings-reads-dependabot.md)),
+  and exits 0 whatever differs, 2 where the `PATH` holds no `gh` or `gh` resolves no repository; a
+  tree without `.github/` asks nothing and reports nothing
   ([SEC-checks-and-gh-spawned-directly](docs/adr/SEC-checks-and-gh-spawned-directly.md)).
   `citations` is a sensor of `nuc`'s own: one line for each accepted ADR with the files whose
   `Verifies:` markers cite it, `(1 file)` where one file alone does, and the ADRs not mechanically
-  decidable or cited by `nuc`; it fails nothing and exits 0. `nuc sense` exits 2 where it cannot
+  decidable or cited by `nuc`; it fails nothing and exits 0.
+  `adr-text [--require] [base [head]]`, a sensor of `nuc`'s own, reads each commit of the range,
+  merges left out, and reports each that changes an accepted project ADR beyond its Status and
+  Date lines or deletes one, and each line a commit adds to a project ADR whose sentence names
+  another ADR by a status that still moves, `proposed` or `accepted`; a commit whose message holds
+  a line `ADR map:` alone passes, and `--require` exits 1 on a finding
+  ([API-adr-text-holds-accepted-text](docs/adr/API-adr-text-holds-accepted-text.md)).
+  `nuc sense` exits 2 where it cannot
   decide, and on a tree below the floor, each refusal ending in a key `[sense/<name>:<reason>]`.
 - `nuc measure [--harness claude-code] [--transcripts <dir>] [--branch <name>]... [--since <time>]
   [--until <time>] [--breakdown] [--finding] [--split]` prints, as its last line without
@@ -699,6 +721,18 @@ From 0.16.12, `docs/adr-clauses` is `nuc`'s own as well, and off until `nuc.toml
 `docs/adr/`, it fails a citation such as `NUC-<slug> §2` of a clause the Decision of the tree's
 file of that ADR does not hold, which a template release may empty while it keeps the file
 ([API-clause-citations-name-held-clauses](docs/adr/API-clause-citations-name-held-clauses.md)).
+From 0.16.15, two more rules of `nuc`'s own are off until `nuc.toml` names them, and each asks
+`minimum = "0.16.15"`. `docs/adr-applies-paths` fails a path that the *Applies to* of a proposed
+project ADR names outside backticks, since `nuc sense binding-adrs` reads a path only in a code
+span
+([API-applies-paths-stand-in-backticks](docs/adr/API-applies-paths-stand-in-backticks.md)).
+`docs/cited-commits` fails a commit that a tracked Markdown file under `docs/` cites where `HEAD`
+does not reach it, such as one a rebase rewrote, and fails it as `shallow` in a shallow clone
+([API-cited-commits-reachable](docs/adr/API-cited-commits-reachable.md)).
+`traceability/named-tests`, off until `nuc.toml` names it too, fails a test that an accepted
+project ADR's *Enforcement* names where no file defines it, where the file the text names does
+not, or where a Rust test of that name lacks the ADR's marker
+([API-named-tests-exist-and-cite](docs/adr/API-named-tests-exist-and-cite.md)).
 `comments/width` is `nuc`'s own too: it holds a comment line of code to the 100 columns of
 `docs/prose-width`, in the `//` family of `.rs`, `.ts`, and `.js` and their kin, and the `#`
 family of `.sh`, `.yml`, `.toml`, and their kin. From 0.16.0 it leaves out a file `.gitattributes`

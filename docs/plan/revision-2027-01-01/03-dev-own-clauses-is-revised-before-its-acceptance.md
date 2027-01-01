@@ -7,8 +7,8 @@ that were superseded on 2027-01-01 (e4d382d8):
 
 - API-review-binding-passes-adr-removal, now API-review-binding-passes-take-ups, in its *Context*
   (line 30) and its *Sources* (line 77);
-- API-sensors-ported-settings-read-inside, now API-sensors-ported-pass-take-ups, in its
-  *Context* (line 33).
+- `API-sensors-ported-settings-read-inside`, now `API-sensors-ported-pass-take-ups` (now
+  API-sensors-join-by-own-adrs), in its *Context* (line 33).
 
 Its *Context* also names `API-remap-moves-base-citations` (line 13), superseded twice since,
 now API-remap-lists-what-it-leaves. `nuc remap` reads no proposed ADR, so the acceptance left these
@@ -39,7 +39,7 @@ again against that cost.
 
 - Touches: `docs/adr/DEV-own-clauses-change-by-supersession.md`, `docs/adr/README.md`
 - ADRs: DEV-own-clauses-change-by-supersession, API-review-binding-passes-take-ups,
-  API-sensors-ported-pass-take-ups, API-release-notes-sum-the-budget,
+  API-sensors-join-by-own-adrs, API-release-notes-sum-the-budget,
   NUC-decisions-are-proposed-then-accepted.
 - Skill: `propose-adr`.
 

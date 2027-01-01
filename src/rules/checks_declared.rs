@@ -30,7 +30,7 @@
 //! jobs by name with their own keys, and each job's steps with their keys and their one-line
 //! `run`, each key with the lines below it. `tests/declared_steps.rs` asks it which keys move the
 //! steps of the job `checks` off the root or the pinned toolchain
-//! (OPS-toolchain-checks-held-without-parity); [`unmatched`] decides on it alone.
+//! (OPS-toolchain-checks-held-as-tables); [`unmatched`] decides on it alone.
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::bash::sed_lines;
@@ -782,7 +782,7 @@ mod tests {
     #[test]
     fn the_reading_holds_the_jobs_their_steps_their_one_line_runs_and_the_keys_below() {
         let text = "on: push\njobs:\n  build:\n    steps:\n      - name: a\n        run: \
-                    bash scripts/check-build.sh\n      - run: cargo fmt --all --check\n  \
+                    bash scripts/build.sh\n      - run: cargo fmt --all --check\n  \
                     other:\n    defaults:\n      run:\n        working-directory: x\n    steps:\n      \
                     - run: |\n          cargo fmt\n      - run: cargo fmt\n        \
                     working-directory: crates/x\n      - run: cargo fmt\n        env:\n          \
@@ -798,7 +798,7 @@ mod tests {
         assert_eq!(
             runs,
             [
-                Some("bash scripts/check-build.sh".to_owned()),
+                Some("bash scripts/build.sh".to_owned()),
                 Some("cargo fmt --all --check".to_owned())
             ]
         );

@@ -576,6 +576,7 @@ fn decide(fixture: &Fixture) -> Output {
     fixture.nuc(&["hook", "pre-commit"])
 }
 
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn without_nuc_toml_every_hook_rule_that_ports_a_bash_hook_is_on() {
     let fixture = shimmed("hooks-defaults");
@@ -606,6 +607,7 @@ fn without_nuc_toml_every_hook_rule_that_ports_a_bash_hook_is_on() {
     assert_eq!(stdout(&output), "");
 }
 
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn with_nuc_toml_its_list_governs_the_hook_rules() {
     let fixture = shimmed("hooks-listed-none");
@@ -648,6 +650,7 @@ fn with_nuc_toml_its_list_governs_the_hook_rules() {
     assert_eq!(decide(&fixture).status.code(), Some(1), "on main");
 }
 
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn a_nuc_toml_that_cannot_be_held_is_not_decided() {
     for (name, config, needle) in [
@@ -682,6 +685,7 @@ fn a_nuc_toml_that_cannot_be_held_is_not_decided() {
     }
 }
 
+/// Verifies: API-toml-minimum-rules-workflows
 #[test]
 fn nuc_check_and_nuc_hook_refuse_an_unknown_id_alike() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\", \"hook/commit-on-main\", \"docs/no-such-rule\"]\n";
@@ -3414,6 +3418,7 @@ fn canary(fixture: &Fixture) -> PathBuf {
 }
 
 /// Verifies: Q-7
+/// Verifies: API-pre-push-names-uncommitted-paths
 #[test]
 fn nuc_hook_runs_no_script_of_the_repository_for_any_shim() {
     for hook in every_shim() {

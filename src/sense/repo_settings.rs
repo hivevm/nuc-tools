@@ -1,8 +1,10 @@
 //! `nuc sense repo-settings`: the settings of the host's repository that differ from *Repository
 //! settings* of `CONTRIBUTING.md`, as the template's `.github/scripts/sensor-repo-settings.sh` of
-//! v0.18.0 reports them (API-sensors-ported-pass-take-ups, G-12). The shell asks `gh` the
-//! script's calls, each with the script's expression for `--jq`, and hands the core the lines `gh`
-//! printed and whether it succeeded; the core reads no JSON and writes the script's report.
+//! v0.18.0 reports them (API-sensors-join-by-own-adrs, G-12). The shell asks `gh` the
+//! script's calls, each with the script's expression for `--jq`, then the two calls of Dependabot
+//! (API-repo-settings-reads-dependabot), and hands the core the lines `gh` printed and whether it
+//! succeeded; the core reads no JSON and writes the script's report, the two points of Dependabot
+//! after the script's.
 
 use super::Sensor;
 use crate::bash;
@@ -14,13 +16,16 @@ pub const SENSOR: Sensor = Sensor {
               protection, and private vulnerability reporting through gh, with the template \
               script's expressions for --jq, and the required checks between the \
               required-checks markers of CONTRIBUTING.md. It reports each setting that differs \
-              from Repository settings of CONTRIBUTING.md, and exits 0 whatever differs. \
+              from Repository settings of CONTRIBUTING.md, and exits 0 whatever differs. After \
+              the script's points, it reports Dependabot alerts and Dependabot security updates, \
+              each expected on, where they are off, paused, or could not be read. \
               Without gh on the PATH, or where gh resolves no repository, it is not decided. A \
               tree without .github/ reports nothing. It takes no --require.",
     // NUC-main-only-via-pr §7 is the clause the template's self-test of the script cited up to
     // v0.18.0, and the one v0.19.0 names `nuc sense repo-settings` for in its Enforcement.
     decides: &[
-        "API-sensors-ported-pass-take-ups",
+        "API-sensors-join-by-own-adrs",
+        "API-repo-settings-reads-dependabot",
         "NUC-main-only-via-pr §7",
     ],
     since: crate::rules::EARLIEST,
@@ -66,9 +71,14 @@ pub const PUSH_JQ: &str =
 /// The script's expression for private vulnerability reporting.
 pub const PVR_JQ: &str = ".enabled";
 
-/// The calls after the repository is resolved, in the script's order: the rules of `main`, the
-/// repository, and its private vulnerability reporting.
-pub fn calls(repo: &str) -> [Vec<String>; 3] {
+/// The expression for Dependabot security updates: whether they are enabled, and whether paused
+/// (API-repo-settings-reads-dependabot §1).
+pub const UPDATES_JQ: &str = r#""\(.enabled) \(.paused)""#;
+
+/// The calls after the repository is resolved: the script's, in its order, the rules of `main`,
+/// the repository, and its private vulnerability reporting; then Dependabot alerts, whose exit
+/// alone is read, and Dependabot security updates (API-repo-settings-reads-dependabot §1).
+pub fn calls(repo: &str) -> [Vec<String>; 5] {
     let call = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect();
     [
         call(&[
@@ -84,6 +94,17 @@ pub fn calls(repo: &str) -> [Vec<String>; 3] {
             &format!("repos/{repo}/private-vulnerability-reporting"),
             "--jq",
             PVR_JQ,
+        ]),
+        call(&[
+            "api",
+            &format!("repos/{repo}/vulnerability-alerts"),
+            "--silent",
+        ]),
+        call(&[
+            "api",
+            &format!("repos/{repo}/automated-security-fixes"),
+            "--jq",
+            UPDATES_JQ,
         ]),
     ]
 }
@@ -114,7 +135,7 @@ pub fn resolved(view: &Answer) -> Option<String> {
 /// reports nothing.
 pub fn without_adapter_note() -> String {
     "nuc sense repo-settings: the tree has no .github/, so no repository of GitHub is asked and \
-     nothing is reported (API-sensors-ported-pass-take-ups)\n"
+     nothing is reported (API-sensors-join-by-own-adrs)\n"
         .to_owned()
 }
 
@@ -210,13 +231,16 @@ fn listed(names: &[Vec<u8>]) -> Vec<&[u8]> {
 }
 
 /// The report, as the script writes it on the standard output: the line that the repository
-/// matches, or the count of the points that differ and a line for each, in the script's order.
+/// matches, or the count of the points that differ and a line for each, in the script's order,
+/// the two points of Dependabot after the script's (API-repo-settings-reads-dependabot §4).
 pub fn report(
     repo: &str,
     expected: &[Vec<u8>],
     rules: &Answer,
     push: &Answer,
     pvr: &Answer,
+    alerts: &Answer,
+    updates: &Answer,
 ) -> Vec<u8> {
     let mut findings: Vec<Vec<u8>> = Vec::new();
     let all = kept(&rules.out);
@@ -248,6 +272,7 @@ pub fn report(
         b"false" => findings.push(b"private vulnerability reporting is disabled".to_vec()),
         _ => findings.push(b"private vulnerability reporting could not be read".to_vec()),
     }
+    findings.extend(dependabot_points(alerts, updates));
     if findings.is_empty() {
         return format!(
             "{NAME}: {repo} matches CONTRIBUTING.md → Repository settings — nothing to report.\n"
@@ -265,6 +290,29 @@ pub fn report(
         out.push(b'\n');
     }
     out
+}
+
+/// The points of Dependabot alerts and Dependabot security updates, each expected on whatever
+/// `CONTRIBUTING.md` says (API-repo-settings-reads-dependabot §2, §3, §5). GitHub answers a
+/// setting that is off as it answers a token that may not read it, so a point names both.
+fn dependabot_points(alerts: &Answer, updates: &Answer) -> Vec<Vec<u8>> {
+    let mut findings = Vec::new();
+    if !alerts.ok {
+        findings.push(b"Dependabot alerts are off, or could not be read".to_vec());
+    }
+    let line = kept(&updates.out);
+    match line.as_slice() {
+        _ if !updates.ok => {
+            findings.push(b"Dependabot security updates are off, or could not be read".to_vec());
+        }
+        b"true false" => {}
+        b"true true" => findings.push(b"Dependabot security updates are paused".to_vec()),
+        off if off.starts_with(b"false ") => {
+            findings.push(b"Dependabot security updates are off".to_vec());
+        }
+        _ => findings.push(b"Dependabot security updates are off, or could not be read".to_vec()),
+    }
+    findings
 }
 
 /// The lines of the rules that start with `prefix`, as `grep "^<prefix>"` finds them.
