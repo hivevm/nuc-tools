@@ -640,7 +640,9 @@ The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr
 `docs/skill-pointers`, `docs/inherited-adrs`, `docs/template-identity`, `docs/prose-width`,
 `docs/no-draft-on-main`, and `docs/template-release`; and the checks of `check-docs.sh` beside the
 numbered ones, `docs/adr-identifiers`, `docs/base-blobs`, `docs/opens-no-issue`, and
-`docs/check-tables`. They port
+`docs/check-tables`. `docs/adr-refs` passes a reference that names no ADR of the tree where
+` of hivevm/nuc-tools` follows it, as `OPS-template-cuts-its-releases §2 of hivevm/nuc-tools`
+([API-adr-refs-reads-qualified-homes](docs/adr/API-adr-refs-reads-qualified-homes.md)). They port
 every part of the template's `check-traceability.sh` too: `traceability/criteria`,
 `traceability/citations`, `traceability/coverage`, which names the criteria no test cites yet in
 the summary on standard error, and `traceability/sensor-tests`.
