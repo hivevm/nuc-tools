@@ -430,8 +430,9 @@ one question, a trait for several.
 - Negative: each further sensor of `nuc`'s own needs a successor of this ADR.
 - Positive: the item *Standard output* names the departure of `review-binding` itself. A reader
   of this ADR sees it without the ADR that decides the pass.
-- Negative: the item still reads as if `release-notes` printed the bash's report.
-  API-release-notes-sum-the-budget sets it aside until the next normalization.
+- Negative: the item still reads as if `release-notes` and `tests-kept` printed the bash's report.
+  API-release-notes-sum-the-budget and API-tests-kept-skips-the-plan decide those reports until the
+  next normalization.
 - Follow-ups: the Dependabot settings in the repository settings sensor; a port of `red-commits`,
   should a project miss it.
 
