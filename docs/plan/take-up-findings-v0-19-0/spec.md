@@ -277,7 +277,7 @@ Binding:
   NUC-procedures-are-skills §3, and NUC-releases-are-semver-tags §6.
 
 A change of a clause of an ADR of this repository is a supersession that restates the old ADR
-whole (DEV-own-clauses-change-by-supersession). Four successors are due, one per ADR, each
+whole (DEV-own-clauses-change-by-supersession). Five successors are due, one per ADR, each
 bundling all of its changes. Ticket 01 drafts them through `propose-adr`, under working titles:
 
 - `API-remap-lists-what-it-leaves` supersedes API-remap-moves-accepted-citations. It changes
@@ -292,8 +292,11 @@ bundling all of its changes. Ticket 01 drafts them through `propose-adr`, under 
   whose last bullet holds every other reference as before, and clause 5.
 - `API-review-binding-passes-take-ups` supersedes API-review-binding-passes-adr-removal. It keeps
   the pass of a removal and adds the pass of a take-up. So it changes clause 4, the report, and its
-  *Out of scope*. It narrows the item *Standard output* of API-sensors-ported-settings-read-inside
-  for this sensor, as its predecessor did.
+  *Out of scope*. It sets aside no item of another ADR (DEV-own-clauses-change-by-supersession,
+  the maintainer's ruling of 2026-12-31).
+- `API-sensors-ported-pass-take-ups` supersedes API-sensors-ported-settings-read-inside. Its item
+  *Standard output* names the report of `review-binding` for each commit the successor above
+  passes. API-release-notes-sum-the-budget stands until the next normalization.
 - `API-upgrade-names-what-it-leaves` supersedes API-upgrade-drops-unchanged-template-tables. It
   changes the items *Output* (the `both` message, the new reason, the two new rules), *Sourced
   files*, and its *Out of scope*. It adds an item on the Action pin.
