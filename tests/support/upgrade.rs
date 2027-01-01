@@ -40,88 +40,88 @@ pub fn fetch_release(project: &Fixture, template: &Fixture, tag: &str) {
 
 pub const UPGRADE_TOML: &str = "minimum = \"0.0.0\"\nrules = []\n";
 
-/// v0.16.0 and v0.17.0 of a template: v0.17.0 changes AGENTS.md and an ADR of the base, removes
-/// one and adds one, and changes a script the project left as v0.16.0 had it. Its README stays, so
+/// v0.19.0 and v0.20.0 of a template: v0.20.0 changes AGENTS.md and an ADR of the base, removes
+/// one and adds one, and changes a script the project left as v0.19.0 had it. Its README stays, so
 /// that a project with a README of its own gets no judgment.
 pub fn two_releases() -> Fixture {
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(readme)),
-                ("AGENTS.md", Some("# Agents v0.16.0\n")),
-                ("docs/adr/NUC.blobs", Some("blobs v0.16.0\n")),
+                ("AGENTS.md", Some("# Agents v0.19.0\n")),
+                ("docs/adr/NUC.blobs", Some("blobs v0.19.0\n")),
                 ("docs/adr/NUC-kept.md", Some("# NUC-kept\n")),
-                ("docs/adr/NUC-changed.md", Some("# NUC-changed v0.16.0\n")),
+                ("docs/adr/NUC-changed.md", Some("# NUC-changed v0.19.0\n")),
                 ("docs/adr/NUC-gone.md", Some("# NUC-gone\n")),
-                ("scripts/check-docs.sh", Some("echo v0.16.0\n")),
+                ("scripts/check-docs.sh", Some("echo v0.19.0\n")),
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[
-                ("AGENTS.md", Some("# Agents v0.17.0\n")),
-                ("docs/adr/NUC.blobs", Some("blobs v0.17.0\n")),
-                ("docs/adr/NUC-changed.md", Some("# NUC-changed v0.17.0\n")),
+                ("AGENTS.md", Some("# Agents v0.20.0\n")),
+                ("docs/adr/NUC.blobs", Some("blobs v0.20.0\n")),
+                ("docs/adr/NUC-changed.md", Some("# NUC-changed v0.20.0\n")),
                 ("docs/adr/NUC-gone.md", None),
                 ("docs/adr/NUC-new.md", Some("# NUC-new\n")),
-                ("scripts/check-docs.sh", Some("echo v0.17.0\n")),
+                ("scripts/check-docs.sh", Some("echo v0.20.0\n")),
             ],
         ),
     ])
 }
 
-/// A project derived from v0.16.0 of the template, its own README and ADR beside the base, on a
+/// A project derived from v0.19.0 of the template, its own README and ADR beside the base, on a
 /// branch of its own with both tags fetched.
 pub fn derived(template: &Fixture) -> Fixture {
-    let readme = "# Project\n\nIt took up v0.16.0 once.\n\n- **Template release:** v0.16.0 — the \
+    let readme = "# Project\n\nIt took up v0.19.0 once.\n\n- **Template release:** v0.19.0 — the \
                   release of NUC this project carries.\n";
     let project = Fixture::project("upgrade", UPGRADE_TOML, readme);
     project
-        .write("AGENTS.md", "# Agents v0.16.0\n")
-        .write("docs/adr/NUC.blobs", "blobs v0.16.0\n")
+        .write("AGENTS.md", "# Agents v0.19.0\n")
+        .write("docs/adr/NUC.blobs", "blobs v0.19.0\n")
         .write("docs/adr/NUC-kept.md", "# NUC-kept\n")
-        .write("docs/adr/NUC-changed.md", "# NUC-changed v0.16.0\n")
+        .write("docs/adr/NUC-changed.md", "# NUC-changed v0.19.0\n")
         .write("docs/adr/NUC-gone.md", "# NUC-gone\n")
         .write("docs/adr/API-own.md", "# API-own\n")
-        .write("scripts/check-docs.sh", "echo v0.16.0\n")
-        .commit("Take up v0.16.0");
+        .write("scripts/check-docs.sh", "echo v0.19.0\n")
+        .commit("Take up v0.19.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, template, "v0.16.0");
-    fetch_release(&project, template, "v0.17.0");
+    fetch_release(&project, template, "v0.19.0");
+    fetch_release(&project, template, "v0.20.0");
     project
 }
 
-/// v0.16.0 and v0.17.0 of a template whose files outside the base meet each case of the rule for
+/// v0.19.0 and v0.20.0 of a template whose files outside the base meet each case of the rule for
 /// every other path in the project `three_way_project` derives: one the template leaves, one the
 /// project left, one both changed, one the project deleted, one the template adds, one the project
 /// has of its own, one the template removes, one it removes that the project changed, a file that
 /// becomes a directory, a directory that becomes a file, and the README, which both change.
 pub fn three_way_releases() -> Fixture {
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(readme)),
                 ("AGENTS.md", Some("# Agents\n")),
                 ("scripts/same.sh", Some("same\n")),
-                ("scripts/taken.sh", Some("taken v0.16.0\n")),
-                ("scripts/both.sh", Some("both v0.16.0\n")),
-                ("scripts/lost.sh", Some("lost v0.16.0\n")),
+                ("scripts/taken.sh", Some("taken v0.19.0\n")),
+                ("scripts/both.sh", Some("both v0.19.0\n")),
+                ("scripts/lost.sh", Some("lost v0.19.0\n")),
                 ("scripts/gone.sh", Some("gone\n")),
-                ("scripts/kept.sh", Some("kept v0.16.0\n")),
+                ("scripts/kept.sh", Some("kept v0.19.0\n")),
                 ("swap-a", Some("a file\n")),
                 ("swap-b/inner.md", Some("inner\n")),
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[
-                ("scripts/taken.sh", Some("taken v0.17.0\n")),
-                ("scripts/both.sh", Some("both v0.17.0\n")),
-                ("scripts/lost.sh", Some("lost v0.17.0\n")),
+                ("scripts/taken.sh", Some("taken v0.20.0\n")),
+                ("scripts/both.sh", Some("both v0.20.0\n")),
+                ("scripts/lost.sh", Some("lost v0.20.0\n")),
                 ("scripts/new.sh", Some("new\n")),
                 ("scripts/own.sh", Some("own of the template\n")),
                 ("scripts/gone.sh", None),
@@ -132,49 +132,49 @@ pub fn three_way_releases() -> Fixture {
                 ("swap-b", Some("now a file\n")),
                 (
                     "README.md",
-                    Some("# NUC\n\n- **Template release:** v0.17.0 — this release.\n"),
+                    Some("# NUC\n\n- **Template release:** v0.20.0 — this release.\n"),
                 ),
             ],
         ),
     ])
 }
 
-/// The project derived from v0.16.0 of `three_way_releases`, with the changes of its own each case
+/// The project derived from v0.19.0 of `three_way_releases`, with the changes of its own each case
 /// needs, on a branch of its own with both tags fetched.
 pub fn three_way_project(template: &Fixture) -> Fixture {
-    let readme = "# Project\n\n- **Template release:** v0.16.0\n";
+    let readme = "# Project\n\n- **Template release:** v0.19.0\n";
     let project = Fixture::project("upgrade-three-way", UPGRADE_TOML, readme);
     project
         .write("AGENTS.md", "# Agents\n")
         .write("scripts/same.sh", "same, edited\n")
-        .write("scripts/taken.sh", "taken v0.16.0\n")
+        .write("scripts/taken.sh", "taken v0.19.0\n")
         .write("scripts/both.sh", "both, edited\n")
         .write("scripts/own.sh", "own of the project\n")
         .write("scripts/gone.sh", "gone\n")
         .write("scripts/kept.sh", "kept, edited\n")
         .write("swap-a", "a file\n")
         .write("swap-b/inner.md", "inner\n")
-        .commit("Take up v0.16.0");
+        .commit("Take up v0.19.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, template, "v0.16.0");
-    fetch_release(&project, template, "v0.17.0");
+    fetch_release(&project, template, "v0.19.0");
+    fetch_release(&project, template, "v0.20.0");
     project
 }
 
-/// A project derived from v0.16.0 of a template whose v0.17.0 deletes six libraries, four of
+/// A project derived from v0.19.0 of a template whose v0.20.0 deletes six libraries, four of
 /// them sourced by own scripts in each of the three forms, one sourced only by a library an own
 /// script keeps, and one sourced only in forms that source nothing: a word of another form, a
 /// file without `.sh`, and a script the new release has. A library the release keeps is sourced
 /// too.
 pub fn sourced_project() -> Fixture {
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let sources_gone = "#!/usr/bin/env bash\nsource .agents/lib/gone.sh\n";
     // The release deletes `selftest.sh` too, and only it sources `table.sh`: the deleted library
     // an own script keeps is read in turn.
     let selftest = "#!/usr/bin/env bash\nsource \"$(dirname \"${BASH_SOURCE[0]}\")/table.sh\"\n";
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(readme)),
                 ("AGENTS.md", Some("# Agents\n")),
@@ -189,7 +189,7 @@ pub fn sourced_project() -> Fixture {
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[
                 (".agents/lib/bash.sh", None),
                 (".agents/lib/root.sh", None),
@@ -203,7 +203,7 @@ pub fn sourced_project() -> Fixture {
     let project = Fixture::project(
         "upgrade-sourced",
         UPGRADE_TOML,
-        "# Project\n\n- **Template release:** v0.16.0\n",
+        "# Project\n\n- **Template release:** v0.19.0\n",
     );
     project
         .write("AGENTS.md", "# Agents\n")
@@ -229,9 +229,9 @@ pub fn sourced_project() -> Fixture {
         )
         .write("scripts/odd.sh", "#!/usr/bin/env bash\nsource \"$LIB/gone.sh\"\n")
         .write("notes.txt", "source .agents/lib/gone.sh\n")
-        .commit("Take up v0.16.0");
+        .commit("Take up v0.19.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.16.0");
-    fetch_release(&project, &template, "v0.17.0");
+    fetch_release(&project, &template, "v0.19.0");
+    fetch_release(&project, &template, "v0.20.0");
     project
 }

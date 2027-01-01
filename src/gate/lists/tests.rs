@@ -1,6 +1,6 @@
-//! The unit tests of the lists `nuc` carries: the list of v0.16.0, held to the last runner of
-//! v0.15.0, the template's at the commit its copies are of, the list of v0.17.0, held to that of
-//! v0.16.0, and the decisions of a run on them.
+//! The unit tests of the lists `nuc` carries: the list of v0.19.0, held to the last runner of
+//! v0.15.0, the template's at the commit its copies are of, but for `docs/check-lists`, and the
+//! decisions of a run on it.
 
 use super::*;
 use crate::gate::{self, PORTED};
@@ -10,7 +10,7 @@ use crate::rules::{self, comments_width};
 use crate::sense;
 
 /// The last runner, the template's `scripts/check-all.sh` at the commit of the copies of v0.15.0,
-/// which the list of v0.16.0 is cut from (TEST-copied-tables-record-the-bash).
+/// which the list of v0.19.0 is cut from (TEST-copied-tables-record-the-bash).
 const LAST_RUNNER: &str = include_str!("../../../tests/runners/check-all.v0-15-0");
 
 /// The scripts the host loop of that runner finds: of the three under `scripts/host/github/` at
@@ -21,7 +21,7 @@ const LAST_HOSTS: [&str; 2] = [
 ];
 
 /// The release of the list the tests read, the one `nuc` carries.
-const RELEASE: Version = Version(0, 16, 0);
+const RELEASE: Version = Version(0, 19, 0);
 
 /// The release of the lists the tests of the decisions build, later than any `nuc` knows.
 const LATER: Version = Version(97, 1, 0);
@@ -32,17 +32,20 @@ const LEFT_OUT: [(&str, &str); 1] = [(
     "a project declares ShellCheck in nuc.toml, and shell/mode has an entry of its own",
 )];
 
-/// The rules that report nothing at the release: the checks the template dropped.
-const SILENT: [&str; 3] = [
+/// The rules that report nothing at the release: the checks the template dropped, and
+/// `docs/check-lists`, which reports nothing on a tree without the runner
+/// (API-gate-runs-lists-at-floor §1, §8).
+const SILENT: [&str; 4] = [
     "docs/adr-numbering",
+    "docs/check-lists",
     "docs/inherited-adrs",
     "docs/no-draft-on-main",
 ];
 
-/// The entries of the list of v0.16.0.
+/// The entries of the list of v0.19.0.
 fn entries() -> Vec<Entry> {
     let list = LISTS.iter().find(|list| list.release == RELEASE);
-    list.expect("nuc carries the list of v0.16.0")
+    list.expect("nuc carries the list of v0.19.0")
         .entries
         .to_vec()
 }
@@ -122,17 +125,18 @@ fn ported(script: &str) -> Option<Port> {
         .map(|(_, port)| *port)
 }
 
-/// The fixture list holds each rule that reports at its release in one entry, but
-/// `checks/declared`, which runs beside the list; the `hook/` rules are none of `rules::ALL`. Each
-/// label but those of `shell/mode` and the rules of the width is the last runner's, in its order,
-/// with the port of its script and the words of its line, and each check of the runner the list
-/// lacks is one of [`LEFT_OUT`] or a self-test. The two entries of the GitHub adapter take the
-/// labels of what they run, as [`RELABELLED`] gives them, and no label names a script.
+/// The list holds each rule that reports at its release in one entry, but `checks/declared`,
+/// which runs beside the list; the `hook/` rules are none of `rules::ALL`. The checks it is cut
+/// from, [`RUNNER`], hold each label but those of `shell/mode` and the rules of the width as the
+/// last runner's, in its order, with the port of its script and the words of its line, and each
+/// check of the runner they lack is one of [`LEFT_OUT`] or a self-test. The two entries of the
+/// GitHub adapter take the labels of what they run, as [`RELABELLED`] gives them, and no label
+/// names a script.
 /// Verifies: API-gate-runs-lists-at-floor
 #[test]
 fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
-    let entries = entries();
-    let mut listed = every_rule(&entries);
+    let mut listed = every_rule(&entries());
+    let entries = RUNNER;
     listed.sort();
     let mut reporting: Vec<String> = rules::ALL
         .iter()
@@ -174,14 +178,14 @@ fn the_list_holds_each_rule_once_and_each_check_of_the_last_runner() {
         assert_eq!(Some(entry.port), ported(&line.script), "{}", line.label);
         assert_eq!(entry.args_in(Some(&range)), line.args, "{}", line.label);
     }
-    for entry in &entries {
+    for entry in entries {
         let sensor = matches!(entry.port, Port::Sensor { .. });
         assert!(sensor || entry.args.is_empty(), "{}", entry.label);
     }
     let labels: std::collections::BTreeSet<&str> =
         entries.iter().map(|entry| entry.label).collect();
     assert_eq!(labels.len(), entries.len(), "a label names one entry");
-    for entry in &entries {
+    for entry in entries {
         assert!(
             !entry.label.contains(".sh"),
             "{} names a script",
@@ -440,60 +444,55 @@ fn the_release_decides_which_list_a_run_takes() {
         );
         assert_eq!(held_in(&lists, &placed), None, "{placed:?}");
     }
-    // The binary carries the lists of v0.16.0 and v0.17.0: a tree of v0.16.0 and of its patch
-    // takes the first; one of v0.17.0, its patch, v0.18.0, v0.19.0, and v0.20.0, which `nuc` knows
-    // and which change no check, one past all, and `unreleased`, placed at v0.20.0, the second.
-    let carried = |release| LISTS.iter().find(|list| list.release == release).copied();
-    let sixteen = carried(RELEASE).expect("the list of v0.16.0");
-    let seventeen = carried(SEVENTEEN).expect("the list of v0.17.0");
+    // The binary carries the list of v0.19.0 alone: a tree of v0.19.0, of its patch, of v0.20.0,
+    // which `nuc` knows and which changes no check, of one past all, and of `unreleased`, placed
+    // at v0.20.0, takes it; one of v0.18.0, before the floor, takes none.
+    let nineteen = LISTS
+        .iter()
+        .find(|list| list.release == RELEASE)
+        .copied()
+        .expect("the list of v0.19.0");
     let patch = |release: Version| Version(release.0, release.1, release.2 + 1);
     for (placed, want) in [
-        (Placed::At(RELEASE), sixteen),
-        (Placed::At(patch(RELEASE)), sixteen),
-        (Placed::At(SEVENTEEN), seventeen),
-        (Placed::At(patch(SEVENTEEN)), seventeen),
-        (Placed::At(EIGHTEEN), seventeen),
-        (Placed::At(NINETEEN), seventeen),
-        (Placed::At(TWENTY), seventeen),
-        (Placed::At(after(RELEASE)), seventeen),
-        (Placed::Unreleased, seventeen),
+        (Placed::At(RELEASE), nineteen),
+        (Placed::At(patch(RELEASE)), nineteen),
+        (Placed::At(TWENTY), nineteen),
+        (Placed::At(after(RELEASE)), nineteen),
+        (Placed::Unreleased, nineteen),
     ] {
         assert_eq!(source(LISTS, &placed), Ok(want), "{placed:?}");
         assert_eq!(held_to(&placed), Some(want), "{placed:?}");
     }
-    assert_eq!(list_for(patch(RELEASE)), Some(sixteen));
+    assert_eq!(list_for(patch(RELEASE)), Some(nineteen));
+    assert_eq!(list_for(Version(0, 18, 0)), None);
     assert_eq!(crate::placement::newest(), TWENTY);
 }
 
-/// The release after [`SEVENTEEN`], which carries no list of its own.
-const EIGHTEEN: Version = Version(0, 18, 0);
-
-/// The release after [`EIGHTEEN`], which carries no list of its own either.
-const NINETEEN: Version = Version(0, 19, 0);
-
-/// The release after [`NINETEEN`], which carries no list of its own either, since its cut changes
-/// no check; the test above holds it to `placement::newest`.
+/// The release after the floor, which carries no list of its own, since its cut changes no check;
+/// the test above holds it to `placement::newest`.
 const TWENTY: Version = Version(0, 20, 0);
 
-/// The release of the second list `nuc` carries, the first after the floor.
-const SEVENTEEN: Version = Version(0, 17, 0);
+/// `nuc` carries the list of v0.19.0 and no list for a release before it.
+/// Verifies: API-gate-runs-lists-at-floor §1
+#[test]
+fn nuc_carries_no_list_before_v0_19_0() {
+    let releases: Vec<Version> = LISTS.iter().map(|list| list.release).collect();
+    assert_eq!(releases, [RELEASE]);
+}
 
-/// The list of v0.17.0 is the list of v0.16.0 but for `docs/check-lists`: the same entries in the
-/// same order, each with its label, its port, and its arguments, the entry `Documentation
-/// consistency` without that rule and with every other of its rules; and it holds every rule that
-/// reports at its release in one entry, but that one.
+/// The list of v0.19.0 is the checks of the last runner, [`RUNNER`], but for `docs/check-lists`:
+/// the same entries in the same order, each with its label, its port, and its arguments, the entry
+/// `Documentation consistency` without that rule and with every other of its rules; and it holds
+/// every rule that reports at its release in one entry, but that one.
 /// Verifies: API-gate-runs-lists-at-floor
 #[test]
-fn the_list_of_v0_17_0_is_that_of_v0_16_0_without_docs_check_lists() {
+fn the_list_of_v0_19_0_is_the_runner_s_without_docs_check_lists() {
     let dropped = rules::docs_check_lists::RULE_ID;
-    let of = |release| {
-        let list = LISTS.iter().find(|list| list.release == release);
-        list.expect("a list nuc carries").entries
-    };
-    let (sixteen, seventeen) = (of(RELEASE), of(SEVENTEEN));
-    assert_eq!(sixteen.len(), seventeen.len());
+    let list = LISTS.iter().find(|list| list.release == RELEASE);
+    let (runner, nineteen) = (RUNNER, list.expect("a list nuc carries").entries);
+    assert_eq!(runner.len(), nineteen.len());
     let mut changed = Vec::new();
-    for (old, new) in sixteen.iter().zip(seventeen) {
+    for (old, new) in runner.iter().zip(nineteen) {
         assert_eq!(old.label, new.label);
         assert_eq!(
             (old.script, old.args, old.range),
@@ -517,9 +516,9 @@ fn the_list_of_v0_17_0_is_that_of_v0_16_0_without_docs_check_lists() {
         changed.push(new.label);
     }
     assert_eq!(changed, ["Documentation consistency"]);
-    let mut without = every_rule(sixteen);
+    let mut without = every_rule(runner);
     without.retain(|id| id != dropped);
-    assert_eq!(every_rule(seventeen), without);
+    assert_eq!(every_rule(nineteen), without);
 }
 
 /// Each entry of each list that names a script of [`PORTED`] runs that script's port, or a part of
@@ -621,9 +620,8 @@ fn with_nuc_toml_each_hook_answers_its_check() {
 }
 
 /// Each list `nuc` carries names the first `nuc` that carries it, and a release past a list is
-/// held to that list's. The list of v0.17.0 comes with 0.16.2; a tree of v0.17.0 needs no
-/// `minimum` for it, since an older `nuc` runs it by the list of v0.16.0, which stays green
-/// whether `nuc.toml` names `docs/check-lists` or not.
+/// held to that list's. The list of v0.19.0 comes with 0.16.2, as the list of v0.17.0 did; a
+/// release before the floor is held to none.
 /// Verifies: API-gate-runs-lists-at-floor, API-upgrade-takes-up-from-floor
 #[test]
 fn each_list_names_the_first_nuc_that_carries_it() {
@@ -631,12 +629,10 @@ fn each_list_names_the_first_nuc_that_carries_it() {
         assert!(carried_since(list.release).is_some(), "{}", list.release);
     }
     for (release, since) in [
-        (RELEASE, Some(Version(0, 12, 0))),
-        (Version(0, 16, 3), Some(Version(0, 12, 0))),
-        (SEVENTEEN, Some(Version(0, 16, 2))),
-        (Version(0, 18, 0), Some(Version(0, 16, 2))),
-        (Version(0, 19, 0), Some(Version(0, 16, 2))),
+        (RELEASE, Some(Version(0, 16, 2))),
+        (Version(0, 19, 3), Some(Version(0, 16, 2))),
         (TWENTY, Some(Version(0, 16, 2))),
+        (Version(0, 18, 0), None),
         (Version(0, 15, 5), None),
     ] {
         assert_eq!(carried_since(release), since, "{release}");

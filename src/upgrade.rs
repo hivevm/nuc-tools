@@ -189,8 +189,8 @@ pub const RUN_REASONS: &[&str] = &[
 ];
 
 /// The earliest release a take-up starts from, the earliest `nuc` decides
-/// (API-upgrade-takes-up-from-floor): a project before it takes up v0.15.0 with `nuc`
-/// 0.14.0 first.
+/// (API-floor-at-v0-19-0 §1): a project before it takes it up with the `nuc` of
+/// [`crate::placement::TAKES_UP`] first.
 pub const EARLIEST: Version = crate::rules::EARLIEST;
 
 /// The refusal of a project whose tree has the runner, `scripts/check-all.sh`, whatever its README
@@ -1410,7 +1410,7 @@ mod tests {
             .collect()
     }
 
-    const README: &str = "# P\n\n- **Template release:** v0.16.0 — the release of NUC.\n";
+    const README: &str = "# P\n\n- **Template release:** v0.19.0 — the release of NUC.\n";
 
     /// Verifies: API-upgrade-takes-up-from-floor
     #[test]
@@ -1452,8 +1452,8 @@ mod tests {
     #[test]
     fn the_releases_are_the_line_s_and_the_argument_s() {
         assert_eq!(
-            releases(README, "v0.17.0"),
-            Ok((Version(0, 16, 0), Version(0, 17, 0)))
+            releases(README, "v0.20.0"),
+            Ok((Version(0, 19, 0), Version(0, 20, 0)))
         );
     }
 
@@ -1462,32 +1462,38 @@ mod tests {
         for readme in [
             "# P\n",
             "- **Template release:** unreleased\n",
-            "- **Template release:** v0.16.0, forked\n",
+            "- **Template release:** v0.19.0, forked\n",
         ] {
-            assert_eq!(releases(readme, "v0.17.0").unwrap_err().reason, "release");
+            assert_eq!(releases(readme, "v0.20.0").unwrap_err().reason, "release");
         }
     }
 
-    /// Verifies: API-upgrade-takes-up-from-floor
+    /// A project of v0.18.0 or v0.15.2 is refused with `old`, naming `nuc` 0.16.15; one of
+    /// v0.19.0 is not.
+    /// Verifies: API-upgrade-takes-up-from-floor, API-floor-at-v0-19-0 §1
     #[test]
-    fn a_release_before_v0_16_0_is_refused() {
-        let readme = "- **Template release:** v0.15.2\n";
-        let refusal = releases(readme, "v0.16.0").unwrap_err();
-        assert_eq!(refusal.reason, "old");
-        assert_eq!(
-            refusal.message,
-            "the project carries v0.15.2, before v0.16.0, the earliest nuc takes up from: nuc \
-             0.15.0 takes it up to v0.16.0 first"
-        );
-        let readme = "- **Template release:** v0.16.0\n";
-        assert!(releases(readme, "v0.17.0").is_ok());
+    fn a_release_before_v0_19_0_is_refused() {
+        for old in ["v0.18.0", "v0.15.2"] {
+            let readme = format!("- **Template release:** {old}\n");
+            let refusal = releases(&readme, "v0.20.0").unwrap_err();
+            assert_eq!(refusal.reason, "old");
+            assert_eq!(
+                refusal.message,
+                format!(
+                    "the project carries {old}, before v0.19.0, the earliest nuc takes up from: \
+                     nuc 0.16.15 takes it up to v0.19.0 first"
+                )
+            );
+        }
+        let readme = "- **Template release:** v0.19.0\n";
+        assert!(releases(readme, "v0.20.0").is_ok());
     }
 
     #[test]
     fn the_new_release_is_a_tag_above_the_old() {
-        assert_eq!(releases(README, "v0.16.0").unwrap_err().reason, "order");
-        assert_eq!(releases(README, "v0.15.2").unwrap_err().reason, "order");
-        for argument in ["0.17.0", "v0.17", "v0.017.0", "v0.17.0-rc1", "main"] {
+        assert_eq!(releases(README, "v0.19.0").unwrap_err().reason, "order");
+        assert_eq!(releases(README, "v0.18.0").unwrap_err().reason, "order");
+        for argument in ["0.20.0", "v0.20", "v0.020.0", "v0.20.0-rc1", "main"] {
             assert_eq!(
                 releases(README, argument).unwrap_err().reason,
                 "usage",

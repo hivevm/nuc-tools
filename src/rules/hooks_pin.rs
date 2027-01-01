@@ -2,9 +2,9 @@
 //! `.githooks/nuc.blobs` exists and names a release, it pins each of the hooks and no other file,
 //! each line is an entry, and each hook it pins is a file whose blob, as git would store it, is the
 //! one listed (NUC-hooks-and-index-run-nuc §2). A tree without the shim `merge-adr-index` pins the
-//! four others alone (API-index-driver-is-nuc §2). From template release v0.16.0 on, the blobs and
-//! the rule lines are those of the release the list names, by the table of `crate::pin`
-//! (API-blob-lists-pinned-at-floor).
+//! four others alone (API-index-driver-is-nuc §2). On every tree `nuc` decides, the blobs and the
+//! rule lines are those of the release the list names, by the table of `crate::pin`
+//! (API-blob-lists-pinned-at-floor §9).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::explain::HOOKS_RUN_NUC;

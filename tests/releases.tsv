@@ -2,7 +2,7 @@
 # the tests of src/gate. One row per rule of nuc, four or six fields separated by tabs: the rule
 # ID; the script of the template that holds its bash check, in the last runner of v0.15.0; the
 # function of that script, or "-" for the whole script; the template releases at which that check
-# changed, v0.15.0 left out, the release of the copies, which the floor v0.16.0 checks as,
+# changed, v0.15.0 left out, the release of the copies, which the floor v0.19.0 checks as,
 # separated by commas, or "-" for none, or "gone" for a check the template dropped before the
 # floor; and, for a rule that checks some or every release alike although its check changed, the
 # releases the reason covers, separated by commas, or "-" for every release of the row, and the

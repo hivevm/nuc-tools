@@ -64,11 +64,11 @@ const SHIMS_0_11: [&str; 5] = [
     "4555ddccb7b113b3ad6afbf5f33fb4db463c00d7",
 ];
 
-/// Each release of nuc-tools from v0.11.0 on, the release the hooks of template release v0.16.0
-/// come from, the earliest `nuc` decides (API-blob-lists-pinned-at-floor §10). A release adds
-/// its
-/// row in the change that releases it, and a row once released never changes; a test holds the row
-/// of the release being built to the files under `shims/` and to the `hook/` rules of the code.
+/// Each release of nuc-tools from v0.11.0 on, the earliest whose hooks a template release pins;
+/// the hooks of template release v0.19.0, the earliest `nuc` decides, come from v0.16.2
+/// (API-blob-lists-pinned-at-floor §10). A release adds its row in the change that releases it,
+/// and a row once released never changes; a test holds the row of the release being built to the
+/// files under `shims/` and to the `hook/` rules of the code.
 pub const SHIMS: &[Shims] = &[
     Shims {
         release: "0.11.0",
@@ -401,6 +401,16 @@ fn release_word(word: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The table starts at v0.11.0, the earliest release whose hooks a template release pins, and
+    /// holds v0.16.2, the release of the hooks of template release v0.19.0, the earliest `nuc`
+    /// decides.
+    /// Verifies: API-blob-lists-pinned-at-floor §10
+    #[test]
+    fn the_table_starts_at_v0_11_0_and_holds_the_hooks_of_the_floor() {
+        assert_eq!(SHIMS.first().map(|row| row.release), Some("0.11.0"));
+        assert!(shims("0.16.2").is_some());
+    }
 
     #[test]
     fn the_blob_list_pins_a_hook_of_the_five_by_a_blob_and_nothing_else() {

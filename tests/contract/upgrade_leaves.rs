@@ -12,17 +12,17 @@ fn template_readme(tag: &str) -> String {
     format!("# NUC\n\n- **Template release:** {tag} — this release.\n")
 }
 
-/// A project derived from v0.16.0 of `template` with `nuc.toml` and the files given, on a branch
-/// of its own with v0.16.0 and v0.17.0 fetched.
+/// A project derived from v0.19.0 of `template` with `nuc.toml` and the files given, on a branch
+/// of its own with v0.19.0 and v0.20.0 fetched.
 fn derive(name: &str, template: &Fixture, toml: &str, files: &[(&str, &str)]) -> Fixture {
-    let project = Fixture::project(name, toml, "# Project\n\n- **Template release:** v0.16.0\n");
+    let project = Fixture::project(name, toml, "# Project\n\n- **Template release:** v0.19.0\n");
     for (path, contents) in files {
         project.write(path, contents);
     }
-    project.commit("Take up v0.16.0");
+    project.commit("Take up v0.19.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, template, "v0.16.0");
-    fetch_release(&project, template, "v0.17.0");
+    fetch_release(&project, template, "v0.19.0");
+    fetch_release(&project, template, "v0.20.0");
     project
 }
 
@@ -32,17 +32,17 @@ fn derive(name: &str, template: &Fixture, toml: &str, files: &[(&str, &str)]) ->
 /// command. A tree without `.github/` gives no pin.
 #[test]
 fn upgrade_names_the_command_that_merges_a_file_both_changed() {
-    let (old, new) = (template_readme("v0.16.0"), template_readme("v0.17.0"));
+    let (old, new) = (template_readme("v0.19.0"), template_readme("v0.20.0"));
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(&old)),
                 ("docs/guide.md", Some("a\nb\nc\n")),
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[
                 ("README.md", Some(&new)),
                 ("docs/guide.md", Some("A\nb\nc\n")),
@@ -55,7 +55,7 @@ fn upgrade_names_the_command_that_merges_a_file_both_changed() {
         UPGRADE_TOML,
         &[("docs/guide.md", "a\nb\nC\n")],
     );
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let both = |path: &str| {
@@ -69,15 +69,15 @@ fn upgrade_names_the_command_that_merges_a_file_both_changed() {
         "-p",
         "--object-id",
         "HEAD:docs/guide.md",
-        "refs/template/v0.16.0:docs/guide.md",
-        "refs/template/v0.17.0:docs/guide.md",
+        "refs/template/v0.19.0:docs/guide.md",
+        "refs/template/v0.20.0:docs/guide.md",
     ];
     let command = format!("git {} > docs/guide.md", args.join(" "));
     assert!(
         guide.contains(&command)
             && guide.contains("git 2.43.0")
             && guide
-                .contains("git diff refs/template/v0.16.0 refs/template/v0.17.0 -- docs/guide.md")
+                .contains("git diff refs/template/v0.19.0 refs/template/v0.20.0 -- docs/guide.md")
             && guide.ends_with(" [upgrade/file:both]"),
         "{guide}"
     );
@@ -102,18 +102,18 @@ fn upgrade_names_the_command_that_merges_a_file_both_changed() {
 fn upgrade_lists_a_workflow_pin_of_the_nuc_action_below_the_new_minimum() {
     let sha = "0123456789abcdef0123456789abcdef01234567";
     // The README stays, so that the project's gives no judgment.
-    let old = template_readme("v0.16.0");
+    let old = template_readme("v0.19.0");
     let (old_toml, new_toml) = (
         "minimum = \"0.16.0\"\nrules = [\n]\n",
         "minimum = \"0.16.13\"\nrules = [\n]\n",
     );
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[("README.md", Some(&old)), ("nuc.toml", Some(old_toml))],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[("README.md", Some(&old)), ("nuc.toml", Some(new_toml))],
         ),
     ]);
@@ -137,7 +137,7 @@ fn upgrade_lists_a_workflow_pin_of_the_nuc_action_below_the_new_minimum() {
             ("docs/ci.yml", &elsewhere),
         ],
     );
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
@@ -168,10 +168,10 @@ fn upgrade_lists_a_workflow_pin_of_the_nuc_action_below_the_new_minimum() {
 fn upgrade_lists_each_line_that_names_a_path_the_release_deletes() {
     let sensor = ".github/scripts/sensor-repo-settings.sh";
     let contributing = format!("Run {sensor} to read the settings.\n");
-    let old_readme = template_readme("v0.16.0");
+    let old_readme = template_readme("v0.19.0");
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(&old_readme)),
                 (sensor, Some("# the sensor\n")),
@@ -180,7 +180,7 @@ fn upgrade_lists_each_line_that_names_a_path_the_release_deletes() {
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[
                 (sensor, None),
                 ("docs/old.md", None),
@@ -231,7 +231,7 @@ fn upgrade_lists_each_line_that_names_a_path_the_release_deletes() {
             ("docs/binary.txt", &format!("\0{sensor}\n")),
         ],
     );
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
@@ -241,7 +241,7 @@ fn upgrade_lists_each_line_that_names_a_path_the_release_deletes() {
     assert_eq!(
         *adr_line,
         format!(
-            "{accepted}:7: upgrade/path: names {sensor}, which v0.17.0 deletes, in an accepted \
+            "{accepted}:7: upgrade/path: names {sensor}, which v0.20.0 deletes, in an accepted \
              ADR, which changes only by a successor; the line may stay as history \
              [upgrade/path:named]"
         )
@@ -249,7 +249,7 @@ fn upgrade_lists_each_line_that_names_a_path_the_release_deletes() {
     assert_eq!(
         *notes_sensor,
         format!(
-            "docs/notes.md:2: upgrade/path: names {sensor}, which v0.17.0 deletes; rewrite the \
+            "docs/notes.md:2: upgrade/path: names {sensor}, which v0.20.0 deletes; rewrite the \
              mention by hand [upgrade/path:named]"
         )
     );
@@ -269,13 +269,13 @@ fn upgrade_lists_each_line_that_names_a_path_the_release_deletes() {
 /// A release that deletes no path gives no judgment `upgrade/path`, whatever a line names.
 #[test]
 fn upgrade_lists_no_named_path_where_the_release_deletes_none() {
-    let readme = template_readme("v0.16.0");
+    let readme = template_readme("v0.19.0");
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[("README.md", Some(&readme)), ("docs/a.md", Some("a\n"))],
         ),
-        ("v0.17.0", &[("docs/a.md", Some("b\n"))]),
+        ("v0.20.0", &[("docs/a.md", Some("b\n"))]),
     ]);
     let project = derive(
         "upgrade-named-none",
@@ -283,7 +283,7 @@ fn upgrade_lists_no_named_path_where_the_release_deletes_none() {
         UPGRADE_TOML,
         &[("docs/a.md", "a\n"), ("docs/own.md", "See docs/a.md.\n")],
     );
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
     assert_eq!(read(&project, "docs/a.md"), "b\n");

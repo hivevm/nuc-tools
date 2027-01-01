@@ -587,8 +587,8 @@ risky = [".github/", "src/core/**"]
   read the notes of the release as the summary on the standard error names them, run the checks,
   and commit. It exits 0 with no
   finding, 1 with one, and 2 where it refuses, having written nothing; each refusal ends in a key
-  `[upgrade/run:<reason>]`: `old` for a project of a release before v0.16.0, and `floor` for one
-  with `scripts/check-all.sh`, each naming `nuc` 0.15.0, which takes it up to v0.16.0.
+  `[upgrade/run:<reason>]`: `old` for a project of a release before v0.19.0, and `floor` for one
+  with `scripts/check-all.sh`, each naming `nuc` 0.16.15, which takes it up to v0.19.0.
 - `nuc remap [--check] <map file> [--repo <path>]` applies a map of ADR identifiers, clauses, and
   criteria to every reference in the tree, as `.agents/skills/normalize/remap.sh` of template
   release v0.17.0 does, with its contract
@@ -658,22 +658,21 @@ risky = [".github/", "src/core/**"]
   `unwritable`, having written nothing.
 - `nuc --version` prints the version.
 
-`nuc` decides the template releases v0.16.0, v0.17.0, v0.18.0, v0.19.0, and v0.20.0, the newest it
-knows; v0.18.0 from 0.16.5 on, v0.19.0 from 0.16.11 on, v0.20.0 from 0.16.14 on. From 0.16.2 on,
-the gate holds v0.17.0 to a list of its own, and v0.18.0, v0.19.0, and v0.20.0 to the same: the
-list of v0.16.0 without `docs/check-lists`, which reports nothing on a tree without the runner, so
-its line no longer names the rule as left off whether `nuc.toml` names it or not
+`nuc` decides the template releases v0.19.0 and v0.20.0, the newest it knows. The gate holds both
+to the list of v0.19.0: the checks of the last runner of v0.15.0 without `docs/check-lists`, which
+reports nothing on a tree without the runner, so its line never names the rule as left off
 ([API-gate-runs-lists-at-floor](docs/adr/API-gate-runs-lists-at-floor.md), clause 8). It
 checks a tree that names a later release, or `unreleased`, as the newest
 ([API-floor-at-v0-19-0](docs/adr/API-floor-at-v0-19-0.md)). That is its floor: every command refuses
 a tree whose README names an earlier release, and any tree that has `scripts/check-all.sh`, the
 runner no release from v0.15.0 on ships, with exit 2 and a key whose reason is `floor`, such as
-`[check/run:floor]`, and names `nuc` 0.15.0, which takes the tree up to v0.16.0; the hooks refuse
+`[check/run:floor]`, and names `nuc` 0.16.15, which takes the tree up to v0.19.0; the hooks refuse
 such a tree too, under `[hook/run:floor]`. A project before v0.14.2 takes up v0.14.2 with `nuc` 0.8
-first, v0.15.0 with `nuc` 0.14.0 next, and v0.16.0 with `nuc` 0.15.0 then. The minor of `nuc` is
-that of its floor: `nuc` 0.16.x decides template releases from v0.16.0 on, and a release that keeps
-the floor is a patch, even where it adds a rule or changes what one decides; its notes name what a
-project acts on ([OPS-nuc-minor-names-its-floor](docs/adr/OPS-nuc-minor-names-its-floor.md)).
+first, v0.15.0 with `nuc` 0.14.0 next, v0.16.0 with `nuc` 0.15.0 then, and v0.19.0 with `nuc`
+0.16.15 last. The minor of `nuc` is that of its floor: `nuc` 0.19.x decides template releases from
+v0.19.0 on, and a release that keeps the floor is a patch, even where it adds a rule or changes
+what one decides; its notes name what a project acts on
+([OPS-nuc-minor-names-its-floor](docs/adr/OPS-nuc-minor-names-its-floor.md)).
 The rules port every check of the template's `check-docs.sh`, 1 to 16: `docs/adr-index`,
 `docs/adr-numbering`, `docs/links`, `docs/section-refs`, `docs/adr-refs`, `docs/adr-link-targets`,
 `docs/adr-header`, `docs/adr-supersessions`, `docs/check-lists`, `docs/project-layout`,
@@ -742,7 +741,7 @@ the `#` comments and the docstrings of `.py` files, `comments/proto` the `//` an
 of `.proto` files, and `workflows/width` every line of a workflow under `.github/workflows/`, but
 one that cannot break, such as `uses: owner/action@<sha> # vX.Y.Z`. Where `comments/width` is on
 too, a comment line of a workflow is its finding alone. Each is off until `nuc.toml` names it, and
-the list of v0.16.0 runs them under `Comment line width`, skipped while all four are off
+the list of v0.19.0 runs them under `Comment line width`, skipped while all four are off
 ([API-comment-width-rules-per-kind](docs/adr/API-comment-width-rules-per-kind.md)).
 
 ### Git hooks

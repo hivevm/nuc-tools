@@ -65,7 +65,7 @@ pub const NUC: &str = env!("CARGO_BIN_EXE_nuc");
 pub const CONFIG: &str = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
 
 /// A README whose Template release line names a release.
-pub const README: &str = "# Fixture\n\n- **Template release:** v0.16.0\n";
+pub const README: &str = "# Fixture\n\n- **Template release:** v0.19.0\n";
 
 /// The release of nuc-tools whose shims [`SHIMS`] copies: one the table of `hooks/pin` carries,
 /// and older than the running `nuc`, so that a minimum a little newer than it is not above `nuc`

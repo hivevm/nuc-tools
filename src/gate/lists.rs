@@ -81,26 +81,16 @@ pub struct List<'a> {
 }
 
 /// The lists this `nuc` carries, one for each release it knows whose list changed, the earliest
-/// first: v0.16.0, the floor, and v0.17.0, which drops `docs/check-lists`
-/// (API-gate-runs-lists-at-floor §8).
-pub const LISTS: &[List<'static>] = &[
-    List {
-        release: Version(0, 16, 0),
-        entries: V0_16_0,
-    },
-    List {
-        release: Version(0, 17, 0),
-        entries: &V0_17_0,
-    },
-];
+/// first: v0.19.0, the floor, the list without `docs/check-lists`
+/// (API-gate-runs-lists-at-floor §1, §8).
+pub const LISTS: &[List<'static>] = &[List {
+    release: Version(0, 19, 0),
+    entries: &V0_19_0,
+}];
 
-/// The first release of `nuc` that carries the list of each release in [`LISTS`]. A tree of
-/// v0.17.0 needs no `minimum` for its list: an older `nuc` runs it by the list of v0.16.0
-/// (API-gate-runs-lists-at-floor §8).
-const CARRIED_SINCE: &[(Version, Version)] = &[
-    (Version(0, 16, 0), Version(0, 12, 0)),
-    (Version(0, 17, 0), Version(0, 16, 2)),
-];
+/// The first release of `nuc` that carries the list of each release in [`LISTS`]: `nuc` 0.16.2
+/// carries the list of v0.19.0, as the list of v0.17.0 (API-gate-runs-lists-at-floor §8).
+const CARRIED_SINCE: &[(Version, Version)] = &[(Version(0, 19, 0), Version(0, 16, 2))];
 
 /// The first release of `nuc` that carries the list a tree of `release` is held to, none where
 /// `nuc` carries none for it.
@@ -140,15 +130,15 @@ const fn ranged(label: &'static str, script: &'static str, word: Word) -> Entry 
     }
 }
 
-/// The list of template release v0.16.0, the earliest `nuc` decides, as `nuc` 0.15.0 carried it for
-/// v0.15.0, the first that ships no `scripts/`: the checks of the last runner, the one of the
-/// template's `main` at the commit of the copies, ebf7c7a7, each under that runner's label and in
-/// its order, `shell/mode` with the two other rules of the shell lint in an entry of its own
+/// The checks of the last runner of v0.15.0, as `nuc` 0.15.0 carried them for v0.15.0, the first
+/// release that ships no `scripts/`, from which the list of v0.19.0 is derived: the runner of the
+/// template's `main` at the commit of the copies, ebf7c7a7, each check under that runner's label
+/// and in its order, `shell/mode` with the two other rules of the shell lint in an entry of its own
 /// (API-gate-runs-lists-at-floor §1, ARCH-rules-ported-gh-for-settings §11), and
 /// `comments/width` with the other rules of the width, which port no check of the runner, in one of
 /// its own (API-comment-width-rules-per-kind §8). The two entries of the GitHub adapter are
 /// labelled by what they run (API-gate-runs-lists-at-floor §7).
-const V0_16_0: &[Entry] = &[
+const RUNNER: &[Entry] = &[
     entry(DOCS, "scripts/check-docs.sh"),
     entry("Budget check", "scripts/check-budget.sh"),
     entry("Boundary check", "scripts/check-boundary.sh"),
@@ -214,28 +204,29 @@ const V0_16_0: &[Entry] = &[
     ),
 ];
 
-/// The label of the entry of the documentation rules, the one the list of v0.17.0 changes.
+/// The label of the entry of the documentation rules, the one the list of v0.19.0 changes.
 const DOCS: &str = "Documentation consistency";
 
-/// The rules of the entry [`DOCS`] in the list of v0.16.0, by the table of the scripts `nuc gate`
+/// The rules of the entry [`DOCS`] of the last runner, by the table of the scripts `nuc gate`
 /// ports.
-const DOCS_V0_16_0: &[&str] = match port_of("scripts/check-docs.sh") {
+const DOCS_RUNNER: &[&str] = match port_of("scripts/check-docs.sh") {
     Port::Rules(rules) => rules,
     _ => panic!("the documentation check ports rules"),
 };
 
-/// The rules of the entry [`DOCS`] in the list of v0.17.0: those of v0.16.0 but `docs/check-lists`,
-/// which reports nothing on a tree without the runner (API-gate-runs-lists-at-floor §8).
-const DOCS_V0_17_0: [&str; DOCS_V0_16_0.len() - 1] =
-    without(DOCS_V0_16_0, crate::rules::docs_check_lists::RULE_ID);
-
-/// The list of template release v0.17.0: that of v0.16.0, each entry with its label, its place,
-/// and its port, but the entry [`DOCS`] without `docs/check-lists`
+/// The rules of the entry [`DOCS`] in the list of v0.19.0: those of the runner but
+/// `docs/check-lists`, which reports nothing on a tree without the runner
 /// (API-gate-runs-lists-at-floor §8).
-const V0_17_0: [Entry; V0_16_0.len()] = replaced(
-    V0_16_0,
+const DOCS_V0_19_0: [&str; DOCS_RUNNER.len() - 1] =
+    without(DOCS_RUNNER, crate::rules::docs_check_lists::RULE_ID);
+
+/// The list of template release v0.19.0: the checks of the runner, each entry with its label, its
+/// place, and its port, but the entry [`DOCS`] without `docs/check-lists`
+/// (API-gate-runs-lists-at-floor §8).
+const V0_19_0: [Entry; RUNNER.len()] = replaced(
+    RUNNER,
     Entry {
-        port: Port::Rules(&DOCS_V0_17_0),
+        port: Port::Rules(&DOCS_V0_19_0),
         ..entry(DOCS, "scripts/check-docs.sh")
     },
 );

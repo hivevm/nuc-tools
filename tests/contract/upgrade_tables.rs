@@ -1,15 +1,15 @@
 //! `nuc upgrade` on the check tables of `nuc.toml` that a release drops, on fixtures after the
-//! trial take-up of hivevm/nuc#211: template release v0.18.0 declares two check tables of its own
-//! beside a setup table, under a comment; v0.19.0 declares none, rewrites the comment, raises the
+//! trial take-up of hivevm/nuc#211: template release v0.21.0 declares two check tables of its own
+//! beside a setup table, under a comment; v0.22.0 declares none, rewrites the comment, raises the
 //! minimum, adds a rule, and deletes the scripts the tables ran and five files under
-//! `docs/backlog/`. The project, derived from v0.18.0 and set up already, has no `docs/backlog/`.
+//! `docs/backlog/`. The project, derived from v0.21.0 and set up already, has no `docs/backlog/`.
 //! Verifies: API-upgrade-takes-up-from-floor, G-4
 
 use super::support::upgrade::{fetch_release, template};
 use super::support::{Fixture, cat_id, stderr, stdout};
 use super::{code, read};
 
-/// The head of the `nuc.toml` of v0.18.0, `minimum` and its rules, and of the project's at
+/// The head of the `nuc.toml` of v0.21.0, `minimum` and its rules, and of the project's at
 /// `minimum`, which names an own rule.
 fn head(minimum: &str, rules: &[&str]) -> String {
     let rules: String = rules.iter().map(|r| format!("  \"{r}\",\n")).collect();
@@ -43,7 +43,7 @@ const BUILD: &str = "# Our build.\n[[check]]\nlabel = \"Build\"\nrun = [\"make\"
 const OWN_LINT: &str = "[[check]]\nlabel = \"Own ShellCheck\"\nrun = [\"shellcheck\", \
                         \"scripts/own.sh\", \".agents/lib/bash.sh\"]\n";
 
-/// The `nuc.toml` of v0.18.0.
+/// The `nuc.toml` of v0.21.0.
 fn old_toml() -> String {
     format!(
         "{}{}{OLD_COMMENT}\n{SENSOR}\n{SHELLCHECK}\n{SETUP}",
@@ -52,7 +52,7 @@ fn old_toml() -> String {
     )
 }
 
-/// The `nuc.toml` of v0.19.0.
+/// The `nuc.toml` of v0.22.0.
 fn new_toml() -> String {
     format!(
         "{}{}{NEW_COMMENT}",
@@ -69,10 +69,10 @@ fn own_toml(minimum: &str, lanes: &str, tables: &str) -> String {
     )
 }
 
-/// The trial's template and a project derived from v0.18.0 with the `nuc.toml` given, set up
+/// The trial's template and a project derived from v0.21.0 with the `nuc.toml` given, set up
 /// already, on a branch of its own with both tags fetched.
 fn trial(name: &str, toml: &str) -> Fixture {
-    let readme = "# NUC\n\n- **Template release:** v0.18.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.21.0 — this release.\n";
     let (old, new) = (old_toml(), new_toml());
     let backlog: Vec<String> = (1..=5)
         .map(|n| format!("docs/backlog/item-{n}.md"))
@@ -100,8 +100,8 @@ fn trial(name: &str, toml: &str) -> Fixture {
         ("docs/plan/next/spec.md", Some("# Next\n")),
     ];
     second.extend(backlog.iter().map(|path| (path.as_str(), None)));
-    let template = template(&[("v0.18.0", &first), ("v0.19.0", &second)]);
-    let project = Fixture::project(name, toml, "# Project\n\n- **Template release:** v0.18.0\n");
+    let template = template(&[("v0.21.0", &first), ("v0.22.0", &second)]);
+    let project = Fixture::project(name, toml, "# Project\n\n- **Template release:** v0.21.0\n");
     project
         .write(".agents/lib/bash.sh", "# a library\n")
         .write(".github/scripts/test-sensor-repo-settings.sh", "# a test\n")
@@ -111,10 +111,10 @@ fn trial(name: &str, toml: &str) -> Fixture {
             "docs/notes.md",
             &format!("As {} says.\n", cat_id("NUC", "never-held")),
         )
-        .commit("Take up v0.18.0");
+        .commit("Take up v0.21.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.18.0");
-    fetch_release(&project, &template, "v0.19.0");
+    fetch_release(&project, &template, "v0.21.0");
+    fetch_release(&project, &template, "v0.22.0");
     project
 }
 
@@ -134,7 +134,7 @@ fn upgrade_drops_the_template_tables_the_project_kept_and_keeps_its_own_at_the_e
         "upgrade-tables-trial",
         &own_toml("0.16.0", &lanes(""), &tables),
     );
-    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    let output = project.nuc(&["upgrade", "v0.22.0"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
     let own_lint = OWN_LINT.replace(", \".agents/lib/bash.sh\"", "");
@@ -162,7 +162,7 @@ fn upgrade_keeps_a_dropped_table_the_project_changed_and_lists_it_kept() {
         "upgrade-tables-kept",
         &own_toml("0.16.0", &lanes(""), &tables),
     );
-    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    let output = project.nuc(&["upgrade", "v0.22.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
@@ -193,7 +193,7 @@ fn upgrade_drops_the_kept_tables_from_a_rest_both_changed_and_leaves_the_checks(
         "upgrade-tables-both",
         &own_toml("0.16.0", &own_lanes, &tables),
     );
-    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    let output = project.nuc(&["upgrade", "v0.22.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
@@ -220,7 +220,7 @@ fn upgrade_edits_the_checks_beside_a_minimum_both_changed() {
         "upgrade-tables-minimum",
         &own_toml("0.16.2", &lanes(""), &tables),
     );
-    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    let output = project.nuc(&["upgrade", "v0.22.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
@@ -255,7 +255,7 @@ fn upgrade_refuses_a_toml_with_two_tables_of_one_label_or_one_without_as_before(
     ] {
         let toml = own_toml("0.16.0", &lanes(""), &format!("\n{SHELLCHECK}\n{table}"));
         let project = trial(&format!("upgrade-tables-{case}"), &toml);
-        let output = project.nuc(&["upgrade", "v0.19.0"]);
+        let output = project.nuc(&["upgrade", "v0.22.0"]);
         assert_eq!(code(&output), Some(2), "{case}: {}", stderr(&output));
         assert!(
             stderr(&output).contains("[config/toml:unreadable]"),
@@ -292,7 +292,7 @@ fn upgrade_lists_a_kept_library_whose_only_lint_the_release_drops() {
                 "#!/usr/bin/env bash\nsource .agents/lib/bash.sh\n",
             )
             .commit("An own script that sources the library");
-        let output = project.nuc(&["upgrade", "v0.19.0"]);
+        let output = project.nuc(&["upgrade", "v0.22.0"]);
         assert_eq!(code(&output), Some(1), "{case}: {}", stderr(&output));
         let out = stdout(&output);
         let lines: Vec<&str> = out.lines().collect();

@@ -96,7 +96,7 @@ golden path and the test pattern an agent copies from are named here.
   `traceability/named-tests`, off until `nuc.toml` names it, reads the markers of a named test
   there too ([API-named-tests-exist-and-cite](adr/API-named-tests-exist-and-cite.md)). The shell
   matches path patterns as bash's pathname expansion does through `src/glob.rs`. Every rule checks
-  each release from v0.16.0, the earliest `nuc` decides, alike
+  each release from v0.19.0, the earliest `nuc` decides, alike
   (API-floor-at-v0-19-0); `github/check-lists` alone reads the release, for the list `nuc`
   carries of it. Every tree the floor keeps is held to that list, as `gate::lists::held_to`
   decides: `docs/check-lists`, `github/check-lists`, the budget rules, and `traceability/coverage`
@@ -117,8 +117,8 @@ golden path and the test pattern an agent copies from are named here.
   decides a tree asks first, and `placement::refused` adds the key of the command to its reason;
   `nuc remap`, `nuc blobs`, and `nuc measure` decide no tree and ask none. A README before the
   earliest, and a tree with `scripts/check-all.sh`, which it tests for existence alone, are
-  refused with the reason `placement::FLOOR`, naming `nuc` 0.15.0, which takes the tree up to
-  v0.16.0 (API-floor-at-v0-19-0 §1). `placement::checked_as`
+  refused with the reason `placement::FLOOR`, naming `nuc` 0.16.15, `placement::TAKES_UP`, which
+  takes the tree up to v0.19.0 (API-floor-at-v0-19-0 §1). `placement::checked_as`
   places a tree for `nuc check`, or says why nowhere; `placement::acted_as` for a sensor and a
   subcommand of `nuc branch`. `nuc gate` and the hooks ask the same functions and restate none.
   The releases `nuc` knows stand in one constant, `placement::KNOWN`, and `tests/releases.rs` holds
@@ -192,7 +192,7 @@ golden path and the test pattern an agent copies from are named here.
   holds a comment line of code to the width of `docs/prose-width`, reusing its reading of a line
   that cannot break, and leaves out a file marked generated or vendored (`Input::Vendored`);
   `comments/python`, `comments/proto`, and `workflows/width` hold their lines in the same module,
-  `src/rules/comments_width.rs`, by one loop over the files. The list of v0.16.0 runs the four in
+  `src/rules/comments_width.rs`, by one loop over the files. The list of v0.19.0 runs the four in
   an entry of its own, which holds them to no line of the runner.
   `checks/declared` holds
   each check `nuc.toml` declares to the `run` key of a step of `checks.yml`, one line of the same
@@ -214,7 +214,7 @@ golden path and the test pattern an agent copies from are named here.
   rule that checks some or every release alike although its bash changed gives its reason there,
   after a field that names the releases the reason covers, or `-` for all. The same test holds the
   unit tests of each rule and sensor to the releases its row says it changed at and no reason
-  covers, the template release just before each, and then v0.16.0; a module without a row, as a
+  covers, the template release just before each, and then v0.19.0; a module without a row, as a
   rule of `nuc`'s own, to none. It reads a release where a test passes it to a parameter of a
   function, closure, or method that takes one, or gives it for a field or a binding named
   `release`, directly or through a variable, and no other version. The row
@@ -438,9 +438,9 @@ golden path and the test pattern an agent copies from are named here.
   ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md));
   each line of a file outside the base that names a `NUC-` ADR the old release has and the new
   release lacks, read as the rule `docs/adr-refs` reads a reference;
-  and whether the take-up skips a release. A project whose README names a release before v0.16.0 is
+  and whether the take-up skips a release. A project whose README names a release before v0.19.0 is
   refused with `upgrade/run:old`, and one with `scripts/check-all.sh` with `upgrade/run:floor`, each
-  naming `nuc` 0.15.0, which takes it up to v0.16.0
+  naming `nuc` 0.16.15, which takes it up to v0.19.0
   ([API-upgrade-takes-up-from-floor](adr/API-upgrade-takes-up-from-floor.md));
   the rule `upgrade/runner` stays known, since a key is stable once listed, and reports nothing.
   `shell::upgrade` reads the trees and the blobs through git, refuses before the first write, and
@@ -558,11 +558,11 @@ golden path and the test pattern an agent copies from are named here.
   whose README names no release `nuc` can place is not decided. An entry of a list is a label and a
   port of the table `PORTED`, `List::plan` plans each in-process, and an entry of rules names those
   `nuc.toml` leaves off, or is skipped where it leaves all of them off. `lists::LISTS`, what the
-  binary carries, holds the list of v0.16.0, the earliest release `nuc` decides, which is the list
-  of v0.15.0, the first release without `scripts/`, and the list of v0.17.0, built from it as a
-  constant without `docs/check-lists` in the entry `Documentation consistency`; its unit tests in
-  `src/gate/lists/tests.rs` hold the first to the last runner, the template's at the commit of the
-  copies, kept as `tests/runners/check-all.v0-15-0`, and the second to the first but for that rule
+  binary carries, holds the list of v0.19.0, the earliest release `nuc` decides, built as a
+  constant from `RUNNER`, the checks of the last runner of v0.15.0, the first release without
+  `scripts/`, without `docs/check-lists` in the entry `Documentation consistency`; its unit tests in
+  `src/gate/lists/tests.rs` hold `RUNNER` to the last runner, the template's at the commit of the
+  copies, kept as `tests/runners/check-all.v0-15-0`, and the list to `RUNNER` but for that rule
   ([API-gate-runs-lists-at-floor](adr/API-gate-runs-lists-at-floor.md)). The lists are a
   constant of the core, and no variable or option hands the gate one, since a caller could then
   choose what the gate runs. The table `PORTED` maps each check to its rules: the documentation,
@@ -740,7 +740,7 @@ golden path and the test pattern an agent copies from are named here.
   through git with the built `nuc` or a stand-in, and calls `nuc hook` directly for every shim, on
   every platform of Q-4 (G-2, G-3, G-5, Q-1, Q-7 to Q-11). The tests of `nuc gate` in
   `tests/contract.rs` and `tests/hooks.rs` build their trees through `tests/support/gate.rs`, a tree
-  of v0.16.0 without `scripts/`; the last runner's copy under `tests/runners/`, held to its blob,
+  of v0.19.0 without `scripts/`; the last runner's copy under `tests/runners/`, held to its blob,
   is the one copy of a template script they keep. The hooks of `nuc` 0.15.0 under
   `tests/shims/v0-15-0/`, held to their row of `pin::SHIMS`, stand for a release older than the
   running `nuc` in `tests/check.rs` and `tests/tables.rs`, since CI checks out no tags. A copy

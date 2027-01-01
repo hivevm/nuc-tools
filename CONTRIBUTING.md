@@ -290,7 +290,7 @@ The hooks are the reference shims of `nuc`, the binary of
 `nuc hook <name>` and runs the checks where `nuc` answers that they run, by `nuc gate`. It runs
 the list `nuc` carries for the template release and the checks `nuc.toml` declares, as
 [NUC-checks-run-by-nuc §3](docs/adr/NUC-checks-run-by-nuc.md) says; a tree that still has the
-runner `scripts/check-all.sh`, or names a release before v0.16.0, it refuses, and `nuc` 0.15.0
+runner `scripts/check-all.sh`, or names a release before v0.19.0, it refuses, and `nuc` 0.16.15
 takes such a tree up first. The rule `hooks/pin` fails on a hook that differs from its blob.
 Where `nuc` is installed, a hook needs one no older than the `minimum` of [`nuc.toml`](nuc.toml).
 Its `rules` turn on every `hook/` rule, none of which a project removes. They also turn on each

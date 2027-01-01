@@ -239,7 +239,7 @@ mod tests {
     }
 
     /// Every sensor refuses a tree below the floor, one with the runner included, with the reason
-    /// `floor` and naming `nuc` 0.15.0; a tree that names no release reads as the newest.
+    /// `floor` and naming `nuc` 0.16.15; a tree that names no release reads as the newest.
     /// Verifies: API-floor-at-v0-19-0
     #[test]
     fn a_release_before_the_floor_is_refused_and_none_reads_as_the_newest() {
@@ -251,6 +251,7 @@ mod tests {
         assert_eq!(release(sensor, &Placed::At(earliest), false), Ok(earliest));
         for sensor in ALL {
             for (placed, runner) in [
+                (Placed::Before(Version(0, 18, 0)), false),
                 (Placed::Before(Version(0, 15, 2)), false),
                 (Placed::At(earliest), true),
                 (Placed::Unreleased, true),
@@ -259,7 +260,7 @@ mod tests {
                 assert_eq!(refusal.reason, FLOOR);
                 let refusal = refusal.to_string();
                 assert!(
-                    refusal.contains("nuc 0.15.0 takes the tree up"),
+                    refusal.contains("nuc 0.16.15 takes the tree up to v0.19.0"),
                     "{refusal}"
                 );
                 assert!(

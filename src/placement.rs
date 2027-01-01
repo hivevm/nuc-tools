@@ -30,22 +30,14 @@ pub enum Placed {
     Unreadable,
 }
 
-/// The template releases `nuc` knows, the earliest first: the floor, v0.16.0, v0.17.0, v0.18.0,
-/// v0.19.0, and v0.20.0 (API-floor-at-v0-19-0 §1, §3). v0.16.0 and v0.17.0 are each checked by a
-/// list of their own, v0.18.0, v0.19.0, and v0.20.0 by that of v0.17.0, since none of them changes
-/// a check (API-gate-runs-lists-at-floor §8). Every other list of releases, in the source and
-/// in the data of the tests, is derived from it or held to it by a test.
-pub const KNOWN: &[Version] = &[
-    Version(0, 16, 0),
-    Version(0, 17, 0),
-    Version(0, 18, 0),
-    Version(0, 19, 0),
-    Version(0, 20, 0),
-];
+/// The template releases `nuc` knows, the earliest first: the floor, v0.19.0, and v0.20.0
+/// (API-floor-at-v0-19-0 §1, §3). Every other list of releases, in the source and in the data of
+/// the tests, is derived from it or held to it by a test.
+pub const KNOWN: &[Version] = &[Version(0, 19, 0), Version(0, 20, 0)];
 
-/// The release of `nuc` that takes a tree before the floor up to it, which each refusal of the
-/// floor names (API-floor-at-v0-19-0 §1).
-pub const TAKES_UP: Version = Version(0, 15, 0);
+/// The release of `nuc` that takes a tree of v0.16.0 to v0.18.0 up to the floor, which each
+/// refusal of the floor names (API-floor-at-v0-19-0 §1).
+pub const TAKES_UP: Version = Version(0, 16, 15);
 
 /// The reason each refusal of the floor ends its key in (API-floor-at-v0-19-0 §1).
 pub const FLOOR: &str = "floor";
@@ -203,6 +195,7 @@ mod tests {
         vec![
             of(Some(&naming(&format!("v{EARLIEST}")))),
             of(Some(&naming(&format!("v{past}")))),
+            of(Some(&naming("v0.18.0"))),
             of(Some(&naming("v0.15.2"))),
             of(Some(&naming("unreleased"))),
             of(Some(&naming("none"))),
@@ -221,6 +214,7 @@ mod tests {
             [
                 Placed::At(EARLIEST),
                 Placed::At(past),
+                Placed::Before(Version(0, 18, 0)),
                 Placed::Before(Version(0, 15, 2)),
                 Placed::Unreleased,
                 Placed::NoLine,
@@ -240,13 +234,14 @@ mod tests {
     #[test]
     fn each_command_places_each_form() {
         let past = Version(newest().0 + 1, 0, 0);
-        let want: [Placements; 9] = [
+        let want: [Placements; 10] = [
             (
                 Some(Checked::At(EARLIEST)),
                 Some(Checked::At(EARLIEST)),
                 Ok(EARLIEST),
             ),
             (Some(Checked::At(past)), Some(Checked::At(past)), Ok(past)),
+            (None, None, Err(Version(0, 18, 0))),
             (None, None, Err(Version(0, 15, 2))),
             (
                 Some(Checked::Unreleased),
@@ -276,8 +271,12 @@ mod tests {
             (Placed::NoLine, "no Template release line names"),
             (Placed::NoReadme, "not found"),
             (
+                Placed::Before(Version(0, 18, 0)),
+                "v0.18.0 is before v0.19.0; nuc 0.16.15 takes the tree up to v0.19.0",
+            ),
+            (
                 Placed::Before(Version(0, 15, 2)),
-                "v0.15.2 is before v0.16.0; nuc 0.15.0 takes the tree up",
+                "v0.15.2 is before v0.19.0; nuc 0.16.15 takes the tree up to v0.19.0",
             ),
             (Placed::Unplaceable("v9x".to_owned()), "names v9x, which"),
         ] {
@@ -285,6 +284,24 @@ mod tests {
             assert!(refusal.contains(why), "{refusal}");
             assert!(refusal.ends_with(" — not decided"), "{refusal}");
         }
+    }
+
+    /// `nuc` knows v0.19.0 and v0.20.0 and no release before v0.19.0, and the refusals of the
+    /// floor name `nuc` 0.16.15, which takes a tree of v0.16.0 to v0.18.0 up to v0.19.0.
+    /// Verifies: API-floor-at-v0-19-0 §1, §3
+    #[test]
+    fn nuc_knows_the_releases_from_v0_19_0_on() {
+        assert_eq!(KNOWN, [Version(0, 19, 0), Version(0, 20, 0)]);
+        assert_eq!(EARLIEST, Version(0, 19, 0));
+        assert_eq!(TAKES_UP, Version(0, 16, 15));
+        let refusal = refused(&Placed::Unreleased, true, CHECK_KEY).expect("the runner");
+        assert_eq!(
+            refusal,
+            "scripts/check-all.sh: the tree has the runner, which no release from v0.19.0 on \
+             ships; nuc 0.16.15 takes the tree up to v0.19.0, the earliest release this nuc \
+             decides — not decided [check/run:floor]"
+        );
+        assert_eq!(refused(&Placed::At(EARLIEST), false, CHECK_KEY), None);
     }
 
     #[test]

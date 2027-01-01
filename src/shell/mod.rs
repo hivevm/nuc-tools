@@ -874,7 +874,7 @@ mod tests {
                 message: message.to_owned(),
             };
             // A rule whose messages change at the later of two releases.
-            let named = inputs.release >= Some(Version(0, 17, 0));
+            let named = inputs.release >= Some(Version(0, 20, 0));
             let (cited, other) = if named {
                 (
                     format!("({} \u{a7}6)", cat_id("NUC", "x-y")),
@@ -901,7 +901,7 @@ mod tests {
             since: rules::EARLIEST,
             check,
         };
-        let releases = [rules::EARLIEST, Version(0, 17, 0)];
+        let releases = [rules::EARLIEST, Version(0, 20, 0)];
         let kept: Vec<String> = on_each(&rule, &Inputs::default(), &releases)
             .findings
             .into_iter()

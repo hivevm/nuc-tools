@@ -26,7 +26,7 @@ mod upgrade_tables;
 #[path = "contract/upgrade_leaves.rs"]
 mod upgrade_leaves;
 
-use support::gate::{docs_rules, gate_fixture, stub};
+use support::gate::{docs_rules, gate_fixture, listed_docs_rules, stub};
 use support::upgrade::{UPGRADE_TOML, derived, fetch_release, two_releases};
 use support::{CONFIG, Fixture, README, cat_id, sensor_of, stderr, stdout};
 
@@ -1002,7 +1002,7 @@ fn repo_names_the_repository_and_root_is_refused() {
 }
 
 /// A README of the earliest release `nuc` decides.
-const RELEASE_LINE: &str = "# Fixture\n\n- **Template release:** v0.16.0\n";
+const RELEASE_LINE: &str = "# Fixture\n\n- **Template release:** v0.19.0\n";
 const BINDING_SCRIPT: &str = "scripts/sensor-binding-adrs.sh";
 
 /// A repository for `rule-load` on v0.16.0: a `nuc.toml`, `AGENTS.md`, and an ADR in force whose
@@ -1103,7 +1103,7 @@ fn rule_load_reports_the_start_alone_without_skills_or_agents_md() {
     );
 }
 
-/// On a tree of v0.16.0 or later, or of `unreleased`, the sensor compares no blob and runs no
+/// On a tree of v0.19.0 or later, or of `unreleased`, the sensor compares no blob and runs no
 /// script of the tree: it reports with `nuc`'s port, whether the binding ADRs sensor is another
 /// file or none. A tree with the runner is refused at the floor, and runs nothing either.
 /// Verifies: API-sensors-join-by-own-adrs, API-floor-at-v0-19-0, Q-7
@@ -1116,7 +1116,7 @@ fn rule_load_compares_no_blob_on_a_tree_whose_list_nuc_carries() {
         BINDING_SCRIPT,
         &format!("#!/usr/bin/env bash\ntouch '{}'\n", canary.display()),
     );
-    for readme in ["v0.16.0", "v99.0.0", "unreleased"] {
+    for readme in ["v0.19.0", "v99.0.0", "unreleased"] {
         fixture.write(
             "README.md",
             &format!("# Fixture\n\n- **Template release:** {readme}\n"),
@@ -1543,7 +1543,7 @@ tokens 120 + 3400 cached
 /// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn work_measures_reports_the_merges_as_the_bash() {
-    for release in ["v0.16.0", "unreleased"] {
+    for release in ["v0.19.0", "unreleased"] {
         let fixture = merges_fixture(&format!("sense-measures-{release}"), release);
         for tz in ["UTC", "Asia/Kathmandu"] {
             let output = fixture.nuc_with(&[("TZ", tz)], &["sense", "work-measures"]);
@@ -1566,7 +1566,7 @@ fn work_measures_reports_the_merges_as_the_bash() {
 /// Verifies: API-sensors-join-by-own-adrs, API-release-notes-sum-the-budget
 #[test]
 fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
-    let fixture = merges_fixture("sense-notes", "v0.16.0");
+    let fixture = merges_fixture("sense-notes", "v0.19.0");
     fixture.git(&["branch", "side", "main"]);
     fixture.git(&["tag", "v0.10.0", "HEAD~2"]);
     fixture.git(&["tag", "v0.9.0", "HEAD"]);
@@ -1617,7 +1617,7 @@ fn release_notes_reads_the_field_of_each_merge_as_the_bash() {
 #[test]
 fn release_notes_refuses_a_tag_whose_name_is_no_utf_8() {
     use std::io::Write;
-    let fixture = merges_fixture("sense-notes-name", "v0.16.0");
+    let fixture = merges_fixture("sense-notes-name", "v0.19.0");
     // The tag stands in packed-refs alone: a file system that holds only UTF-8 names, as APFS on
     // macOS, cannot hold it as a loose ref.
     let head = stdout(&fixture.git(&["rev-parse", "HEAD"]));
@@ -1691,7 +1691,7 @@ fn review_binding_reads_no_merge_as_the_hand_off_commit() {
 /// Verifies: API-sensors-join-by-own-adrs
 #[test]
 fn work_measures_and_release_notes_say_when_there_is_nothing_to_read() {
-    let fixture = merges_fixture("sense-nothing", "v0.16.0");
+    let fixture = merges_fixture("sense-nothing", "v0.19.0");
     fixture.git(&["branch", "-q", "-m", "main", "trunk"]);
     fixture.git(&["tag", "-d", "v0.1.0"]);
     for (name, want) in [
@@ -2081,7 +2081,7 @@ fn revision_due_leaves_out_the_changes_of_a_closed_spec() {
                (NUC-design-is-revised §5).\n";
     let left = "  3 changes of the closed spec s1 are left out: the spec's revision surveyed them \
                 (NUC-design-is-revised §4).\n";
-    for release in ["v0.16.0", "unreleased"] {
+    for release in ["v0.19.0", "unreleased"] {
         assert_eq!(
             revision_due_at(&fixture, release),
             (
@@ -2116,7 +2116,7 @@ fn revision_due_names_three_closed_specs_and_the_number_of_the_rest() {
     }
     change(&fixture, "other", &["tools/t"]);
     assert_eq!(
-        revision_due_at(&fixture, "v0.16.0"),
+        revision_due_at(&fixture, "v0.19.0"),
         (
             Some(0),
             format!(
@@ -2145,7 +2145,7 @@ fn revision_due_gives_a_closing_merge_its_own_spec_s_changes_alone() {
     );
     change(&fixture, "other", &["tools/t"]);
     assert_eq!(
-        revision_due_at(&fixture, "v0.16.0"),
+        revision_due_at(&fixture, "v0.19.0"),
         (
             Some(0),
             format!(
@@ -2177,7 +2177,7 @@ fn revision_due_leaves_out_a_change_whose_message_names_a_closed_spec() {
     change(&fixture, "NUC-spec s1", &["src/g.rs"]);
     change(&fixture, "xticket 01 of s1", &["src/h.rs"]);
     change(&fixture, "close", &["-docs/plan/s1/spec.md"]);
-    for release in ["v0.16.0", "unreleased"] {
+    for release in ["v0.19.0", "unreleased"] {
         assert_eq!(
             revision_due_at(&fixture, release),
             (
@@ -2226,7 +2226,7 @@ fn revision_due_skips_a_spec_closed_before_the_line() {
     change(&fixture, "ticket 01 of s1", &["src/a.rs"]);
     merge(&fixture, "side", "Merge branch 'side'");
     change(&fixture, "other", &["src/b.rs"]);
-    for release in ["v0.16.0", "unreleased"] {
+    for release in ["v0.19.0", "unreleased"] {
         assert_eq!(
             revision_due_at(&fixture, release),
             (Some(0), not_due(2, 9)),
@@ -2267,7 +2267,7 @@ fn revision_due_reads_the_innermost_closing_merge_and_no_feat_merge() {
     change(&feat, "close", &["-docs/plan/s1/spec.md"]);
     merge(&feat, "feat/x", "Merge pull request #3 from o/feat/x");
     change(&feat, "other", &["tools/t"]);
-    for release in ["v0.16.0", "unreleased"] {
+    for release in ["v0.19.0", "unreleased"] {
         assert_eq!(
             revision_due_at(&nested, release),
             (Some(0), format!("{}{}", not_due(2, 9), left_line(1, "s1"))),
@@ -2300,7 +2300,7 @@ fn revision_due_bounds_a_spec_at_its_closing_and_the_first_spec_keeps_a_change()
     change(&shared, "close s1", &["-docs/plan/s1/spec.md"]);
     change(&shared, "close s2", &["-docs/plan/s2/spec.md"]);
     change(&shared, "other", &["tools/t"]);
-    for release in ["v0.16.0", "unreleased"] {
+    for release in ["v0.19.0", "unreleased"] {
         assert_eq!(
             revision_due_at(&bound, release),
             (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "s1"))),
@@ -2338,14 +2338,14 @@ fn revision_due_leaves_a_deletion_of_another_spec_to_it() {
         "s1",
         "docs/plan/s2/01-a.md",
     );
-    assert_eq!(revision_due_at(&named, "v0.16.0"), (Some(0), not_due(2, 9)));
+    assert_eq!(revision_due_at(&named, "v0.19.0"), (Some(0), not_due(2, 9)));
     let numbered = gathered(
         "sense-revision-numbered",
         &["1", "01"],
         "1",
         "docs/plan/01/01-a.md",
     );
-    for release in ["v0.16.0", "unreleased"] {
+    for release in ["v0.19.0", "unreleased"] {
         assert_eq!(
             revision_due_at(&numbered, release),
             (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "1"))),
@@ -2384,7 +2384,7 @@ fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
         "01",
         "docs/plan/infra/01-a.md",
     );
-    assert_eq!(revision_due_at(&word, "v0.16.0"), (Some(0), not_due(2, 9)));
+    assert_eq!(revision_due_at(&word, "v0.19.0"), (Some(0), not_due(2, 9)));
     let notes = planned("sense-revision-notes", 9, &["1"]);
     notes.write("docs/plan/0x1/notes.md", "x\n");
     notes.commit("notes");
@@ -2394,7 +2394,7 @@ fn revision_due_compares_spec_names_as_awk_does_or_is_not_decided() {
     merge(&notes, "revise", "Merge pull request #2 from o/revise");
     change(&notes, "other", &["tools/t"]);
     assert_eq!(
-        revision_due_at(&notes, "v0.16.0"),
+        revision_due_at(&notes, "v0.19.0"),
         (Some(0), format!("{}{}", not_due(1, 9), left_line(1, "1")))
     );
 }
@@ -2418,7 +2418,7 @@ fn revision_due_leaves_a_ticket_merge_of_another_spec_to_it() {
     );
     change(&fixture, "other", &["tools/t"]);
     assert_eq!(
-        revision_due_at(&fixture, "v0.16.0"),
+        revision_due_at(&fixture, "v0.19.0"),
         (Some(0), not_due(4, 9))
     );
 }
@@ -2865,7 +2865,7 @@ fn a_sensor_argument_that_reads_as_an_option_is_refused() {
 
 /// The four sensors that take a base and a head read their positional arguments by one rule: an
 /// argument past the base and the head is refused, as the bash refuses it, and so is an argument
-/// that reads as an option, wherever it stands, on v0.16.0 and on a tree that says `unreleased`.
+/// that reads as an option, wherever it stands, on v0.19.0 and on a tree that says `unreleased`.
 #[test]
 fn a_sensor_reads_its_positional_arguments_by_one_rule() {
     let sensors = [
@@ -2874,7 +2874,7 @@ fn a_sensor_reads_its_positional_arguments_by_one_rule() {
         "binding-adrs",
         "review-binding",
     ];
-    for release in ["v0.16.0", "unreleased"] {
+    for release in ["v0.19.0", "unreleased"] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project(&format!("sense-positional-{release}"), CONFIG, &readme);
         fixture
@@ -2934,7 +2934,7 @@ fn tests_kept_names_a_path_past_ascii_unquoted() {
 /// Verifies: API-tests-kept-reads-every-ignore
 #[test]
 fn tests_kept_reads_every_ignore_on_a_tree_held_to_the_list() {
-    for (release, reported) in [("v0.16.0", true), ("unreleased", true)] {
+    for (release, reported) in [("v0.19.0", true), ("unreleased", true)] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let fixture = Fixture::project("sense-tests-kept-forms", CONFIG, &readme);
         fixture.git(&["switch", "-q", "-c", "feature"]);
@@ -3625,7 +3625,7 @@ fn plain_rules_require_fails_on_a_long_sentence_in_a_proposed_adr() {
             fixture.write("docs/adr/FIX-rule-x.md", &status_adr(status, long));
             fixture.commit(status);
         }
-        let (exit, report) = plain_rules_at(&fixture, "v0.16.0");
+        let (exit, report) = plain_rules_at(&fixture, "v0.19.0");
         if proposed {
             assert_eq!((exit, report), (Some(1), fails.clone()), "{name}");
         } else {
@@ -3682,8 +3682,8 @@ fn binding_adrs_lists_the_paths_a_proposed_successor_drops() {
     let found = "no ADR in force names one of them. Read the index for the ADRs whose Applies to \
                  is prose.\n";
     for (release, args) in [
-        ("v0.16.0", &["--path", "zzz"][..]),
-        ("v0.16.0", &["main", "work"][..]),
+        ("v0.19.0", &["--path", "zzz"][..]),
+        ("v0.19.0", &["main", "work"][..]),
         ("unreleased", &["--path", "zzz"][..]),
     ] {
         fixture.write(
@@ -3745,7 +3745,7 @@ fn binding_adrs_sections_print_prose_by_its_words() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        rows("v0.16.0"),
+        rows("v0.19.0"),
         ["  - FIX-c-rule: the code under `src/`, and `README.md`"]
     );
 }
@@ -5392,24 +5392,24 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
     readme.extend_from_slice(b"\nCaf\xe9.\n");
     std::fs::write(project.root().join("README.md"), &readme).expect("written");
     project.commit("Latin-1");
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
     assert!(
-        stderr(&output).contains("nuc upgrade v0.16.0 -> v0.17.0: 6 written, 1 deleted, 0 listed"),
+        stderr(&output).contains("nuc upgrade v0.19.0 -> v0.20.0: 6 written, 1 deleted, 0 listed"),
         "{}",
         stderr(&output)
     );
-    assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.17.0\n");
-    assert_eq!(read(&project, "docs/adr/NUC.blobs"), "blobs v0.17.0\n");
+    assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.20.0\n");
+    assert_eq!(read(&project, "docs/adr/NUC.blobs"), "blobs v0.20.0\n");
     assert_eq!(
         read(&project, "docs/adr/NUC-changed.md"),
-        "# NUC-changed v0.17.0\n"
+        "# NUC-changed v0.20.0\n"
     );
     assert_eq!(read(&project, "docs/adr/NUC-new.md"), "# NUC-new\n");
     assert!(!project.root().join("docs/adr/NUC-gone.md").exists());
     let mut expected =
-        "# Project\n\nIt took up v0.16.0 once.\n\n- **Template release:** v0.17.0 — \
+        "# Project\n\nIt took up v0.19.0 once.\n\n- **Template release:** v0.20.0 — \
                         the release of NUC this project carries.\n"
             .as_bytes()
             .to_vec();
@@ -5418,8 +5418,8 @@ fn upgrade_replaces_the_base_and_moves_the_release_line() {
         std::fs::read(project.root().join("README.md")).expect("read"),
         expected
     );
-    // The script the project left as v0.16.0 had it is taken up; nuc writes no index and no commit.
-    assert_eq!(read(&project, "scripts/check-docs.sh"), "echo v0.17.0\n");
+    // The script the project left as v0.19.0 had it is taken up; nuc writes no index and no commit.
+    assert_eq!(read(&project, "scripts/check-docs.sh"), "echo v0.20.0\n");
     let status = stdout(&project.git(&["status", "--porcelain"]));
     assert_eq!(
         status,
@@ -5434,7 +5434,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     use support::upgrade::{three_way_project, three_way_releases};
     let template = three_way_releases();
     let project = three_way_project(&template);
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let keys: Vec<String> = stdout(&output)
         .lines()
@@ -5467,7 +5467,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     assert!(!project.root().join("scripts/lost.sh").exists());
     // What the project left is taken up, the file and the directory trading places included.
     assert_eq!(read(&project, "scripts/same.sh"), "same, edited\n");
-    assert_eq!(read(&project, "scripts/taken.sh"), "taken v0.17.0\n");
+    assert_eq!(read(&project, "scripts/taken.sh"), "taken v0.20.0\n");
     assert_eq!(read(&project, "scripts/new.sh"), "new\n");
     assert!(!project.root().join("scripts/gone.sh").exists());
     assert_eq!(read(&project, "swap-a/inner.md"), "now inner\n");
@@ -5475,7 +5475,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
     // The README both changed keeps the project's bytes, its release line moved.
     assert_eq!(
         read(&project, "README.md"),
-        "# Project\n\n- **Template release:** v0.17.0\n"
+        "# Project\n\n- **Template release:** v0.20.0\n"
     );
     assert!(
         stderr(&output).contains("5 written, 3 deleted, 5 listed"),
@@ -5494,7 +5494,7 @@ fn upgrade_takes_up_every_path_the_project_left_and_lists_the_rest() {
 #[test]
 fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     let project = support::upgrade::sourced_project();
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let listed = stdout(&output);
     let (named, listed): (Vec<&str>, Vec<&str>) = listed
@@ -5503,7 +5503,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     assert_eq!(
         named,
         [
-            "notes.txt:1: upgrade/path: names .agents/lib/gone.sh, which v0.17.0 deletes; rewrite \
+            "notes.txt:1: upgrade/path: names .agents/lib/gone.sh, which v0.20.0 deletes; rewrite \
           the mention by hand [upgrade/path:named]"
         ]
     );
@@ -5529,7 +5529,7 @@ fn upgrade_keeps_a_file_an_own_script_sources_and_lists_each_line() {
     );
     assert!(
         stdout(&output).contains(
-            "scripts/own-root.sh:3: upgrade/file: sources scripts/lib/check.sh, which v0.17.0 \
+            "scripts/own-root.sh:3: upgrade/file: sources scripts/lib/check.sh, which v0.20.0 \
              deletes; nuc upgrade keeps it"
         ),
         "{}",
@@ -5571,7 +5571,7 @@ fn upgrade_lists_a_directory_the_plan_s_deletions_leave_standing() {
         let template = three_way_releases();
         let project = three_way_project(&template);
         setup(&project);
-        let output = project.nuc(&["upgrade", "v0.17.0"]);
+        let output = project.nuc(&["upgrade", "v0.20.0"]);
         assert_eq!(code(&output), Some(1), "{n}: {}", stderr(&output));
         let path = if n == 2 { "scripts/new.sh" } else { "swap-b" };
         assert!(
@@ -5595,10 +5595,10 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     project
         .write(
             "README.md",
-            "# NUC\n\n- **Template release:** v0.16.0 — this release.\n",
+            "# NUC\n\n- **Template release:** v0.19.0 — this release.\n",
         )
         .commit("The template's README");
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert!(
         !stdout(&output).contains("README.md"),
@@ -5607,7 +5607,7 @@ fn upgrade_takes_up_a_readme_the_project_left_and_keeps_its_release_line() {
     );
     assert_eq!(
         read(&project, "README.md"),
-        "# NUC\n\n- **Template release:** v0.17.0 — this release.\n"
+        "# NUC\n\n- **Template release:** v0.20.0 — this release.\n"
     );
     assert!(
         stderr(&output).contains("5 written, 3 deleted, 4 listed"),
@@ -5623,15 +5623,15 @@ fn upgrade_writes_the_mode_of_the_new_release() {
     use std::os::unix::fs::PermissionsExt;
     let template = two_releases();
     template.git(&["update-index", "--chmod=+x", "docs/adr/NUC-kept.md"]);
-    template.git(&["commit", "-q", "-m", "v0.17.1"]);
-    template.git(&["tag", "-a", "-m", "NUC v0.17.1", "v0.17.1"]);
+    template.git(&["commit", "-q", "-m", "v0.20.1"]);
+    template.git(&["tag", "-a", "-m", "NUC v0.20.1", "v0.20.1"]);
     let project = derived(&template);
-    fetch_release(&project, &template, "v0.17.1");
+    fetch_release(&project, &template, "v0.20.1");
     // The release before, taken up first, so that no release is skipped.
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
-    project.commit("Take up v0.17.0");
-    let output = project.nuc(&["upgrade", "v0.17.1"]);
+    project.commit("Take up v0.20.0");
+    let output = project.nuc(&["upgrade", "v0.20.1"]);
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     let mode = std::fs::metadata(project.root().join("docs/adr/NUC-kept.md"))
         .expect("the file is there")
@@ -5649,14 +5649,14 @@ fn upgrade_writes_the_mode_of_the_new_release() {
 fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
     let template = two_releases();
     template.git(&["update-index", "--chmod=+x", "docs/adr/NUC-kept.md"]);
-    template.git(&["commit", "-q", "-m", "v0.17.1"]);
-    template.git(&["tag", "-a", "-m", "NUC v0.17.1", "v0.17.1"]);
+    template.git(&["commit", "-q", "-m", "v0.20.1"]);
+    template.git(&["tag", "-a", "-m", "NUC v0.20.1", "v0.20.1"]);
     let project = derived(&template);
-    fetch_release(&project, &template, "v0.17.1");
+    fetch_release(&project, &template, "v0.20.1");
     project.git(&["config", "core.fileMode", "false"]);
-    let output = project.nuc(&["upgrade", "v0.17.1"]);
+    let output = project.nuc(&["upgrade", "v0.20.1"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
-    // The jump past v0.17.0 lists its notes; the mode stands beside the rest of the plan, written.
+    // The jump past v0.20.0 lists its notes; the mode stands beside the rest of the plan, written.
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2, "{out}");
@@ -5667,27 +5667,27 @@ fn upgrade_lists_a_mode_the_working_tree_cannot_carry() {
             && lines[1].ends_with(" [upgrade/file:mode]"),
         "{out}"
     );
-    assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.17.0\n");
+    assert_eq!(read(&project, "AGENTS.md"), "# Agents v0.20.0\n");
 }
 
 /// Verifies: API-upgrade-takes-up-from-floor
 #[test]
 fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
     use support::upgrade::template;
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let gone = "docs/plan/v0-16-0-checks-run-by-nuc/spec.md";
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(readme)),
                 ("AGENTS.md", Some("# Agents\n")),
-                (gone, Some("# The plan of v0.17.0\n")),
+                (gone, Some("# The plan of v0.20.0\n")),
                 ("docs/backlog/changed.md", Some("a finding\n")),
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[
                 ("docs/adr/API-new.md", Some("# API-new\n")),
                 ("docs/plan/next/spec.md", Some("# The next plan\n")),
@@ -5700,17 +5700,17 @@ fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
     let project = support::Fixture::project(
         "upgrade-own-work",
         UPGRADE_TOML,
-        "# Project\n\n- **Template release:** v0.16.0\n",
+        "# Project\n\n- **Template release:** v0.19.0\n",
     );
     project
         .write("AGENTS.md", "# Agents\n")
-        .write(gone, "# The plan of v0.17.0\n")
+        .write(gone, "# The plan of v0.20.0\n")
         .write("docs/backlog/changed.md", "a finding\n")
-        .commit("Take up v0.16.0");
+        .commit("Take up v0.19.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.16.0");
-    fetch_release(&project, &template, "v0.17.0");
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    fetch_release(&project, &template, "v0.19.0");
+    fetch_release(&project, &template, "v0.20.0");
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let keys: Vec<String> = stdout(&output)
         .lines()
@@ -5737,7 +5737,7 @@ fn upgrade_leaves_the_template_s_own_plan_and_backlog_out() {
     assert_eq!(read(&project, "docs/adr/API-new.md"), "# API-new\n");
     assert!(!project.root().join("docs/plan/next").exists());
     assert!(!project.root().join("docs/backlog/new.md").exists());
-    assert_eq!(read(&project, gone), "# The plan of v0.17.0\n");
+    assert_eq!(read(&project, gone), "# The plan of v0.20.0\n");
     assert_eq!(read(&project, "docs/backlog/changed.md"), "a finding\n");
     let status = stdout(&project.git(&["status", "--porcelain"]));
     assert_eq!(status, " M README.md\n?? docs/adr/\n", "{status}");
@@ -5755,73 +5755,73 @@ type Setup = fn(&Fixture, &Fixture);
 fn upgrade_refusals() -> Vec<(&'static str, &'static [&'static str], Setup)> {
     vec![
         ("[upgrade/run:usage]", &[], |_, _| {}),
-        ("[upgrade/run:usage]", &["v0.17.0", "v0.18.0"], |_, _| {}),
+        ("[upgrade/run:usage]", &["v0.20.0", "v0.21.0"], |_, _| {}),
         ("[upgrade/run:usage]", &["0.15.0"], |_, _| {}),
-        ("[upgrade/run:main]", &["v0.17.0"], |p, _| {
+        ("[upgrade/run:main]", &["v0.20.0"], |p, _| {
             p.git(&["switch", "-q", "main"]);
         }),
-        ("[upgrade/run:changed]", &["v0.17.0"], |p, _| {
+        ("[upgrade/run:changed]", &["v0.20.0"], |p, _| {
             p.write("AGENTS.md", "# Agents, unstaged\n");
         }),
-        ("[upgrade/run:changed]", &["v0.17.0"], |p, _| {
+        ("[upgrade/run:changed]", &["v0.20.0"], |p, _| {
             p.write("notes.txt", "untracked\n");
         }),
-        ("[upgrade/run:changed]", &["v0.17.0"], |p, _| {
+        ("[upgrade/run:changed]", &["v0.20.0"], |p, _| {
             p.write("AGENTS.md", "# Agents, staged\n");
             p.git(&["add", "AGENTS.md"]);
-            p.write("AGENTS.md", "# Agents v0.16.0\n");
+            p.write("AGENTS.md", "# Agents v0.19.0\n");
         }),
-        ("[upgrade/run:release]", &["v0.17.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.20.0"], |p, _| {
             p.write("README.md", "- **Template release:** banana\n")
                 .commit("Unreadable");
         }),
-        ("[upgrade/run:release]", &["v0.17.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.20.0"], |p, _| {
             p.git(&["rm", "-q", "README.md"]);
             p.commit("No README");
         }),
-        ("[upgrade/run:release]", &["v0.17.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.20.0"], |p, _| {
             // The first release line is no UTF-8; a later example line is not written in its
             // place.
             let readme =
-                b"- **Template release:** v0.16.0 caf\xe9\n\n**Template release:** v0.16.0\n";
+                b"- **Template release:** v0.19.0 caf\xe9\n\n**Template release:** v0.19.0\n";
             std::fs::write(p.root().join("README.md"), readme).expect("written");
             p.commit("Latin-1 line");
         }),
-        ("[upgrade/run:release]", &["v0.17.0"], |p, _| {
+        ("[upgrade/run:release]", &["v0.20.0"], |p, _| {
             p.write("README.md", "- **Template release:** unreleased\n")
                 .commit("Unreleased");
         }),
-        ("[upgrade/run:release]", &["v0.17.0"], |p, _| {
-            p.write("README.md", "- **Template release:** v0.16.0, forked\n")
+        ("[upgrade/run:release]", &["v0.20.0"], |p, _| {
+            p.write("README.md", "- **Template release:** v0.19.0, forked\n")
                 .commit("Fork");
         }),
-        ("[upgrade/run:old]", &["v0.17.0"], |p, _| {
+        ("[upgrade/run:old]", &["v0.20.0"], |p, _| {
             p.write("README.md", "- **Template release:** v0.15.5\n")
                 .commit("Old");
         }),
-        ("[upgrade/run:order]", &["v0.16.0"], |_, _| {}),
-        ("[upgrade/run:ref]", &["v0.18.0"], |_, _| {}),
-        ("[upgrade/run:ref]", &["v0.18.1"], |p, t| {
+        ("[upgrade/run:order]", &["v0.19.0"], |_, _| {}),
+        ("[upgrade/run:ref]", &["v0.21.0"], |_, _| {}),
+        ("[upgrade/run:ref]", &["v0.21.1"], |p, t| {
             let source = t.root().to_str().expect("a UTF-8 path").to_owned();
             p.git(&[
                 "fetch",
                 "-q",
                 "--no-tags",
                 &source,
-                "refs/tags/v0.18.1:refs/template/v0.18.1",
+                "refs/tags/v0.21.1:refs/template/v0.21.1",
             ]);
         }),
-        ("[upgrade/run:ref]", &["v0.17.0"], |p, t| {
-            // The annotated tag v0.18.0 where v0.17.0 is asked for.
+        ("[upgrade/run:ref]", &["v0.20.0"], |p, t| {
+            // The annotated tag v0.21.0 where v0.20.0 is asked for.
             let source = t.root().to_str().expect("a UTF-8 path").to_owned();
-            let refspec = "refs/tags/v0.18.0:refs/template/v0.17.0";
+            let refspec = "refs/tags/v0.21.0:refs/template/v0.20.0";
             p.git(&["fetch", "-q", "--no-tags", "--force", &source, refspec]);
         }),
-        ("[upgrade/run:version]", &["v0.18.0"], |p, t| {
-            fetch_release(p, t, "v0.18.0")
+        ("[upgrade/run:version]", &["v0.21.0"], |p, t| {
+            fetch_release(p, t, "v0.21.0")
         }),
-        ("[upgrade/run:version]", &["v0.19.0"], |p, t| {
-            fetch_release(p, t, "v0.19.0")
+        ("[upgrade/run:version]", &["v0.22.0"], |p, t| {
+            fetch_release(p, t, "v0.22.0")
         }),
     ]
 }
@@ -5848,7 +5848,7 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
         std::fs::set_permissions(&scripts, mode).expect("chmod");
         return;
     }
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     std::fs::set_permissions(&scripts, mode).expect("chmod");
     assert_eq!(code(&output), Some(2), "{}", stderr(&output));
     let err = stderr(&output);
@@ -5865,18 +5865,18 @@ fn a_write_that_fails_refuses_the_upgrade_and_names_what_was_written() {
 #[test]
 fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     let template = two_releases();
-    // v0.18.0, the first release that ships a nuc.toml, asks for a nuc newer than this one; v0.18.1
+    // v0.21.0, the first release that ships a nuc.toml, asks for a nuc newer than this one; v0.21.1
     // is a tag that is not annotated, on the same commit, refused before its nuc.toml is read.
     template
         .write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n")
-        .commit("v0.18.0");
-    template.git(&["tag", "-a", "-m", "NUC v0.18.0", "v0.18.0"]);
-    template.git(&["tag", "v0.18.1"]);
-    // v0.19.0 ships a nuc.toml this nuc cannot read.
+        .commit("v0.21.0");
+    template.git(&["tag", "-a", "-m", "NUC v0.21.0", "v0.21.0"]);
+    template.git(&["tag", "v0.21.1"]);
+    // v0.22.0 ships a nuc.toml this nuc cannot read.
     template
         .write("nuc.toml", "unknown = 1\n")
-        .commit("v0.19.0");
-    template.git(&["tag", "-a", "-m", "NUC v0.19.0", "v0.19.0"]);
+        .commit("v0.22.0");
+    template.git(&["tag", "-a", "-m", "NUC v0.22.0", "v0.22.0"]);
     for (key, args, setup) in upgrade_refusals() {
         let project = derived(&template);
         setup(&project, &template);
@@ -5909,36 +5909,41 @@ fn every_refusal_of_upgrade_writes_nothing_and_ends_in_its_key() {
     }
 }
 
-/// A project of v0.15.5, before v0.16.0, the earliest release `nuc` takes up from, is refused with
-/// the reason `old`, exit 2, and `nuc` 0.14.0 named as the release that takes it up to v0.16.0,
-/// whatever release it asks for; so is a project of v0.16.0 or of `unreleased` with the runner,
-/// with the reason `floor`. Nothing is written.
+/// A project of v0.18.0 or v0.15.5, before v0.19.0, the earliest release `nuc` takes up from, is
+/// refused with the reason `old`, exit 2, and `nuc` 0.16.15 named as the release that takes it up
+/// to v0.19.0, whatever release it asks for; so is a project of v0.19.0 or of `unreleased` with
+/// the runner, with the reason `floor`. Nothing is written.
 /// Verifies: API-upgrade-takes-up-from-floor, API-floor-at-v0-19-0
 #[test]
 fn upgrade_refuses_a_project_below_the_floor() {
     let template = two_releases();
-    let project = derived(&template);
-    project
-        .write(
-            "README.md",
-            "# Project\n\n- **Template release:** v0.15.5\n",
-        )
-        .commit("Old");
-    let before = work_tree(&project);
-    for tag in ["v0.16.0", "v0.17.0"] {
-        let output = project.nuc(&["upgrade", tag]);
-        assert_eq!(code(&output), Some(2), "{tag}: {}", stderr(&output));
-        assert_eq!(stdout(&output), "", "{tag}");
-        let err = stderr(&output);
-        assert_eq!(
-            err,
-            "nuc: the project carries v0.15.5, before v0.16.0, the earliest nuc takes up from: \
-             nuc 0.15.0 takes it up to v0.16.0 first — not decided [upgrade/run:old]\n",
-            "{tag}"
-        );
-        assert_eq!(work_tree(&project), before, "{tag}");
+    for old in ["v0.18.0", "v0.15.5"] {
+        let project = derived(&template);
+        project
+            .write(
+                "README.md",
+                &format!("# Project\n\n- **Template release:** {old}\n"),
+            )
+            .commit("Old");
+        let before = work_tree(&project);
+        for tag in ["v0.19.0", "v0.20.0"] {
+            let output = project.nuc(&["upgrade", tag]);
+            assert_eq!(code(&output), Some(2), "{tag}: {}", stderr(&output));
+            assert_eq!(stdout(&output), "", "{tag}");
+            let err = stderr(&output);
+            assert_eq!(
+                err,
+                format!(
+                    "nuc: the project carries {old}, before v0.19.0, the earliest nuc takes up \
+                     from: nuc 0.16.15 takes it up to v0.19.0 first — not decided \
+                     [upgrade/run:old]\n"
+                ),
+                "{old} {tag}"
+            );
+            assert_eq!(work_tree(&project), before, "{old} {tag}");
+        }
     }
-    for (release, _, why) in &BELOW_FLOOR[1..] {
+    for (release, _, why) in &BELOW_FLOOR[2..] {
         let project = derived(&template);
         if *release == "unreleased" {
             project.write("README.md", &readme_of(release));
@@ -5947,7 +5952,7 @@ fn upgrade_refuses_a_project_below_the_floor() {
             .write("scripts/check-all.sh", "#!/usr/bin/env bash\n")
             .commit("The runner");
         let before = work_tree(&project);
-        let output = project.nuc(&["upgrade", "v0.17.0"]);
+        let output = project.nuc(&["upgrade", "v0.20.0"]);
         if *release == "unreleased" {
             // A README of `unreleased` names no release to take up from, which is judged first.
             assert!(
@@ -5979,7 +5984,7 @@ fn upgrade_judges_nuc_toml_before_anything_else() {
         .write("nuc.toml", "minimum = \"99.0.0\"\nrules = []\n")
         .commit("Newer");
     project.write("notes.txt", "untracked\n");
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(2));
     assert!(
         stderr(&output).contains("[config/toml:old]"),
@@ -5997,8 +6002,8 @@ fn recut_ids() -> (String, String) {
     )
 }
 
-/// v0.16.0 to v0.18.0 of a template whose v0.17.0 removes the first ADR of `recut_ids` from its
-/// base, and a project derived from v0.16.0 that cites it, with the three tags fetched.
+/// v0.19.0 to v0.21.0 of a template whose v0.20.0 removes the first ADR of `recut_ids` from its
+/// base, and a project derived from v0.19.0 that cites it, with the three tags fetched.
 fn recut() -> (Fixture, Fixture) {
     use support::upgrade::template;
     let (gone, kept) = recut_ids();
@@ -6008,11 +6013,11 @@ fn recut() -> (Fixture, Fixture) {
         format!("# As {gone} says.\n"),
         format!("# As {kept} says.\n"),
     );
-    let kept_later = format!("# {kept}, v0.18.0\n");
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let kept_later = format!("# {kept}, v0.21.0\n");
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(readme)),
                 (&gone_file, Some(&gone_text)),
@@ -6021,15 +6026,15 @@ fn recut() -> (Fixture, Fixture) {
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[(&gone_file, None), ("scripts/cites.sh", Some(&cites_kept))],
         ),
-        ("v0.18.0", &[(&kept_file, Some(&kept_later))]),
+        ("v0.21.0", &[(&kept_file, Some(&kept_later))]),
     ]);
     let project = Fixture::project(
         "upgrade-recut",
         UPGRADE_TOML,
-        "# Project\n\n- **Template release:** v0.16.0\n",
+        "# Project\n\n- **Template release:** v0.19.0\n",
     );
     project
         .write(&gone_file, &gone_text)
@@ -6046,9 +6051,9 @@ fn recut() -> (Fixture, Fixture) {
                 "# Own\n\nIt narrows {gone} §2 and {kept} §1.\n\nNot `{gone}`, a code span.\n"
             ),
         )
-        .commit("Take up v0.16.0");
+        .commit("Take up v0.19.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    for tag in ["v0.16.0", "v0.17.0", "v0.18.0"] {
+    for tag in ["v0.19.0", "v0.20.0", "v0.21.0"] {
         fetch_release(&project, &template, tag);
     }
     (template, project)
@@ -6061,7 +6066,7 @@ fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     let (_template, project) = recut();
     let own = read(&project, "docs/adr/own.md");
     let copied = read(&project, "tests/parity/copied.sh");
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
@@ -6086,8 +6091,8 @@ fn upgrade_lists_each_citation_of_a_nuc_adr_the_new_release_lacks() {
     assert!(!project.root().join(format!("docs/adr/{gone}.md")).exists());
 }
 
-/// v0.16.0 and v0.17.0 of a template whose v0.17.0 removes the first ADR of `recut_ids` and
-/// writes a hook its blob list pins that cites it, and a project derived from v0.16.0 with a script
+/// v0.19.0 and v0.20.0 of a template whose v0.20.0 removes the first ADR of `recut_ids` and
+/// writes a hook its blob list pins that cites it, and a project derived from v0.19.0 with a script
 /// of its own that cites it as well, its blob list of the hooks replaced by `own_pin` where given.
 fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
     use support::upgrade::template;
@@ -6109,19 +6114,19 @@ fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
             "b".repeat(40)
         ),
     );
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(readme)),
                 (&gone_file, Some(&gone_text)),
-                (".githooks/pre-commit", Some("# the hook of v0.16.0\n")),
+                (".githooks/pre-commit", Some("# the hook of v0.19.0\n")),
                 (".githooks/nuc.blobs", Some(&old_pin)),
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[
                 (&gone_file, None),
                 (".githooks/pre-commit", Some(&cites)),
@@ -6132,16 +6137,16 @@ fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
     let project = Fixture::project(
         "upgrade-pinned-recut",
         UPGRADE_TOML,
-        "# Project\n\n- **Template release:** v0.16.0\n",
+        "# Project\n\n- **Template release:** v0.19.0\n",
     );
     project
         .write(&gone_file, &gone_text)
-        .write(".githooks/pre-commit", "# the hook of v0.16.0\n")
+        .write(".githooks/pre-commit", "# the hook of v0.19.0\n")
         .write(".githooks/nuc.blobs", own_pin.unwrap_or(&old_pin))
         .write("scripts/own.sh", &cites)
-        .commit("Take up v0.16.0");
+        .commit("Take up v0.19.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    for tag in ["v0.16.0", "v0.17.0"] {
+    for tag in ["v0.19.0", "v0.20.0"] {
         fetch_release(&project, &template, tag);
     }
     (template, project)
@@ -6155,13 +6160,13 @@ fn pinned_recut(own_pin: Option<&str>) -> (Fixture, Fixture) {
 fn upgrade_lists_no_citation_in_a_hook_the_blob_list_pins() {
     let (gone, _) = recut_ids();
     let (_template, project) = pinned_recut(None);
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     assert_eq!(
         out.lines().collect::<Vec<_>>(),
         [format!(
-            "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.17.0 lacks; move the \
+            "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.20.0 lacks; move the \
              citation by the map in its notes [upgrade/citation:removed]"
         )],
         "{out}"
@@ -6182,13 +6187,13 @@ fn upgrade_lists_a_citation_in_a_file_marked_generated() {
     project
         .write(".gitattributes", "scripts/own.sh linguist-generated\n")
         .commit("Mark the script generated");
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     assert_eq!(
         out.lines().collect::<Vec<_>>(),
         [format!(
-            "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.17.0 lacks; move the \
+            "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.20.0 lacks; move the \
              citation by the map in its notes [upgrade/citation:removed]"
         )],
         "{out}"
@@ -6204,7 +6209,7 @@ fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     let (gone, _) = recut_ids();
     let own_pin = format!("{} pre-push\nrelease v0.13.0\n", "c".repeat(40));
     let (_template, project) = pinned_recut(Some(&own_pin));
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     // The list as the plan leaves it is the project's, which pins pre-push alone; the hook the
@@ -6213,18 +6218,18 @@ fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     assert_eq!(
         out.lines().collect::<Vec<_>>(),
         [
-            ".githooks/nuc.blobs: upgrade/file: v0.17.0 changed it since v0.16.0, and so did the \
-             project; merge it by hand: git diff refs/template/v0.16.0 refs/template/v0.17.0 -- \
-             .githooks/nuc.blobs; or merge it three ways, v0.16.0 as its base, with git 2.43.0 or \
+            ".githooks/nuc.blobs: upgrade/file: v0.20.0 changed it since v0.19.0, and so did the \
+             project; merge it by hand: git diff refs/template/v0.19.0 refs/template/v0.20.0 -- \
+             .githooks/nuc.blobs; or merge it three ways, v0.19.0 as its base, with git 2.43.0 or \
              later: git merge-file -p --object-id HEAD:.githooks/nuc.blobs \
-             refs/template/v0.16.0:.githooks/nuc.blobs refs/template/v0.17.0:.githooks/nuc.blobs > \
+             refs/template/v0.19.0:.githooks/nuc.blobs refs/template/v0.20.0:.githooks/nuc.blobs > \
              .githooks/nuc.blobs; it exits with the count of conflicts, at most 127, each marked in \
              the file, and 255 where git fails; the plan writes the hooks it pins \
              (.githooks/pre-commit), so take up their lines too, or hooks/pin fails \
              [upgrade/file:both]"
                 .to_owned(),
             format!(
-                "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.17.0 lacks; move the \
+                "scripts/own.sh:1: upgrade/citation: names {gone}, which v0.20.0 lacks; move the \
                  citation by the map in its notes [upgrade/citation:removed]"
             ),
         ],
@@ -6233,8 +6238,8 @@ fn upgrade_names_the_hooks_it_writes_beside_a_blob_list_judged() {
     assert_eq!(read(&project, ".githooks/nuc.blobs"), own_pin);
 }
 
-/// v0.16.0 and v0.17.0 of a template whose v0.17.0 hooks are the shims, with a blob list whose
-/// blobs are stale, and a project derived from v0.16.0 that runs `hooks/pin`. v0.16.0 lacks the
+/// v0.19.0 and v0.20.0 of a template whose v0.20.0 hooks are the shims, with a blob list whose
+/// blobs are stale, and a project derived from v0.19.0 that runs `hooks/pin`. v0.19.0 lacks the
 /// hooks of `added` and, without `old_list`, the list; the project keeps a file of its own at each
 /// path of `own`, which it ignores.
 fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fixture {
@@ -6247,7 +6252,7 @@ fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fi
         .map(|(hook, _)| {
             (
                 format!(".githooks/{hook}"),
-                format!("# {hook} of v0.16.0\n"),
+                format!("# {hook} of v0.19.0\n"),
             )
         })
         .collect();
@@ -6263,7 +6268,7 @@ fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fi
     for rule in nuc::pin::shims(release).expect("a row").rules {
         new_list.push_str(&format!("rule {rule}\n"));
     }
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let mut first: Vec<(&str, Option<&str>)> = vec![("README.md", Some(readme))];
     if old_list {
         first.push((".githooks/nuc.blobs", Some(&list)));
@@ -6279,12 +6284,12 @@ fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fi
         .collect();
     let mut second: Vec<(&str, Option<&str>)> = vec![(".githooks/nuc.blobs", Some(&new_list))];
     second.extend(new_hooks.iter().map(|(p, t)| (p.as_str(), Some(*t))));
-    let template = template(&[("v0.16.0", &first), ("v0.17.0", &second)]);
+    let template = template(&[("v0.19.0", &first), ("v0.20.0", &second)]);
     let config = format!("minimum = \"{release}\"\nrules = [\"hooks/pin\"]\n");
     let project = Fixture::project(
         name,
         &config,
-        "# Project\n\n- **Template release:** v0.16.0\n",
+        "# Project\n\n- **Template release:** v0.19.0\n",
     );
     for (path, text) in &old_hooks {
         project.write(path, text);
@@ -6295,18 +6300,18 @@ fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fi
     let ignored: String = own.iter().map(|path| format!("/{path}\n")).collect();
     project
         .write(".gitignore", &ignored)
-        .commit("Take up v0.16.0");
+        .commit("Take up v0.19.0");
     for path in own {
         project.write(path, "MINE\n");
     }
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    for tag in ["v0.16.0", "v0.17.0"] {
+    for tag in ["v0.19.0", "v0.20.0"] {
         fetch_release(&project, &template, tag);
     }
     project
 }
 
-/// A project on v0.16.0 with the template's hooks takes up v0.17.0, whose hooks are the shims: the
+/// A project on v0.19.0 with the template's hooks takes up v0.20.0, whose hooks are the shims: the
 /// hooks' blob list is written by the writer of `nuc blobs` from the new release's list, each hook
 /// line with the blob of the hook written, though that list's blobs are stale, so that it names the
 /// release of the hooks and `hooks/pin` passes; it is no judgment.
@@ -6315,7 +6320,7 @@ fn shims_take_up(name: &str, added: &[&str], old_list: bool, own: &[&str]) -> Fi
 fn upgrade_writes_the_hooks_blob_list_with_the_hooks_it_writes() {
     let release = support::SHIMS_RELEASE;
     let project = shims_take_up("upgrade-hooks-pin", &[], true, &[]);
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(
         code(&output),
         Some(0),
@@ -6345,7 +6350,7 @@ fn upgrade_writes_no_hooks_list_over_a_hook_or_a_list_the_working_tree_keeps() {
         true,
         &[hook],
     );
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     assert!(
@@ -6361,7 +6366,7 @@ fn upgrade_writes_no_hooks_list_over_a_hook_or_a_list_the_working_tree_keeps() {
 
     let list = ".githooks/nuc.blobs";
     let project = shims_take_up("upgrade-hooks-pin-own-list", &[], false, &[list]);
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     assert!(
@@ -6376,11 +6381,11 @@ fn upgrade_writes_no_hooks_list_over_a_hook_or_a_list_the_working_tree_keeps() {
 /// The head of the `nuc.toml` of `checks_project`, at a minimum that reads `files`.
 const CHECKS_TOML: &str = "minimum = \"0.16.0\"\nrules = []\n";
 
-/// v0.16.0 and v0.17.0 of a template whose v0.17.0 deletes `x.sh`, `a.sh`, and `scripts/old.sh`,
-/// and a project derived from v0.16.0 whose `nuc.toml` declares `checks`.
+/// v0.19.0 and v0.20.0 of a template whose v0.20.0 deletes `x.sh`, `a.sh`, and `scripts/old.sh`,
+/// and a project derived from v0.19.0 whose `nuc.toml` declares `checks`.
 fn checks_project(name: &str, checks: &str) -> Fixture {
     use support::upgrade::template;
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let files = [
         ("x.sh", "echo x\n"),
         ("a.sh", "echo a\n"),
@@ -6390,9 +6395,9 @@ fn checks_project(name: &str, checks: &str) -> Fixture {
     let mut first: Vec<(&str, Option<&str>)> = vec![("README.md", Some(readme))];
     first.extend(files.iter().map(|(p, t)| (*p, Some(*t))));
     let template = template(&[
-        ("v0.16.0", &first),
+        ("v0.19.0", &first),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[("x.sh", None), ("a.sh", None), ("scripts/old.sh", None)],
         ),
     ]);
@@ -6400,14 +6405,14 @@ fn checks_project(name: &str, checks: &str) -> Fixture {
     let project = Fixture::project(
         name,
         &config,
-        "# Project\n\n- **Template release:** v0.16.0\n",
+        "# Project\n\n- **Template release:** v0.19.0\n",
     );
     for (path, text) in files {
         project.write(path, text);
     }
-    project.commit("Take up v0.16.0");
+    project.commit("Take up v0.19.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    for tag in ["v0.16.0", "v0.17.0"] {
+    for tag in ["v0.19.0", "v0.20.0"] {
         fetch_release(&project, &template, tag);
     }
     // The template must outlive the fetch only.
@@ -6429,7 +6434,7 @@ fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
                   \n[[check]]\nlabel = \"Files\"\nrun = [\"make\"]\nfiles = [\"a.sh\"]\n\
                   \n[[check]]\nlabel = \"Noted\"\nrun = [\n  \"make\",\n  \"a.sh\", # why\n]\n";
     let project = checks_project("upgrade-checks", checks);
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let lines: Vec<&str> = out.lines().collect();
@@ -6481,29 +6486,29 @@ fn upgrade_edits_or_lists_the_declared_checks_of_deleted_files() {
 fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
     use support::upgrade::template;
     let lib = ".agents/lib/root.sh";
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[("README.md", Some(readme)), (lib, Some("ROOT=.\n"))],
         ),
-        ("v0.17.0", &[(lib, None)]),
+        ("v0.20.0", &[(lib, None)]),
     ]);
     let take_up = |n: usize, script: &str| {
         let project = Fixture::project(
             &format!("upgrade-source-{n}"),
             UPGRADE_TOML,
-            "# Project\n\n- **Template release:** v0.16.0\n",
+            "# Project\n\n- **Template release:** v0.19.0\n",
         );
         project
             .write(lib, "ROOT=.\n")
             .write("own.sh", script)
-            .commit("Take up v0.16.0");
+            .commit("Take up v0.19.0");
         project.git(&["switch", "-q", "-c", "feat/take-up"]);
-        for tag in ["v0.16.0", "v0.17.0"] {
+        for tag in ["v0.19.0", "v0.20.0"] {
             fetch_release(&project, &template, tag);
         }
-        let output = project.nuc(&["upgrade", "v0.17.0"]);
+        let output = project.nuc(&["upgrade", "v0.20.0"]);
         (project, output)
     };
     let read_forms: [(&str, usize); 14] = [
@@ -6528,7 +6533,7 @@ fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
         assert_eq!(
             stdout(&output).lines().collect::<Vec<_>>(),
             [format!(
-                "own.sh:{line}: upgrade/file: sources {lib}, which v0.17.0 deletes; nuc upgrade \
+                "own.sh:{line}: upgrade/file: sources {lib}, which v0.20.0 deletes; nuc upgrade \
                  keeps it: keep it as the project's own, or change the script [upgrade/file:sourced]"
             )],
             "{form:?}"
@@ -6565,7 +6570,7 @@ fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
             stdout(&output),
             if named {
                 format!(
-                    "own.sh:1: upgrade/path: names {lib}, which v0.17.0 deletes; rewrite the \
+                    "own.sh:1: upgrade/path: names {lib}, which v0.20.0 deletes; rewrite the \
                      mention by hand [upgrade/path:named]\n"
                 )
             } else {
@@ -6584,7 +6589,7 @@ fn upgrade_reads_each_form_of_source_the_adr_names_and_leaves_the_others() {
 #[test]
 fn upgrade_lists_a_take_up_that_skips_a_release() {
     let (_template, project) = recut();
-    let output = project.nuc(&["upgrade", "v0.18.0"]);
+    let output = project.nuc(&["upgrade", "v0.21.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     let notes: Vec<&str> = out
@@ -6594,7 +6599,7 @@ fn upgrade_lists_a_take_up_that_skips_a_release() {
     assert_eq!(notes.len(), 1, "{out}");
     assert!(
         notes[0]
-            .starts_with("README.md: upgrade/notes: the take-up from v0.16.0 to v0.18.0 skips ")
+            .starts_with("README.md: upgrade/notes: the take-up from v0.19.0 to v0.21.0 skips ")
             && notes[0].ends_with(" [upgrade/notes:skipped]"),
         "{}",
         notes[0]
@@ -6831,28 +6836,34 @@ fn branch_drop_reads_no_attributes_file_the_index_lacks() {
     }
 }
 
-/// The three trees below the floor: one whose README names v0.15.2, the last release before
-/// v0.16.0, and two with the runner, whose README names v0.16.0 or `unreleased`; each with what
-/// its refusal says before the key.
-const BELOW_FLOOR: [(&str, bool, &str); 3] = [
+/// The four trees below the floor: two whose README names v0.18.0, the last release before
+/// v0.19.0, or v0.15.2, and two with the runner, whose README names v0.19.0 or `unreleased`; each
+/// with what its refusal says before the key.
+const BELOW_FLOOR: [(&str, bool, &str); 4] = [
+    (
+        "v0.18.0",
+        false,
+        "README.md: template release v0.18.0 is before v0.19.0; nuc 0.16.15 takes the tree up to \
+         v0.19.0, the earliest release this nuc decides — not decided",
+    ),
     (
         "v0.15.2",
         false,
-        "README.md: template release v0.15.2 is before v0.16.0; nuc 0.15.0 takes the tree up to \
-         v0.16.0, the earliest release this nuc decides — not decided",
+        "README.md: template release v0.15.2 is before v0.19.0; nuc 0.16.15 takes the tree up to \
+         v0.19.0, the earliest release this nuc decides — not decided",
     ),
     (
-        "v0.16.0",
+        "v0.19.0",
         true,
-        "scripts/check-all.sh: the tree has the runner, which no release from v0.16.0 on ships; \
-         nuc 0.15.0 takes the tree up to v0.16.0, the earliest release this nuc decides — not \
+        "scripts/check-all.sh: the tree has the runner, which no release from v0.19.0 on ships; \
+         nuc 0.16.15 takes the tree up to v0.19.0, the earliest release this nuc decides — not \
          decided",
     ),
     (
         "unreleased",
         true,
-        "scripts/check-all.sh: the tree has the runner, which no release from v0.16.0 on ships; \
-         nuc 0.15.0 takes the tree up to v0.16.0, the earliest release this nuc decides — not \
+        "scripts/check-all.sh: the tree has the runner, which no release from v0.19.0 on ships; \
+         nuc 0.16.15 takes the tree up to v0.19.0, the earliest release this nuc decides — not \
          decided",
     ),
 ];
@@ -6872,7 +6883,7 @@ fn floor_refused(output: &std::process::Output, why: &str, key: &str, case: &str
 }
 
 /// Every command that decides a tree refuses one below the floor, whichever rules `nuc.toml`
-/// turns on, and names `nuc` 0.15.0, which takes it up to v0.16.0: `nuc check`, `nuc gate`, every
+/// turns on, and names `nuc` 0.16.15, which takes it up to v0.19.0: `nuc check`, `nuc gate`, every
 /// sensor, and `nuc branch drop`, `ready`, and `claim` exit 2 with the key of their command and
 /// the reason `floor`, and write nothing on the standard output. `nuc check`, `nuc gate`, and
 /// `nuc sense` ask the floor before `nuc.toml`: a tree whose `nuc.toml` is missing, or names a
@@ -8825,7 +8836,7 @@ fn branch_claim_and_ready_take_the_identity_of_the_caller_s_configuration() {
 /// Verifies: API-command-line-explains-clauses
 #[test]
 fn branch_ready_names_the_host_s_step() {
-    for release in ["v0.16.0", "unreleased"] {
+    for release in ["v0.19.0", "unreleased"] {
         let readme = format!("# Fixture\n\n- **Template release:** {release}\n");
         let diverged =
             support::branch::Diverged::new(&format!("branch-ready-step-{release}"), &readme, false);
@@ -9578,7 +9589,7 @@ fn branch_ready_takes_the_higher_lane_of_the_base_and_origin_main() {
 /// Verifies: API-ready-judges-base-and-main
 #[test]
 fn branch_ready_passes_routine_paths_and_the_release_line_with_routine() {
-    let release = support::branch::RELEASE.replace("v0.16.0", "v0.17.0");
+    let release = support::branch::RELEASE.replace("v0.19.0", "v0.20.0");
     let passes: [(&str, &[(&str, &str)]); 2] = [
         ("docs", &[("docs/a.md", "changed\n"), ("docs/b.md", "b\n")]),
         ("release", &[("README.md", &release)]),
@@ -9848,7 +9859,7 @@ fn gate_runs_the_documentation_check_in_process() {
     let err = untimed(&stderr(&output));
     assert_eq!(code(&output), Some(0), "{err}");
     assert_eq!(stdout(&output), "", "{err}");
-    let rules = docs_rules().len();
+    let rules = listed_docs_rules().len();
     assert!(
         err.starts_with(&format!(
             "ok: Documentation consistency (N s) — nuc check passed ({rules} rules).\n"
@@ -9882,18 +9893,17 @@ fn gate_skips_a_check_of_the_list_whose_rules_are_all_left_off() {
     );
 }
 
-/// On a tree of v0.17.0 the list `nuc` carries leaves `docs/check-lists` out: `nuc check` and
+/// On a tree of v0.19.0 the list `nuc` carries leaves `docs/check-lists` out: `nuc check` and
 /// `nuc gate` pass whether `nuc.toml` names the rule or not, no line names it as left off, and
-/// `github/check-lists` reports nothing; on v0.16.0 the line still names it where `nuc.toml` leaves
-/// it off.
+/// `github/check-lists` reports nothing.
 /// Verifies: API-gate-runs-lists-at-floor, Q-6
 #[test]
-fn gate_on_v0_17_0_runs_the_list_without_docs_check_lists() {
+fn gate_on_v0_19_0_runs_the_list_without_docs_check_lists() {
     let check_lists = "docs/check-lists";
-    for (name, off, release, named) in [
-        ("gate-v17-named", "", "v0.17.0", false),
-        ("gate-v17-unnamed", check_lists, "v0.17.0", false),
-        ("gate-v16-unnamed", check_lists, "v0.16.0", true),
+    for (name, off, release) in [
+        ("gate-v19-named", "", "v0.19.0"),
+        ("gate-v19-unnamed", check_lists, "v0.19.0"),
+        ("gate-v20-unnamed", check_lists, "v0.20.0"),
     ] {
         let fixture = gate_fixture(name, off);
         let toml = std::fs::read_to_string(fixture.root().join("nuc.toml")).expect("nuc.toml");
@@ -9918,7 +9928,7 @@ fn gate_on_v0_17_0_runs_the_list_without_docs_check_lists() {
             .lines()
             .find(|line| line.contains("Documentation consistency"))
             .unwrap_or_else(|| panic!("{name}: no Documentation consistency line: {err}"));
-        assert_eq!(docs.contains(check_lists), named, "{name}: {docs}");
+        assert!(!docs.contains(check_lists), "{name}: {docs}");
     }
 }
 
@@ -9959,7 +9969,7 @@ fn gate_verbose_shows_each_check_whole_and_an_unknown_argument_exits_two() {
     let output = fixture.nuc(&["gate", "--verbose"]);
     let err = untimed(&stderr(&output));
     assert_eq!(code(&output), Some(0), "{err}");
-    let rules = docs_rules().len();
+    let rules = listed_docs_rules().len();
     assert!(
         err.starts_with(&format!(
             "\n==> Documentation consistency (N s)\nnuc check passed ({rules} rules).\n"
@@ -10240,7 +10250,7 @@ fn a_tree_of_a_newer_release_goes_through_every_lookup_by_release() {
 fn gate_fails_each_check_on_a_nuc_toml_naming_an_unknown_rule() {
     let mut rules = docs_rules();
     rules.push("docs/no-such-rule");
-    let fixture = list_tree("gate-unknown-rule", "v0.16.0", &rules);
+    let fixture = list_tree("gate-unknown-rule", "v0.19.0", &rules);
     let output = fixture.nuc(&["gate"]);
     let err = untimed(&stderr(&output));
     assert_eq!(code(&output), Some(1), "{err}");
@@ -12104,7 +12114,7 @@ fn one_step_of_nuc_gate_ci_counts_for_every_declared_check() {
 /// `nuc gate` without `--ci` finds nothing to report on `main`, whose merge base with itself is
 /// its head.
 fn ranged_tree(name: &str) -> Fixture {
-    list_tree(name, "v0.16.0", &[])
+    list_tree(name, "v0.19.0", &[])
 }
 
 /// `nuc gate --ci` hands a sensor of the list the base of the range: the tests-kept
@@ -12367,7 +12377,7 @@ fn history_fixups_is_explained_and_is_no_rule_of_nuc_toml() {
 /// Verifies: API-gate-runs-lists-at-floor
 #[test]
 fn gate_does_not_decide_ci_without_its_values_twice_or_beside_changed() {
-    let fixture = list_tree("gate-ci-refused", "v0.16.0", &[]);
+    let fixture = list_tree("gate-ci-refused", "v0.19.0", &[]);
     for args in [
         &["--ci"][..],
         &["--ci", "main"],
@@ -13543,12 +13553,12 @@ fn budgeted_adr(item: &str) -> String {
     )
 }
 
-/// A template tree of release v0.18.0 with the two budget rules on: its base list, its
-/// NUC-rule-text-is-budgeted, and a budget list whose two lines are too low, so that `budget/size`
-/// finds each over its line.
+/// A template tree with the two budget rules on that holds NUC-rule-text-is-budgeted as v0.16.0 to
+/// v0.18.0 did, named v0.19.0, the earliest release nuc decides: its base list, that ADR, and a
+/// budget list whose two lines are too low, so that `budget/size` finds each over its line.
 fn budget_release_tree(name: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"budget/list\", \"budget/size\"]\n";
-    let readme = "# Fixture\n\n- **Template release:** v0.18.0\n";
+    let readme = "# Fixture\n\n- **Template release:** v0.19.0\n";
     let fixture = Fixture::project(name, config, readme);
     let id = cat_id("NUC", "rule-text-is-budgeted");
     fixture
@@ -13578,14 +13588,14 @@ fn agents_over(cite: &str) -> String {
     )
 }
 
-/// On a tree of template release v0.18.0, each finding of the budget rules is what nuc 0.16.9
-/// prints, byte for byte, the citation of NUC-rule-text-is-budgeted kept (a pin); so on a tree
-/// without the base list, the trees of the other contract tests.
+/// On a tree that holds NUC-rule-text-is-budgeted, each finding of the budget rules is what nuc
+/// 0.16.9 prints, byte for byte, the citation of that ADR kept (a pin); so on a tree without the
+/// base list, the trees of the other contract tests.
 /// Verifies: API-citations-name-homes-in-force §5, API-citations-name-homes-in-force §6
 #[test]
-fn the_budget_findings_of_a_v0_18_0_tree_are_those_of_0_16_9() {
+fn the_budget_findings_of_a_tree_with_the_budget_adr_are_those_of_0_16_9() {
     let id = cat_id("NUC", "rule-text-is-budgeted");
-    let fixture = budget_release_tree("budget-v0-18-0");
+    let fixture = budget_release_tree("budget-with-adr");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert_eq!(
@@ -13914,13 +13924,13 @@ fn a_rule_that_decides_a_moved_clause_names_both_homes() {
 /// API-citations-name-homes-in-force names.
 const RELEASES_HOME: &str = "OPS-template-cuts-its-releases";
 
-/// A template tree of release v0.17.0 on main, whose change moves the release line to v0.18.0
+/// A template tree of release v0.19.0 on main, whose change moves the release line to v0.20.0
 /// while a `NUC-` ADR is proposed: its base list, and its NUC-releases-are-semver-tags with
 /// `item` in place of clause 8's line.
 fn release_moved_tree(name: &str, item: &str) -> Fixture {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/template-release\"]\n";
     let readme = |release: &str| format!("# Fixture\n\n- **Template release:** {release}\n");
-    let fixture = Fixture::project(name, config, &readme("v0.17.0"));
+    let fixture = Fixture::project(name, config, &readme("v0.19.0"));
     let id = cat_id("NUC", "releases-are-semver-tags");
     let proposed = cat_id("NUC", "a-rule");
     fixture
@@ -13941,7 +13951,7 @@ fn release_moved_tree(name: &str, item: &str) -> Fixture {
             &format!("docs/adr/{proposed}.md"),
             &format!("# {proposed}: X\n\n- **Status:** 🟡 proposed\n"),
         )
-        .write("README.md", &readme("v0.18.0"));
+        .write("README.md", &readme("v0.20.0"));
     fixture
 }
 
@@ -13950,19 +13960,20 @@ fn release_moved_tree(name: &str, item: &str) -> Fixture {
 fn proposed_on_a_moved_line(cite: &str) -> String {
     format!(
         "docs/adr/{}.md: docs/template-release: proposed, and the change moves the Template \
-         release line from v0.17.0 to v0.18.0 — a release carries only accepted NUC- ADRs \
+         release line from v0.19.0 to v0.20.0 — a release carries only accepted NUC- ADRs \
          ({cite}) [docs/template-release:proposed]\n",
         cat_id("NUC", "a-rule")
     )
 }
 
-/// On a tree of template release v0.18.0 with a proposed `NUC-` ADR and a moved release line, the
-/// finding is what nuc 0.16.9 prints, byte for byte (a pin); so on a tree without the base list.
+/// On a tree whose NUC-releases-are-semver-tags holds clause 8 under its title, as v0.18.0 did,
+/// with a proposed `NUC-` ADR and a moved release line, the finding is what nuc 0.16.9 prints, byte
+/// for byte (a pin); so on a tree without the base list.
 /// Verifies: API-citations-name-homes-in-force §5
 #[test]
-fn the_release_line_finding_of_a_v0_18_0_tree_is_that_of_0_16_9() {
+fn the_release_line_finding_of_a_tree_with_clause_8_is_that_of_0_16_9() {
     let id = cat_id("NUC", "releases-are-semver-tags");
-    let fixture = release_moved_tree("release-v0-18-0", "8. **Accepted only.** a");
+    let fixture = release_moved_tree("release-with-clause-8", "8. **Accepted only.** a");
     let output = fixture.nuc(&["check"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let kept = proposed_on_a_moved_line(&format!("{id} §8"));
@@ -14188,13 +14199,13 @@ fn upgrade_toml(minimum: &str, rules: &[&str]) -> String {
     format!("minimum = \"{minimum}\"\nrules = [\n{rules}]\n")
 }
 
-/// A template whose v0.17.0 drops `docs/check-lists` from its rules, adds one, raises `minimum`
+/// A template whose v0.20.0 drops `docs/check-lists` from its rules, adds one, raises `minimum`
 /// as `minimum_new` says, changes one setup part, adds another, and deletes a third; and a project
-/// derived from v0.16.0 without `TEMPLATE-SETUP.md`, with a rule of its own, one it turned off, and
+/// derived from v0.19.0 without `TEMPLATE-SETUP.md`, with a rule of its own, one it turned off, and
 /// `minimum_own`.
 fn upgrade_setup_fixture(name: &str, minimum_new: &str, minimum_own: &str) -> support::Fixture {
     use support::upgrade::template;
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let old = upgrade_toml(
         "0.0.0",
         &["docs/links", "docs/check-lists", "docs/prose-width"],
@@ -14205,12 +14216,12 @@ fn upgrade_setup_fixture(name: &str, minimum_new: &str, minimum_own: &str) -> su
     );
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(readme)),
                 ("nuc.toml", Some(&old)),
                 ("TEMPLATE-SETUP.md", Some("# Set up\n")),
-                (".github/scripts/setup.sh", Some("echo v0.16.0\n")),
+                (".github/scripts/setup.sh", Some("echo v0.19.0\n")),
                 (
                     ".github/ISSUE_TEMPLATE/template-finding.md",
                     Some("a form\n"),
@@ -14218,10 +14229,10 @@ fn upgrade_setup_fixture(name: &str, minimum_new: &str, minimum_own: &str) -> su
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[
                 ("nuc.toml", Some(&new)),
-                (".github/scripts/setup.sh", Some("echo v0.17.0\n")),
+                (".github/scripts/setup.sh", Some("echo v0.20.0\n")),
                 (".agents/skills/setup-project/SKILL.md", Some("# Setup\n")),
                 (".github/ISSUE_TEMPLATE/template-finding.md", None),
             ],
@@ -14232,13 +14243,13 @@ fn upgrade_setup_fixture(name: &str, minimum_new: &str, minimum_own: &str) -> su
         &["docs/links", "shell/mode", "docs/check-lists"],
     );
     let project =
-        support::Fixture::project(name, &own, "# Project\n\n- **Template release:** v0.16.0\n");
+        support::Fixture::project(name, &own, "# Project\n\n- **Template release:** v0.19.0\n");
     project
         .write(".github/ISSUE_TEMPLATE/template-finding.md", "a form\n")
-        .commit("Take up v0.16.0 and set up");
+        .commit("Take up v0.19.0 and set up");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.16.0");
-    fetch_release(&project, &template, "v0.17.0");
+    fetch_release(&project, &template, "v0.19.0");
+    fetch_release(&project, &template, "v0.20.0");
     project
 }
 
@@ -14250,7 +14261,7 @@ fn upgrade_setup_fixture(name: &str, minimum_new: &str, minimum_own: &str) -> su
 #[test]
 fn upgrade_merges_the_rules_and_leaves_the_setup_parts_out() {
     let project = upgrade_setup_fixture("upgrade-rules-setup", "0.15.0", "0.0.0");
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     assert_eq!(
         read(&project, "nuc.toml"),
@@ -14284,9 +14295,9 @@ fn upgrade_merges_the_rules_and_leaves_the_setup_parts_out() {
     );
 }
 
-/// A take-up from v0.18.0 to v0.19.0 of the budget list: the template's v0.18.0 holds its budget
-/// ADR and the list `lists[0]`; its v0.19.0 holds the list `lists[1]`, and the budget ADR where
-/// `adr` says so. The project, derived from v0.18.0, holds the budget ADR, the list `lists[2]`,
+/// A take-up from v0.21.0 to v0.22.0 of the budget list: the template's v0.21.0 holds its budget
+/// ADR and the list `lists[0]`; its v0.22.0 holds the list `lists[1]`, and the budget ADR where
+/// `adr` says so. The project, derived from v0.21.0, holds the budget ADR, the list `lists[2]`,
 /// and `TEMPLATE-SETUP.md` where `set_up` says so; `prepare` changes it before its commit. Each
 /// list is its text, none where the tree has none.
 fn upgrade_budget_fixture(
@@ -14299,13 +14310,13 @@ fn upgrade_budget_fixture(
     use support::upgrade::template;
     let budget_adr = format!("docs/adr/{}.md", cat_id("NUC", "rule-text-is-budgeted"));
     let list = "docs/budget.txt";
-    let readme = "# NUC\n\n- **Template release:** v0.18.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.21.0 — this release.\n";
     let mut first = vec![
         ("README.md", Some(readme)),
         (budget_adr.as_str(), Some("# The budget\n")),
     ];
     first.extend(lists[0].map(|text| (list, Some(text))));
-    let mut second = vec![("AGENTS.md", Some("# Agents v0.19.0\n"))];
+    let mut second = vec![("AGENTS.md", Some("# Agents v0.22.0\n"))];
     if !adr {
         second.push((budget_adr.as_str(), None));
     }
@@ -14314,11 +14325,11 @@ fn upgrade_budget_fixture(
         (Some(_), None) => second.push((list, None)),
         (None, None) => {}
     }
-    let template = template(&[("v0.18.0", &first), ("v0.19.0", &second)]);
+    let template = template(&[("v0.21.0", &first), ("v0.22.0", &second)]);
     let project = Fixture::project(
         name,
         UPGRADE_TOML,
-        "# Project\n\n- **Template release:** v0.18.0\n",
+        "# Project\n\n- **Template release:** v0.21.0\n",
     );
     project.write(&budget_adr, "# The budget\n");
     if let Some(text) = lists[2] {
@@ -14328,10 +14339,10 @@ fn upgrade_budget_fixture(
         project.write("TEMPLATE-SETUP.md", "# Set up\n");
     }
     prepare(&project);
-    project.commit("Take up v0.18.0");
+    project.commit("Take up v0.21.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.18.0");
-    fetch_release(&project, &template, "v0.19.0");
+    fetch_release(&project, &template, "v0.21.0");
+    fetch_release(&project, &template, "v0.22.0");
     project
 }
 
@@ -14375,12 +14386,12 @@ fn upgrade_deletes_the_budget_list_at_a_release_without_the_budget_adr() {
             let mode = project.git(&["ls-files", "-s", "docs/budget.txt"]);
             assert!(stdout(&mode).starts_with("100755 "), "{}", stdout(&mode));
         }
-        let output = project.nuc(&["upgrade", "v0.19.0"]);
+        let output = project.nuc(&["upgrade", "v0.22.0"]);
         assert_eq!(code(&output), Some(exit), "{case}: {}", stderr(&output));
         assert_eq!(stdout(&output), "", "{case}");
         assert!(
             stderr(&output).contains(&format!(
-                "nuc upgrade v0.18.0 -> v0.19.0: 2 written, {deleted} deleted, 0 listed"
+                "nuc upgrade v0.21.0 -> v0.22.0: 2 written, {deleted} deleted, 0 listed"
             )),
             "{case}: {}",
             stderr(&output)
@@ -14407,14 +14418,14 @@ fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
             project.write("scripts/own.sh", "set -e\nsource docs/budget.txt\n");
         },
     );
-    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    let output = project.nuc(&["upgrade", "v0.22.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     assert_eq!(out.lines().count(), 1, "{out}");
     assert_eq!(
         out,
         "scripts/own.sh:2: upgrade/file: sources docs/budget.txt, which nuc upgrade deletes at the \
-         take-up of v0.19.0; nuc upgrade keeps it: keep it as the project's own, or change the \
+         take-up of v0.22.0; nuc upgrade keeps it: keep it as the project's own, or change the \
          script [upgrade/file:sourced]\n"
     );
     assert_eq!(read(&project, "docs/budget.txt"), "AGENTS.md 1\n");
@@ -14433,7 +14444,7 @@ fn upgrade_keeps_a_sourced_budget_list_and_lists_a_linked_one() {
                 .expect("the link");
         },
     );
-    let output = project.nuc(&["upgrade", "v0.19.0"]);
+    let output = project.nuc(&["upgrade", "v0.22.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     assert!(
@@ -14463,7 +14474,7 @@ fn upgrade_replaces_the_budget_list_before_the_cut_and_in_the_setup() {
             set_up,
             |_| {},
         );
-        let output = project.nuc(&["upgrade", "v0.19.0"]);
+        let output = project.nuc(&["upgrade", "v0.22.0"]);
         assert_eq!(code(&output), Some(0), "{case}: {}", stderr(&output));
         assert_eq!(read(&project, "docs/budget.txt"), "AGENTS.md 2\n", "{case}");
     }
@@ -14493,7 +14504,7 @@ fn upgrade_merges_the_minimum_as_one_value() {
         ("upgrade-minimum-both", "0.15.0", "0.16.0", "0.16.0", true),
     ] {
         let project = upgrade_setup_fixture(name, new, own);
-        let output = project.nuc(&["upgrade", "v0.17.0"]);
+        let output = project.nuc(&["upgrade", "v0.20.0"]);
         assert_eq!(
             read(&project, "nuc.toml"),
             upgrade_toml(stands, &merged),
@@ -14519,7 +14530,7 @@ fn upgrade_merges_the_minimum_as_one_value() {
 #[test]
 fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_template_setup() {
     use support::upgrade::template;
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let table = "\n# The setup's self-test.\n[[check]]\nlabel = \"Setup self-test\"\nrun = \
                  [\"bash\", \".github/scripts/test-setup.sh\"]\n";
     let old = upgrade_toml("0.3.0", &["docs/links"]);
@@ -14529,7 +14540,7 @@ fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_te
     );
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(readme)),
                 ("nuc.toml", Some(&old)),
@@ -14537,7 +14548,7 @@ fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_te
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[
                 ("nuc.toml", Some(&new)),
                 (".github/scripts/test-setup.sh", Some("echo test\n")),
@@ -14549,16 +14560,16 @@ fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_te
     for set_up in [true, false] {
         let name = format!("upgrade-rest-{set_up}");
         let project =
-            support::Fixture::project(&name, own, "# Project\n\n- **Template release:** v0.16.0\n");
+            support::Fixture::project(&name, own, "# Project\n\n- **Template release:** v0.19.0\n");
         project.write("docs/own.md", "# Own\n");
         if !set_up {
             project.write("TEMPLATE-SETUP.md", "# Set up\n");
         }
-        project.commit("Take up v0.16.0");
+        project.commit("Take up v0.19.0");
         project.git(&["switch", "-q", "-c", "feat/take-up"]);
-        fetch_release(&project, &template, "v0.16.0");
-        fetch_release(&project, &template, "v0.17.0");
-        let output = project.nuc(&["upgrade", "v0.17.0"]);
+        fetch_release(&project, &template, "v0.19.0");
+        fetch_release(&project, &template, "v0.20.0");
+        let output = project.nuc(&["upgrade", "v0.20.0"]);
         assert_eq!(code(&output), Some(1), "{name}: {}", stderr(&output));
         let out = stdout(&output);
         let rules = "minimum = \"0.3.0\"\nrules = [\n  \"docs/links\", # ours\n  \
@@ -14591,7 +14602,7 @@ fn upgrade_judges_a_rest_both_changed_and_takes_up_setup_parts_in_a_tree_with_te
 #[test]
 fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
     use support::upgrade::template;
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let (gone, kept) = (cat_id("NUC", "gone-away"), cat_id("NUC", "kept-here"));
     let table = "\n# The setup's self-test.\n[[check]]\nlabel = \"Setup self-test\"\nrun = \
                  [\"bash\", \".github/scripts/test-setup.sh\"]\n";
@@ -14601,7 +14612,7 @@ fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
     let (gone_file, kept_file) = (format!("docs/adr/{gone}.md"), format!("docs/adr/{kept}.md"));
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[
                 ("README.md", Some(readme)),
                 ("nuc.toml", Some(&old)),
@@ -14611,7 +14622,7 @@ fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
             ],
         ),
         (
-            "v0.17.0",
+            "v0.20.0",
             &[
                 ("nuc.toml", Some(&new)),
                 (&gone_file, None),
@@ -14622,17 +14633,17 @@ fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
     let project = support::Fixture::project(
         "upgrade-setup-table",
         &old,
-        "# Project\n\n- **Template release:** v0.16.0\n",
+        "# Project\n\n- **Template release:** v0.19.0\n",
     );
     project
         .write("TEMPLATE-SETUP.md", "# Set up\n")
         .write(&gone_file, "# gone\n")
         .write(&kept_file, "# kept\n")
-        .commit("Take up v0.16.0");
+        .commit("Take up v0.19.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.16.0");
-    fetch_release(&project, &template, "v0.17.0");
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    fetch_release(&project, &template, "v0.19.0");
+    fetch_release(&project, &template, "v0.20.0");
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(0), "{}", stdout(&output));
     assert_eq!(stdout(&output), "");
     assert_eq!(read(&project, "nuc.toml"), new);
@@ -14648,29 +14659,29 @@ fn upgrade_writes_a_setup_table_and_reads_citations_in_the_merged_nuc_toml() {
 #[test]
 fn upgrade_says_why_a_nuc_toml_out_of_the_form_is_not_merged() {
     use support::upgrade::template;
-    let readme = "# NUC\n\n- **Template release:** v0.16.0 — this release.\n";
+    let readme = "# NUC\n\n- **Template release:** v0.19.0 — this release.\n";
     let old = upgrade_toml("0.0.0", &["docs/links"]);
     let new = upgrade_toml("0.0.0", &["docs/links", "docs/adr-refs"]);
     let template = template(&[
         (
-            "v0.16.0",
+            "v0.19.0",
             &[("README.md", Some(readme)), ("nuc.toml", Some(&old))],
         ),
-        ("v0.17.0", &[("nuc.toml", Some(&new))]),
+        ("v0.20.0", &[("nuc.toml", Some(&new))]),
     ]);
     let own = "minimum = \"0.0.0\"\nrules = [\"docs/links\", \"shell/mode\"]\n";
     let project = support::Fixture::project(
         "upgrade-not-merged",
         own,
-        "# Project\n\n- **Template release:** v0.16.0\n",
+        "# Project\n\n- **Template release:** v0.19.0\n",
     );
     project
         .write("docs/own.md", "# Own\n")
-        .commit("Take up v0.16.0");
+        .commit("Take up v0.19.0");
     project.git(&["switch", "-q", "-c", "feat/take-up"]);
-    fetch_release(&project, &template, "v0.16.0");
-    fetch_release(&project, &template, "v0.17.0");
-    let output = project.nuc(&["upgrade", "v0.17.0"]);
+    fetch_release(&project, &template, "v0.19.0");
+    fetch_release(&project, &template, "v0.20.0");
+    let output = project.nuc(&["upgrade", "v0.20.0"]);
     assert_eq!(code(&output), Some(1), "{}", stderr(&output));
     let out = stdout(&output);
     assert!(
