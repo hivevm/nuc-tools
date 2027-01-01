@@ -571,15 +571,16 @@ impl Line<'_> {
     /// clause follows it, or where its line names a section the map marks, so that a link stays
     /// whole; else resolved (API-remap-lists-what-it-leaves §4).
     fn by_id(&mut self, tok: &[u8], id: &[u8], clause: &[u8], to: &[u8], lacking: bool) -> Vec<u8> {
+        if lacking {
+            self.lacks(tok, &with_clause(to, clause));
+            return id.to_vec();
+        }
         let sections = if moves_whole(to) {
             self.sections_of(id)
         } else {
             Vec::new()
         };
-        if lacking {
-            self.lacks(tok, &with_clause(to, clause));
-            id.to_vec()
-        } else if clause.is_empty() || sections.iter().any(|a| self.map.marks(id, a)) {
+        if clause.is_empty() || sections.iter().any(|a| self.map.marks(id, a)) {
             self.whole(id, to, sections)
         } else {
             self.resolve(id, to)
