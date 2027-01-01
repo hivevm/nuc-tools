@@ -507,7 +507,9 @@ for the settings of its own host:
   to carry a real handle or team for the requirement to mean anything;
 - enable **secret scanning with push protection**, the only mechanical backstop behind the secrets
   rule ([`AGENTS.md` §7](AGENTS.md#7-secrets)), which is otherwise carried by review alone;
-- enable **private vulnerability reporting** (see [`SECURITY.md`](SECURITY.md)).
+- enable **private vulnerability reporting** (see [`SECURITY.md`](SECURITY.md));
+- enable **Dependabot alerts**;
+- enable **Dependabot security updates**.
 
 `nuc sense repo-settings`
 reads these settings through `gh` and reports each one that differs from this list. It runs on a

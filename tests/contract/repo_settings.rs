@@ -3,6 +3,7 @@
 //! working directory, and the environment the stand-in sees. The stand-in is the example
 //! `gh_stand_in`, which `cargo test` builds on every platform, or the test compiles where the run
 //! built no examples.
+//! The fixture answers the two calls of Dependabot with both settings on.
 //! Verifies: API-sensors-ported-pass-take-ups, SEC-checks-and-gh-spawned-directly, G-12
 
 use std::path::{Path, PathBuf};
@@ -83,7 +84,8 @@ fn stand_in(dir: &Path) {
 }
 
 /// A fixture as the self-test's `repo` builds it: the GitHub adapter, a `CONTRIBUTING.md` naming
-/// three required checks, and answers that match it under `fix/`, with the stand-in under `bin/`.
+/// three required checks, and answers that match it under `fix/`, Dependabot alerts and security
+/// updates on among them, with the stand-in under `bin/`.
 fn repo(name: &str) -> Fixture {
     let fixture = Fixture::project(name, CONFIG, README);
     fixture
@@ -107,8 +109,16 @@ fn repo(name: &str) -> Fixture {
         "repos/owner/name/private-vulnerability-reporting",
         Some("true"),
     );
+    answer(&fixture, ALERTS, Some(""));
+    answer(&fixture, UPDATES, Some("true false"));
     fixture
 }
+
+/// The endpoint of Dependabot alerts, which answers 204 and no body where they are on.
+const ALERTS: &str = "repos/owner/name/vulnerability-alerts";
+
+/// The endpoint of Dependabot security updates.
+const UPDATES: &str = "repos/owner/name/automated-security-fixes";
 
 /// The answer of one endpoint, a line as `printf '%s\n'` writes it; without text the endpoint
 /// fails.
@@ -518,6 +528,48 @@ fn several_points_stand_in_the_scripts_order_under_their_count() {
     );
 }
 
+/// Both Dependabot settings off, or their calls failed, each read as a point after the script's
+/// points, which keep their bytes, under a headline that counts all; the run exits 0.
+/// Verifies: API-repo-settings-reads-dependabot
+#[test]
+fn dependabot_settings_off_or_unreadable_follow_the_scripts_points() {
+    let fixture = repo("repo-settings-dependabot-off");
+    answer(&fixture, ALERTS, None);
+    answer(&fixture, UPDATES, Some("false false"));
+    let output = sensed(&fixture);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "{}  - Dependabot alerts are off, or could not be read\n  - Dependabot security updates are off\n",
+            differs(2)
+        )
+    );
+
+    let fixture = repo("repo-settings-dependabot-unreadable");
+    answer(&fixture, ALERTS, None);
+    answer(&fixture, UPDATES, None);
+    answer(&fixture, "repos/owner/name", Some("disabled"));
+    let output = sensed(&fixture);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!(
+            "{}  - secret scanning: push protection is disabled\n  - Dependabot alerts are off, or could not be read\n  - Dependabot security updates are off, or could not be read\n",
+            differs(3)
+        )
+    );
+
+    let fixture = repo("repo-settings-dependabot-paused");
+    answer(&fixture, UPDATES, Some("true true"));
+    let output = sensed(&fixture);
+    assert_eq!(code(&output), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!("{}  - Dependabot security updates are paused\n", differs(1))
+    );
+}
+
 /// A `CONTRIBUTING.md` the script's `sed` cannot read, here a directory, names no check, as a
 /// missing one does: the sensor reports and refuses nothing.
 #[test]
@@ -534,9 +586,10 @@ fn an_unreadable_contributing_guide_names_none_as_a_missing_one() {
     assert_eq!(stdout(&output), stdout(&expected));
 }
 
-/// The sensor asks `gh` the script's calls, each with its expression for `--jq`, from the root,
-/// without `GIT_DIR` though the caller set it, and passes on neither the standard error of `gh`
-/// nor a token of the environment.
+/// The sensor asks `gh` the script's calls, each with its expression for `--jq`, then the two
+/// calls of Dependabot, each from the root, without `GIT_DIR` though the caller set it, and passes
+/// on neither the standard error of `gh` nor a token of the environment.
+/// Verifies: API-repo-settings-reads-dependabot
 #[test]
 fn gh_is_asked_the_scripts_calls_from_the_root_without_gits_variables() {
     let fixture = repo("repo-settings-calls");
@@ -581,6 +634,8 @@ fn gh_is_asked_the_scripts_calls_from_the_root_without_gits_variables() {
             "--jq",
             &jq[2],
         ],
+        vec!["api", ALERTS, "--silent"],
+        vec!["api", UPDATES, "--jq", r#""\(.enabled) \(.paused)""#],
     ]
     .iter()
     .map(|call| call.iter().map(|w| (*w).to_owned()).collect())

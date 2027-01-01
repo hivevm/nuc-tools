@@ -34,7 +34,12 @@ pub const SENSOR: Sensor = Sensor {
                   ADRs with their lines of the budget list is not listed, the removal of such an \
                   ADR with its line among them. Nor is a take-up: a commit whose message holds a \
                   line `ADR map:` alone, or one of a tree without `TEMPLATE-SETUP.md` that \
-                  changes no ADR text but the base's `NUC-` ADRs.",
+                  changes no ADR text but the base's `NUC-` ADRs. With `--require`, which stands \
+                  before the base and the head, it exits 1 where the range holds a commit and no \
+                  hand-off commit binds the review at the head: none, one whose trailer names no \
+                  hash or that changes files, or one after whose reviewed tree a commit changes \
+                  the tree. A merge or a mixed commit fails nothing by itself. The report is the \
+                  same with `--require` or without it.",
     decides: &[
         "NUC-decisions-are-proposed-then-accepted §4",
         "OPS-template-corrects-in-place §1",
@@ -57,23 +62,31 @@ pub const SENSOR: Sensor = Sensor {
 /// The label that opens each headline of the report.
 pub const LABEL: &str = "Review binding sensor";
 
-/// The arguments as the bash reads them.
+/// The arguments as the bash reads them, and `nuc`'s own `--require`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Args<'a> {
+    pub require: bool,
     pub base: Option<&'a str>,
     pub head: Option<&'a str>,
 }
 
-/// The arguments as the bash reads them, the base and the head; none where `nuc sense` refuses
-/// them: `--root` wherever it stands (API-sensors-ported-pass-take-ups), and what
+/// The arguments as the bash reads them, the base and the head, after an optional `--require` of
+/// `nuc`'s own, which stands first (API-review-binding-fails-unbound §1); none where `nuc sense`
+/// refuses them: `--root` wherever it stands (API-sensors-ported-pass-take-ups), and what
 /// [`super::positional`] refuses, one rule for every sensor that takes a base and a head, among
-/// them `--hand-off`, which the bash refuses as an argument it does not read.
+/// them `--hand-off`, which the bash refuses as an argument it does not read, and `--require`
+/// after the base.
 pub fn parse<'a>(args: &[&'a str]) -> Option<Args<'a>> {
     if args.contains(&"--root") {
         return None;
     }
-    let positional = super::positional(args, 2)?;
+    let (require, rest) = match args {
+        ["--require", rest @ ..] => (true, rest),
+        rest => (false, rest),
+    };
+    let positional = super::positional(rest, 2)?;
     Some(Args {
+        require,
         base: positional.first().copied(),
         head: positional.get(1).copied(),
     })
@@ -420,13 +433,14 @@ struct Range<'a> {
 /// The headline of the report where the range holds a commit, as the
 /// bash words it once it has found the hand-off commit, the findings of the binding added to
 /// `findings`: the hand-off commit `change::find_handoff` finds, held to the head, or the one it
-/// passed over, or that only a hand-off commit binds the commits.
+/// passed over, or that only a hand-off commit binds the commits; and whether that hand-off commit
+/// binds the review at the head.
 fn by_commit(
     repo: &mut dyn Repo,
     range: &Range,
     findings: &mut Vec<Vec<u8>>,
     mixed: &[Vec<u8>],
-) -> Result<String, Refusal> {
+) -> Result<(String, bool), Refusal> {
     let Range {
         base,
         head,
@@ -437,10 +451,13 @@ fn by_commit(
     let (merge, found) = change::handoff(repo, base, head)?;
     let Some(hand_off) = found.commit else {
         let Some(other) = found.passed_over else {
-            return Ok(format!(
-                "{LABEL}: {commits} since {since}, bound only by a hand-off commit with the \
-                 trailers Reviewed-tree and Reviewed-base (AGENTS.md, section 5){}.\n",
-                below(findings.len(), mixed)
+            return Ok((
+                format!(
+                    "{LABEL}: {commits} since {since}, bound only by a hand-off commit with the \
+                     trailers Reviewed-tree and Reviewed-base (AGENTS.md, section 5){}.\n",
+                    below(findings.len(), mixed)
+                ),
+                false,
             ));
         };
         let short = repo.short(&other)?;
@@ -461,14 +478,17 @@ fn by_commit(
             )
             .into_bytes(),
         );
-        return Ok(format!(
-            "{LABEL}: {commits} since {since}, with no hand-off commit of their own{}.\n",
-            below(findings.len(), mixed)
+        return Ok((
+            format!(
+                "{LABEL}: {commits} since {since}, with no hand-off commit of their own{}.\n",
+                below(findings.len(), mixed)
+            ),
+            false,
         ));
     };
     let binds = git_bind(repo, &hand_off, base, head, findings)?;
     let short = repo.short(&hand_off)?;
-    Ok(if binds {
+    let headline = if binds {
         format!(
             "{LABEL}: the hand-off commit {short} binds the review at the head, {}, which covers \
              the {commits} since {since}{}.\n",
@@ -480,7 +500,8 @@ fn by_commit(
             "{LABEL}: {commits} since {since}, bound only by the hand-off commit {short}{}.\n",
             below(findings.len(), mixed)
         )
-    })
+    };
+    Ok((headline, binds))
 }
 
 /// Whether the trailers of the hand-off commit bind the review at the head, as `git_bind` of the
@@ -566,9 +587,17 @@ fn git_bind(
     Ok(false)
 }
 
+/// What the sensor reported: its report, and whether the review does not bind the head of a range
+/// that holds a commit, what `--require` fails on (API-review-binding-fails-unbound §2).
+#[derive(Debug)]
+pub struct Outcome {
+    pub report: Vec<u8>,
+    pub unbound: bool,
+}
+
 /// The report on the change from `base` to `head`, as the bash writes it: the merges between the
 /// base and the head listed, and the commits bound by the hand-off commit of the branch alone.
-pub fn report(repo: &mut dyn Repo, base: &str, head: &str) -> Result<Vec<u8>, Refusal> {
+pub fn report(repo: &mut dyn Repo, base: &str, head: &str) -> Result<Outcome, Refusal> {
     let range = format!("{base}..{head}");
     let mixed = mixed(repo, &range)?;
     let merges = repo.rev_list(&["--merges", "--reverse"], &range)?;
@@ -581,6 +610,8 @@ pub fn report(repo: &mut dyn Repo, base: &str, head: &str) -> Result<Vec<u8>, Re
     let mut findings = Vec::new();
     findings.extend(merge_finding(repo, &merges)?);
     let mut out = Vec::new();
+    // `--require` fails where the range holds a commit and the review does not bind its head.
+    let mut unbound = false;
     if n == 0 && merges.is_empty() {
         // The bash's `find_handoff` finds nothing in the empty range, and nuc does not ask.
         out.extend_from_slice(
@@ -597,11 +628,16 @@ pub fn report(repo: &mut dyn Repo, base: &str, head: &str) -> Result<Vec<u8>, Re
             commits: &commits,
             since: &since,
         };
-        out.extend_from_slice(by_commit(repo, &range, &mut findings, &mixed)?.as_bytes());
+        let (headline, binds) = by_commit(repo, &range, &mut findings, &mixed)?;
+        unbound = !binds;
+        out.extend_from_slice(headline.as_bytes());
     }
     list(&mut out, &findings);
     report_mixed(&mut out, &mixed);
-    Ok(out)
+    Ok(Outcome {
+        report: out,
+        unbound,
+    })
 }
 
 #[cfg(test)]

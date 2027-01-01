@@ -24,8 +24,32 @@ fn points(rules: &Answer, push: &str, pvr: &str, expected: &[&str]) -> String {
         rules,
         &answer(push),
         &answer(pvr),
+        &answer(""),
+        &answer("true false"),
     );
     String::from_utf8(out).expect("UTF-8")
+}
+
+/// The report where the script's points match, with the answers of Dependabot alerts and
+/// Dependabot security updates.
+fn dependabot(alerts: &Answer, updates: &Answer) -> String {
+    let out = report(
+        "owner/name",
+        &names(&["docs", "shell", "traceability"]),
+        &answer(RULES),
+        &answer("enabled"),
+        &answer("true"),
+        alerts,
+        updates,
+    );
+    String::from_utf8(out).expect("UTF-8")
+}
+
+fn failed(out: &str) -> Answer {
+    Answer {
+        out: out.as_bytes().to_vec(),
+        ok: false,
+    }
 }
 
 /// The names stand between the markers, in every range sed prints, a range without its end
@@ -144,7 +168,7 @@ fn push_protection_and_reporting_read_what_gh_printed() {
 /// Each call names the repository and the script's expression for `--jq`.
 #[test]
 fn the_calls_name_the_repository_and_the_scripts_expressions() {
-    let [rules, push, pvr] = calls("o/n");
+    let [rules, push, pvr, _, _] = calls("o/n");
     assert_eq!(
         rules,
         [
@@ -164,5 +188,102 @@ fn the_calls_name_the_repository_and_the_scripts_expressions() {
             "--jq",
             PVR_JQ
         ]
+    );
+}
+
+/// After the script's calls, Dependabot alerts are asked with `--silent`, and Dependabot security
+/// updates with the expression that prints `enabled` and `paused`.
+/// Verifies: API-repo-settings-reads-dependabot
+#[test]
+fn the_two_calls_of_dependabot_follow_the_script_s() {
+    let [.., alerts, updates] = calls("o/n");
+    assert_eq!(
+        alerts,
+        ["api", "repos/o/n/vulnerability-alerts", "--silent"]
+    );
+    assert_eq!(
+        updates,
+        [
+            "api",
+            "repos/o/n/automated-security-fixes",
+            "--jq",
+            r#""\(.enabled) \(.paused)""#
+        ]
+    );
+}
+
+/// Alerts on, whatever `gh` printed, and updates `true false` match: the report is the script's
+/// report of no difference.
+/// Verifies: API-repo-settings-reads-dependabot
+#[test]
+fn dependabot_on_matches_as_the_script_reports_no_difference() {
+    let matches = format!(
+        "{NAME}: owner/name matches CONTRIBUTING.md → Repository settings — nothing to report.\n"
+    );
+    assert_eq!(dependabot(&answer(""), &answer("true false\n")), matches);
+    assert_eq!(dependabot(&answer("x"), &answer("true false")), matches);
+}
+
+/// Alerts whose call fails read as off or unreadable; updates paused, off, unreadable, or whose
+/// call fails each read their point; the two follow the script's points, alerts first, under a
+/// headline that counts all.
+/// Verifies: API-repo-settings-reads-dependabot
+#[test]
+fn dependabot_points_follow_the_script_s_under_one_count() {
+    let point = |out: &str| {
+        out.strip_prefix(&format!(
+            "{NAME}: owner/name differs from CONTRIBUTING.md → Repository settings in 1 point(s):\n  - "
+        ))
+        .unwrap_or_else(|| panic!("one point: {out}"))
+        .to_owned()
+    };
+    let on = answer("true false");
+    assert_eq!(
+        point(&dependabot(&failed(""), &on)),
+        "Dependabot alerts are off, or could not be read\n"
+    );
+    let unreadable = "Dependabot security updates are off, or could not be read\n";
+    for (updates, expected) in [
+        (
+            answer("true true"),
+            "Dependabot security updates are paused\n",
+        ),
+        (
+            answer("false false"),
+            "Dependabot security updates are off\n",
+        ),
+        (
+            answer("false true"),
+            "Dependabot security updates are off\n",
+        ),
+        (answer(""), unreadable),
+        (answer("true"), unreadable),
+        (answer("true false\nmore"), unreadable),
+        (failed("true false"), unreadable),
+        (failed(""), unreadable),
+    ] {
+        assert_eq!(
+            point(&dependabot(&answer(""), &updates)),
+            expected,
+            "{updates:?}"
+        );
+    }
+    let out = report(
+        "owner/name",
+        &names(&["docs", "shell", "traceability"]),
+        &answer(RULES),
+        &answer("disabled"),
+        &answer("false"),
+        &failed(""),
+        &answer("false false"),
+    );
+    assert_eq!(
+        String::from_utf8(out).expect("UTF-8"),
+        format!(
+            "{NAME}: owner/name differs from CONTRIBUTING.md → Repository settings in 4 \
+             point(s):\n  - secret scanning: push protection is disabled\n  - private \
+             vulnerability reporting is disabled\n  - Dependabot alerts are off, or could not \
+             be read\n  - Dependabot security updates are off\n"
+        )
     );
 }

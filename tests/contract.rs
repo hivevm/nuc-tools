@@ -5095,6 +5095,101 @@ fn review_binding_passes_over_a_ticket_s_hand_off_on_a_feat_branch() {
     );
 }
 
+/// `review-binding --require` on the fixture: its exit, and whether its report equals the one
+/// without `--require`, byte for byte, with nothing on the standard error.
+fn required_review_binding(fixture: &Fixture) -> Option<i32> {
+    let (exit, report) = review_binding_with(fixture, &[]);
+    assert_eq!(exit, Some(0), "{report}");
+    let output = fixture.nuc(&["sense", "review-binding", "--require"]);
+    assert_eq!(stdout(&output), report, "the report keeps its bytes");
+    assert_eq!(stderr(&output), "", "nothing on the standard error");
+    code(&output)
+}
+
+/// `--require` exits 1 where the range holds a commit and the review does not bind its head, and
+/// 0 where it binds or the range holds none; a merge or a mixed commit beside a binding review
+/// fails nothing. The report is the one without `--require`, and `--require` after the base is a
+/// usage error.
+/// Verifies: API-review-binding-fails-unbound
+#[test]
+fn review_binding_require_fails_where_the_review_does_not_bind_the_head() {
+    let fixture = review_project("sense-review-require");
+    assert_eq!(required_review_binding(&fixture), Some(0), "no commit");
+    fixture.write("src/a.py", "a\n");
+    fixture.commit("reviewed");
+    assert_eq!(required_review_binding(&fixture), Some(1), "no hand-off");
+    let trailers = reviewed(&fixture, "HEAD");
+    hand_off_commit(&fixture, "docs(handoff): the hand-off", &trailers);
+    assert_eq!(required_review_binding(&fixture), Some(0), "bound");
+    fixture.write("src/b.py", "b\n");
+    fixture.commit("after the hand-off");
+    assert_eq!(required_review_binding(&fixture), Some(1), "a commit after");
+    fixture.git(&["reset", "-q", "--hard", "HEAD~2"]);
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): no base",
+        &[trailers[0].clone(), "Reviewed-base: none".to_owned()],
+    );
+    assert_eq!(required_review_binding(&fixture), Some(1), "no hash");
+    fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    fixture.write("src/b.py", "b\n");
+    fixture.git(&["add", "-A"]);
+    hand_off_commit(&fixture, "docs(handoff): with a change", &trailers);
+    assert_eq!(required_review_binding(&fixture), Some(1), "changes files");
+    let output = fixture.nuc(&["sense", "review-binding", "main", "--require"]);
+    assert_eq!(code(&output), Some(2), "{}", stderr(&output));
+    let explained = stdout(&fixture.nuc(&["explain", "review-binding"]));
+    assert!(
+        explained.contains(
+            "With `--require`, which stands before the base and the head, it \
+             exits 1 where the range holds a commit and no hand-off commit binds the review at \
+             the head"
+        ),
+        "{explained}"
+    );
+
+    // A merge and a mixed commit beside a binding review.
+    fixture.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    fixture.git(&["switch", "-q", "-c", "side", "main"]);
+    fixture.write("src/side.py", "side\n");
+    fixture.commit("side");
+    fixture.git(&["switch", "-q", "feature"]);
+    fixture.git(&["merge", "-q", "--no-ff", "--no-edit", "side"]);
+    fixture.write("docs/adr/FIX-a-rule.md", "# FIX-a-rule: X\n\nText.\n");
+    fixture.write("src/c.py", "c\n");
+    fixture.commit("narrow and implement");
+    hand_off_commit(
+        &fixture,
+        "docs(handoff): reviewed",
+        &reviewed(&fixture, "HEAD"),
+    );
+    let (_, report) = review_binding_with(&fixture, &[]);
+    assert!(report.contains("binds the review at the head"), "{report}");
+    assert!(
+        report.contains("1 merge between the base and the head"),
+        "{report}"
+    );
+    assert!(
+        report.contains("mixing ADR text with other paths"),
+        "{report}"
+    );
+    assert_eq!(
+        required_review_binding(&fixture),
+        Some(0),
+        "merge and mixed"
+    );
+
+    // Without main, nothing is compared, and no commit fails.
+    fixture.git(&["branch", "-q", "-m", "main", "trunk"]);
+    let (_, report) = review_binding_with(&fixture, &[]);
+    assert!(report.contains("nothing to compare"), "{report}");
+    assert_eq!(
+        required_review_binding(&fixture),
+        Some(0),
+        "nothing to compare"
+    );
+}
+
 /// A commit the review did not see is listed where its parent is none, as the root of a history
 /// merged in: its tree differs from no tree, as the bash reports it.
 /// Verifies: API-toml-minimum-rules-workflows

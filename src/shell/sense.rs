@@ -147,8 +147,7 @@ pub(super) fn sensed(root: PathBuf, name: &str, args: &[&str]) -> Result<Sensed,
     }
     if sensor.name == review_binding::SENSOR.name {
         let parsed = review_binding::parse(args).ok_or_else(super::usage)?;
-        let report = review_binding(&tree, &parsed).map_err(|refusal| refusal.to_string())?;
-        return Ok(passed(report));
+        return review_binding(&tree, &parsed).map_err(|refusal| refusal.to_string());
     }
     if [plain_rules::SENSOR.name, adr_text::SENSOR.name].contains(&sensor.name) {
         return required(&tree, sensor.name, args);
@@ -1255,8 +1254,9 @@ fn output_lines(out: &[u8]) -> Vec<Vec<u8>> {
 }
 
 /// What `review-binding` needs: git asked as the bash asks it, in its order, through
-/// [`SensorGit`].
-fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, Refusal> {
+/// [`SensorGit`]. A failed `--require` writes its report on the standard output, as `plain-rules`
+/// does, and nothing on the standard error (API-review-binding-fails-unbound §4).
+fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Sensed, Refusal> {
     let sensor = review_binding::SENSOR.name;
     let change = match resolve_change(
         &tree.root,
@@ -1266,10 +1266,20 @@ fn review_binding(tree: &Tree, args: &review_binding::Args) -> Result<Vec<u8>, R
         args.head,
     )? {
         Ok(change) => change,
-        Err(report) => return Ok(report),
+        // Nothing to compare holds no commit, which `--require` passes.
+        Err(report) => {
+            return Ok(Sensed {
+                report,
+                failed: None,
+            });
+        }
     };
     let mut repo = SensorGit::new(tree, sensor);
-    review_binding::report(&mut repo, &change.base, &change.head)
+    let outcome = review_binding::report(&mut repo, &change.base, &change.head)?;
+    Ok(Sensed {
+        report: outcome.report,
+        failed: (args.require && outcome.unbound).then(Vec::new),
+    })
 }
 
 /// What `adr-text` needs: the change, resolved as the other sensors of a range resolve it; the
@@ -1798,11 +1808,13 @@ fn reported_settings(tree: &Tree) -> Result<Vec<u8>, Refusal> {
         None
     };
     let expected = repo_settings::expected(contributing.as_deref());
-    let [rules, push, pvr] = repo_settings::calls(&repo).map(|call| {
+    let [rules, push, pvr, alerts, updates] = repo_settings::calls(&repo).map(|call| {
         let args: Vec<&str> = call.iter().map(String::as_str).collect();
         gh.ask(&args).unwrap_or_default()
     });
-    Ok(repo_settings::report(&repo, &expected, &rules, &push, &pvr))
+    Ok(repo_settings::report(
+        &repo, &expected, &rules, &push, &pvr, &alerts, &updates,
+    ))
 }
 
 /// What `backlog` needs: main, the first of the candidates that names a commit; the entries of
