@@ -93,6 +93,29 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
 - The lines the take-up of v0.19.0 left, listed under *Lines left for the next normalization* in
   the hand-off of #318 (16bde94a): restatements of the `OPS-` homes, the table of moved clauses,
   and history naming the three `NUC-` ADRs that v0.19.0 deleted.
+- What the rules that nuc 0.16.15 brought find in accepted text, which kept them off at its pin
+  (the comment of the `rules` array in `nuc.toml`). The design revision of nuc-0-16-15 ran both
+  on ed0b9f5b and added this entry:
+  - **API-budget-silent-on-derived-trees** line 288 names
+    `a_project_held_to_the_list_counts_only_the_base` as the test to rename or split, and no file
+    defines it now. `traceability/named-tests` fails it as `undefined`.
+  - **DEV-mutants-sensor-runs-on-instruction** lines 43 and 45 cite 1ff88b0 and 68deb76, which a
+    rebase rewrote; the first is f66cf40a on `main`. `docs/cited-commits` fails them as
+    `unreachable`. Its other 60 findings name commits of the template, which ticket 01 of
+    revision-2027-01-01 takes up; the normalization leaves those citations as they read.
+- **API-action-refs-forms-and-owners** lines 36 and 136,
+  **API-adr-text-holds-accepted-text** lines 34 and 173,
+  **API-applies-paths-stand-in-backticks** lines 35 and 113,
+  **API-citations-refuse-repeats-per-block** line 148,
+  **API-cited-commits-reachable** lines 38 and 123,
+  **API-named-tests-exist-and-cite** lines 41 and 147,
+  **API-repo-settings-reads-dependabot** lines 36 and 108,
+  **API-review-binding-fails-unbound** lines 26 and 103,
+  **`API-sensors-join-by-own-adrs`** lines 96 and 441 (now API-sensors-revision-due-departs, lines
+  96 and 465), **OPS-toolchain-checks-held-as-tables** line 262, and
+  **SEC-gates-never-run-their-build** line 151 (at ed0b9f5b) name `docs/plan/nuc-0-16-15/spec.md`,
+  which its design revision deleted on 2027-01-01. The fix reads "The plan was …, closed by its
+  design revision".
 
 A normalization runs only on the human's instruction, through the skill `normalize`. This ticket
 holds the list until then; the normalization deletes it.
@@ -103,10 +126,12 @@ holds the list until then; the normalization deletes it.
       above names a deleted file as read, names the successor where history meant the old ADR,
       leaves a line short in the middle of a paragraph, or carries a title that says nothing of
       what it adds to its predecessor.
+- [ ] Given the new series, when `nuc check` runs with `traceability/named-tests` named, then it
+      reports nothing, and the `rules` array of `nuc.toml` turns the rule on.
 
 ## Read first
 
-- Touches: `docs/adr/`
+- Touches: `docs/adr/`, `nuc.toml`
 - Skill: `normalize`.
 
 ## Blocked by
