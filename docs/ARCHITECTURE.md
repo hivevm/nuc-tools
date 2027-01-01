@@ -661,10 +661,14 @@ golden path and the test pattern an agent copies from are named here.
   `scripts/check-deps.sh`, cargo-deny and cargo-audit; the table `Own ShellCheck`, ShellCheck
   on every shell script, hook, and shim of the repository by its `files`; the table
   `github: action-refs`, the actions pinned by SHA through `nuc sense action-refs --require sha`
-  ([SEC-action-shas-declared-in-toml](adr/SEC-action-shas-declared-in-toml.md)); under
+  ([SEC-action-shas-declared-in-toml](adr/SEC-action-shas-declared-in-toml.md)); the table
+  `Accepted ADR text`, the text of each accepted project ADR held to the commits of the change,
+  and each added line that names another ADR by a status that moves, through
+  `nuc sense adr-text --require`, which leaves the `NUC-` ADRs to `docs/adr/NUC.blobs`
+  ([API-adr-text-holds-accepted-text](adr/API-adr-text-holds-accepted-text.md)); under
   `.github/scripts/`, `check-macos-floor.sh`, no macOS step
   that runs a script sourcing `lib/bash.sh`, and `check-workflows.sh`, the workflows'
-  credentials; and these two:
+  credentials; and this one:
   - `.github/scripts/check-gates.sh` fails on each of these:
     - a line of a gate, or a `run` of a table of `nuc.toml`, that would run a build of the
       working tree;
@@ -674,15 +678,6 @@ golden path and the test pattern an agent copies from are named here.
     - a `minimum` of `nuc.toml` newer than `release/gate/VERSION`;
     - a Feature `nuc` the Dev Container names that its lock has no entry for, locks at a version
       of no plain form `X.Y.Z`, or locks older than that `minimum`.
-  - `scripts/check-adr-text.sh` fails on each of these, in a commit whose message carries no
-    `ADR map:` line:
-    - a change to a project ADR, accepted at its parent or flipped to accepted, beyond its Status
-      and Date lines;
-    - a line added to a project ADR whose sentence names another ADR as `proposed` or `accepted`,
-      by its identifier, a link, or as "the proposed ADR", a status the text cannot follow once
-      accepted.
-
-    The `NUC-` ADRs are left to `docs/adr/NUC.blobs`.
 
   Two sensors are this project's own too. `scripts/sensor-unrun-lines.sh` runs the suite under
   cargo-llvm-cov and names each line a change adds under `src/` that no test runs, and fails on none

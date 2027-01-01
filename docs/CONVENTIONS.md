@@ -12,10 +12,10 @@ none. Few entries that hold beat many that are skimmed; which go is
 - **A commit that restates accepted ADRs carries its map** — a normalization, and a take-up of a
   template release that moves the citations of a `NUC-` clause in accepted ADRs as the release's
   map says, writes in its commit message a line that reads `ADR map:` alone, the map below it.
-  `scripts/check-adr-text.sh` reads that line, and fails any other commit that changes an accepted
-  ADR beyond its Status and Date lines; the `normalize` skill asks for the map in the body, not for
-  the line. A commit that accepts an ADR and moves the citations of its predecessor is neither: it
-  writes its map below a line that reads `Map:`, so that the check reads the commit.
+  `nuc sense adr-text --require` reads that line, and fails any other commit that changes an
+  accepted ADR beyond its Status and Date lines; the `normalize` skill asks for the map in the
+  body, not for the line. A commit that accepts an ADR and moves the citations of its predecessor
+  is neither: it writes its map below a line that reads `Map:`, so that the check reads the commit.
 - **A hand-off names what `nuc` prints differently** — besides what a project does, its field *A
   derived project acts on* names each change of what `nuc` prints or decides on a derived project's
   tree, a citation that moved among them, even where the project does nothing. The notes of a

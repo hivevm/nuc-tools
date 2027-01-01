@@ -1,9 +1,9 @@
 # shellcheck shell=bash
 # The scaffolding every check shares: its findings, collected so that one run reports all of
-# them, and a membership test. Sourced by scripts/check-adr-text.sh, scripts/check-compose.sh,
-# scripts/check-git-settings.sh, and the three checks of the GitHub adapter under .github/scripts/,
-# check-gates.sh, check-macos-floor.sh, and check-workflows.sh, each of which prints and counts the
-# findings its own way.
+# them, and a membership test. Sourced by scripts/check-compose.sh, scripts/check-git-settings.sh,
+# and the three checks of the GitHub adapter under .github/scripts/, check-gates.sh,
+# check-macos-floor.sh, and check-workflows.sh, each of which prints and counts the findings its
+# own way.
 
 errors=()
 
