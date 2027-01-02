@@ -3169,6 +3169,8 @@ fn indexed_by(fixture: &Fixture, driver: &str, rule_feature: &str, rule_feat_x: 
     edit(rule_feat_x, "| [draft-c](draft-c.md) |");
 }
 
+/// The shim as the index's driver keeps both rows and stops on a rule both sides changed.
+/// Verifies: API-index-driver-folds-rows §4
 #[test]
 fn the_driver_keeps_both_rows_and_stops_on_a_rule_both_sides_changed() {
     let fixture = shimmed_only("hooks-driver-rows", "merge-adr-index");
@@ -3193,6 +3195,7 @@ fn the_driver_keeps_both_rows_and_stops_on_a_rule_both_sides_changed() {
 /// The command of `nuc` itself as the index's driver, with no shim under the hooks: the merge keeps
 /// both rows and exits 0, and a rule both sides changed exits non-zero, git reporting the conflict.
 /// Verifies: API-index-driver-is-nuc
+/// Verifies: API-index-driver-folds-rows §4
 #[test]
 fn nuc_as_the_driver_keeps_both_rows_and_stops_on_a_rule_both_sides_changed() {
     const DRIVER: &str = "nuc hook merge-adr-index %O %A %B %S %X %Y";
