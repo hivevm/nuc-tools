@@ -640,14 +640,15 @@ golden path and the test pattern an agent copies from are named here.
   the Feature `ghcr.io/hivevm/features/nuc`, which its lock pins. The four workflows that are no
   gate stand under `not_gates` of `nuc.toml`. One of them, `parity-and-platforms.yml`, its name
   kept from the parity harness it ran, runs beside the job what does not fit one job on Linux:
-  the commands of the four tables of `nuc.toml` whose program is `cargo`, the format, the lint,
-  the build, and the tests, each a step of its own on Linux arm64 and Windows. Each of its check
-  runs is a required check. On macOS, the build job of the release workflow and of
-  `release-test.yml` runs the same steps before it builds the binary. Two libraries of the
-  template stay at v0.14.5 under `scripts/lib/`, `check.sh` and `git.sh`, since the own scripts
-  source them; the others come from `.agents/lib/`, which template release v0.19.0 deleted and
-  this project keeps as its own.
-  Besides those four tables, these checks are this project's own:
+  the commands of the tables of `nuc.toml` whose program is `cargo`, the format, the lint,
+  the build, and the tests, each a step of its own on Linux arm64 and Windows. The fifth such
+  table, the lint for Windows, names the target `x86_64-pc-windows-gnu` and runs in the gate
+  alone. Each of its check runs is a required check. On macOS, the build job of the release
+  workflow and of `release-test.yml` runs the same steps before it builds the binary. Two
+  libraries of the template stay at v0.14.5 under `scripts/lib/`, `check.sh` and `git.sh`, since
+  the own scripts source them; the others come from `.agents/lib/`, which template release
+  v0.19.0 deleted and this project keeps as its own.
+  Besides those five tables, these checks are this project's own:
   `scripts/check-compose.sh`, the development stacks under `.devcontainer/`;
   `scripts/check-git-settings.sh`, the four git settings of the Dev Container in one command;
   `scripts/check-deps.sh`, cargo-deny and cargo-audit; the table `Own ShellCheck`, ShellCheck
@@ -742,7 +743,8 @@ golden path and the test pattern an agent copies from are named here.
   which `tests/support/gate.rs` restores.
   `tests/declared_steps.rs` holds that each declared check that runs cargo names no toolchain and
   that the step `nuc gate` of the job `checks` of `checks.yml`, which runs it, stays at the root on
-  the pinned toolchain
+  the pinned toolchain, and that the tables that run cargo are the five, the lint for Windows on
+  a target `rust-toolchain.toml` lists
   ([OPS-toolchain-checks-held-as-tables](adr/OPS-toolchain-checks-held-as-tables.md));
   it reads the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`

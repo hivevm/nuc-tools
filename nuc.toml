@@ -100,9 +100,12 @@ risky = [
 ]
 
 # The project's own checks, most of them a line of scripts/check-all.sh up to template release
-# v0.14.5, under the label it had there. First the format, the lint, the build, and the tests, the
-# only tables whose program is cargo; the portability job and the macOS build of a release run
-# each as a step of its own, in this order (OPS-toolchain-checks-held-as-tables §2).
+# v0.14.5, under the label it had there. First the format, the lint, the lint for Windows, the
+# build, and the tests, the only tables whose program is cargo; the portability job and the macOS
+# build of a release run each but the lint for Windows as a step of its own, in this order
+# (OPS-toolchain-checks-held-as-tables §2). The lint for Windows reads the code as Windows does,
+# so a helper only Unix code uses fails here, not first in the portability job on Windows; the
+# target comes through rust-toolchain.toml, and clippy links nothing, so no MinGW is needed.
 [[check]]
 label = "Rust formatting"
 run = ["cargo", "fmt", "--all", "--check"]
@@ -110,6 +113,13 @@ run = ["cargo", "fmt", "--all", "--check"]
 [[check]]
 label = "Rust lint"
 run = ["cargo", "clippy", "--all-targets", "--locked", "--", "-D", "warnings"]
+
+[[check]]
+label = "Rust lint for Windows"
+run = [
+  "cargo", "clippy", "--all-targets", "--locked", "--target", "x86_64-pc-windows-gnu", "--", "-D",
+  "warnings",
+]
 
 [[check]]
 label = "Rust build"

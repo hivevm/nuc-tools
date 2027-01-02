@@ -76,8 +76,8 @@ nuc.toml              # the minimum nuc the hooks need, the rules it runs: the h
                       # of the template release, and checks/declared; the workflows that are no
                       # gate; the checks the list does not carry and the project's own
 .github/workflows/    # checks.yml: one job that runs the checks by nuc gate --ci;
-                      # parity-and-platforms.yml runs the four cargo tables of nuc.toml as steps
-                      # on the other platforms of Q-4, its name kept from the parity harness it
+                      # parity-and-platforms.yml runs the cargo tables of nuc.toml but the lint
+                      # for Windows as steps on the other platforms of Q-4, its name kept from the parity harness it
                       # ran; release.yml publishes a release, on macOS after those steps,
                       # release-test.yml tests what it runs; benchmark.yml measures Q-5 on a
                       # schedule

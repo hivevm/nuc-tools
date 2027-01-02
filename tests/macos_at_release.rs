@@ -1,5 +1,7 @@
 //! Where this repository's CI runs the commands of the tables of `nuc.toml` whose program is
-//! `cargo`: as steps on Linux arm64 and Windows, and on macOS in the build of a release.
+//! `cargo` and that name no `--target`: as steps on Linux arm64 and Windows, and on macOS in the
+//! build of a release. The lint for Windows, the one table that names a target, runs in the gate
+//! alone.
 //! Verifies: OPS-toolchain-checks-held-as-tables
 //!
 //! No pull request waits for a macOS runner: the matrix of the job `portability` of
@@ -32,15 +34,15 @@ fn workflow(name: &str) -> String {
     read(&format!(".github/workflows/{name}"))
 }
 
-/// The commands of the tables of `nuc.toml` whose program is `cargo`, in their order, each its
-/// words joined by spaces.
+/// The commands of the tables of `nuc.toml` whose program is `cargo` and that name no
+/// `--target`, in their order, each its words joined by spaces.
 fn cargo_commands() -> Vec<String> {
     let running = Version::parse(env!("CARGO_PKG_VERSION")).expect("the version of the crate");
     let config = config::read(&read("nuc.toml"), running).expect("nuc.toml is read");
     config
         .checks
         .iter()
-        .filter(|check| check.program == "cargo")
+        .filter(|check| check.program == "cargo" && !check.args.iter().any(|arg| arg == "--target"))
         .map(|check| check.words().collect::<Vec<_>>().join(" "))
         .collect()
 }
