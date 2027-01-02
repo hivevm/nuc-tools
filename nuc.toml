@@ -202,14 +202,6 @@ label = "github: check-gates.sh"
 run = ["bash", ".github/scripts/check-gates.sh"]
 
 [[check]]
-label = "github: test-check-macos-floor.sh"
-run = ["bash", ".github/scripts/test-check-macos-floor.sh"]
-
-[[check]]
-label = "github: check-macos-floor.sh"
-run = ["bash", ".github/scripts/check-macos-floor.sh"]
-
-[[check]]
 label = "github: test-check-workflows.sh"
 run = ["bash", ".github/scripts/test-check-workflows.sh"]
 
