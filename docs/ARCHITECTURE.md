@@ -301,8 +301,10 @@ golden path and the test pattern an agent copies from are named here.
   not decided, one the bash would read differently from its bytes alone. `shell::cited` lists the
   paths git tracks for `docs/adr-applies-paths`, and for `docs/cited-commits` reads the tracked
   documents under `docs/` and asks git which object each word names, whether `HEAD` reaches each
-  commit, and whether the clone is shallow; the rule takes the answers as values
-  ([API-cited-commits-reachable](adr/API-cited-commits-reachable.md)). `shell::hook` reads
+  commit, whether a ref under `refs/template/` reaches each that `HEAD` does not, and whether the
+  clone is shallow; the rule takes the answers as values
+  ([API-cited-commits-reachable](adr/API-cited-commits-reachable.md),
+  [API-cited-template-commits-pass](adr/API-cited-template-commits-pass.md)). `shell::hook` reads
   `nuc.toml` and the README through the `Tree` as well; the two files of the green-tree record and
   the sides of a merge, at the paths git gives, it reads in the two functions
   `tests/functional_core.guarded` names for them. It writes, renames, creates, and removes only in

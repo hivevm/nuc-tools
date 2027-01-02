@@ -15,7 +15,8 @@ pub(super) fn read_tracked(tree: &Tree) -> Result<BTreeSet<Vec<u8>>, String> {
 
 /// The documents `docs/cited-commits` reads, as the working tree holds them, and what git answers
 /// for their words: the object each names, once for all words; whether `HEAD` reaches each commit,
-/// once per commit; and, where one is not reached or a word names no object, whether the
+/// once per commit; whether a ref under `refs/template/` reaches each commit `HEAD` does not, once
+/// per such commit; and, where one is reached by neither or a word names no object, whether the
 /// repository is shallow. A path
 /// that is no UTF-8 is not decided where its file holds a word, since no finding could name it.
 pub(super) fn read_cited(tree: &Tree) -> Result<Cited, String> {
@@ -53,9 +54,14 @@ pub(super) fn read_cited(tree: &Tree) -> Result<Cited, String> {
     (cited.commits, cited.missing) = objects(tree, &asked)?;
     for commit in cited.commits.values().collect::<BTreeSet<_>>() {
         let reached = ancestor(tree, commit)?;
+        if !reached && template_reaches(tree, commit)? {
+            cited.template.insert(commit.clone());
+        }
         cited.reached.insert(commit.clone(), reached);
     }
-    if !cited.missing.is_empty() || cited.reached.values().any(|reached| !reached) {
+    let unreached =
+        |(commit, reached): (&String, &bool)| !reached && !cited.template.contains(commit);
+    if !cited.missing.is_empty() || cited.reached.iter().any(unreached) {
         cited.shallow = shallow(tree)?;
     }
     Ok(cited)
@@ -113,6 +119,20 @@ fn ancestor(tree: &Tree, commit: &str) -> Result<bool, String> {
             args.join(" ")
         )),
     }
+}
+
+/// Whether a ref under `refs/template/` reaches the commit, as `git for-each-ref --contains`
+/// answers: a ref it names means yes (API-cited-template-commits-pass §4).
+fn template_reaches(tree: &Tree, commit: &str) -> Result<bool, String> {
+    let contains = format!("--contains={commit}");
+    let args = [
+        "for-each-ref",
+        "--count=1",
+        "--format=%(refname)",
+        &contains,
+        "refs/template/",
+    ];
+    Ok(!git::run(&tree.root, &args)?.trim().is_empty())
 }
 
 /// Whether the repository is shallow, as `git rev-parse --is-shallow-repository` answers.

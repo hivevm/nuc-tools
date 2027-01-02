@@ -731,7 +731,9 @@ span
 ([API-applies-paths-stand-in-backticks](docs/adr/API-applies-paths-stand-in-backticks.md)).
 `docs/cited-commits` fails a commit that a tracked Markdown file under `docs/` cites where `HEAD`
 does not reach it, such as one a rebase rewrote, and fails it as `shallow` in a shallow clone
-([API-cited-commits-reachable](docs/adr/API-cited-commits-reachable.md)).
+([API-cited-commits-reachable](docs/adr/API-cited-commits-reachable.md)). A commit that a ref
+under `refs/template/` reaches passes, as one of the template's
+([API-cited-template-commits-pass](docs/adr/API-cited-template-commits-pass.md)).
 `traceability/named-tests`, off until `nuc.toml` names it too, fails a test that an accepted
 project ADR's *Enforcement* names where no file defines it, where the file the text names does
 not, or where a Rust test of that name lacks the ADR's marker
