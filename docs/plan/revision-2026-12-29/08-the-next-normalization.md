@@ -136,7 +136,7 @@ holds the list until then; the normalization deletes it.
 
 ## Blocked by
 
-- `docs/plan/revision-2027-01-01/09-the-tests-of-the-index-driver-cite-its-adr.md`
+- None (can start immediately)
 
 ## Mode
 
