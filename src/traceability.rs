@@ -160,7 +160,8 @@ pub fn citations(markers: &BTreeMap<String, Vec<u8>>) -> Vec<Citation> {
 /// The identifiers the markers of one line cite, as `grep -oE` finds each marker
 /// `Verifies:[[:space:]]*(ID)([[:space:],]+(ID))*`, leftmost and longest, the search going on
 /// after it, and `grep -oE ID` takes the identifiers out of it. A separator may also be
-/// `[[:space:]]+and[[:space:]]+`, as the bash's `IDS_RE` has it.
+/// `[[:space:]]+and[[:space:]]+`, as the bash's `IDS_RE` has it. Unlike the bash, the marker goes
+/// on after the clauses an identifier names (API-markers-read-each-identifier).
 pub fn cited(line: &[u8]) -> Vec<&[u8]> {
     marked(line)
         .into_iter()
@@ -175,9 +176,10 @@ struct Marker<'a> {
     ids: Vec<(&'a [u8], Vec<u32>)>,
 }
 
-/// The markers of one line, in their order, as [`cited`] reads them. A marker ends where it ends
-/// for [`cited`], so only its last identifier can name clauses: its ` §n` and each `, §m` after
-/// it, as API-clause-citations-name-held-clauses reads them.
+/// The markers of one line, in their order, as [`cited`] reads them. Each identifier names the
+/// clauses after it, its ` §n` and each `, §m` after that, as
+/// API-clause-citations-name-held-clauses reads them. The marker goes on after the clauses
+/// (API-markers-read-each-identifier).
 fn marked(line: &[u8]) -> Vec<Marker<'_>> {
     let mut markers = Vec::new();
     let mut from = 0;
@@ -188,16 +190,20 @@ fn marked(line: &[u8]) -> Vec<Marker<'_>> {
             from += at + 1;
             continue;
         };
-        let mut ids = vec![(&line[i..i + length], Vec::new())];
-        i += length;
-        while let Some((gap, length)) = next_word(&line[i..]) {
-            ids.push((&line[i + gap..i + gap + length], Vec::new()));
+        let mut ids = Vec::new();
+        let mut word = Some((0, length));
+        while let Some((gap, length)) = word {
+            let id = &line[i + gap..i + gap + length];
             i += gap + length;
-        }
-        if let (Some((clauses, _)), Some(last)) =
-            (crate::explain::clauses(&line[i..]), ids.last_mut())
-        {
-            last.1 = clauses;
+            let clauses = match crate::explain::clauses(&line[i..]) {
+                Some((clauses, read)) => {
+                    i += read;
+                    clauses
+                }
+                None => Vec::new(),
+            };
+            ids.push((id, clauses));
+            word = next_word(&line[i..]);
         }
         markers.push(Marker { at: from + at, ids });
         from = i;
@@ -486,6 +492,27 @@ mod tests {
         assert!(ids(format!("{v} Sec-a-rule G-1")).is_empty());
         assert!(ids(format!("{v} SEC- G-1")).is_empty());
         assert_eq!(ids(format!("{v} x {v}G-1")), ["G-1"]);
+    }
+
+    /// Verifies: API-markers-read-each-identifier
+    #[test]
+    fn a_marker_goes_on_after_the_clauses_of_an_identifier() {
+        let v = verifies();
+        let a = crate::testing::cat_id("API", "a-rule");
+        assert_eq!(
+            ids(format!(
+                "{v} {a} \u{a7}1, G-6 and {a} \u{a7}2, \u{a7}3 Q-1,G-2"
+            )),
+            [a.as_str(), "G-6", &a, "Q-1", "G-2"]
+        );
+        let clauses: Vec<Vec<u32>> =
+            marked(format!("{v} {a} \u{a7}1, G-6 {a} \u{a7}2, \u{a7}3").as_bytes())
+                .into_iter()
+                .flat_map(|marker| marker.ids.into_iter().map(|(_, clauses)| clauses))
+                .collect();
+        assert_eq!(clauses, [vec![1], vec![], vec![2, 3]]);
+        // A clause sign without its number ends the marker, as before.
+        assert_eq!(ids(format!("{v} {a} \u{a7}x, G-6")), [a]);
     }
 
     #[test]

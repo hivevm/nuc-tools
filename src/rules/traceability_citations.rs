@@ -4,6 +4,8 @@
 //! over two lines fails (NUC-decisions-cite-tests §2). A marker, or a block of markers on lines
 //! next to each other that a marker opens, that names one identifier twice with a clause in
 //! common, or twice without a clause, fails (API-citations-refuse-repeats-per-block).
+//! Each identifier of a marker is read with the clauses after it
+//! (API-markers-read-each-identifier).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::adr;

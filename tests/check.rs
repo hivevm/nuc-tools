@@ -4581,6 +4581,61 @@ fn the_markers_of_one_block_name_an_identifier_once() {
     );
 }
 
+/// Each identifier of a marker is read with the clauses after it: a criterion after a clause
+/// counts as cited, an unknown one fails, and one ADR named twice in one marker is a repeat only
+/// with a clause in common.
+/// Verifies: API-markers-read-each-identifier
+#[test]
+fn a_marker_reads_each_identifier_after_a_clause() {
+    let config =
+        "minimum = \"0.0.0\"\nrules = [\"traceability/citations\", \"traceability/coverage\"]\n";
+    let fixture = Fixture::project("after-a-clause", config, README);
+    let one = cat_id("SEC", "one-rule");
+    fixture
+        .write(
+            "docs/SPECIFICATION.md",
+            "## Goals / Success Criteria\n\n- **G-1** — it works.\n\n- **G-6** — it reads.\n",
+        )
+        .write(
+            &format!("docs/adr/{one}.md"),
+            &format!("# {one}: x\n\n- **Status:** 🟢 accepted\n"),
+        );
+    let test = |ids: &str| format!("/// {}#[test]\nfn a() {{}}\n", mark(ids));
+    fixture.write(
+        "tests/t.rs",
+        &format!(
+            "{}\n{}",
+            test("G-1"),
+            test(&format!("{one} \u{a7}1, G-6 and {one} \u{a7}4"))
+        ),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(stdout(&output), "", "{}", stderr(&output));
+    assert_eq!(stderr(&output), "nuc check passed (2 rules).\n");
+    assert_eq!(code(&output), Some(0));
+    fixture.write(
+        "tests/t.rs",
+        &format!(
+            "{}\n{}\n{}",
+            test("G-1, G-6"),
+            test(&format!("{one} \u{a7}1, G-99")),
+            test(&format!("{one} \u{a7}2, {one} \u{a7}2"))
+        ),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        keys(&stdout(&output)),
+        [
+            "tests/t.rs:5 traceability/citations:criterion",
+            "tests/t.rs:9 traceability/citations:repeated",
+        ],
+        "{}",
+        stdout(&output)
+    );
+    assert!(stdout(&output).contains("'G-99'"), "{}", stdout(&output));
+}
+
 /// A character a UTF-8 locale reads as space, U+3000 here, is not decided where the bash's
 /// reading of it counts: on the line after a split marker, where the bash under C.UTF-8 reports
 /// `split`, and on a marker's line.
