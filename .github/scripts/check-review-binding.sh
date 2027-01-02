@@ -31,9 +31,10 @@
 #    request into a feat/ branch, and every local run of 'nuc gate'. It passes and says so.
 # 3. Where GITHUB_EVENT_NAME is pull_request and INTO is unset, the step no longer hands the
 #    range, and it fails rather than pass every pull request.
-# 4. On every run, it holds the gate step of .github/workflows/checks.yml to the three lines of its
-#    env that set the variables above to those values, each a line of the key and the expression
-#    alone, indented as it may be. A workflow that renamed one would have step 1 never run.
+# 4. On every run, it holds .github/workflows/checks.yml to the three lines of the gate step's env
+#    that set the variables above to those values, each a line of the key and the expression alone,
+#    indented as it may be, wherever in the workflow it stands. A workflow that renamed one would
+#    have step 1 never run.
 #
 # Pure bash + coreutils/grep. Usage:
 #     .github/scripts/check-review-binding.sh [--root <dir>]
@@ -63,7 +64,8 @@ HANDED=(
   'HEAD_SHA: ${{ github.event.pull_request.head.sha }}'
 )
 
-# Rule 4: the gate step hands the range under the names this check reads.
+# Rule 4: checks.yml holds the lines by which the gate step hands the range under the names this
+# check reads; any line of the workflow, not only one of that step, counts.
 if [[ -f "$ROOT/$WORKFLOW" ]]; then
   # The workflow's lines but its full-line comments, each without its indentation.
   lines="$(grep -vE '^[[:space:]]*#' "$ROOT/$WORKFLOW" | sed 's/^[[:space:]]*//')"

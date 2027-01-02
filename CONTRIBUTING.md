@@ -77,8 +77,8 @@ nuc.toml              # the minimum nuc the hooks need, the rules it runs: the h
                       # gate; the checks the list does not carry and the project's own
 .github/workflows/    # checks.yml: one job that runs the checks by nuc gate --ci;
                       # parity-and-platforms.yml runs the cargo tables of nuc.toml but the lint
-                      # for Windows as steps on the other platforms of Q-4, its name kept from the parity harness it
-                      # ran; release.yml publishes a release, on macOS after those steps,
+                      # for Windows as steps on the other platforms of Q-4, its name kept from
+                      # the parity harness it ran; release.yml publishes a release, on macOS after those steps,
                       # release-test.yml tests what it runs; benchmark.yml measures Q-5 on a
                       # schedule
 .github/              # Dependabot, issue & pull request templates, code owners, and the GitHub
@@ -388,7 +388,9 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
    request's own head and fails where no hand-off commit binds the review there. So a branch that
    stands on another one and opens its pull request into `main` before that one merges needs a
    new review and hand-off once the lower one merges: its merge base with `main` is then no longer
-   the base its hand-off names. A fold
+   the base its hand-off names. The same holds for a branch brought up to date with a `main`
+   that moved: its head and its merge base change, so it needs a new review of the whole branch
+   and a new hand-off before it merges. A fold
    that keeps the base and the tree of the reviewed head keeps the hand-off commit at the head,
    and needs no new review.
 6. Test it in the pipelines: `git push -u origin feat/<topic>`, then open a draft pull request,
@@ -456,7 +458,7 @@ These steps are this repository's own; the releases of `nuc` itself are not cut 
    on" for each merge into `main` since the last tag `v*`, from the hand-off commit of its branch,
    else from its merge message, and says which; `--since <tag>` names another tag. It also prints
    the release sum of `docs/budget.txt`.
-4. Write the notes from what changed and from that list. Where the release merges, splits, or
+5. Write the notes from what changed and from that list. Where the release merges, splits, or
    removes a `NUC-` ADR, the notes carry the map from each old identifier and clause to its new
    home ([OPS-template-cuts-its-releases §3](docs/adr/OPS-template-cuts-its-releases.md)). They
    name each line of the budget list that rose or entered since the last release, with its rise,
