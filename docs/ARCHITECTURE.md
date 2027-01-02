@@ -658,7 +658,11 @@ golden path and the test pattern an agent copies from are named here.
   and each added line that names another ADR by a status that moves, through
   `nuc sense adr-text --require`, which leaves the `NUC-` ADRs to `docs/adr/NUC.blobs`
   ([API-adr-text-holds-accepted-text](adr/API-adr-text-holds-accepted-text.md)); under
-  `.github/scripts/`, `check-workflows.sh`, the workflows' credentials; and this one:
+  `.github/scripts/`, `check-workflows.sh`, the workflows' credentials, and
+  `check-review-binding.sh`, which on a pull request into `main` runs
+  `nuc sense review-binding --require` on the pull request's own head, read from the variables
+  the gate step of `checks.yml` sets
+  ([NUC-main-only-via-pr §8](adr/NUC-main-only-via-pr.md)); and this one:
   - `.github/scripts/check-gates.sh` fails on each of these:
     - a line of a gate, or a `run` of a table of `nuc.toml`, that would run a build of the
       working tree;

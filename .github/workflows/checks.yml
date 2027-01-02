@@ -23,8 +23,12 @@ name: Checks
 # head. The sensors nuc carries read it, and the fixups check fails a pull request into main that
 # carries a fixup commit. The review binding sensor reads the hand-off commit at the head
 # (AGENTS.md, section 5) and reports for the reviewer. A declared check takes no range and reads
-# its default, the merge base with origin/main. A push to main, the weekly run, and a run started
-# by hand name no pull request, and the gate reads as it does locally. A script that runs on a
+# its default, the merge base with origin/main, but for .github/scripts/check-review-binding.sh:
+# it reads the three variables of the step from the environment nuc gate passes on, and on a pull
+# request into main fails where no hand-off commit binds the review at the pull request's head,
+# such as a branch that stood on another until that one merged (NUC-main-only-via-pr §8). A push
+# to main, the weekly run, and a run started by hand name no pull request, and the gate reads as
+# it does locally; the review binding check passes them. A script that runs on a
 # human's instruction is one no [[check]] declares, and runs here only as its self-test
 # (NUC-checks-run-by-nuc §5).
 #
@@ -105,7 +109,8 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # The checkout of a pull request is the merge of its head into the target, which the
       # sensors read as their head; the review binding sensor and the fixups check read the
-      # pull request's own head.
+      # pull request's own head, and so does the declared review binding check, which reads the
+      # three variables of this step by their names.
       - name: Run the checks, the sensors, and the self-tests
         run: nuc gate --verbose --ci "$INTO" "$BASE" "$HEAD_SHA"
         env:

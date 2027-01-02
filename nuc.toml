@@ -209,6 +209,18 @@ run = ["bash", ".github/scripts/test-check-workflows.sh"]
 label = "github: check-workflows.sh"
 run = ["bash", ".github/scripts/check-workflows.sh"]
 
+# The review binding of a pull request into main: nuc sense review-binding --require on the pull
+# request's own head, which a declared check cannot name, since its run takes no variable. So the
+# script reads the range the gate step of checks.yml hands nuc gate --ci from the environment, and
+# passes every run that is no pull request into main, the local gate and a push to main among them.
+[[check]]
+label = "github: test-check-review-binding.sh"
+run = ["bash", ".github/scripts/test-check-review-binding.sh"]
+
+[[check]]
+label = "github: check-review-binding.sh"
+run = ["bash", ".github/scripts/check-review-binding.sh"]
+
 # ShellCheck on every shell script of the project, as scripts/check-shell.sh ran it up to v0.14.5:
 # every '*.sh' file git does not ignore, the git hooks under .githooks/ but their blob list, and the
 # reference shims under shims/, which carry no ending. Its rules that read text run as the shell/

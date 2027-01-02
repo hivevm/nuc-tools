@@ -383,7 +383,12 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
    review. After a change of the base, review
    the whole branch at its head. Then append its hand-off commit, as
    [`after-review.md`](.agents/skills/review/after-review.md) of the `review` skill says.
-   The review binding sensor reads it in CI on every push. A fold
+   The review binding sensor reads it in CI on every push. On a pull request into `main`, the
+   check `.github/scripts/check-review-binding.sh` runs it with `--require` on the pull
+   request's own head and fails where no hand-off commit binds the review there. So a branch that
+   stands on another one and opens its pull request into `main` before that one merges needs a
+   new review and hand-off once the lower one merges: its merge base with `main` is then no longer
+   the base its hand-off names. A fold
    that keeps the base and the tree of the reviewed head keeps the hand-off commit at the head,
    and needs no new review.
 6. Test it in the pipelines: `git push -u origin feat/<topic>`, then open a draft pull request,
