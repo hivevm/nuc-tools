@@ -19,7 +19,8 @@
 #
 #   INTO      the branch the pull request goes into, github.base_ref;
 #   BASE      its base, github.event.pull_request.base.sha;
-#   HEAD_SHA  its head, github.event.pull_request.head.sha.
+#   HEAD_SHA  its head, github.event.pull_request.head.sha;
+#   AUTHOR    its author, github.event.pull_request.user.login.
 #
 # 1. Where INTO is main, it runs 'nuc sense review-binding --require "$BASE" "$HEAD_SHA"', the
 #    released nuc the gate runs on (SEC-gates-never-run-their-build), and exits as the sensor does.
@@ -31,10 +32,13 @@
 #    request into a feat/ branch, and every local run of 'nuc gate'. It passes and says so.
 # 3. Where GITHUB_EVENT_NAME is pull_request and INTO is unset, the step no longer hands the
 #    range, and it fails rather than pass every pull request.
-# 4. On every run, it holds .github/workflows/checks.yml to the three lines of the gate step's env
+# 4. On every run, it holds .github/workflows/checks.yml to the four lines of the gate step's env
 #    that set the variables above to those values, each a line of the key and the expression alone,
 #    indented as it may be, wherever in the workflow it stands. A workflow that renamed one would
 #    have step 1 never run.
+# 5. Where AUTHOR is dependabot[bot], the pull request passes before step 1: Dependabot's pull
+#    requests carry no hand-off, and no session reviews them, as the maintainer decided on
+#    2027-01-02. GitHub reserves that login to the app, so no other author takes the pass.
 #
 # Pure bash + coreutils/grep. Usage:
 #     .github/scripts/check-review-binding.sh [--root <dir>]
@@ -62,6 +66,7 @@ HANDED=(
   'INTO: ${{ github.base_ref }}'
   'BASE: ${{ github.event.pull_request.base.sha }}'
   'HEAD_SHA: ${{ github.event.pull_request.head.sha }}'
+  'AUTHOR: ${{ github.event.pull_request.user.login }}'
 )
 
 # Rule 4: checks.yml holds the lines by which the gate step hands the range under the names this
@@ -92,6 +97,12 @@ fi
 # Rule 2: no pull request into main.
 if [[ "${INTO:-}" != main ]]; then
   echo "Review binding check passed: no pull request into main to judge (INTO='${INTO:-}')."
+  exit 0
+fi
+
+# Rule 5: a pull request of Dependabot carries no hand-off, and no session reviews it.
+if [[ "${AUTHOR:-}" == 'dependabot[bot]' ]]; then
+  echo "Review binding check passed: a pull request of Dependabot is not judged (AUTHOR='$AUTHOR')."
   exit 0
 fi
 

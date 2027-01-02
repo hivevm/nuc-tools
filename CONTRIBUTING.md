@@ -385,7 +385,8 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
    [`after-review.md`](.agents/skills/review/after-review.md) of the `review` skill says.
    The review binding sensor reads it in CI on every push. On a pull request into `main`, the
    check `.github/scripts/check-review-binding.sh` runs it with `--require` on the pull
-   request's own head and fails where no hand-off commit binds the review there. So a branch that
+   request's own head and fails where no hand-off commit binds the review there; a pull request
+   of Dependabot, which carries no hand-off, it passes. So a branch that
    stands on another one and opens its pull request into `main` before that one merges needs a
    new review and hand-off once the lower one merges: its merge base with `main` is then no longer
    the base its hand-off names. The same holds for a branch brought up to date with a `main`

@@ -47,7 +47,8 @@ root() {
     echo '        env:'
     for line in 'INTO: ${{ github.base_ref }}' \
       'BASE: ${{ github.event.pull_request.base.sha }}' \
-      'HEAD_SHA: ${{ github.event.pull_request.head.sha }}'; do
+      'HEAD_SHA: ${{ github.event.pull_request.head.sha }}' \
+      'AUTHOR: ${{ github.event.pull_request.user.login }}'; do
       [[ -n "$drop" && "$line" == "$drop:"* ]] || echo "          $line"
     done
   } > "$dir/.github/workflows/checks.yml"
@@ -61,7 +62,7 @@ expect() {
   shift 5
   local log="$work/log"
   rm -f "$log"
-  out="$(env -u INTO -u BASE -u HEAD_SHA -u GITHUB_EVENT_NAME PATH="$bin:$PATH" \
+  out="$(env -u INTO -u BASE -u HEAD_SHA -u AUTHOR -u GITHUB_EVENT_NAME PATH="$bin:$PATH" \
     STAND_IN_LOG="$log" "$@" bash "$CHECK" --root "$dir" 2>&1)"; rc=$?
   [[ -f "$log" ]] && got="$(cat "$log")"
   if [[ ( "$want" == pass && $rc -eq 0 || "$want" == fail && $rc -ne 0 ) \
@@ -88,6 +89,10 @@ expect pass "a pull request into main whose hand-off binds passes" "$d" "stand-i
 expect fail "a pull request into main whose hand-off binds not fails as the sensor" "$d" \
   "stand-in sensor report" "$ran" GITHUB_EVENT_NAME=pull_request INTO=main BASE=b0 HEAD_SHA=h0 \
   STAND_IN_EXIT=1
+expect pass "a pull request of Dependabot into main is not judged" "$d" "of Dependabot" - \
+  GITHUB_EVENT_NAME=pull_request INTO=main BASE=b0 HEAD_SHA=h0 'AUTHOR=dependabot[bot]'
+expect pass "a pull request of another author into main is judged" "$d" "stand-in sensor report" \
+  "$ran" GITHUB_EVENT_NAME=pull_request INTO=main BASE=b0 HEAD_SHA=h0 AUTHOR=dependabot
 expect fail "a pull request into main without its head cannot be decided" "$d" \
   "without BASE or HEAD_SHA" - GITHUB_EVENT_NAME=pull_request INTO=main BASE=b0 HEAD_SHA=
 expect fail "a pull request into main without its base cannot be decided" "$d" \
@@ -95,7 +100,7 @@ expect fail "a pull request into main without its base cannot be decided" "$d" \
 expect fail "a pull_request run whose step hands no INTO fails" "$d" "hands no range" - \
   GITHUB_EVENT_NAME=pull_request
 
-for key in INTO BASE HEAD_SHA; do
+for key in INTO BASE HEAD_SHA AUTHOR; do
   d="$work/no-$key"
   root "$d" "$key"
   expect fail "a gate step that hands no $key fails on every run" "$d" "no line '$key: " -

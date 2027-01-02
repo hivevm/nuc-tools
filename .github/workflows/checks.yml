@@ -110,10 +110,11 @@ jobs:
       # The checkout of a pull request is the merge of its head into the target, which the
       # sensors read as their head; the review binding sensor and the fixups check read the
       # pull request's own head, and so does the declared review binding check, which reads the
-      # three variables of this step by their names.
+      # four variables of this step by their names and passes a pull request of Dependabot.
       - name: Run the checks, the sensors, and the self-tests
         run: nuc gate --verbose --ci "$INTO" "$BASE" "$HEAD_SHA"
         env:
           INTO: ${{ github.base_ref }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
