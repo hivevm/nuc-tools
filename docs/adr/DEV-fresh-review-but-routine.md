@@ -1,6 +1,6 @@
 # DEV-fresh-review-but-routine: One agent implements and a fresh session reviews each change but a routine one, one ticket at a time, and the maintainer reviews every change to the protected parts
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-02
 - **Deciders:** Markus Brigl
 - **Applies to:** every change made by a coding agent, the `review` skill, the agents and models that work here, the routine paths under `[lanes]` of `nuc.toml`, and the parts of the system listed under Decision as never worked unattended

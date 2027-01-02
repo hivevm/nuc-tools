@@ -2,11 +2,11 @@
 
 ## What to build
 
-The ticket starts once the maintainer has accepted DEV-fresh-review-but-routine. That
-acceptance flips DEV-one-agent-one-ticket
-to superseded and moves its citations by `nuc remap`. `[lanes]` of `nuc.toml` then names two
-routine paths, the Dev Container's lock and the gate's pin under `release/gate/`. Its comment says
-why, and that `Cargo.lock` stays reviewed as a protected part. A test reads `[lanes]` of this
+The maintainer accepted DEV-fresh-review-but-routine on 2027-01-02, in the plan's pull request.
+DEV-fresh-review-but-routine replaced DEV-one-agent-one-ticket there, and `nuc remap` moved its
+citations. `[lanes]` of `nuc.toml` now names two routine paths, the Dev Container's lock and the
+gate's pin under `release/gate/`. Its comment says why, and that `Cargo.lock` stays reviewed as a
+protected part. A test reads `[lanes]` of this
 repository and fails where a routine path names a protected part. The next bump of either path is
 the demo: its hand-off names `Lane: routine`, and `nuc branch ready` accepts it without a review.
 
@@ -22,8 +22,7 @@ the demo: its hand-off names `Lane: routine`, and `nuc branch ready` accepts it 
 
 ## Read first
 
-- Touches: `nuc.toml`, `docs/adr/DEV-fresh-review-but-routine.md`,
-  `docs/adr/DEV-one-agent-one-ticket.md`, `docs/adr/README.md`, `tests/`
+- Touches: `nuc.toml`, `tests/`
 - NUC-changes-take-three-lanes §1 and its *Latitude*.
 - The tests of the lane in `src/branch/ready.rs`, as the golden path of a lane check.
 

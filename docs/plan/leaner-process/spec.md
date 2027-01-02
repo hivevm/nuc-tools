@@ -15,9 +15,10 @@ The maintainer sees pins that cost a run of the checks and no session, a review 
 
 ## Existing behaviour
 
-- The lanes of the project's configuration name no routine path, since DEV-one-agent-one-ticket
-  has a fresh session review every change. `nuc branch ready` already refuses a `Lane:` below the
-  paths' lane, and its tests pin that.
+- The lanes of the project's configuration name no routine path.
+  DEV-fresh-review-but-routine replaces DEV-one-agent-one-ticket, under which a fresh session
+  reviewed every change. `nuc branch ready` already refuses a `Lane:` below the paths' lane, and
+  its tests pin that.
 - `nuc gate --ci <target> <base> <head>` runs the list, the declared checks, and the fixups check,
   which judges the range in-process. The declared check of the review binding is a bash script of
   the GitHub adapter with its self-test, which reads the range and the author from the gate step's
@@ -91,10 +92,11 @@ author, which no template release's workflow does.
 
 ## ADR impact
 
-Three proposed ADRs come with this plan, and bind the tickets that implement them:
+Three ADRs come with this plan, and bind the tickets that implement them:
 DEV-fresh-review-but-routine, API-gate-ci-holds-review-binding, and API-proposed-adrs-stay-short.
-The first supersedes DEV-one-agent-one-ticket. Each ticket starts only once the maintainer has
-accepted its ADR. The tickets are bound as well by NUC-changes-take-three-lanes,
-NUC-main-only-via-pr, API-review-binding-fails-unbound, API-gate-runs-lists-at-floor,
-API-command-line-explains-clauses, API-applies-paths-stand-in-backticks,
-SEC-checks-and-gh-spawned-directly, and SEC-gates-never-run-their-build.
+DEV-fresh-review-but-routine replaces DEV-one-agent-one-ticket, and the maintainer accepted it on
+2027-01-02. Each ticket starts only once the maintainer has accepted its ADR. The tickets are
+bound as well by NUC-changes-take-three-lanes, NUC-main-only-via-pr,
+API-review-binding-fails-unbound, API-gate-runs-lists-at-floor, API-command-line-explains-clauses,
+API-applies-paths-stand-in-backticks, SEC-checks-and-gh-spawned-directly, and
+SEC-gates-never-run-their-build.
