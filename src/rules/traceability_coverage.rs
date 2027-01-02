@@ -1,7 +1,8 @@
 //! Parts 2 and 4 of the template's `scripts/check-traceability.sh`: every accepted ADR is cited by
 //! a `Verifies:` marker or declared not mechanically decidable with a reason, and the criteria no
 //! marker cites are pending work, named in the summary and never a finding (ADR-0002). `and` joins
-//! the identifiers of a marker.
+//! the identifiers of a marker, and each identifier after a clause is read
+//! (API-markers-read-each-identifier).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::adr;
@@ -29,6 +30,7 @@ pub const RULE: Rule = Rule {
         "NUC-decisions-cite-tests §3",
         "NUC-decisions-cite-tests §4",
         "NUC-decisions-cite-tests §5",
+        "API-markers-read-each-identifier",
     ],
     reads: &[
         Input::Markers,

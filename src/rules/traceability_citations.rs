@@ -4,6 +4,8 @@
 //! over two lines fails (NUC-decisions-cite-tests §2). A marker, or a block of markers on lines
 //! next to each other that a marker opens, that names one identifier twice with a clause in
 //! common, or twice without a clause, fails (API-citations-refuse-repeats-per-block).
+//! Each identifier of a marker is read with the clauses after it
+//! (API-markers-read-each-identifier).
 
 use super::{EARLIEST, Input, Inputs, Outcome, Rule};
 use crate::adr;
@@ -35,7 +37,11 @@ pub const RULE: Rule = Rule {
               after its last marker is read for the split. A marker, or markers that open lines next to each other, fail as repeated where \
               they name one identifier twice with a clause in common, or twice without a \
               clause: the trace of a move of citations nobody finished reading.",
-    decides: &["NUC-decisions-cite-tests §2", "NUC-decisions-cite-tests §6"],
+    decides: &[
+        "NUC-decisions-cite-tests §2",
+        "NUC-decisions-cite-tests §6",
+        "API-markers-read-each-identifier",
+    ],
     reads: &[Input::Markers, Input::Adr, Input::Specification],
     since: EARLIEST,
     check: |inputs| match traceability::unspaced(&inputs.markers) {

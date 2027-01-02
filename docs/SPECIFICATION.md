@@ -121,9 +121,6 @@ Only a normalization renumbers them
     once the project has done the judgments `nuc upgrade` lists. The release notes name no step
     beyond them, but the update of `nuc` of G-14 and the hand work an accepted ADR of this
     repository names.
-16. **G-16** — When the template cuts a release, no file of its tree and no clause of a `NUC-` ADR
-    binds only the template's own repository; the release line, the take-up, and the channel for
-    findings aside. *(Guards the cut; may be dropped once it decides nothing.)*
 17. **G-17** — When an issue of the template-finding form is open in hivevm/nuc at a template
     release, nuc-tools has recorded on it a plan that takes it up, or the reason it declines it.
 

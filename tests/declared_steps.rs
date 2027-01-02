@@ -1,5 +1,5 @@
 //! The declared checks of this repository that run cargo.
-//! Verifies: OPS-toolchain-checks-held-as-tables
+//! Verifies: OPS-toolchain-checks-lint-for-windows
 //!
 //! Each check `nuc.toml` declares whose program is `cargo` names no toolchain. `nuc gate --ci`
 //! runs it in the job `checks` of `.github/workflows/checks.yml`, in the step that runs the gate,
@@ -7,6 +7,11 @@
 //! workflow names a `working-directory:` or a `RUSTUP_TOOLCHAIN:`. So cargo reads the toolchain
 //! `rust-toolchain.toml` pins there. That the gate's step counts for each declared check is the
 //! rule `checks/declared`'s.
+//!
+//! The tables whose program is `cargo` are five, next to each other and in this order: the
+//! format, the lint, the lint for Windows, the build, and the tests. The lint for Windows names
+//! its target, and `rust-toolchain.toml` lists that target under `targets`, so rustup adds it to
+//! the pinned toolchain wherever the gate runs.
 //!
 //! The workflow is read as `checks/declared` reads it, by `nuc::rules::checks_declared::read`: a
 //! step's command is its one-line `run:`, and a `working-directory:` or a `RUSTUP_TOOLCHAIN:` moves
@@ -21,6 +26,17 @@ use nuc::config::{self, Version};
 use nuc::rules::checks_declared::{self, Job, Key, Step, Workflow};
 
 const GATE: &str = "nuc gate ";
+const WINDOWS: &str = "x86_64-pc-windows-gnu";
+
+/// The commands of the tables whose program is `cargo`, each its words joined by spaces, in the
+/// order of the tables.
+const CARGO: [&str; 5] = [
+    "cargo fmt --all --check",
+    "cargo clippy --all-targets --locked -- -D warnings",
+    "cargo clippy --all-targets --locked --target x86_64-pc-windows-gnu -- -D warnings",
+    "cargo build --locked",
+    "cargo test --locked",
+];
 const BUILD_JOB: &str = "checks";
 
 /// Whether one of the keys, or a line below one, moves a step off the root or off the pinned
@@ -157,4 +173,66 @@ fn a_working_directory_or_a_toolchain_on_the_step_its_job_or_the_workflow_moves_
         assert_eq!(fmt.run().as_deref(), Some("cargo fmt"), "{case}");
         assert_eq!(moved(&workflow, build, fmt), moves, "{case}");
     }
+}
+
+/// The targets of `rust-toolchain.toml`: the strings of its one line `targets = [...]`.
+fn targets(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|line| line.trim().strip_prefix("targets = ["))
+        .flat_map(|list| list.trim_end_matches(']').split(','))
+        .map(|target| target.trim().trim_matches('"').to_owned())
+        .filter(|target| !target.is_empty())
+        .collect()
+}
+
+#[test]
+fn the_cargo_tables_lint_for_windows_after_the_host_on_a_target_the_toolchain_lists() {
+    let root = support::sources::root();
+    let toml = fs::read_to_string(root.join("nuc.toml")).expect("nuc.toml is readable");
+    let running = Version::parse(env!("CARGO_PKG_VERSION")).expect("the version of the crate");
+    let config = config::read(&toml, running).expect("nuc.toml is read");
+    let at = config
+        .checks
+        .iter()
+        .position(|check| check.program == "cargo")
+        .expect("nuc.toml declares a check that runs cargo");
+    let commands = config.checks[at..]
+        .iter()
+        .take_while(|check| check.program == "cargo")
+        .map(|check| check.words().collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        commands, CARGO,
+        "the tables of nuc.toml that run cargo, next to each other and in their order"
+    );
+    let all = config
+        .checks
+        .iter()
+        .filter(|check| check.program == "cargo")
+        .count();
+    assert_eq!(
+        all,
+        CARGO.len(),
+        "a table that runs cargo stands apart from the others"
+    );
+    let toolchain = fs::read_to_string(root.join("rust-toolchain.toml"))
+        .expect("rust-toolchain.toml is readable");
+    assert_eq!(
+        targets(&toolchain),
+        [WINDOWS],
+        "rust-toolchain.toml lists the target of the lint for Windows"
+    );
+}
+
+#[test]
+fn the_targets_of_the_toolchain_are_read_from_their_one_line() {
+    assert_eq!(
+        targets("[toolchain]\ntargets = [\"a\", \"b\"]\n"),
+        ["a", "b"]
+    );
+    assert_eq!(targets("[toolchain]\ntargets = []\n"), Vec::<String>::new());
+    assert_eq!(
+        targets("[toolchain]\nchannel = \"1.0\"\n"),
+        Vec::<String>::new()
+    );
 }

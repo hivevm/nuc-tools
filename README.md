@@ -69,13 +69,15 @@ findings to hivevm/nuc, through its [issue form](https://github.com/hivevm/nuc/i
 
 - **Build:** `cargo build --locked`
 - **Test:** `cargo test --locked`
-- **Lint:** `cargo fmt --all --check` and `cargo clippy --all-targets --locked -- -D warnings`
+- **Lint:** `cargo fmt --all --check`, `cargo clippy --all-targets --locked -- -D warnings`, and
+  for Windows `cargo clippy --all-targets --locked --target x86_64-pc-windows-gnu -- -D warnings`,
+  on the target that [`rust-toolchain.toml`](rust-toolchain.toml) adds
 - **Run:** `cargo run --locked -- <command>`, such as `cargo run --locked -- check`; for
   development only, since the gates never run the build
   ([SEC-gates-never-run-their-build](docs/adr/SEC-gates-never-run-their-build.md))
 
-[`nuc.toml`](nuc.toml) declares the format, the lint, the build, and the tests as four tables
-`[[check]]`, which `nuc gate` runs;
+[`nuc.toml`](nuc.toml) declares the format, the lint, the lint for Windows, the build, and the tests
+as five tables `[[check]]`, which `nuc gate` runs;
 [`scripts/check-deps.sh`](scripts/check-deps.sh) audits the dependencies.
 
 ## Usage
@@ -729,7 +731,9 @@ span
 ([API-applies-paths-stand-in-backticks](docs/adr/API-applies-paths-stand-in-backticks.md)).
 `docs/cited-commits` fails a commit that a tracked Markdown file under `docs/` cites where `HEAD`
 does not reach it, such as one a rebase rewrote, and fails it as `shallow` in a shallow clone
-([API-cited-commits-reachable](docs/adr/API-cited-commits-reachable.md)).
+([API-cited-template-commits-pass](docs/adr/API-cited-template-commits-pass.md)). A commit that
+a ref under `refs/template/` reaches passes, as one of the template's
+([API-cited-template-commits-pass](docs/adr/API-cited-template-commits-pass.md)).
 `traceability/named-tests`, off until `nuc.toml` names it too, fails a test that an accepted
 project ADR's *Enforcement* names where no file defines it, where the file the text names does
 not, or where a Rust test of that name lacks the ADR's marker

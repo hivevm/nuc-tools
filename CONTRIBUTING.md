@@ -76,9 +76,9 @@ nuc.toml              # the minimum nuc the hooks need, the rules it runs: the h
                       # of the template release, and checks/declared; the workflows that are no
                       # gate; the checks the list does not carry and the project's own
 .github/workflows/    # checks.yml: one job that runs the checks by nuc gate --ci;
-                      # parity-and-platforms.yml runs the four cargo tables of nuc.toml as steps
-                      # on the other platforms of Q-4, its name kept from the parity harness it
-                      # ran; release.yml publishes a release, on macOS after those steps,
+                      # parity-and-platforms.yml runs the cargo tables of nuc.toml but the lint
+                      # for Windows as steps on the other platforms of Q-4, its name kept from
+                      # the parity harness it ran; release.yml publishes a release, on macOS after those steps,
                       # release-test.yml tests what it runs; benchmark.yml measures Q-5 on a
                       # schedule
 .github/              # Dependabot, issue & pull request templates, code owners, and the GitHub
@@ -383,7 +383,15 @@ tickets, as the `plan-feature` skill says. Each step waits for a human's instruc
    review. After a change of the base, review
    the whole branch at its head. Then append its hand-off commit, as
    [`after-review.md`](.agents/skills/review/after-review.md) of the `review` skill says.
-   The review binding sensor reads it in CI on every push. A fold
+   The review binding sensor reads it in CI on every push. On a pull request into `main`, the
+   check `.github/scripts/check-review-binding.sh` runs it with `--require` on the pull
+   request's own head and fails where no hand-off commit binds the review there; a pull request
+   of Dependabot, which carries no hand-off, it passes. So a branch that
+   stands on another one and opens its pull request into `main` before that one merges needs a
+   new review and hand-off once the lower one merges: its merge base with `main` is then no longer
+   the base its hand-off names. The same holds for a branch brought up to date with a `main`
+   that moved: its head and its merge base change, so it needs a new review of the whole branch
+   and a new hand-off before it merges. A fold
    that keeps the base and the tree of the reviewed head keeps the hand-off commit at the head,
    and needs no new review.
 6. Test it in the pipelines: `git push -u origin feat/<topic>`, then open a draft pull request,
@@ -439,30 +447,44 @@ These steps are this repository's own; the releases of `nuc` itself are not cut 
 2. Before the cut, ask the maintainer whether the pace of releases resumes, and record the answer
    in the notes
    ([OPS-template-pace-suspended-until-asked §3](docs/adr/OPS-template-pace-suspended-until-asked.md)).
-3. Once the pull request has merged, run `git fetch --tags origin`, then
+3. Before the cut, list each open issue of the template-finding form in hivevm/nuc, with `gh` on
+   the maintainer's instruction, and beside each the plan of this repository that takes it up or
+   the reason it is declined
+   ([OPS-template-findings-get-answered §1](docs/adr/OPS-template-findings-get-answered.md)). One
+   with neither holds the cut until the maintainer decides it, and the answer stands on the issue
+   ([OPS-template-findings-get-answered §2](docs/adr/OPS-template-findings-get-answered.md)).
+   The list is what [G-17](docs/SPECIFICATION.md#goals--success-criteria) asks of each release.
+4. Once the pull request has merged, run `git fetch --tags origin`, then
    `nuc sense release-notes` on the template's `main`. It lists the field "A derived project acts
    on" for each merge into `main` since the last tag `v*`, from the hand-off commit of its branch,
    else from its merge message, and says which; `--since <tag>` names another tag. It also prints
    the release sum of `docs/budget.txt`.
-4. Write the notes from what changed and from that list. Where the release merges, splits, or
+5. Write the notes from what changed and from that list. Where the release merges, splits, or
    removes a `NUC-` ADR, the notes carry the map from each old identifier and clause to its new
    home ([OPS-template-cuts-its-releases §3](docs/adr/OPS-template-cuts-its-releases.md)). They
    name each line of the budget list that rose or entered since the last release, with its rise,
    as the sensor prints it
    ([OPS-template-rule-text-is-budgeted §5](docs/adr/OPS-template-rule-text-is-budgeted.md)).
    Where the release changes the form of a row of a fixture table, the notes give the new form.
-   They may quote the first line of `nuc sense rule-load` on `main`, and that of the same sensor
-   with `--repo` on a worktree of the last tag: the words a session starts from, before and after.
-5. Follow the draft notes in a clone of a derived project on the last tag, and correct what they
+   They must name the first line of `nuc sense rule-load` on `main`, and that of the same sensor
+   with `--repo` on a worktree of the last tag: the words a session starts from, before and after,
+   the figure [Q-13](docs/SPECIFICATION.md#quality-goals) asks of each release.
+6. Run `nuc sense work-measures` in a clone of each derived project the maintainer names,
+   nuc-tools at least. Of its merges since it took up the last tag, take those with a known count
+   of rounds and tokens. The notes name the median rounds of review and the median fresh tokens,
+   the first number of the tokens, per hand-off, for each project and for all together, beside
+   those the last release named: the two figures [Q-14](docs/SPECIFICATION.md#quality-goals) asks
+   of each release.
+7. Follow the draft notes in a clone of a derived project on the last tag, and correct what they
    miss, before a review reads them. The tag's annotation must say what a derived project does to
    take the release up
    ([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)), and this
    step is how a session finds out; the clause names no such run itself.
-6. The maintainer tags the merge commit of the pull request of step 1 with those notes as its
+8. The maintainer tags the merge commit of the pull request of step 1 with those notes as its
    annotation, `git tag -a vX.Y.Z -F .scratch/<notes>.md <merge>`, and pushes the tag:
    `git push origin vX.Y.Z`
    ([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)).
-7. Build the GitHub release of hivevm/nuc from that tag, with the same notes
+9. Build the GitHub release of hivevm/nuc from that tag, with the same notes
    ([OPS-template-cuts-its-releases §1](docs/adr/OPS-template-cuts-its-releases.md)).
 
 The template corrects its own `NUC-` ADRs in place
@@ -495,7 +517,7 @@ for the settings of its own host:
   check runs of the **Parity and platforms** workflow: `portability (ubuntu-24.04-arm)` and
   `portability (windows-latest)`, which no check compares with its matrices. macOS is no
   required check: it runs in the build of a release and of its test
-  ([OPS-toolchain-checks-held-as-tables](docs/adr/OPS-toolchain-checks-held-as-tables.md));
+  ([OPS-toolchain-checks-lint-for-windows](docs/adr/OPS-toolchain-checks-lint-for-windows.md));
   requires
   a branch up to date
   with `main` before it merges, so that the checks see what the merge produces, such as two ADRs

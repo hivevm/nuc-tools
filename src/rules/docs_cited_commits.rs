@@ -1,9 +1,10 @@
-//! `docs/cited-commits` (API-cited-commits-reachable): a tracked Markdown file under `docs/`, a
-//! `NUC-` ADR aside, cites no commit that `HEAD` does not reach, such as one a rebase rewrote. The
-//! core reads the words of 7 to 40 lower-case hex digits; the shell asks git which object each
-//! names, whether `HEAD` reaches each commit, and whether the clone is shallow, and hands the
-//! answers over as values (ARCH-core-folds-index-rows). No template release names the
-//! rule, so it ships off.
+//! `docs/cited-commits` (API-cited-template-commits-pass): a tracked
+//! Markdown file under `docs/`, a `NUC-` ADR aside, cites no commit that neither `HEAD` nor a ref
+//! under `refs/template/` reaches, such as one a rebase rewrote. The core reads the words of 7 to
+//! 40 lower-case hex digits; the shell asks git which object each names, whether `HEAD` reaches
+//! each commit, whether a ref of the template reaches each that `HEAD` does not, and whether the
+//! clone is shallow, and hands the answers over as values (ARCH-core-folds-index-rows). No
+//! template release names the rule, so it ships off.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,25 +14,25 @@ use crate::finding::Finding;
 pub const RULE_ID: &str = "docs/cited-commits";
 
 /// The ADR that decides the rule, which its message cites.
-pub const ADR: &str = "API-cited-commits-reachable";
+pub const ADR: &str = "API-cited-template-commits-pass";
 
 pub const RULE: Rule = Rule {
     id: RULE_ID,
     reasons: &["unreachable", "shallow"],
-    explain: "A Markdown file git tracks under docs/, a NUC- ADR docs/adr/NUC-*.md aside, cites no \
-              commit that HEAD does not reach, as one a rebase rewrote or one only another branch \
-              holds. The rule reads each word, a run of letters, digits, and '_', of 7 to 40 \
-              lower-case hex digits, in a code span too. git answers which object each names, \
-              as cat-file --batch-check does; a word of more than one object, a blob, a tree, \
-              and a tag pass. A commit HEAD does not reach, as merge-base --is-ancestor answers, \
-              fails as unreachable. In a shallow clone, which cannot tell an ancestor beyond its \
-              end from a commit no branch holds, such a commit and a word of no object fail as \
-              shallow; elsewhere a word of no object passes. The rule needs a clone that is not \
-              shallow, such as a checkout with a fetch depth of 0. An untracked file, a file \
-              outside docs/, and a file that is no Markdown are not read. The rule ships off: it \
-              runs only where the rules of nuc.toml name it, and no template release names it \
-              (API-cited-commits-reachable).",
-    decides: &["API-cited-commits-reachable"],
+    explain: "A Markdown file git tracks under docs/, a NUC- ADR aside, cites no commit that HEAD \
+              does not reach, such as one a rebase rewrote. The rule reads each word, a run of \
+              letters, digits, and '_', of 7 to 40 lower-case hex digits, in a code span too. git \
+              answers which object each names, as cat-file --batch-check does; a word of more \
+              than one object, a blob, a tree, and a tag pass. A commit HEAD does not reach, as \
+              merge-base --is-ancestor answers, fails as unreachable, but one a ref under \
+              refs/template/ reaches passes as the template's, in a shallow clone too. In a \
+              shallow clone, which cannot tell an ancestor beyond its end from a commit no branch \
+              holds, such a commit and a word of no object fail as shallow; elsewhere a word of \
+              no object passes. So the rule needs a clone that is not shallow. An untracked file, \
+              a file outside docs/, and one that is no Markdown are not read. The rule ships off: \
+              it runs only where the rules of nuc.toml name it \
+              (API-cited-template-commits-pass).",
+    decides: &["API-cited-template-commits-pass"],
     reads: &[Input::CitedCommits],
     since: EARLIEST,
     check,
@@ -46,6 +47,9 @@ pub struct Cited {
     pub commits: BTreeMap<String, String>,
     /// Whether `HEAD` reaches each commit, by its id.
     pub reached: BTreeMap<String, bool>,
+    /// The commits `HEAD` does not reach that a ref under `refs/template/` reaches, by their id:
+    /// the template's (API-cited-template-commits-pass).
+    pub template: BTreeSet<String>,
     /// The words that name no object, as `cat-file --batch-check` answers `missing`.
     pub missing: BTreeSet<String>,
     /// Whether the repository is shallow; asked only where a commit is not reached or a word
@@ -120,7 +124,7 @@ fn check(inputs: &Inputs) -> Outcome {
                     ..Outcome::default()
                 };
             };
-            if reached {
+            if reached || cited.template.contains(commit) {
                 continue;
             }
             let (reason, why) = if cited.shallow {

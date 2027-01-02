@@ -360,7 +360,7 @@ pub const ALL: &[Rule] = &[
 /// rule of the fourth list (SEC-checks-and-gh-spawned-directly §8), the rule of the clauses a
 /// citation names (API-clause-citations-name-held-clauses), the rule of the paths of *Applies to*
 /// (API-applies-paths-stand-in-backticks), the rule of the cited commits
-/// (API-cited-commits-reachable), and the rule of the named tests
+/// (API-cited-template-commits-pass), and the rule of the named tests
 /// (API-named-tests-exist-and-cite).
 pub const OWN: &[&str] = &[
     comments_width::RULE_ID,

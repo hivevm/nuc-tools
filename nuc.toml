@@ -9,7 +9,7 @@
 # of their own (API-sensors-revision-due-departs), among them adr-text
 # (API-adr-text-holds-accepted-text), and three rules, each off until a nuc.toml names it:
 # docs/adr-applies-paths (API-applies-paths-stand-in-backticks), docs/cited-commits
-# (API-cited-commits-reachable), and traceability/named-tests (API-named-tests-exist-and-cite).
+# (API-cited-template-commits-pass), and traceability/named-tests (API-named-tests-exist-and-cite).
 # Of those three, the list turns on docs/adr-applies-paths alone. traceability/named-tests and
 # docs/cited-commits stay off, since accepted ADRs hold what they find, until a normalization
 # restates those ADRs, as the maintainer decided on 2027-01-01.
@@ -73,7 +73,7 @@ rules = [
 ]
 
 # The workflows that are no gate: their jobs run their scripts themselves, and github/check-lists
-# holds them to no list (OPS-toolchain-checks-held-as-tables §9).
+# holds them to no list (OPS-toolchain-checks-lint-for-windows §9).
 not_gates = [
   ".github/workflows/benchmark.yml",
   ".github/workflows/parity-and-platforms.yml",
@@ -100,9 +100,12 @@ risky = [
 ]
 
 # The project's own checks, most of them a line of scripts/check-all.sh up to template release
-# v0.14.5, under the label it had there. First the format, the lint, the build, and the tests, the
-# only tables whose program is cargo; the portability job and the macOS build of a release run
-# each as a step of its own, in this order (OPS-toolchain-checks-held-as-tables §2).
+# v0.14.5, under the label it had there. First the format, the lint, the lint for Windows, the
+# build, and the tests, the only tables whose program is cargo; the portability job and the macOS
+# build of a release run each but the lint for Windows as a step of its own, in this order
+# (OPS-toolchain-checks-lint-for-windows §2). The lint for Windows reads the code as Windows does,
+# so a helper only Unix code uses fails here, not first in the portability job on Windows; the
+# target comes through rust-toolchain.toml, and clippy links nothing, so no MinGW is needed.
 [[check]]
 label = "Rust formatting"
 run = ["cargo", "fmt", "--all", "--check"]
@@ -110,6 +113,13 @@ run = ["cargo", "fmt", "--all", "--check"]
 [[check]]
 label = "Rust lint"
 run = ["cargo", "clippy", "--all-targets", "--locked", "--", "-D", "warnings"]
+
+[[check]]
+label = "Rust lint for Windows"
+run = [
+  "cargo", "clippy", "--all-targets", "--locked", "--target", "x86_64-pc-windows-gnu", "--", "-D",
+  "warnings",
+]
 
 [[check]]
 label = "Rust build"
@@ -202,20 +212,24 @@ label = "github: check-gates.sh"
 run = ["bash", ".github/scripts/check-gates.sh"]
 
 [[check]]
-label = "github: test-check-macos-floor.sh"
-run = ["bash", ".github/scripts/test-check-macos-floor.sh"]
-
-[[check]]
-label = "github: check-macos-floor.sh"
-run = ["bash", ".github/scripts/check-macos-floor.sh"]
-
-[[check]]
 label = "github: test-check-workflows.sh"
 run = ["bash", ".github/scripts/test-check-workflows.sh"]
 
 [[check]]
 label = "github: check-workflows.sh"
 run = ["bash", ".github/scripts/check-workflows.sh"]
+
+# The review binding of a pull request into main: nuc sense review-binding --require on the pull
+# request's own head, which a declared check cannot name, since its run takes no variable. So the
+# script reads the range the gate step of checks.yml hands nuc gate --ci from the environment, and
+# passes every run that is no pull request into main, the local gate and a push to main among them.
+[[check]]
+label = "github: test-check-review-binding.sh"
+run = ["bash", ".github/scripts/test-check-review-binding.sh"]
+
+[[check]]
+label = "github: check-review-binding.sh"
+run = ["bash", ".github/scripts/check-review-binding.sh"]
 
 # ShellCheck on every shell script of the project, as scripts/check-shell.sh ran it up to v0.14.5:
 # every '*.sh' file git does not ignore, the git hooks under .githooks/ but their blob list, and the

@@ -1,6 +1,8 @@
 # The Rust toolchain of this repository, one fixed stable version; a pull request moves it
-# (OPS-toolchain-checks-held-as-tables).
+# (OPS-toolchain-checks-lint-for-windows). The target x86_64-pc-windows-gnu is for the lint for
+# Windows that nuc.toml declares: rustup adds it wherever it installs or runs this toolchain.
 [toolchain]
 channel = "1.99.1"
 components = ["rustfmt", "clippy"]
+targets = ["x86_64-pc-windows-gnu"]
 profile = "minimal"

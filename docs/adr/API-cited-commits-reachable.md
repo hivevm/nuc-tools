@@ -1,6 +1,6 @@
 # API-cited-commits-reachable: A rule `docs/cited-commits`, off until a `nuc.toml` names it, fails a commit that a document under `docs/` cites where `HEAD` does not reach it, and fails it as `shallow` where a shallow clone cannot tell
 
-- **Status:** 🟢 accepted
+- **Status:** ⚪ superseded by API-cited-template-commits-pass
 - **Date:** 2027-01-01
 - **Deciders:** Markus Brigl
 - **Applies to:** the rule `docs/cited-commits` in `src/rules/`, its two reasons, its `decides`, and its explain text, the answers of git it takes from the shell, its entry in the rules `nuc` carries and in the list of rule keys beside the contract test, and its tests in `tests/check.rs`

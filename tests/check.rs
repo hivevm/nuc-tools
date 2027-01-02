@@ -1,6 +1,6 @@
 //! `nuc check` and `nuc explain` end to end, on fixture repositories, the golden path.
 //! Verifies: API-floor-at-v0-19-0 API-toml-minimum-rules-workflows
-//! Verifies: OPS-toolchain-checks-held-as-tables
+//! Verifies: OPS-toolchain-checks-lint-for-windows
 //!
 //! The golden path of the project: a fixture built through git, `nuc` run as a process on it, its
 //! exit code and output asserted. A run that could not decide exits 2 and names its cause on the
@@ -2119,7 +2119,7 @@ fn cited(at: &str, word: &str, reason: &str) -> String {
     };
     format!(
         "{at}: docs/cited-commits: cites the commit '{word}', {why} \
-         (API-cited-commits-reachable) [{key}]\n"
+         (API-cited-template-commits-pass) [{key}]\n"
     )
 }
 
@@ -2129,7 +2129,7 @@ fn no_object(at: &str, word: &str) -> String {
     format!(
         "{at}: docs/cited-commits: cites '{word}', which names no object in this shallow clone, \
          where it may name an ancestor beyond its end — fetch the whole history \
-         (API-cited-commits-reachable) [docs/cited-commits:shallow]\n"
+         (API-cited-template-commits-pass) [docs/cited-commits:shallow]\n"
     )
 }
 
@@ -2140,7 +2140,7 @@ fn no_object(at: &str, word: &str) -> String {
 /// object, the parts of a UUID, a blob, a tree, a tag, and a prefix two objects share pass. Upper
 /// case, a hash inside a longer word, and six digits are not read; nor are a `NUC-` ADR, a file
 /// outside `docs/`, one that is no Markdown, and one git does not track.
-/// Verifies: API-cited-commits-reachable
+/// Verifies: API-cited-template-commits-pass
 #[test]
 fn cited_commits_fails_a_commit_head_does_not_reach() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/cited-commits\"]\n";
@@ -2170,7 +2170,7 @@ fn cited_commits_fails_a_commit_head_does_not_reach() {
 /// word that names no object, since git cannot tell them from an ancestor; an ancestor within the
 /// clone passes. The same words pass or fail as `unreachable` in the full repository. A clone of
 /// `HEAD` alone, which holds no cited object, fails each word as `shallow`.
-/// Verifies: API-cited-commits-reachable
+/// Verifies: API-cited-template-commits-pass
 #[test]
 fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/cited-commits\"]\n";
@@ -2203,13 +2203,7 @@ fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
         stderr(&output)
     );
     assert_eq!(code(&output), Some(1));
-    // A URL git takes on every host: `file:///C:/…` on Windows.
-    let root_path = fixture.root().display().to_string().replace('\\', "/");
-    let source = if root_path.starts_with('/') {
-        format!("file://{root_path}")
-    } else {
-        format!("file:///{root_path}")
-    };
+    let source = file_url(&fixture);
     fixture.git(&[
         "clone",
         "-q",
@@ -2267,6 +2261,110 @@ fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
     assert_eq!(code(&output), Some(1));
 }
 
+/// The URL of the fixture's repository, as git takes it on every host: `file:///C:/…` on Windows.
+fn file_url(fixture: &Fixture) -> String {
+    let root_path = fixture.root().display().to_string().replace('\\', "/");
+    if root_path.starts_with('/') {
+        format!("file://{root_path}")
+    } else {
+        format!("file:///{root_path}")
+    }
+}
+
+/// `docs/cited-commits` passes a commit `HEAD` does not reach where a ref under `refs/template/`
+/// reaches it, as one of the template's: by a branch and by an annotated tag there. A commit a
+/// rebase rewrote and one of another branch still fail as `unreachable`. A clone without those
+/// refs, where the template's commits name no object, passes them too. A shallow clone that
+/// fetched the template's branch passes its commit, and fails the rest as `shallow`.
+/// Verifies: API-cited-template-commits-pass
+#[test]
+fn cited_commits_passes_a_commit_of_the_template() {
+    let config = "minimum = \"0.0.0\"\nrules = [\"docs/cited-commits\"]\n";
+    let fixture = Fixture::project("cited-commits-template", config, README);
+    let root = rev(&fixture, "HEAD");
+    let commit = |message: &str| {
+        fixture.git(&["commit", "-q", "--allow-empty", "-m", message]);
+        let id = rev(&fixture, "HEAD");
+        fixture.git(&["reset", "-q", "--soft", &root]);
+        id
+    };
+    let tagged = commit("tagged in the template");
+    fixture.git(&["tag", "-a", "v1", "-m", "v1", &tagged]);
+    fixture.git(&[
+        "update-ref",
+        "refs/template/v1",
+        &rev(&fixture, "refs/tags/v1"),
+    ]);
+    fixture.git(&["tag", "-d", "v1"]);
+    let pinned = commit("the template's main");
+    fixture.git(&["update-ref", "refs/template/main", &pinned]);
+    let old = commit("old");
+    fixture.git(&["commit", "-q", "--allow-empty", "-m", "side"]);
+    let side = rev(&fixture, "HEAD");
+    fixture.git(&["branch", "keep"]);
+    fixture.git(&["reset", "-q", "--soft", &root]);
+    let words = [&tagged, &pinned, &old, &side, &root].map(|id| id[..7].to_owned());
+    let text: String = words
+        .iter()
+        .map(|word| format!("Cites {word}.\n"))
+        .collect();
+    fixture.write("docs/x.md", &text);
+    fixture.commit("the documents");
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(
+        stdout(&output),
+        [
+            cited("docs/x.md:3", &words[2], "unreachable"),
+            cited("docs/x.md:4", &words[3], "unreachable"),
+        ]
+        .concat(),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+    let source = file_url(&fixture);
+    fixture.git(&["clone", "-q", "--no-single-branch", &source, "clone"]);
+    let output = fixture.nuc_in("clone", &["check"]);
+    assert_eq!(
+        stdout(&output),
+        cited("docs/x.md:4", &words[3], "unreachable"),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+    fixture.git(&[
+        "clone",
+        "-q",
+        "--depth",
+        "1",
+        "--no-single-branch",
+        &source,
+        "shallow",
+    ]);
+    let template = "refs/template/main:refs/template/main";
+    fixture.git(&[
+        "-C", "shallow", "fetch", "-q", "--depth", "1", &source, template,
+    ]);
+    let output = fixture.nuc_in("shallow", &["check"]);
+    assert_eq!(
+        stdout(&output),
+        [
+            no_object("docs/x.md:1", &words[0]),
+            no_object("docs/x.md:3", &words[2]),
+            cited("docs/x.md:4", &words[3], "shallow"),
+            no_object("docs/x.md:5", &words[4]),
+        ]
+        .concat(),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(code(&output), Some(1));
+    let output = fixture.nuc(&["explain", "docs/cited-commits"]);
+    let text = stdout(&output);
+    assert!(text.contains("refs/template/"), "{text}");
+    assert!(text.contains("API-cited-template-commits-pass"), "{text}");
+}
+
 /// The arguments of each git call of `nuc check` on the fixture, a line each, as a git before the
 /// one on the `PATH` logs them.
 #[cfg(unix)]
@@ -2301,7 +2399,7 @@ fn git_calls_of_check(fixture: &Fixture) -> String {
 /// finding of it and asks git nothing for it, and `nuc explain` prints its text, which says so and
 /// names its ADR. Its `decides` names the ADR, so `nuc explain` with the ADR lists the rule and its
 /// keys. A repository without documents passes where it is on.
-/// Verifies: API-cited-commits-reachable
+/// Verifies: API-cited-template-commits-pass
 #[test]
 fn cited_commits_reports_nothing_where_nuc_toml_does_not_name_it() {
     let (fixture, _) = cited_commits_fixture("cited-commits-off", support::CONFIG);
@@ -2315,6 +2413,7 @@ fn cited_commits_reports_nothing_where_nuc_toml_does_not_name_it() {
         for call in [
             "cat-file --batch-check",
             "--is-ancestor",
+            "for-each-ref --count=1 --format=%(refname) --contains",
             "--is-shallow-repository",
         ] {
             assert!(!asked.contains(call), "{call}: {asked}");
@@ -2324,10 +2423,10 @@ fn cited_commits_reports_nothing_where_nuc_toml_does_not_name_it() {
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     let text = stdout(&output);
     assert!(text.starts_with("docs/cited-commits: "), "{text}");
-    assert!(text.contains("API-cited-commits-reachable"), "{text}");
+    assert!(text.contains("API-cited-template-commits-pass"), "{text}");
     assert!(text.contains("ships off"), "{text}");
     assert!(text.contains("shallow"), "{text}");
-    let output = fixture.nuc(&["explain", "API-cited-commits-reachable"]);
+    let output = fixture.nuc(&["explain", "API-cited-template-commits-pass"]);
     assert_eq!(
         stdout(&output),
         "docs/cited-commits [docs/cited-commits:unreachable] [docs/cited-commits:shallow]\n",
@@ -4579,6 +4678,61 @@ fn the_markers_of_one_block_name_an_identifier_once() {
          of markers — cite it once (API-citations-refuse-repeats-per-block) \
          [traceability/citations:repeated]\n"
     );
+}
+
+/// Each identifier of a marker is read with the clauses after it: a criterion after a clause
+/// counts as cited, an unknown one fails, and one ADR named twice in one marker is a repeat only
+/// with a clause in common.
+/// Verifies: API-markers-read-each-identifier
+#[test]
+fn a_marker_reads_each_identifier_after_a_clause() {
+    let config =
+        "minimum = \"0.0.0\"\nrules = [\"traceability/citations\", \"traceability/coverage\"]\n";
+    let fixture = Fixture::project("after-a-clause", config, README);
+    let one = cat_id("SEC", "one-rule");
+    fixture
+        .write(
+            "docs/SPECIFICATION.md",
+            "## Goals / Success Criteria\n\n- **G-1** — it works.\n\n- **G-6** — it reads.\n",
+        )
+        .write(
+            &format!("docs/adr/{one}.md"),
+            &format!("# {one}: x\n\n- **Status:** 🟢 accepted\n"),
+        );
+    let test = |ids: &str| format!("/// {}#[test]\nfn a() {{}}\n", mark(ids));
+    fixture.write(
+        "tests/t.rs",
+        &format!(
+            "{}\n{}",
+            test("G-1"),
+            test(&format!("{one} \u{a7}1, G-6 and {one} \u{a7}4"))
+        ),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(stdout(&output), "", "{}", stderr(&output));
+    assert_eq!(stderr(&output), "nuc check passed (2 rules).\n");
+    assert_eq!(code(&output), Some(0));
+    fixture.write(
+        "tests/t.rs",
+        &format!(
+            "{}\n{}\n{}",
+            test("G-1, G-6"),
+            test(&format!("{one} \u{a7}1, G-99")),
+            test(&format!("{one} \u{a7}2, {one} \u{a7}2"))
+        ),
+    );
+    let output = fixture.nuc(&["check"]);
+    assert_eq!(code(&output), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        keys(&stdout(&output)),
+        [
+            "tests/t.rs:5 traceability/citations:criterion",
+            "tests/t.rs:9 traceability/citations:repeated",
+        ],
+        "{}",
+        stdout(&output)
+    );
+    assert!(stdout(&output).contains("'G-99'"), "{}", stdout(&output));
 }
 
 /// A character a UTF-8 locale reads as space, U+3000 here, is not decided where the bash's
