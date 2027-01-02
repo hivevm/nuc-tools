@@ -517,7 +517,7 @@ for the settings of its own host:
   check runs of the **Parity and platforms** workflow: `portability (ubuntu-24.04-arm)` and
   `portability (windows-latest)`, which no check compares with its matrices. macOS is no
   required check: it runs in the build of a release and of its test
-  ([OPS-toolchain-checks-held-as-tables](docs/adr/OPS-toolchain-checks-held-as-tables.md));
+  ([OPS-toolchain-checks-lint-for-windows](docs/adr/OPS-toolchain-checks-lint-for-windows.md));
   requires
   a branch up to date
   with `main` before it merges, so that the checks see what the merge produces, such as two ADRs

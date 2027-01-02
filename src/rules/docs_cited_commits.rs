@@ -1,4 +1,4 @@
-//! `docs/cited-commits` (API-cited-commits-reachable, API-cited-template-commits-pass): a tracked
+//! `docs/cited-commits` (API-cited-template-commits-pass): a tracked
 //! Markdown file under `docs/`, a `NUC-` ADR aside, cites no commit that neither `HEAD` nor a ref
 //! under `refs/template/` reaches, such as one a rebase rewrote. The core reads the words of 7 to
 //! 40 lower-case hex digits; the shell asks git which object each names, whether `HEAD` reaches
@@ -14,7 +14,7 @@ use crate::finding::Finding;
 pub const RULE_ID: &str = "docs/cited-commits";
 
 /// The ADR that decides the rule, which its message cites.
-pub const ADR: &str = "API-cited-commits-reachable";
+pub const ADR: &str = "API-cited-template-commits-pass";
 
 pub const RULE: Rule = Rule {
     id: RULE_ID,
@@ -30,9 +30,9 @@ pub const RULE: Rule = Rule {
               holds, such a commit and a word of no object fail as shallow; elsewhere a word of \
               no object passes. So the rule needs a clone that is not shallow. An untracked file, \
               a file outside docs/, and one that is no Markdown are not read. The rule ships off: \
-              it runs only where the rules of nuc.toml name it (API-cited-commits-reachable, \
-              API-cited-template-commits-pass).",
-    decides: &["API-cited-commits-reachable"],
+              it runs only where the rules of nuc.toml name it \
+              (API-cited-template-commits-pass).",
+    decides: &["API-cited-template-commits-pass"],
     reads: &[Input::CitedCommits],
     since: EARLIEST,
     check,

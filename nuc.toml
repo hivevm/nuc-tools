@@ -9,7 +9,7 @@
 # of their own (API-sensors-revision-due-departs), among them adr-text
 # (API-adr-text-holds-accepted-text), and three rules, each off until a nuc.toml names it:
 # docs/adr-applies-paths (API-applies-paths-stand-in-backticks), docs/cited-commits
-# (API-cited-commits-reachable), and traceability/named-tests (API-named-tests-exist-and-cite).
+# (API-cited-template-commits-pass), and traceability/named-tests (API-named-tests-exist-and-cite).
 # Of those three, the list turns on docs/adr-applies-paths alone. traceability/named-tests and
 # docs/cited-commits stay off, since accepted ADRs hold what they find, until a normalization
 # restates those ADRs, as the maintainer decided on 2027-01-01.
@@ -73,7 +73,7 @@ rules = [
 ]
 
 # The workflows that are no gate: their jobs run their scripts themselves, and github/check-lists
-# holds them to no list (OPS-toolchain-checks-held-as-tables §9).
+# holds them to no list (OPS-toolchain-checks-lint-for-windows §9).
 not_gates = [
   ".github/workflows/benchmark.yml",
   ".github/workflows/parity-and-platforms.yml",
@@ -103,7 +103,7 @@ risky = [
 # v0.14.5, under the label it had there. First the format, the lint, the lint for Windows, the
 # build, and the tests, the only tables whose program is cargo; the portability job and the macOS
 # build of a release run each but the lint for Windows as a step of its own, in this order
-# (OPS-toolchain-checks-held-as-tables §2). The lint for Windows reads the code as Windows does,
+# (OPS-toolchain-checks-lint-for-windows §2). The lint for Windows reads the code as Windows does,
 # so a helper only Unix code uses fails here, not first in the portability job on Windows; the
 # target comes through rust-toolchain.toml, and clippy links nothing, so no MinGW is needed.
 [[check]]

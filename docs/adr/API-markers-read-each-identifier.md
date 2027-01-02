@@ -1,6 +1,6 @@
 # API-markers-read-each-identifier: The readers of `Verifies:` markers read every identifier of a marker, each with the clauses after it
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-02
 - **Deciders:** Markus Brigl
 - **Applies to:** the reading of a `Verifies:` marker in `cited` and `marked` of `src/traceability.rs`, the rules `traceability/citations`, `traceability/coverage`, `traceability/named-tests`, and `traceability/sensor-tests` and the sensor `nuc sense citations` that share it, and their tests in `src/traceability.rs` and `tests/check.rs`

@@ -37,7 +37,11 @@ pub const RULE: Rule = Rule {
               after its last marker is read for the split. A marker, or markers that open lines next to each other, fail as repeated where \
               they name one identifier twice with a clause in common, or twice without a \
               clause: the trace of a move of citations nobody finished reading.",
-    decides: &["NUC-decisions-cite-tests §2", "NUC-decisions-cite-tests §6"],
+    decides: &[
+        "NUC-decisions-cite-tests §2",
+        "NUC-decisions-cite-tests §6",
+        "API-markers-read-each-identifier",
+    ],
     reads: &[Input::Markers, Input::Adr, Input::Specification],
     since: EARLIEST,
     check: |inputs| match traceability::unspaced(&inputs.markers) {

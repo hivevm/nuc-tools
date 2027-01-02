@@ -1,6 +1,6 @@
 # OPS-toolchain-checks-lint-for-windows: Rust stable pinned with the target `x86_64-pc-windows-gnu`, its format, lint, lint for Windows, build, and tests as five checks `nuc.toml` declares and `scripts/check-deps.sh` as a sixth, in `nuc gate --ci` of the one job of `checks.yml`, the same commands but the lint for Windows as steps on Linux arm64 and Windows in required jobs of a second workflow and on macOS in the build of a release, the scripts of the workflows that are no gate held to a declared check, and no parity harness
 
-- **Status:** 🟡 proposed
+- **Status:** 🟢 accepted
 - **Date:** 2027-01-02
 - **Deciders:** Markus Brigl
 - **Applies to:** `rust-toolchain.toml`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `scripts/check-deps.sh` and its table `[[check]]` in `nuc.toml`, the five tables `[[check]]` of the format, the lint, the lint for Windows, the build, and the tests in `nuc.toml`, `.github/workflows/checks.yml`, `.github/workflows/parity-and-platforms.yml`, the macOS steps of the build job of the release workflow and of `.github/workflows/release-test.yml`, `tests/macos_at_release.rs`, `tests/declared_steps.rs`, the `not_gates` of `nuc.toml`, any parity check `nuc.toml` declares and its self-test, any stamp of a comparison under `.scratch/`, the checks `nuc.toml` declares whose program is `cargo` and the step of `.github/workflows/checks.yml` that runs them, the benchmark workflow, the Build, Test & Run section of `README.md`, the required checks of `CONTRIBUTING.md`, and the ruleset on `main`

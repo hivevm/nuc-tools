@@ -107,12 +107,14 @@ its hand-off or found by a design revision. Line numbers are those of `main` at 
   **API-adr-text-holds-accepted-text** lines 34 and 173,
   **API-applies-paths-stand-in-backticks** lines 35 and 113,
   **API-citations-refuse-repeats-per-block** line 148,
-  **API-cited-commits-reachable** lines 38 and 123,
+  **`API-cited-commits-reachable`** lines 38 and 123 (now API-cited-template-commits-pass, lines
+  39 and 165),
   **API-named-tests-exist-and-cite** lines 41 and 147,
   **API-repo-settings-reads-dependabot** lines 36 and 108,
   **API-review-binding-fails-unbound** lines 26 and 103,
   **`API-sensors-join-by-own-adrs`** lines 96 and 441 (now API-sensors-revision-due-departs, lines
-  96 and 465), **OPS-toolchain-checks-held-as-tables** line 262, and
+  96 and 465), **`OPS-toolchain-checks-held-as-tables`** line 262 (now
+  OPS-toolchain-checks-lint-for-windows, line 298), and
   **SEC-gates-never-run-their-build** line 151 (at ed0b9f5b) name `docs/plan/nuc-0-16-15/spec.md`,
   which its design revision deleted on 2027-01-01. The fix reads "The plan was …, closed by its
   design revision".

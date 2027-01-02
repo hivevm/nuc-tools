@@ -303,7 +303,7 @@ golden path and the test pattern an agent copies from are named here.
   documents under `docs/` and asks git which object each word names, whether `HEAD` reaches each
   commit, whether a ref under `refs/template/` reaches each that `HEAD` does not, and whether the
   clone is shallow; the rule takes the answers as values
-  ([API-cited-commits-reachable](adr/API-cited-commits-reachable.md),
+  ([API-cited-template-commits-pass](adr/API-cited-template-commits-pass.md),
   [API-cited-template-commits-pass](adr/API-cited-template-commits-pass.md)). `shell::hook` reads
   `nuc.toml` and the README through the `Tree` as well; the two files of the green-tree record and
   the sides of a merge, at the paths git gives, it reads in the two functions
@@ -635,7 +635,7 @@ golden path and the test pattern an agent copies from are named here.
   its `[[check]]` tables declare, each a program with its arguments and no shell. The tables hold
   this project's own checks, the list carrying the template's, each under the label its line of
   the runner had
-  ([OPS-toolchain-checks-held-as-tables](adr/OPS-toolchain-checks-held-as-tables.md)). CI
+  ([OPS-toolchain-checks-lint-for-windows](adr/OPS-toolchain-checks-lint-for-windows.md)). CI
   runs `nuc gate --verbose --ci` in the one job `checks` of `checks.yml`, where a declared check
   counts by that step. That job installs `nuc` by `release/install-nuc.sh` from the `SHA256SUMS`
   and `VERSION` of one release committed under `release/gate/`. The Dev Container installs it by
@@ -747,7 +747,7 @@ golden path and the test pattern an agent copies from are named here.
   that the step `nuc gate` of the job `checks` of `checks.yml`, which runs it, stays at the root on
   the pinned toolchain, and that the tables that run cargo are the five, the lint for Windows on
   a target `rust-toolchain.toml` lists
-  ([OPS-toolchain-checks-held-as-tables](adr/OPS-toolchain-checks-held-as-tables.md));
+  ([OPS-toolchain-checks-lint-for-windows](adr/OPS-toolchain-checks-lint-for-windows.md));
   it reads the workflow through `checks_declared::read`, the reading `checks/declared` decides on.
   `tests/adr_citations.rs` fails on a citation of a superseded or rejected ADR outside `docs/adr/`
   and `docs/plan/`, but where its list `tests/adr_citations.template` names it.

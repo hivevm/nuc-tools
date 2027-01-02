@@ -1,6 +1,6 @@
 //! `nuc check` and `nuc explain` end to end, on fixture repositories, the golden path.
 //! Verifies: API-floor-at-v0-19-0 API-toml-minimum-rules-workflows
-//! Verifies: OPS-toolchain-checks-held-as-tables
+//! Verifies: OPS-toolchain-checks-lint-for-windows
 //!
 //! The golden path of the project: a fixture built through git, `nuc` run as a process on it, its
 //! exit code and output asserted. A run that could not decide exits 2 and names its cause on the
@@ -2119,7 +2119,7 @@ fn cited(at: &str, word: &str, reason: &str) -> String {
     };
     format!(
         "{at}: docs/cited-commits: cites the commit '{word}', {why} \
-         (API-cited-commits-reachable) [{key}]\n"
+         (API-cited-template-commits-pass) [{key}]\n"
     )
 }
 
@@ -2129,7 +2129,7 @@ fn no_object(at: &str, word: &str) -> String {
     format!(
         "{at}: docs/cited-commits: cites '{word}', which names no object in this shallow clone, \
          where it may name an ancestor beyond its end — fetch the whole history \
-         (API-cited-commits-reachable) [docs/cited-commits:shallow]\n"
+         (API-cited-template-commits-pass) [docs/cited-commits:shallow]\n"
     )
 }
 
@@ -2140,7 +2140,7 @@ fn no_object(at: &str, word: &str) -> String {
 /// object, the parts of a UUID, a blob, a tree, a tag, and a prefix two objects share pass. Upper
 /// case, a hash inside a longer word, and six digits are not read; nor are a `NUC-` ADR, a file
 /// outside `docs/`, one that is no Markdown, and one git does not track.
-/// Verifies: API-cited-commits-reachable
+/// Verifies: API-cited-template-commits-pass
 #[test]
 fn cited_commits_fails_a_commit_head_does_not_reach() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/cited-commits\"]\n";
@@ -2170,7 +2170,7 @@ fn cited_commits_fails_a_commit_head_does_not_reach() {
 /// word that names no object, since git cannot tell them from an ancestor; an ancestor within the
 /// clone passes. The same words pass or fail as `unreachable` in the full repository. A clone of
 /// `HEAD` alone, which holds no cited object, fails each word as `shallow`.
-/// Verifies: API-cited-commits-reachable
+/// Verifies: API-cited-template-commits-pass
 #[test]
 fn cited_commits_fails_what_a_shallow_clone_cannot_tell_as_shallow() {
     let config = "minimum = \"0.0.0\"\nrules = [\"docs/cited-commits\"]\n";
@@ -2399,7 +2399,7 @@ fn git_calls_of_check(fixture: &Fixture) -> String {
 /// finding of it and asks git nothing for it, and `nuc explain` prints its text, which says so and
 /// names its ADR. Its `decides` names the ADR, so `nuc explain` with the ADR lists the rule and its
 /// keys. A repository without documents passes where it is on.
-/// Verifies: API-cited-commits-reachable
+/// Verifies: API-cited-template-commits-pass
 #[test]
 fn cited_commits_reports_nothing_where_nuc_toml_does_not_name_it() {
     let (fixture, _) = cited_commits_fixture("cited-commits-off", support::CONFIG);
@@ -2423,10 +2423,10 @@ fn cited_commits_reports_nothing_where_nuc_toml_does_not_name_it() {
     assert_eq!(code(&output), Some(0), "{}", stderr(&output));
     let text = stdout(&output);
     assert!(text.starts_with("docs/cited-commits: "), "{text}");
-    assert!(text.contains("API-cited-commits-reachable"), "{text}");
+    assert!(text.contains("API-cited-template-commits-pass"), "{text}");
     assert!(text.contains("ships off"), "{text}");
     assert!(text.contains("shallow"), "{text}");
-    let output = fixture.nuc(&["explain", "API-cited-commits-reachable"]);
+    let output = fixture.nuc(&["explain", "API-cited-template-commits-pass"]);
     assert_eq!(
         stdout(&output),
         "docs/cited-commits [docs/cited-commits:unreachable] [docs/cited-commits:shallow]\n",

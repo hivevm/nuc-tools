@@ -30,6 +30,7 @@ pub const RULE: Rule = Rule {
         "NUC-decisions-cite-tests §3",
         "NUC-decisions-cite-tests §4",
         "NUC-decisions-cite-tests §5",
+        "API-markers-read-each-identifier",
     ],
     reads: &[
         Input::Markers,

@@ -2,7 +2,7 @@
 //! `cargo` and that name no `--target`: as steps on Linux arm64 and Windows, and on macOS in the
 //! build of a release. The lint for Windows, the one table that names a target, runs in the gate
 //! alone.
-//! Verifies: OPS-toolchain-checks-held-as-tables
+//! Verifies: OPS-toolchain-checks-lint-for-windows
 //!
 //! No pull request waits for a macOS runner: the matrix of the job `portability` of
 //! `.github/workflows/parity-and-platforms.yml` names none. That job runs each command of the
